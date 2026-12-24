@@ -1570,13 +1570,13 @@ body.dark .dashVerdict{color:var(--text)}
 <div id="gateBack" role="dialog" aria-modal="true" aria-label="Password required">
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
-    <p>This terminal is private. Enter the password to continue.</p>
+    <p>This terminal is private. Enter the password to continue. Unlock lasts for this tab session only — a new tab asks again.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
   </div>
 </div>
-<div id="app">
+<div id="app" inert aria-hidden="true">
   <header>
     <div class="brand">Trade<span>Brain</span><small>Terminal</small></div>
     <div class="searchWrap">
@@ -2136,6 +2136,61 @@ function analyseSymbol(sym,tf="1D"){
   return analysisCache[key];
 }
 
+
+/* ===== QA-deep fix: ONE gate definition everywhere (Dashboard, Morning
+   Desk, Analysis, Scanner, Screener, Plan, paper). Score>=65, trend>=18,
+   gross RR>=1.8 (net RR after charges is shown as a warning — at ₹10k
+   delivery charges alone would make every draft fail), not watch-only,
+   regime not defensive, and
+   sizeable: risk-sized qty, or minimum 1 share when its risk fits the
+   day-risk limit and capital (named, never silent). ===== */
+function istToday(){return new Date(Date.now()+19800000).toISOString().slice(0,10)}
+function regimeInfo(){
+  const rows=UNIVERSE.filter(([x])=>x!=="NIFTY"&&x!=="BANKNIFTY")
+    .map(([sym])=>({sym,a:analyseSymbol(sym)}));
+  const above=rows.filter(r=>r.a.parts.trend>=12).length;
+  const adv=rows.filter(r=>r.a.changePct>0).length;
+  const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
+  const idxPts=(nifty.parts.trend>=12?1:0)+(bank.parts.trend>=12?1:0);
+  const label=idxPts===2&&above>=7?"RISK_ON":idxPts>=1&&above>=5?"NEUTRAL":
+    above>=4?"DEFENSIVE":"NO_TRADE_BIAS";
+  const permits={RISK_ON:"Swing setups permitted at normal size.",
+    NEUTRAL:"Only the strongest gated setups; normal discipline.",
+    DEFENSIVE:"No fresh swing longs unless exceptional; setups are watch-only.",
+    NO_TRADE_BIAS:"Indices and breadth against longs; NO TRADE is the default."}[label];
+  return{label,permits,above,adv,idxPts};
+}
+function netRRFor(entry,stop,target,qty){
+  qty=Math.max(qty||1,1);
+  const chT=equityCharges(entry,target,qty,"delivery").total;
+  const chS=equityCharges(entry,stop,qty,"delivery").total;
+  return((target-entry)*qty-chT)/Math.max((entry-stop)*qty+chS,1e-9);
+}
+function unifiedGate(sym,a){
+  a=a||analyseSymbol(sym);
+  const m=planMaths("long",a.entry,a.stop,a.target,state.capital,state.riskPct);
+  const qty=m.qty,netRR=netRRFor(a.entry,a.stop,a.target,Math.max(qty,1));
+  const regime=regimeInfo().label;
+  const failed=[];
+  if(a.score<65)failed.push("score "+a.score+" below 65");
+  if(a.parts.trend<18)failed.push("trend "+a.parts.trend+"/30 below 18");
+  if(a.rr<1.8-1e-9)failed.push("RR 1:"+a.rr.toFixed(2)+" below 1:1.8");
+  if(META[sym]&&META[sym].flag==="WATCH ONLY")failed.push("watch-only at your capital");
+  if(regime==="DEFENSIVE"||regime==="NO_TRADE_BIAS")
+    failed.push("regime "+regime.replaceAll("_"," ")+" — no fresh longs");
+  if(qty<1)failed.push("cannot size even 1 share within capital/day-risk limit");
+  return{pass:!failed.length,failed,qty,minShare:!!m.minShare,netRR,regime,
+    capitalNeeded:qty*a.entry,riskAmount:qty*(a.entry-a.stop),
+    riskPctActual:state.capital?qty*(a.entry-a.stop)/state.capital*100:0};
+}
+function gateSetups(rows){
+  return rows.map(r=>({...r,gate:unifiedGate(r.sym,r.a)})).filter(r=>r.gate.pass);
+}
+function knownSymbol(sym){
+  if(sym==="NIFTY"||sym==="BANKNIFTY"||sym==="SENSEX")return true;
+  try{return wlAllSymbols().includes(sym)}catch(e){return !!META[sym]}
+}
+
 /* ================= 7. State + chart ================= */
 const state={
   symbol:store.get("symbol","RELIANCE"), tf:store.get("tf","1D"), type:store.get("type","candles"),
@@ -2163,7 +2218,9 @@ const IND_DEFS=[
  ["sma20","SMA 20","#5b8def"],["supertrend","Supertrend (10, 3)","#089981"],
  ["ichimoku","Ichimoku cloud","#7aa7d9"],["psar","Parabolic SAR","#e0a100"],
  ["donchian","Donchian channel (20)","#9d8fd0"]];
-function toast(msg,kind=""){const box=$("#toasts");while(box.children.length>=3)box.firstChild.remove();
+function toast(msg,kind=""){const box=$("#toasts");
+  if([...box.children].some(t=>t.textContent===msg))return;
+  while(box.children.length>=2)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
 function openModal(html){$("#modalBox").innerHTML='<button class="modalCloseX" onclick="closeModal()" aria-label="Close dialog">✕ Close</button>'+html;$("#modalBack").classList.add("open")}
@@ -2641,8 +2698,16 @@ function planMaths(side,entry,stop,target,capital,riskPct){
   const riskPerShare=Math.abs(entry-stop), rewardPerShare=Math.abs(target-entry);
   const rr=riskPerShare?rewardPerShare/riskPerShare:0;
   const riskAmt=capital*riskPct/100;
-  const qty=riskPerShare?Math.floor(riskAmt/riskPerShare):0;
-  return{rr,qty,riskAmt,maxLoss:qty*riskPerShare,capitalNeeded:qty*entry,
+  const dayRiskAmt=capital*((typeof state!=="undefined"&&state.dayRiskPct)||2)/100;
+  const qtyRisk=riskPerShare?Math.floor(riskAmt/riskPerShare):0;
+  const qtyCap=entry>0?Math.floor(capital/entry):0;
+  let qty=Math.min(qtyRisk,qtyCap),minShare=false;
+  /* Minimum 1 share: only when 1 share fits capital AND its full stop
+     risk fits the day-risk limit. Named via minShare, never silent. */
+  if(qty<1&&qtyCap>=1&&riskPerShare>0&&riskPerShare<=dayRiskAmt){qty=1;minShare=true}
+  return{rr,qty,qtyRisk,qtyCap,minShare,riskPerShare,riskAmt,dayRiskAmt,
+    maxLoss:qty*riskPerShare,capitalNeeded:qty*entry,
+    riskPctActual:capital?qty*riskPerShare/capital*100:0,
     valid:(side==="long"?(stop<entry&&target>entry):(stop>entry&&target<entry))};
 }
 function openPlanner(side,prefill){
@@ -2685,7 +2750,8 @@ function openPlanner(side,prefill){
   const update=()=>{const v=read(),m=planMaths(side,v.entry,v.stop,v.target,v.capital,v.riskPct);
     $("#plOut").innerHTML=
       `RR <b>1 : ${m.rr.toFixed(2)}</b> ${m.rr>=1.8-1e-9?'<span class="ok">✓ passes 1.8 gate</span>':'<span class="warn">✗ below 1.8 gate — no trade</span>'}<br>`+
-      `Quantity <b>${m.qty}</b> · Max loss <b>₹${fmt(m.maxLoss,0)}</b> · Capital needed <b>₹${fmt(m.capitalNeeded,0)}</b>`+
+      (m.qty>=1?`Quantity <b>${m.qty}</b>${m.minShare?` <span class="warn">(minimum 1 share — risk ₹${fmt(m.maxLoss,0)} = ${m.riskPctActual.toFixed(2)}% of capital, above your ${v.riskPct}% per-trade risk but within the ${state.dayRiskPct}% day limit)</span>`:""} · Max loss <b>₹${fmt(m.maxLoss,0)}</b> · Capital needed <b>₹${fmt(m.capitalNeeded,0)}</b>`
+        :`<span class="warn">Quantity <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} capital and ₹${fmt(m.riskPerShare,0)} stop risk, outside your ₹${fmt(v.capital,0)} capital / ₹${fmt(m.dayRiskAmt,0)} day-risk limit. No paper trade at this size.</span>`)+
       `<br><span class="muted">ATR(14) ₹${fmt(a.atr)} (${(a.atr/v.entry*100).toFixed(2)}% of price · ${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"high"} volatility) — stop is ${(Math.abs(v.entry-v.stop)/a.atr).toFixed(2)}× ATR away. Fixed risk ₹ means a wider stop automatically buys fewer shares.</span>`+
       (m.valid?"":'<br><span class="warn">Stop/target are on the wrong side of entry.</span>')+
       (m.capitalNeeded>v.capital?'<br><span class="warn">Capital needed exceeds your capital.</span>':"");
@@ -2696,7 +2762,7 @@ function openPlanner(side,prefill){
       [an.parts.trend>=18,`Trend ${an.parts.trend}/30 at or above 18`],
       [openN<2,`Paper positions ${openN}/2 — room for one more`],
       [META[state.symbol].flag!=="WATCH ONLY",META[state.symbol].flag==="WATCH ONLY"?"Watch-only at your capital":"Not watch-only"],
-      [m.capitalNeeded<=v.capital&&m.qty>=1,`Capital needed ₹${fmt(m.capitalNeeded,0)} within ₹${fmt(v.capital,0)}`]];
+      [m.capitalNeeded<=v.capital&&m.qty>=1,m.qty>=1?`Capital needed ₹${fmt(m.capitalNeeded,0)} within ₹${fmt(v.capital,0)}${m.minShare?" · minimum 1 share, risk "+m.riskPctActual.toFixed(2)+"%":""}`:`Cannot size 1 share within ₹${fmt(v.capital,0)} capital / day-risk limit`]];
     $("#plCheck").innerHTML=`<div style="font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--faint)">PRE-TRADE CHECKLIST · ${DataAdapter.mode(state.symbol)} DATA</div>`+
       checks.map(([ok,label])=>`<div class="checkItem ${ok?"pass":"fail"}"><span class="ck">${ok?"✓":"✕"}</span>${label}</div>`).join("");
     return{v,m,checks}};
@@ -2736,7 +2802,11 @@ function openPlanner(side,prefill){
     catch(e){toast("Copy is not available here.","warn")}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
     const hardFail=!checks[0][0]||!checks[3][0]||!checks[4][0]||!checks[5][0];
-    if(hardFail){toast("Checklist hard gate failed — fix RR, positions, watch-only or capital before paper.","warn");return}
+    if(hardFail){const why=[!checks[0][0]?"RR/side":null,!checks[3][0]?"both paper slots full":null,
+      !checks[4][0]?"watch-only":null,!checks[5][0]?"cannot size 1 share within capital/day-risk":null]
+      .filter(Boolean).join(", ");
+      toast("Paper blocked — "+why+".","warn");return}
+    if(m.minShare)toast("Minimum 1 share: risk ₹"+fmt(m.maxLoss,0)+" ("+m.riskPctActual.toFixed(2)+"% of capital) — above per-trade risk, within day limit.","warn");
     if(!checks[1][0]||!checks[2][0])toast("Score/trend gate is weak — paper only, treat as practice.","warn");
     openPaper({symbol:state.symbol,side,entry:v.entry,stop:v.stop,target:v.target,qty:Math.max(m.qty,1)})};
 }
@@ -2882,6 +2952,7 @@ const GUIDE=[
  ["Make it real, free","Import CSV (date,open,high,low,close,volume) for any symbol and it switches to IMPORTED with a quality grade. Live data comes via Kite Connect when you connect it — only when you say yes."]];
 let guideStep=0;
 function showGuide(step=0){
+  if(document.querySelector("#gateBack.open"))return;
   guideStep=step;
   $("#guideKicker").textContent=`Getting started · ${step+1} of ${GUIDE.length}`;
   $("#guideTitle").textContent=GUIDE[step][0];
@@ -2989,16 +3060,16 @@ function updateDataBadge(){
     $("#statusData").textContent="Backend running, Zerodha login needed — showing SAMPLE bars, labelled. Tap LOGIN NEEDED.";
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha via the backend.";
   }else{
-    badge.textContent=mode+" DATA";
+    badge.textContent=mode==="IMPORTED"?"MIXED DATA":mode+" DATA";
     $("#statusData").textContent=
       mode==="LIVE"?"LIVE · Kite Connect via local backend · "+freshnessText():
       mode==="MOCK"?"MOCK · backend mock feed — pipeline test only, not real prices":
-      mode==="IMPORTED"?`IMPORTED · ${state.symbol} ${imported[state.symbol].range}`:
+      mode==="IMPORTED"?`MIXED · ${state.symbol} IMPORTED (${imported[state.symbol].range}) · indices + other symbols still SAMPLE`:
       "SAMPLE · not live";
     $("#watchHint").textContent=
       mode==="LIVE"?"Live prices via your Kite Connect backend. Trade Score rules: tap \u201cformula\u201d.":
       mode==="MOCK"?"MOCK feed from the local backend — proves the pipeline, prices are not real.":
-      mode==="IMPORTED"?"Imported symbol shows your CSV. Others stay sample. Trade Score rules: tap \u201cformula\u201d.":
+      mode==="IMPORTED"?"Only "+state.symbol+" shows your CSV. Indices and every other symbol stay sample.":
       "Sample prices. Trade Score is computed by stated rules on those bars — tap \u201cformula\u201d to see them.";
   }
   updateLivePill();
@@ -3046,7 +3117,7 @@ function openScoreBreakdown(){
   openModal(`<h2>${state.symbol} · Trade Score ${a.score}/100</h2>
     <p>${META[state.symbol].name} · ${META[state.symbol].sector} · ${a.tags.join(", ")} · RSI ${a.rsi.toFixed(0)} · computed on ${DataAdapter.mode(state.symbol).toLowerCase()} daily bars. Not a promise.</p>
     ${Object.keys(max).map(k=>`<div class="partRow"><span>${labels[k]}</span><span class="partBar"><i style="width:${a.parts[k]/max[k]*100}%"></i></span><span class="num"><b>${a.parts[k]}</b>/${max[k]}</span></div>`).join("")}
-    <p><b>Verdict:</b> ${a.setup?"SETUP — score, trend and RR gates pass.":"NO TRADE — "+a.reason+"."}</p>
+    <p><b>Verdict:</b> ${unifiedGate(state.symbol,a).pass?"SETUP — all gates pass (score, trend, RR, regime, size).":"NO TRADE — "+esc(unifiedGate(state.symbol,a).failed.join("; "))+"."}</p>
     <p>Entry draft ${fmt(a.entry)} · Stop / invalidation ${fmt(a.stop)} · Target ${fmt(a.target)} · RR 1:${a.rr.toFixed(2)} (${DataAdapter.mode(state.symbol).toLowerCase()} prices).</p>
     <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button>
     <button class="btn primary" id="sbPlan">Open long planner</button></div>`);
@@ -3212,18 +3283,20 @@ function wlAddSymbol(){
   const sym=(input.value||"").trim().toUpperCase();
   if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){
     toast("Type a valid NSE symbol, e.g. CUPID.","warn");return}
-  wlRegister(sym);
+  if(!knownSymbol(sym)){
+    toast(sym+" is not in the tracked universe — not added, and no price invented for it. Import its CSV in Data & import first, or pick a tracked symbol.","warn");return}
   let tab=store.get("watchTab","wl1");
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists();const list=user[tab]||[];
-  if(!list.includes(sym)){list.push(sym);user[tab]=list;
-    store.set("userWatchlists",user)}
+  if(list.includes(sym)){
+    store.set("watchTab",tab);input.value="";renderWatchlist();
+    toast(sym+" is already in "+wlNames()[tab]+" — not added twice.");return}
+  list.push(sym);user[tab]=list;store.set("userWatchlists",user);
   store.set("watchTab",tab);input.value="";
   lcSync("/api/universe/add",{symbol:sym,sector:"Other"});
   toast(sym+" added to "+wlNames()[tab]+" — watchlist presence is not a buy signal.");
   renderWatchlist();
 }
-
 $("#watchFilter").addEventListener("input",renderWatchlist);
 $("#watchSort").addEventListener("change",renderWatchlist);
 $("#wlAddBtn").addEventListener("click",wlAddSymbol);
@@ -3568,7 +3641,7 @@ function corrCard(){
    <p class="deskNote">Pearson correlation of daily log returns. Sample bars give sample correlations — import real CSVs before trusting pair choices.</p></div>`;
 }
 function renderDesk(){
-  const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+  const rows=deskRows(),setups=gateSetups(rows);
   const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
   const avgScore=rows.reduce((s,r)=>s+r.a.score,0)/rows.length;
   const aboveEma=rows.filter(r=>r.a.parts.trend>=12).length;
@@ -3617,8 +3690,8 @@ function renderDesk(){
          </div>`).join("")
        :`<div class="empty"><b>No setup passes all gates</b>NO TRADE is a valid verdict. Highest scores are still listed in the Scanner with the failing gate named.</div>
          ${rows.slice(0,3).map(({sym,a:sa})=>`<div class="deskRow" data-desk-sym="${sym}" role="button" tabindex="0">
-           <span><b>${sym}</b><br><small>${sa.reason}</small></span><span class="deskScore">${sa.score}</span></div>`).join("")}`}
-       <p class="deskNote">Gates: score ≥ 65, trend ≥ 18, RR ≥ 1.8. Entry/stop/target are ATR drafts on ${mode.toLowerCase()} bars.</p>
+           <span><b>${sym}</b><br><small>${esc(unifiedGate(sym,sa).failed.join("; "))}</small></span><span class="deskScore">${sa.score}</span></div>`).join("")}`}
+       <p class="deskNote">One gate set everywhere: score ≥ 65, trend ≥ 18, RR ≥ 1:1.8, regime, and sizeable within capital/day-risk. Net RR after charges is shown on setup cards — at this capital charges bite hard. Entry/stop/target are ATR drafts on ${mode.toLowerCase()} bars.</p>
      </div>
      <div class="card deskCard"><h3>Relative strength vs NIFTY · 20 bars</h3>
        <div class="rsCols">
@@ -3653,9 +3726,13 @@ function renderDesk(){
     el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go(e)}});
   });
   $$("#bottomBody [data-desk-paper]").forEach(b=>b.addEventListener("click",()=>{
-    const sa=analyseSymbol(b.dataset.deskPaper);
-    const m=planMaths("long",sa.entry,sa.stop,sa.target,state.capital,state.riskPct);
-    openPaper({symbol:b.dataset.deskPaper,side:"long",entry:sa.entry,stop:sa.stop,target:sa.target,qty:Math.max(m.qty,1)});
+    const sym=b.dataset.deskPaper,sa=analyseSymbol(sym),g=unifiedGate(sym,sa);
+    if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
+    {const warn=[g.minShare?"Minimum 1 share: risk ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of capital), within day limit":null,
+      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      .filter(Boolean).join("; ");
+     if(warn)toast(warn+". Paper practice only.","warn")}
+    openPaper({symbol:sym,side:"long",entry:sa.entry,stop:sa.stop,target:sa.target,qty:g.qty});
   }));
   $("#deskLevels").onclick=()=>{state.showLevels=!state.showLevels;store.set("showLevels",state.showLevels);
     const t=$("#levelToggle");if(t)t.checked=state.showLevels;renderDrawings();renderDesk();
@@ -3676,28 +3753,10 @@ let analysisPack=null;
 function localAnalysisPack(){
   const rows=deskRows();
   const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
-  const above=rows.filter(r=>r.a.parts.trend>=12).length;
-  const adv=rows.filter(r=>r.a.changePct>0).length;
-  const idxPts=(nifty.parts.trend>=12?1:0)+(bank.parts.trend>=12?1:0);
-  const label=idxPts===2&&above>=7?"RISK_ON":idxPts>=1&&above>=5?"NEUTRAL":
-    above>=4?"DEFENSIVE":"NO_TRADE_BIAS";
-  const permits={RISK_ON:"Swing setups permitted at normal size.",
-    NEUTRAL:"Only the strongest gated setups; normal discipline.",
-    DEFENSIVE:"No fresh swing longs unless exceptional; setups are watch-only.",
-    NO_TRADE_BIAS:"Indices and breadth against longs; NO TRADE is the default."}[label];
+  const rg=regimeInfo(),above=rg.above,adv=rg.adv,idxPts=rg.idxPts,
+    label=rg.label,permits=rg.permits;
   const mk=({sym,a,rs})=>{
-    const m=planMaths("long",a.entry,a.stop,a.target,state.capital,state.riskPct);
-    const qty=Math.min(m.qty,Math.floor(state.capital/a.entry));
-    const chT=equityCharges(a.entry,a.target,Math.max(qty,1),"delivery").total;
-    const chS=equityCharges(a.entry,a.stop,Math.max(qty,1),"delivery").total;
-    const netRR=((a.target-a.entry)*Math.max(qty,1)-chT)/
-      Math.max((a.entry-a.stop)*Math.max(qty,1)+chS,1e-9);
-    const failed=[];
-    if(a.score<60)failed.push("score");
-    if(netRR<1.8)failed.push("net_rr");
-    if(META[sym].flag==="WATCH ONLY")failed.push("watch_only");
-    if(qty<1)failed.push("size");
-    if(label==="DEFENSIVE"||label==="NO_TRADE_BIAS")failed.push("regime");
+    const g=unifiedGate(sym,a),qty=g.qty,netRR=g.netRR,failed=g.failed;
     return{engine:a.tags[0],symbol:sym,category:"SWING",score:a.score,
       score_parts:a.parts,trigger:a.entry,entry:a.entry,
       entry_zone:[a.entry*0.998,a.entry*1.004],stop:a.stop,target:a.target,
@@ -3710,7 +3769,7 @@ function localAnalysisPack(){
       last_bar_time:a.last.time};
   };
   const setups=rows.map(mk).sort((x,y)=>y.score-x.score);
-  const passing=setups.filter(s=>s.verdict==="SETUP").slice(0,2);
+  const passing=setups.filter(s=>s.verdict==="SETUP");
   const failCounts={};
   setups.forEach(s=>s.failed_gates.forEach(g=>failCounts[g]=(failCounts[g]||0)+1));
   const mode=DataAdapter.mode(state.symbol).toLowerCase();
@@ -3725,7 +3784,7 @@ function localAnalysisPack(){
     setups_passing_gates:passing,
     watch_setups:setups.filter(s=>s.verdict!=="SETUP").slice(0,6),
     no_trade_reasons:passing.length?[]:Object.entries(failCounts)
-      .sort((a,b)=>b[1]-a[1]).map(([g,n])=>`${g} gate failed on ${n} candidate(s)`),
+      .sort((a,b)=>b[1]-a[1]).slice(0,4).map(([g,n])=>`${g} (${n} candidate${n===1?"":"s"})`),
     watchlist:rows.map(({sym,a,rs})=>({symbol:sym,sector:META[sym].sector,
       watch_only:META[sym].flag==="WATCH ONLY",last_close:a.last.close,
       change_pct:a.changePct,rsi14:a.rsi,atr_pct:a.atr/a.last.close*100,
@@ -3742,7 +3801,7 @@ function localAnalysisPack(){
         .map(pl=>lcMark(pl).instruction).filter(Boolean),
       upcoming_events:lcEvents(),weekly_review:lcWeeklyReview()},
     ipo:{mainboard_only:true,
-      closing_today:state.ipos.filter(i=>i.close===new Date().toISOString().slice(0,10))
+      closing_today:state.ipos.filter(i=>i.close===istToday())
         .map(i=>({name:i.name,verdict:ipoVerdict(i).verdict,
           reasons:ipoVerdict(i).reasons,mandate_deadline:"5:00 PM IST",sample:!!i.sample})),
       tracked:state.ipos.map(i=>({name:i.name,close:i.close,
@@ -3759,7 +3818,7 @@ function localAnalysisPack(){
       "corporate actions near entry"]};
 }
 function briefMarkdown(p){
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   const L=[`# TradeBrain morning brief — ${today}`,"",
    `Generated ${p.generated_at_ist} · source: **${p.source}**`,`> ${p.honesty}`,"",
    "## 1. Market regime",
@@ -3996,8 +4055,14 @@ function paintAnalysis(p){
     toast(s.symbol+" plan levels drawn: entry, stop, target.")}));
   $$("#bottomBody [data-an-paper]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anPaper);if(!s)return;
+    const g=unifiedGate(s.symbol);
+    if(!g.pass){toast("Paper blocked — "+s.symbol+" fails: "+g.failed.join("; ")+".","warn");return}
+    {const warn=[g.minShare?"Minimum 1 share: risk ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of capital), within day limit":null,
+      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      .filter(Boolean).join("; ");
+     if(warn)toast(warn+". Paper practice only.","warn")}
     openPaper({symbol:s.symbol,side:"long",entry:s.entry,stop:s.stop,
-      target:s.target,qty:Math.max(s.qty,1),engine:s.engine})}));
+      target:s.target,qty:g.qty,engine:s.engine})}));
   $$("#bottomBody [data-an-copy]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCopy);if(!s)return;
     copy(`${s.symbol} ${s.engine} plan (${src} data, draft only)\nEntry ${fmt(s.entry)} · Stop ${fmt(s.stop)} · Target ${fmt(s.target)}\nNet RR 1:${s.net_rr.toFixed(2)} after charges · Qty ${s.qty} · Score ${s.score}/100\nInvalidation: ${s.invalidation}\nNo order placed — Muse approves, you orders in Kite.`,
@@ -4043,7 +4108,7 @@ function lcSessionsBetween(a,b){let n=0;let iso=String(a).slice(0,10);
   const end=String(b).slice(0,10);
   while(iso<end){iso=nextSessionStr(iso);n++;if(n>4000)break}return n}
 function lcEventRisk(sym){
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   const evs=lcEvents().filter(e=>e.symbol===sym&&e.date>=today)
     .sort((x,y)=>x.date<y.date?-1:1);
   if(!evs.length)return{status:"unknown",
@@ -4213,7 +4278,7 @@ function lcWeeklyReview(){
 }
 function lcRiskStripHtml(rd,src){
   return`<div class="riskStrip">
-   <span class="verdict ${rd.can_trade?"setup":"no"}">${rd.can_trade?"NEW TRADE ALLOWED":"NO NEW TRADE"}</span>
+   <span class="verdict ${rd.can_trade?"setup":"no"}" title="Risk limits only — the setup verdict above still decides">${rd.can_trade?"RISK LIMITS OK":"RISK LIMITS BLOCKED"}</span>
    <span>Capital <b>₹${fmt(rd.capital,0)}</b></span>
    <span>Risk/trade <b>₹${fmt(rd.risk_per_trade,0)}</b></span>
    <span>Open <b>${rd.open}/2</b> · slots <b>${rd.slots_free}</b></span>
@@ -4656,13 +4721,14 @@ function applyScanFilter(rows,f){
     if(f.rs>0){const rs=relStrength(sym).rs20;if(rs===null||rs<f.rs)return false}
     if(f.sector&&META[sym].sector!==f.sector)return false;
     if(f.tag&&noteOf(sym).tag!==f.tag)return false;
-    if(f.verdict==="setup"&&!a.setup)return false;
-    if(f.verdict==="no"&&a.setup)return false;
+    if(f.verdict==="setup"&&!unifiedGate(sym,a).pass)return false;
+    if(f.verdict==="no"&&unifiedGate(sym,a).pass)return false;
     return true});
 }
 function renderScanner(){
   const allRows=scannerRows();
   const rows=applyScanFilter(allRows,scanFilter);
+  rows.forEach(r=>r.g=unifiedGate(r.sym,r.a));
   const sectors=[...new Set(UNIVERSE.filter(([s])=>!META[s].flag||META[s].flag==="WATCH ONLY").map(([s])=>META[s].sector))].sort();
   $("#bottomBody").innerHTML=`
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
@@ -4696,22 +4762,22 @@ function renderScanner(){
      <th>Symbol</th><th>Score</th><th>Setup</th><th>RSI</th><th>Entry (sample)</th>
      <th>Stop / invalidation</th><th>Target</th><th>RR</th><th>Verdict</th><th></th>
    </tr></thead><tbody>
-   ${rows.map(({sym,a})=>`<tr class="clickable" data-sym="${sym}">
+   ${rows.map(({sym,a,g})=>`<tr class="clickable" data-sym="${sym}">
      <td><b>${sym}</b>${tagChip(sym)}${META[sym].flag?' <span class="tagchip watch">WATCH ONLY</span>':""}</td>
      <td><b>${a.score}</b>/100</td><td>${a.tags.join(", ")}</td><td>${a.rsi.toFixed(0)}</td>
      <td>${fmt(a.entry)}</td><td class="down">${fmt(a.stop)}</td><td class="up">${fmt(a.target)}</td>
      <td>1:${a.rr.toFixed(2)}</td>
-     <td><span class="verdict ${a.setup?"setup":"no"}">${a.setup?"SETUP":"NO TRADE"}</span>
-         <div style="font-size:10px;color:var(--faint)">${a.reason}${META[sym].flag==="WATCH ONLY"?" · watch-only, no paper":""}</div></td>
+     <td><span class="verdict ${g.pass?"setup":"no"}">${g.pass?"SETUP":"NO TRADE"}</span>
+         <div style="font-size:10px;color:var(--faint)">${g.pass?(g.minShare?"Minimum 1 share · risk "+g.riskPctActual.toFixed(2)+"%":"All gates pass"):esc(g.failed.join("; "))}</div></td>
      <td><button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled title='Watch only at your capital'":""}>Paper</button></td>
    </tr>`).join("")}
    </tbody></table></div>
-   <div class="scanCards">${rows.map(({sym,a})=>`
+   <div class="scanCards">${rows.map(({sym,a,g})=>`
      <div class="scanCard" data-sym="${sym}" role="button" tabindex="0" aria-label="Open ${sym} chart">
        <div class="scanTop"><b>${sym}</b>${META[sym].flag?'<span class="tagchip watch">WATCH ONLY</span>':""}
-         <span class="verdict ${a.setup?"setup":"no"}">${a.setup?"SETUP":"NO TRADE"}</span>
+         <span class="verdict ${g.pass?"setup":"no"}">${g.pass?"SETUP":"NO TRADE"}</span>
          <span class="scanScore">${a.score}<span class="muted" style="font-size:11px">/100</span></span></div>
-       <div class="scanSetup">${a.tags.join(", ")} · RSI ${a.rsi.toFixed(0)} · ${a.reason}</div>
+       <div class="scanSetup">${a.tags.join(", ")} · RSI ${a.rsi.toFixed(0)} · ${g.pass?"All gates pass":esc(g.failed.join("; "))}</div>
        <div class="scanGrid">
          <span><span class="k">Entry*</span><span class="v">${fmt(a.entry)}</span></span>
          <span><span class="k">Stop</span><span class="v down">${fmt(a.stop)}</span></span>
@@ -4727,15 +4793,19 @@ function renderScanner(){
   $$("#bottomBody .scanCard").forEach(c=>c.addEventListener("click",e=>{
     if(e.target.closest("[data-paper]"))return;loadSymbol(c.dataset.sym);closeSheets()}));
   $$("#bottomBody [data-paper]").forEach(b=>b.addEventListener("click",()=>{
-    const a=analyseSymbol(b.dataset.paper);
-    const m=planMaths("long",a.entry,a.stop,a.target,state.capital,state.riskPct);
-    openPaper({symbol:b.dataset.paper,side:"long",entry:a.entry,stop:a.stop,target:a.target,qty:Math.max(m.qty,1)})}));
+    const sym=b.dataset.paper,a=analyseSymbol(sym),g=unifiedGate(sym,a);
+    if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
+    {const warn=[g.minShare?"Minimum 1 share: risk ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of capital), within day limit":null,
+      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      .filter(Boolean).join("; ");
+     if(warn)toast(warn+". Paper practice only.","warn")}
+    openPaper({symbol:sym,side:"long",entry:a.entry,stop:a.stop,target:a.target,qty:g.qty})}));
   $("#scanRefresh").onclick=()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     renderScanner();renderWatchlist();toast("Scanner re-run on current bars.")};
   $("#scanCsv").onclick=()=>{
     const csv="symbol,score,setup,rsi,entry_sample,stop,target,rr,verdict,reason\n"+
-      rows.map(({sym,a})=>[sym,a.score,`"${a.tags.join(";")}"`,a.rsi.toFixed(1),a.entry.toFixed(2),
-        a.stop.toFixed(2),a.target.toFixed(2),a.rr.toFixed(2),a.setup?"SETUP":"NO TRADE",`"${a.reason}"`].join(",")).join("\n");
+      rows.map(({sym,a,g})=>[sym,a.score,`"${a.tags.join(";")}"`,a.rsi.toFixed(1),a.entry.toFixed(2),
+        a.stop.toFixed(2),a.target.toFixed(2),a.rr.toFixed(2),g.pass?"SETUP":"NO TRADE",`"${g.pass?"all gates pass":g.failed.join("; ")}"`].join(",")).join("\n");
     download("tradebrain-scanner.csv",csv);toast("Scanner CSV exported (sample prices labelled in the file).")};
   const readFilter=()=>{scanFilter={score:clamp(+$("#sfScore").value||0,0,100),
     rsiMin:clamp(+$("#sfRsiMin").value||0,0,100),rsiMax:clamp(+$("#sfRsiMax").value||100,0,100),
@@ -5036,6 +5106,10 @@ function renderBacktest(){
       rsiHigh:clamp(+$("#btRsiHigh").value||70,40,95),allocPct:clamp(+$("#btAlloc").value||95,5,100),
       stopPct:clamp(+$("#btStop").value||0,0,50),targetPct:clamp(+$("#btTarget").value||0,0,100)};
     if(opts.emaFast>=opts.emaSlow){toast("EMA fast must be below EMA slow.","warn");return}
+    if(!(+$("#btCap").value>0)){toast("Backtest capital must be above ₹0.","warn");return}
+    if(+$("#btSlip").value<0){toast("Slippage cannot be negative.","warn");return}
+    if(!(+$("#btRisk").value>0&&+$("#btRisk").value<=5)){toast("Risk per trade must be 0.25–5%.","warn");return}
+    if(opts.rsiLow>=opts.rsiHigh){toast("RSI buy level must be below the sell level.","warn");return}
     if(opts.rsiLow>=opts.rsiHigh){toast("RSI buy level must be below the sell level.","warn");return}
     const capital=+$("#btCap").value||10000,slip=+$("#btSlip").value||0;
     const mode=$("#btMode").value,riskPct=clamp(+$("#btRisk").value||1,0.25,5);
@@ -5172,6 +5246,15 @@ function currentPrice(sym){
   return analyseSymbol(sym).last.close;
 }
 function openPaper(draft){
+  if(!knownSymbol(draft.symbol)){
+    toast(draft.symbol+" is not in the tracked universe — paper blocked, no invented price.","warn");return}
+  if(!draft.qty||draft.qty<1||!(draft.entry>0)||!(draft.stop>0)||!(draft.target>0)){
+    toast("Paper blocked — quantity and entry/stop/target must all be above zero.","warn");return}
+  const capNeeded=draft.entry*draft.qty,riskAmt=Math.abs(draft.entry-draft.stop)*draft.qty;
+  if(capNeeded>state.capital){
+    toast("Paper blocked — capital needed ₹"+fmt(capNeeded,0)+" exceeds your ₹"+fmt(state.capital,0)+".","warn");return}
+  if(riskAmt>state.capital*state.dayRiskPct/100){
+    toast("Paper blocked — stop risk ₹"+fmt(riskAmt,0)+" exceeds the "+state.dayRiskPct+"% day-risk limit (₹"+fmt(state.capital*state.dayRiskPct/100,0)+").","warn");return}
   if(META[draft.symbol].flag==="WATCH ONLY"){
     toast(`${draft.symbol} is watch-only at your capital — paper position blocked.`,"warn");return}
   const open=state.paper.filter(p=>p.status==="open");
@@ -5528,7 +5611,7 @@ function openChargesCalc(){
 /* ---- IPO tracker: the owner's own entries only, nothing scraped ---- */
 function ipoDaysLeft(ipo){
   if(!ipo.close)return null;
-  const today=new Date();today.setHours(0,0,0,0);
+  const today=new Date(istToday()+"T00:00:00");
   const close=new Date(ipo.close+"T00:00:00");
   return Math.round((close-today)/86400000);
 }
@@ -5539,7 +5622,7 @@ function ipoVerdict(i){
   const reasons=[];let score=0;
   const qib=+i.subQib||0,nii=+i.subNii||0,ret=+i.subRetail||0,tot=+i.subTotal||0;
   const gmpPct=parseFloat(String(i.gmpPct??"").replace(/[^0-9.\-]/g,""))||0;
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   const closingOrClosed=i.close&&i.close<=today;
   if(qib>=20){score+=3;reasons.push(`QIB ${qib}× — institutions heavily in`)}
   else if(qib>=5){score+=2;reasons.push(`QIB ${qib}× — solid institutional demand`)}
@@ -5563,15 +5646,16 @@ function ipoVerdict(i){
 }
 function ipoStatusDerived(i){
   if(["Applied","Allotted","Not allotted","Listed","Skipped"].includes(i.status))return i.status;
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   if(i.listing&&i.listing<=today)return"Listed";
+  if(i.close&&i.close<today)return"Closed";
   if(i.close===today)return"Closing today";
   if(i.open&&i.open<=today&&i.close&&i.close>today)return"Open";
   if(i.open&&i.open>today)return"Upcoming";
   return i.status||"Watching";
 }
 function ipoSeedSamples(){
-  const d=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  const d=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10);
   return[
    {id:"sample1",sample:true,name:"SAMPLE — Example Mainboard Ltd",segment:"mainboard",
     open:d(-2),close:d(0),allotment:d(1),listing:d(4),price:500,priceLow:475,lot:30,lots:1,
@@ -5597,7 +5681,7 @@ function renderIpo(){
   const list=[...state.ipos].sort((x,y)=>(x.close||"9999").localeCompare(y.close||"9999"));
   const applied=list.filter(i=>ipoStatusDerived(i)==="Applied");
   const blocked=applied.reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   const closingToday=list.filter(i=>i.close===today&&
     !["Listed","Skipped","Applied"].includes(ipoStatusDerived(i)));
   const closingSoon=list.filter(i=>{const d=ipoDaysLeft(i);
@@ -5883,16 +5967,30 @@ function renderOptions(){
         <div class="field"><label>Lot size</label><input id="opLot" type="number" value="25"></div>
         <div class="field"><label>Lots</label><input id="opLots" type="number" value="1" min="1"></div>
       </div>
+      <div id="opErr" role="alert" style="color:var(--down);font-size:12.5px;font-weight:650;min-height:18px;margin:6px 0"></div>
       <button class="btn primary" id="opCalc" style="width:100%">Calculate</button>
       <p style="margin-top:10px">Spreads cap both profit and loss: you buy the nearer strike and sell the farther one. The sold leg is why the debit is smaller — and why the upside stops.</p>
     </div>
     <div class="card"><h3>Model output</h3><div id="opOut"></div></div>
    </div>`;
   const calc=()=>{
-    const S=+$("#opSpot").value||spot0,K=+$("#opStrike").value||spot0,days=Math.max(+$("#opDays").value||1,1),
-          iv=Math.max(+$("#opIv").value||12,1),lot=Math.max(+$("#opLot").value||25,1),
-          lots=Math.max(Math.round(+$("#opLots").value||1),1),side=$("#opSide").value,
-          width=Math.max(+$("#opWidth").value||200,50);
+    const raw={S:+$("#opSpot").value,K:+$("#opStrike").value,days:+$("#opDays").value,
+      iv:+$("#opIv").value,lot:+$("#opLot").value,lots:+$("#opLots").value,width:+$("#opWidth").value};
+    const errs=[];
+    if(!(raw.S>0))errs.push("spot must be above 0");
+    if(!(raw.K>0))errs.push("strike must be above 0");
+    if(!(raw.days>=1&&raw.days<=365))errs.push("days to expiry must be 1–365");
+    if(!(raw.iv>=1&&raw.iv<=200))errs.push("IV must be 1–200% (negative IV is not a price)");
+    if(!(raw.width>=50))errs.push("spread width must be at least 50 points");
+    if(!(raw.lot>=1))errs.push("lot size must be at least 1");
+    if(!(raw.lots>=1))errs.push("lots must be at least 1");
+    const errEl=$("#opErr");
+    if(errs.length){errEl.textContent="Fix: "+errs.join("; ")+".";
+      $("#opOut").innerHTML='<div class="empty"><b>Not calculated</b>Invalid inputs are rejected, not silently corrected.</div>';
+      return}
+    errEl.textContent="";
+    const S=raw.S,K=raw.K,days=raw.days,iv=raw.iv,lot=Math.round(raw.lot),
+          lots=Math.round(raw.lots),side=$("#opSide").value,width=raw.width;
     const qty=lot*lots;
     let debit,breakevens,maxProfit,maxLoss,delta,theta,vega,legs,payoffAt,label;
     if(side==="call"||side==="put"){
@@ -6438,7 +6536,7 @@ function handleShotFile(file){
 }
 function holidaysHtml(){
   const list=store.get("holidays",[]);
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   return`<div class="card"><h3>Exchange holiday calendar — manual only</h3>
    <p>Empty by default: session maths skips weekends and treats holidays as
    <b>unknown</b>, never invented. Add holidays from the exchange calendar
@@ -6550,7 +6648,7 @@ function weeklyCard(){
 }
 /* ---- day report ---- */
 function buildReport(){
-  const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+  const rows=deskRows(),setups=gateSetups(rows);
   const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
   const avgScore=rows.reduce((s,r)=>s+r.a.score,0)/rows.length;
   const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
@@ -6679,7 +6777,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){
     if(focusOn){exitFocus();return}
     if($("#paletteBack").classList.contains("open")){closePalette();return}
-    if($("#guideBack").classList.contains("open")){endGuide();return}
+    if($("#guideBack").classList.contains("open")){$("#guideBack").classList.remove("open");return}
     if($("#modalBack").classList.contains("open")){closeModal();return}
     if($("#planner").classList.contains("open")){$("#planner").classList.remove("open");return}
     if($("#indMenu").classList.contains("open")||$("#watch").classList.contains("sheetOpen")||
@@ -7761,7 +7859,7 @@ function generateInbox(){
   }else if(state.dataSource!=="live")inboxPush({kind:"data",severity:"info",
     title:"Sample mode — practice bars, not live prices",
     body:"Alerts, setups and the intraday desk run on labelled sample bars until CSV import or the live backend.",
-    dedupeKey:"data|sample|"+today});
+    read:true,dedupeKey:"data|sample|"+today});
   updateBadges();
 }
 let inboxSyncTimer=null;
@@ -8141,19 +8239,31 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   const back=$("#gateBack"),inp=$("#gatePass"),err=$("#gateErr");
   async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));
     return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+  const inertEls=["#app","#sheetBack","#drawSheet","#moreSheet","#guideBack","#paletteBack","#modalBack","#toasts"]
+    .map(x=>document.querySelector(x)).filter(Boolean);
+  function setInert(on){inertEls.forEach(el=>{if(on){el.setAttribute("inert","");el.setAttribute("aria-hidden","true")}
+    else{el.removeAttribute("inert");el.removeAttribute("aria-hidden")}});
+    document.body.classList.toggle("tbUnlocked",!on)}
   function lock(){try{sessionStorage.removeItem("tb2.unlocked")}catch(e){}
+    setInert(true);
     back.classList.add("open");inp.value="";err.textContent="";setTimeout(()=>inp.focus(),60)}
   async function tryUnlock(){
     if(GATE_HASH.startsWith("__SET")){err.textContent="Password not set yet — set GATE_HASH before publishing.";return}
     const h=await sha256(inp.value);
     if(h===GATE_HASH){try{sessionStorage.setItem("tb2.unlocked","1")}catch(e){}
-      back.classList.remove("open");inp.value="";err.textContent=""}
+      back.classList.remove("open");inp.value="";err.textContent="";setInert(false);
+      if(!store.get("seenGuide",false))setTimeout(()=>showGuide(0),350)}
     else{err.textContent="Wrong password. Try again.";inp.select()}}
   $("#gateBtn").addEventListener("click",tryUnlock);
   inp.addEventListener("keydown",e=>{if(e.key==="Enter")tryUnlock()});
   $("#lockBtn").addEventListener("click",lock);
+  back.addEventListener("keydown",e=>{
+    if(e.key!=="Tab")return;
+    const f=[inp,$("#gateBtn")];const i=f.indexOf(document.activeElement);
+    e.preventDefault();
+    f[e.shiftKey?(i<=0?f.length-1:i-1):(i===f.length-1?0:i+1)].focus()});
   let unlocked=false;try{unlocked=sessionStorage.getItem("tb2.unlocked")==="1"}catch(e){}
-  if(!unlocked)lock();
+  if(!unlocked)lock();else setInert(false);
 })();
 /* clarity: Draw rail + Tools menu + watchlist edit + bottom More */
 (function(){
@@ -8165,7 +8275,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   const wrap=document.createElement("div");wrap.className="menuWrap";wrap.style.position="relative";
   const toolsBtn=document.createElement("button");toolsBtn.className="tbtn";toolsBtn.id="toolsBtn";
   toolsBtn.textContent="Tools ▾";toolsBtn.setAttribute("aria-haspopup","true");
-  const menu=document.createElement("div");menu.id="toolsMenu";
+  const menu=document.createElement("div");menu.id="toolsMenu";menu.className="toolsMenuCls";
   const mk=(label,fn)=>{const b=document.createElement("button");b.textContent=label;
     b.addEventListener("click",()=>{menu.classList.remove("open");fn()});menu.appendChild(b);return b};
   mk("Chart type: Candles",()=>{const b=document.querySelector('#typeSeg [data-type="candles"]');if(b)b.click()});
@@ -8195,7 +8305,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   if(bt){const more=document.createElement("button");more.className="btab";more.id="bottomMoreBtn";
     more.textContent="More ▾";
     const mwrap=document.createElement("div");mwrap.style.position="relative";
-    const mmenu=document.createElement("div");mmenu.id="toolsMenu";mmenu.style.bottom="calc(100% + 6px)";
+    const mmenu=document.createElement("div");mmenu.id="bottomMoreMenu";mmenu.className="toolsMenuCls";mmenu.style.bottom="calc(100% + 6px)";
     mmenu.style.top="auto";mmenu.style.left="0";mmenu.style.right="auto";
     [["universe","Universe"],["desk","Morning Desk"],["backtest","Backtest"],
      ["options","Options Sim"],["data","Data"],["report","Day Report"]].forEach(([tab,label])=>{
@@ -8311,7 +8421,9 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   mk('Help & shortcuts',()=>document.querySelector('#helpBtn').click());
   mk('Lock terminal',()=>document.querySelector('#lockBtn').click());
   document.body.appendChild(menu);
-  av.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
+  av.addEventListener('click',e=>{e.stopPropagation();
+    document.querySelectorAll('.kxMenu,.kxRowMenu,.kxFlyout,.kxDrop').forEach(x=>x.remove());
+    menu.classList.toggle('open')});
   document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.classList.remove('open')});
   /* Analyse / Plan buttons in chart toolbar */
   const tb=document.querySelector('#toolbar');
@@ -8363,7 +8475,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   const cls=n=>n>=0?"up":"down";
   const sign=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
   function renderDashboard(){
-    const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+    const rows=deskRows(),setups=gateSetups(rows);
     const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
     const avg=rows.reduce((t,r)=>t+r.a.score,0)/Math.max(rows.length,1);
     const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
@@ -8374,7 +8486,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     const plans=lcPlans();
     const active=plans.filter(x=>x.state==="ACTIVE"),approved=plans.filter(x=>x.state==="APPROVED"),
           ideas=plans.filter(x=>x.state==="IDEA");
-    const today=new Date().toISOString().slice(0,10);
+    const today=istToday();
     const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
     const mode=DataAdapter.mode(state.symbol);
     const top=setups.slice(0,3);
@@ -8799,12 +8911,13 @@ function openPaper(){return state.paper.filter(p=>p.status==="open")}
 function holdingsData(){
   return openPaper().map(p=>{wlRegister(p.symbol);const a=analyseSymbol(p.symbol);
     const ltp=a.last.close,invested=p.entry*p.qty,cur=ltp*p.qty,pnl=paperPnl(p,ltp);
-    const dayPnl=(cur-cur/(1+a.changePct/100))*(p.side==="short"?-1:1);
+    const openedToday=p.openedAt&&new Date(new Date(p.openedAt).getTime()+19800000).toISOString().slice(0,10)===istToday();
+    const dayPnl=openedToday?pnl:(cur-cur/(1+a.changePct/100))*(p.side==="short"?-1:1);
     return{p,sym:p.symbol,qty:p.qty,avg:p.entry,ltp,invested,cur,pnl,
       netPct:invested?pnl/invested*100:0,dayPnl,changePct:a.changePct}});
 }
 function barHtml(rows,metric){
-  if(!rows.length)return`<div class="kxBarEmpty">No open paper holdings — the bar fills when a paper position opens.</div>`;
+  if(!rows.length)return`<div class="kxBarEmpty">No open paper holdings yet.</div>`;
   const val=r=>metric==="invested"?r.invested:metric==="pnl"?Math.abs(r.pnl):r.cur;
   const total=rows.reduce((t,r)=>t+val(r),0)||1;
   return`<div class="kxBar">${rows.map((r,i)=>
@@ -8812,6 +8925,7 @@ function barHtml(rows,metric){
       data-tip="${esc(r.sym)}\n(₹${fmt(val(r))})" data-bar-sym="${esc(r.sym)}" title="${esc(r.sym)} (₹${fmt(val(r))})"></div>`).join("")}</div>`;
 }
 function barFoot(rows,metric,radioName){
+  if(!rows.length)return"";
   const val=r=>metric==="invested"?r.invested:metric==="pnl"?r.pnl:r.cur;
   const total=rows.reduce((t,r)=>t+val(r),0);
   return`<div class="kxBarFoot"><span class="kxBarTotal">₹${fmt(total)}</span>
@@ -8829,8 +8943,10 @@ function renderIndices(){
   const mk=(label,sym)=>{const a=analyseSymbol(sym);const chg=chgOf(a);
     return`<span class="kxIdx">${label} <b class="${cls(chg)}">${fmt(a.last.close)}</b>
       <span class="kxChg">${chg>=0?"":"−"}${fmt(Math.abs(chg))} (${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%)</span></span>`};
+  const idxMode=(DataAdapter.mode("NIFTY")==="SAMPLE"||DataAdapter.mode("SENSEX")==="SAMPLE")
+    ?"sample":modeLabel();
   idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
-    `<span class="kxSampleTag" title="Index values on ${modeLabel()} bars — not live quotes">${modeLabel()}</span>`;
+    `<span class="kxSampleTag" title="Index values on ${idxMode} bars — not live quotes">${idxMode}</span>`;
   idxStrip.querySelectorAll(".kxIdx").forEach((el,i)=>{el.style.cursor="pointer";
     el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" bars — click for chart";
     el.addEventListener("click",()=>loadSymbol(i?"SENSEX":"NIFTY"))});
@@ -8845,7 +8961,7 @@ const nav=q("#kiteNav");
 nav.innerHTML=["Dashboard","Orders","Holdings","Positions","IPO & Bids","Funds"].map(l=>
  `<button data-kxnav="${l}" class="${l==="Dashboard"?"active":""}">${l}</button>`).join("");
 const cart=document.createElement("button");cart.className="kxIconBtn kxCartBtn";cart.innerHTML=ico.cart;
-cart.title="Plans basket";cart.setAttribute("aria-label","Plans basket");
+cart.title="Orders · plans and paper trades";cart.setAttribute("aria-label","Orders, plans and paper trades");
 cart.addEventListener("click",()=>showPage("orders"));
 hdr.insertBefore(idxStrip,hdr.firstChild);
 hdr.insertBefore(centre,nav);
@@ -8854,13 +8970,17 @@ const av=q("#avatarBtn");if(av){av.textContent="VB";av.title="Vansh Babbar · Tr
 function kxMenu(id,head,items,anchorRight){
   let m=q("#"+id);
   if(m){m.remove();return null}
-  qa(".kxMenu").forEach(x=>x.remove());
+  qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").forEach(x=>x.remove());
+  const am0=q("#avatarMenu");if(am0)am0.classList.remove("open");
+  qa("#toolsMenu,#bottomMoreMenu,#indMenu,#searchDrop,#kxSearchDrop,#kxColMenu")
+    .forEach(x=>x.classList.remove("open"));
   m=document.createElement("div");m.className="kxMenu open";m.id=id;
   m.innerHTML=(head?`<div class="kxMenuHead">${head}</div>`:"")+
     items.map(([l,fn,sub])=>`<button data-i="${esc(l)}"><span>${esc(l)}</span>${sub?`<small style="color:#bbb">${esc(sub)}</small>`:""}</button>`).join("");
   document.body.appendChild(m);
   const r=anchorRight.getBoundingClientRect();
-  m.style.top=(r.bottom+6)+"px";
+  m.style.maxHeight=Math.max(180,innerHeight-24)+"px";m.style.overflowY="auto";
+  m.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-m.offsetHeight-12))+"px";
   m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-12))+"px";
   m.querySelectorAll("button").forEach((b,i)=>b.addEventListener("click",()=>{m.remove();items[i][1]()}));
   setTimeout(()=>document.addEventListener("click",function h(e){
@@ -8925,7 +9045,8 @@ renderWatchlist=function(){
   nameBtn.title=names[tab]+" — click to switch lists";
   nameBtn.classList.toggle("open",kxSelectorOpen);
   /* bottom numbered tabs 1-7 + layers/+ (8th via selector) */
-  wlTabs.innerHTML=[1,2,3,4,5,6,7].map(i=>{
+  const show8=tab==="wl8"||(lists.wl8||[]).length>0;
+  wlTabs.innerHTML=[1,2,3,4,5,6,7,...(show8?[8]:[])].map(i=>{
     const k="wl"+i;return`<button class="wlTab ${k===tab?"active":""}" data-wl="${k}"
       title="Watchlist ${i} · ${esc(names[k])}" aria-selected="${k===tab}">${i}</button>`}).join("")+
     `<span class="kxWlFootIcons">
@@ -8974,15 +9095,19 @@ renderWatchlist=function(){
       ["Sort: score",()=>{kxSort="score";renderWatchlist()}],
       ["Sort: change %",()=>{kxSort="change";renderWatchlist()}],
       ["Switch list…",()=>{kxSelectorOpen=true;renderWatchlist()}],
-      ...(userList?[["Rename list",()=>renameList(tab,names)]]:[])],e.currentTarget)});
+      ...(userList?[["Rename list",()=>renameList(tab,names)],
+        ["Clear list",()=>{const u=wlUserLists();u[tab]=[];store.set("userWatchlists",u);
+          toast(names[tab]+" cleared.");renderWatchlist()}],
+        ["Import / export symbols…",()=>{if(window.tbWlImportExport)window.tbWlImportExport()}]]:[])],e.currentTarget)});
 };
 function sortMenu(e){e.stopPropagation();
-  kxMenu("kxSortMenu","Sort watchlist",[
-    ["List order",()=>{kxSort="manual";renderWatchlist()}],
-    ["Score ↓",()=>{kxSort="score";renderWatchlist()}],
-    ["Change ↓",()=>{kxSort="change";renderWatchlist()}],
-    ["Price ↓",()=>{kxSort="price";renderWatchlist()}],
-    ["Symbol A–Z",()=>{kxSort="symbol";renderWatchlist()}]],e.currentTarget)}
+  const pick=(v,l)=>()=>{kxSort=v;renderWatchlist();toast("Watchlist sorted: "+l+".")};
+  kxMenu("kxSortMenu","Sort watchlist (now: "+kxSort+")",[
+    ["List order",pick("manual","list order")],
+    ["Score ↓",pick("score","score")],
+    ["Change ↓",pick("change","change %")],
+    ["Price ↓",pick("price","price")],
+    ["Symbol A–Z",pick("symbol","symbol A–Z")]],e.currentTarget)}
 function renameList(tab,names){
   openModal(`<h2>Rename Watchlist ${tab.slice(2)}</h2>
    <p>Your name shows as the sublabel in the list selector.</p>
@@ -9046,13 +9171,19 @@ q("#kxCtrlK").addEventListener("click",()=>{
 /* search dropdown: click = chart, + = add to user list */
 const searchInp=q("#wlAddSym"),searchDrop=q("#kxSearchDrop");
 function addToUserList(sym){
-  wlRegister(sym);let tab=currentTab();
+  sym=String(sym||"").trim().toUpperCase();
+  if(!knownSymbol(sym)){
+    toast(sym+" is not in the tracked universe — not added, and no price invented for it. Import its CSV in Data & import first.","warn");return false}
+  let tab=currentTab();
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists(),list=user[tab]||[];
-  if(!list.includes(sym)){list.push(sym);user[tab]=list;store.set("userWatchlists",user)}
+  if(list.includes(sym)){
+    store.set("watchTab",tab);kxSelectorOpen=false;renderWatchlist();
+    toast(sym+" is already in Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — not added twice.");return false}
+  list.push(sym);user[tab]=list;store.set("userWatchlists",user);
   store.set("watchTab",tab);kxSelectorOpen=false;
   toast(sym+" added to Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — presence is not a buy signal.");
-  renderWatchlist();
+  renderWatchlist();return true;
 }
 function renderSearchDrop(){
   const v=searchInp.value.trim().toUpperCase();
@@ -9064,7 +9195,7 @@ function renderSearchDrop(){
      <small>${esc(META[s].name)} · NSE</small>
      <span style="margin-left:auto" class="${cls(a.changePct)}">${fmt(a.last.close)}</span>
      <span class="kxSdAdd" data-sd-add="${s}" title="Add to watchlist">+</span></button>`}).join("")
-    :`<div class="kxWlEmpty"><b>No match in tracked universe</b>Press Enter to add “${esc(v)}” as a custom symbol.</div>`;
+    :`<div class="kxWlEmpty"><b>No match in tracked universe</b>“${esc(v)}” will not be added and no price will be invented for it. Import its CSV in Data &amp; import first, or pick a tracked symbol.</div>`;
   searchDrop.classList.add("open");
   searchDrop.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",e=>{
     if(e.target.closest("[data-sd-add]"))return;
@@ -9078,7 +9209,9 @@ searchInp.addEventListener("input",renderSearchDrop);
 searchInp.addEventListener("focus",renderSearchDrop);
 searchInp.addEventListener("keydown",e=>{
   if(e.key==="Enter"){const v=searchInp.value.trim().toUpperCase();
-    if(/^[A-Z0-9&.\-]{1,20}$/.test(v)){searchDrop.classList.remove("open");searchInp.value="";addToUserList(v)}}
+    if(!/^[A-Z0-9&.\-]{1,20}$/.test(v)){toast("Type a valid NSE symbol, e.g. CUPID.","warn");return}
+    if(!knownSymbol(v)){toast(v+" is not in the tracked universe — not added, no price invented. Import its CSV first.","warn");return}
+    searchDrop.classList.remove("open");searchInp.value="";addToUserList(v)}
   if(e.key==="Escape"){searchDrop.classList.remove("open");searchInp.blur()}});
 document.addEventListener("click",e=>{
   if(!e.target.closest(".kxSearch"))searchDrop.classList.remove("open")});
@@ -9096,16 +9229,16 @@ function marginBlock(label,icon,big,sub,sideRows,stmtPage){
    <div class="kxMarginBody"><div><div class="kxBigNum">${big}</div><div class="kxBigSub">${sub}</div></div>
    <div class="kxMarginSide">${sideRows.map(([k,v])=>
      `<div class="kxSideRow"><span>${k}</span><b>${v}</b></div>`).join("")}
-     <button class="kxStmt" data-stmt="${stmtPage}"><i>◉</i>View statement</button></div></div></div>`}
+     <button class="kxStmt" data-stmt="${stmtPage}" data-stmt-kind="${label}"><i>◉</i>View statement</button></div></div></div>`}
 function renderDashboardKx(){
-  const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+  const rows=deskRows(),setups=gateSetups(rows);
   const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
   const avg=rows.reduce((t,r)=>t+r.a.score,0)/Math.max(rows.length,1);
   const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
   const hold=holdingsData();
   const invested=hold.reduce((t,r)=>t+r.invested,0),cur=hold.reduce((t,r)=>t+r.cur,0);
   const pnl=hold.reduce((t,r)=>t+r.pnl,0),pnlPct=invested?pnl/invested*100:0;
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
@@ -9115,8 +9248,9 @@ function renderDashboardKx(){
     <span class="kxStripItem">Breadth <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
     <span class="kxStripItem">Avg score <b>${avg.toFixed(0)}/100</b></span>
     <button data-go="desk">Open Morning Desk →</button></div>
+   <div class="tbBreadth" aria-label="Market breadth and sector strength"></div>
    <div class="kxMarginGrid">
-    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Margin available",
+    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Paper capital — margin available (not broker funds)",
       [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
     ${marginBlock("Commodity",ico.drop,"0","Margin available",
       [["Margins used","0"],["Opening balance","0"]],"funds")}
@@ -9135,7 +9269,7 @@ function renderDashboardKx(){
     ${setups.length?top.map(r=>`<button class="kxQRow" data-sym-go="${r.sym}">
       <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small><span class="kxSetupPlan">Entry ${fmt(r.a.entry)} · Stop ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · RR 1:${r.a.rr.toFixed(1)}</span></span>
       <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button>`).join("")+
-      `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing score, trend and RR gates on ${modeLabel()} bars. A setup is a plan candidate, not a buy signal.</p>`
+      `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing the one gate set (score, trend, RR, regime, size) on ${modeLabel()} bars — same verdict as Analysis. A setup is a plan candidate, not a buy signal.</p>`
      :`<div class="kxVerdict">NO TRADE — no setup passes the gates right now.</div>
        <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade through a failed gate is how capital leaks.</p>`}
     <h3>Market overview <button data-go="desk">Morning Desk</button></h3>
@@ -9154,20 +9288,56 @@ function renderDashboardKx(){
   bindDashCommon();
   bindBar("#kxDashBar",v=>{kxBarMetric=v;renderDashboardKx()});
 }
+function openStatement(kind){
+  const hold=holdingsData(),paper=[...state.paper];
+  const rows=paper.map(p=>`<div class="kxQRow"><span><b>${esc(p.symbol)}</b> <small>paper ${esc(p.side||"long")} · ${esc(p.status)} · ${esc(String(p.openedAt||"").slice(0,10))}</small></span>
+    <b>${p.qty} × ₹${fmt(p.entry)}${p.status==="closed"?" → ₹"+fmt(p.exit||0):""}</b></div>`).join("");
+  openModal(`<h2>${kind==="Commodity"?"Commodity":"Equity"} statement · paper ledger</h2>
+   <p>TradeBrain holds no broker funds and places no orders. This is your paper book on ${modeLabel()} bars — the record behind the Funds numbers.</p>
+   ${kind==="Commodity"?'<div class="kxEmpty"><b>No commodity book</b>Commodity margin is 0 and nothing is tracked here.</div>'
+     :`<div class="kxQRow"><span>Paper capital</span><b>₹${fmt(state.capital,0)}</b></div>
+       <div class="kxQRow"><span>Open paper positions</span><b>${hold.length} of 2</b></div>
+       <div class="kxQRow"><span>Invested (paper)</span><b>₹${fmt(hold.reduce((t,r)=>t+r.invested,0),0)}</b></div>
+       ${rows||'<div class="kxEmpty"><b>No paper trades yet</b>Opened paper positions will appear here and in Orders.</div>'}
+       <div class="btnRow"><button class="btn" id="tbStmtCsv">Download ledger CSV</button>
+       <button class="btn primary" onclick="closeModal()">Close</button></div>`}`);
+  const dl=q("#tbStmtCsv");
+  if(dl)dl.onclick=()=>{download("tradebrain-paper-ledger.csv",
+    ["symbol,side,status,qty,entry,stop,target,exit,opened_at",
+     ...paper.map(p=>[p.symbol,p.side||"long",p.status,p.qty,p.entry,p.stop,p.target,p.exit||"",p.openedAt||""].join(","))].join("\n"));
+    toast("Paper ledger CSV downloaded.")};
+}
 function bindDashCommon(){
   qa("#dashboard [data-dtab]").forEach(b=>b.addEventListener("click",()=>{
     kxDashTab=b.dataset.dtab;showPage(kxDashTab==="screener"?"screener":"dashboard")}));
-  qa("#dashboard [data-stmt]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.stmt)));
+  qa("#dashboard [data-stmt]").forEach(b=>b.addEventListener("click",()=>{
+    if(kxPage==="funds")openStatement(b.dataset.stmtKind||"Equity");
+    else showPage(b.dataset.stmt)}));
   qa("#dashboard [data-go]").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.go,true)));
   qa("#dashboard [data-go-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.goPage)));
   qa("#dashboard [data-sym-go]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.symGo)));
 }
 /* screener */
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
-  minScore:0,sector:"",verdict:"",sort:"score",pills:new Set()};
+  minScore:0,sector:"",verdict:"",sort:"score",pills:new Set(),scan:""};
+const SCR_SCANS=[["","All scans"],["breakout","Near 1-year high"],["volume","Unusual volume"],
+  ["oversold","RSI oversold"],["golden","Golden cross"],["setup","Gated setups"]];
+function scanMatch(sym,a,scan){
+  if(!scan)return true;
+  const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
+  if(scan==="setup")return unifiedGate(sym,a).pass;
+  if(scan==="oversold")return a.rsi<35;
+  if(scan==="breakout"){const hi=Math.max(...bars.slice(-260).map(b=>b.high));
+    return a.last.close>=hi*0.97&&a.parts.trend>=18}
+  if(scan==="volume"){const avg=bars.slice(-21,-1).reduce((t,b)=>t+b.volume,0)/20;
+    return avg>0&&bars.at(-1).volume>=avg*1.8}
+  if(scan==="golden"){const e50=emaVals(closes,50),e200=emaVals(closes,200),i=closes.length-1;
+    return e50[i]&&e200[i]&&e50[i]>e200[i]&&(e50[i-5]||0)<=(e200[i-5]||Infinity)}
+  return true;
+}
 const SCR_COLS={instrument:"Instrument",price:"Price",change:"Change %",mcap:"Market Cap (Cr)",
  pe:"P/E Ratio",sector:"Sector",score:"Score",rsi:"RSI",trend:"Trend",rs:"RS 20d",verdict:"Verdict"};
-const SCR_PRESETS={overview:["instrument","price","change","mcap","pe","sector","score"],
+const SCR_PRESETS={overview:["instrument","price","change","sector","rsi","rs","score"],
  performance:["instrument","price","change","rs","rsi","score"],
  valuation:["instrument","price","mcap","pe","sector","score"],
  score:["instrument","score","trend","rsi","verdict","change"]};
@@ -9181,13 +9351,14 @@ function screenerRows(){
   if(kxScr.q)rows=rows.filter(r=>r.sym.includes(kxScr.q)||META[r.sym].name.toUpperCase().includes(kxScr.q));
   if(kxScr.minScore)rows=rows.filter(r=>r.a.score>=kxScr.minScore);
   if(kxScr.sector)rows=rows.filter(r=>META[r.sym].sector===kxScr.sector);
-  if(kxScr.verdict==="setup")rows=rows.filter(r=>r.a.setup);
-  if(kxScr.verdict==="no")rows=rows.filter(r=>!r.a.setup);
+  if(kxScr.verdict==="setup")rows=rows.filter(r=>unifiedGate(r.sym,r.a).pass);
+  if(kxScr.verdict==="no")rows=rows.filter(r=>!unifiedGate(r.sym,r.a).pass);
   if(kxScr.pills.has("gainers"))rows=rows.filter(r=>r.a.changePct>0);
   if(kxScr.pills.has("losers"))rows=rows.filter(r=>r.a.changePct<0);
-  if(kxScr.pills.has("setup"))rows=rows.filter(r=>r.a.setup);
+  if(kxScr.pills.has("setup"))rows=rows.filter(r=>unifiedGate(r.sym,r.a).pass);
   if(kxScr.pills.has("score65"))rows=rows.filter(r=>r.a.score>=65);
   if(kxScr.pills.has("uptrend"))rows=rows.filter(r=>r.a.parts.trend>=18);
+  if(kxScr.scan)rows=rows.filter(r=>scanMatch(r.sym,r.a,kxScr.scan));
   const s=kxScr.sort;
   rows.sort((x,y)=>s==="change"?y.a.changePct-x.a.changePct:s==="price"?y.a.last.close-x.a.last.close
     :s==="symbol"?x.sym.localeCompare(y.sym):y.a.score-x.a.score);
@@ -9211,10 +9382,11 @@ function renderScreener(){
      case "rsi":return`<td class="num">${a.rsi.toFixed(0)}</td>`;
      case "trend":return`<td class="num">${a.parts.trend}/30</td>`;
      case "rs":return`<td class="num">${(()=>{try{const v=relStrength(r.sym).rs20;return v===null?"—":pctSigned(v)}catch(e){return"—"}})()}</td>`;
-     case "verdict":return`<td>${a.setup?'<span class="up">SETUP</span>':'<span style="color:#999">NO TRADE</span>'}</td>`;
+     case "verdict":{const g=unifiedGate(r.sym,a);
+       return`<td title="${esc(g.pass?"All gates pass":g.failed.join("; "))}">${g.pass?'<span class="up">SETUP</span>':'<span style="color:#999">NO TRADE</span>'}</td>`}
      default:return"<td>—</td>"}};
   dash.innerHTML=pageShell(dashTabs("screener"),`
-   <div class="kxPageHead"><h2 class="kxPageTitle">All Stocks (${rows.length})</h2>
+   <div class="kxPageHead"><h2 class="kxPageTitle">Tracked universe (${rows.length})</h2>
     <select class="kxSelect" id="kxScrUni" aria-label="Universe">
       <option value="tracked" ${kxScr.universe==="tracked"?"selected":""}>Tracked universe</option>
       <option value="core" ${kxScr.universe==="core"?"selected":""}>Core 13</option>
@@ -9233,6 +9405,9 @@ function renderScreener(){
      <span class="kxPillSep"></span>
      ${[["gainers","Gainers"],["losers","Losers"],["setup","SETUP only"],["score65","Score ≥ 65"],["uptrend","Uptrend"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.pills.has(k)?"active":""}" data-pill="${k}">${l}</button>`).join("")}</div>
+   <div class="kxPills" aria-label="Scan presets"><span class="kxPillLbl">Scans</span>
+     ${SCR_SCANS.map(([k,l])=>`<button class="kxPill ${kxScr.scan===k?"active":""}" data-scan="${k}">${l}</button>`).join("")}
+     <span class="kxNote" style="margin:0">☆ stars a name into your watchlist. Scans run on ${modeLabel()} bars.</span></div>
    <div class="kxFilterRow" id="kxScrFilterRow">
      <label>Min score<input id="kxScrMinScore" type="number" min="0" max="100" step="5" value="${kxScr.minScore}"></label>
      <label>Sector<select id="kxScrSector"><option value="">All sectors</option>
@@ -9247,8 +9422,9 @@ function renderScreener(){
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
      ${cols.map(c=>`<th class="${["instrument","sector","verdict"].includes(c)?"":"num"}">${SCR_COLS[c]}</th>`).join("")}
      <th></th></tr></thead><tbody>
-     ${slice.map(r=>`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
-       <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
+     ${slice.map(r=>{const inWl=(wlUserLists()[["wl5","wl6","wl7","wl8"].includes(currentTab())?currentTab():"wl5"]||[]).includes(r.sym);
+       return`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
+       <td class="num"><button class="kxStar ${inWl?"on":""}" data-star="${r.sym}" title="${inWl?r.sym+" is in your watchlist":"Star "+r.sym+" into your watchlist"}" aria-label="Star ${r.sym} to watchlist">${inWl?"★":"☆"}</button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`}).join("")
        ||`<tr><td colspan="${cols.length+1}"><div class="kxEmpty"><b>No share passes this screen</b>Loosen a filter — or accept NO TRADE today.</div></td></tr>`}
    </tbody></table></div>
    <div class="kxTableFoot"><span>Showing ${rows.length?(kxScr.page-1)*per+1:0}-${Math.min(kxScr.page*per,rows.length)} of ${rows.length}</span>
@@ -9285,7 +9461,7 @@ function renderScreener(){
   q("#kxScrSector").onchange=e=>{kxScr.sector=e.target.value;rerender()};
   q("#kxScrVerdict").onchange=e=>{kxScr.verdict=e.target.value;rerender()};
   q("#kxScrSort").onchange=e=>{kxScr.sort=e.target.value;renderScreener()};
-  q("#kxScrClear").onclick=()=>{Object.assign(kxScr,{minScore:0,sector:"",verdict:"",q:""});
+  q("#kxScrClear").onclick=()=>{Object.assign(kxScr,{minScore:0,sector:"",verdict:"",q:"",scan:""});
     kxScr.pills.clear();rerender()};
   q("#kxScrDownload").onclick=()=>{
     const csv=["Instrument,Price,Change %,Market Cap (Cr),P/E Ratio,Sector,Score",
@@ -9297,8 +9473,12 @@ function renderScreener(){
   q("#kxScrFirst").onclick=()=>go(1);q("#kxScrPrev").onclick=()=>go(kxScr.page-1);
   q("#kxScrNext").onclick=()=>go(kxScr.page+1);q("#kxScrLast").onclick=()=>go(pages);
   q("#kxScrPageInp").onchange=e=>go(+e.target.value||1);
+  qa("#dashboard [data-scan]").forEach(b=>b.addEventListener("click",()=>{
+    kxScr.scan=b.dataset.scan;rerender()}));
+  qa("#dashboard [data-star]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();addToUserList(b.dataset.star);renderScreener()}));
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
-    if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
+    if(e.target.closest("[data-row-menu],[data-star]"))return;loadSymbol(tr.dataset.symGo)}));
   qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
 }
@@ -9356,7 +9536,7 @@ function renderHoldings(){
     <span class="kxHeadRight">
      <span class="kxTableSearch">${ico.search}<input id="kxHoldSearch" placeholder="Search" value="${esc(kxHoldQ)}" aria-label="Search holdings"></span>
      <button class="kxLink" id="kxHoldFamily">👥 Family</button>
-     <button class="kxLink" id="kxHoldAnalytics">◉ Analytics</button>
+     <button class="kxLink" id="kxHoldAnalytics">◉ Analysis desk</button>
      <button class="kxLink" id="kxHoldDownload">${ico.download} Download</button></span></div>
    <div class="kxSummary">
      <div class="kxStat"><div class="kxStatLabel">Total investment</div><div class="kxStatVal">${big(invested)}</div></div>
@@ -9406,24 +9586,34 @@ function renderHoldings(){
 /* orders = plans, positions = intraday/paper, funds = risk desk */
 function renderOrders(){
   const plans=lcPlans();
+  const paper=[...state.paper].sort((a,b)=>String(b.openedAt||"").localeCompare(String(a.openedAt||"")));
+  const total=plans.length+paper.length;
   dash.innerHTML=`<div class="kxPage">
-   <div class="kxPageHead"><h2 class="kxPageTitle">Orders (${plans.length})</h2>
+   <div class="kxPageHead"><h2 class="kxPageTitle">Orders (${total})</h2>
     <span class="kxHeadRight"><button class="kxBtn" id="kxNewPlan">+ New plan</button>
     <button class="kxLink" id="kxOrdersDesk">Plans desk</button></span></div>
-   <p class="kxNote" style="margin:0 0 8px">TradeBrain orders are plans and call cards — nothing is sent to a broker. You place any real order yourself after checking the live price.</p>
+   <p class="kxNote" style="margin:0 0 8px">TradeBrain orders are plans, call cards and executed paper trades — nothing is sent to a broker. You place any real order yourself after checking the live price.</p>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
      <th>Instrument</th><th>Type</th><th class="num">Entry</th><th class="num">Stop</th>
      <th class="num">Target</th><th class="num">Qty.</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>
+   ${paper.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">paper ${esc(p.side||"long")} · ${esc(p.engine||"plan")} · ${modeLabel()} price</span></td>
+     <td>PAPER</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
+     <td class="num">${fmt(p.target)}</td><td class="num">${p.qty||0}</td>
+     <td><span class="kxChip ${p.status==="open"?"open":""}">${p.status==="open"?"PAPER OPEN":"PAPER CLOSED"}</span></td>
+     <td>${esc(String(p.openedAt||"").slice(0,10))}</td>
+     <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")}
    ${plans.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">${esc(p.engine||"plan")} · score ${p.score??"—"}</span></td>
      <td>${esc(p.category||"SWING")}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
      <td class="num">${fmt(p.target1)}</td><td class="num">${p.qty||0}</td>
      <td><span class="kxChip ${p.state==="ACTIVE"?"open":p.state==="APPROVED"?"upcoming":""}">${esc(p.state)}</span></td>
      <td>${esc(String(p.created_at||"").slice(0,10))}</td>
-     <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")
-    ||`<tr><td colspan="9"><div class="kxEmpty"><b>No plans yet</b>
-      Analyse a setup and save it as an idea — it lands here as an order-plan with entry, stop and target decided before money moves.</div></td></tr>`}
+     <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")}
+    ${total?"":`<tr><td colspan="9"><div class="kxEmpty"><b>No plans or paper trades yet</b>
+      Analyse a setup and save it as an idea, or send a gated setup to paper — it lands here as the record, with entry, stop and target decided before money moves.</div></td></tr>`}
    </tbody></table></div></div>`;
-  q("#kxNewPlan").onclick=()=>{const l=q('[data-tool="long"]');if(l)l.click()};
+  q("#kxNewPlan").onclick=()=>{loadSymbol(state.symbol);
+    setTimeout(()=>{const l=q('[data-tool="long"]');if(l)l.click();
+      const pl=q("#planner");if(pl)pl.scrollIntoView({block:"nearest"})},90)};
   q("#kxOrdersDesk").onclick=()=>openTab("plans",true);
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
     if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
@@ -9497,7 +9687,7 @@ function ipoDateRange(i){
 function renderIpoKx(){
   if(!state.ipos.length&&!store.get("ipoSeeded",false)){
     state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
-  const today=new Date().toISOString().slice(0,10);
+  const today=istToday();
   let list=[...state.ipos].sort((a,b)=>(a.close||"9999").localeCompare(b.close||"9999"));
   if(kxIpoQ)list=list.filter(i=>i.name.toUpperCase().includes(kxIpoQ));
   const tabs=[["ipo","IPO"],["govt","Govt. securities"],["auctions","Auctions"],
@@ -9612,12 +9802,23 @@ document.addEventListener("click",e=>{
       ["IPO & Bids",()=>showPage("ipo")],["Positions",()=>showPage("positions")],
       ["Stock screener",()=>showPage("screener")],["Funds · risk desk",()=>showPage("funds")],
       ["Analysis desk",()=>openTab("analysis",true)],
+      ["Plans",()=>openTab("plans",true)],
+      ["Universe",()=>openTab("universe",true)],
       ["Morning Desk",()=>openTab("desk",true)],
+      ["Intraday desk · paper",()=>openTab("intraday",true)],
+      ["Paper book",()=>openTab("paper",true)],
       ["Alerts",()=>openAlertsPanel()],
+      ["Backtest",()=>openTab("backtest",true)],
+      ["Options sim",()=>openTab("options",true)],
+      ["IPO tracker",()=>openTab("ipo",true)],
+      ["Day report",()=>openTab("report",true)],
+      ["Data & import",()=>openTab("data",true)],
+      ["Charges calculator",()=>{if(typeof openChargesCalc==="function")openChargesCalc()}],
+      ["Guide",()=>showGuide(0)],
       ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click()}],
       ["Help & shortcuts",()=>q("#helpBtn").click()],
       ["Lock terminal",()=>q("#lockBtn").click()]],
-      Object.assign(b,{getBoundingClientRect:()=>({bottom:innerHeight-120,left:innerWidth-240,right:innerWidth-10})}))}
+      {getBoundingClientRect:()=>({bottom:innerHeight-64,left:Math.max(8,innerWidth-252),right:innerWidth-10})})}
   else showPage(p);
 },true);
 /* ---------------- chart page ---------------- */
@@ -9700,7 +9901,7 @@ function chartTab(tab){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Fundamentals</h2>
      <p class="kxNote" style="margin:0 0 18px">No fundamentals feed in TradeBrain — nothing here is invented. This is the analysis snapshot on ${modeLabel()} bars; check results, valuation and events in research before deciding.</p>
      ${[["Symbol",sym+" · "+META[sym].name],["Sector",META[sym].sector],
-        ["Trade Score",a.score+"/100"],["Verdict",a.setup?"SETUP — gates pass":"NO TRADE — "+a.reason],
+        ["Trade Score",a.score+"/100"],["Verdict",unifiedGate(sym,a).pass?"SETUP — all gates pass":"NO TRADE — "+unifiedGate(sym,a).failed.join("; ")],
         ["Tags",a.tags.join(", ")],["RSI 14",a.rsi.toFixed(0)],
         ["Entry draft / stop / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
         ["Reward : risk","1 : "+a.rr.toFixed(2)]]
@@ -9719,7 +9920,7 @@ function chartTab(tab){
         ["RSI 14",a.rsi.toFixed(0)],["ATR",fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"%)"],
         ["Support",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
         ["Resistance",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
-        ["Verdict",a.setup?"SETUP":"NO TRADE — "+a.reason]]
+        ["Verdict",unifiedGate(sym,a).pass?"SETUP — all gates pass":"NO TRADE — "+unifiedGate(sym,a).failed.join("; ")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
      <p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
       <button class="kxBtn" id="kxTechInd">Indicators</button>
@@ -9951,6 +10152,12 @@ function openIndicators(){
    <div class="kxDropSearch" style="margin-bottom:10px">${ico.search}
      <input id="kxIndSearch" placeholder="Search indicators" aria-label="Search indicators"></div>
    <p class="kxNote" style="margin:0 0 14px"><b style="color:var(--kx-text)">What the chart is saying:</b> ${esc(indicatorReading(bars))}</p>
+   <div class="tbTplRow" aria-label="Indicator templates"><span>Templates</span>
+     ${[["swing","Swing"],["intraday","Intraday"],["minimal","Minimal"],["full","Full"]].map(([k,l])=>
+       `<button class="kxPill" data-tpl="${k}">${l}</button>`).join("")}
+     ${(store.get("tbIndTemplates",[])||[]).map((t,i)=>
+       `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button>`).join("")}
+     <button class="kxPill" id="tbTplSave">Save current as template</button></div>
    <div id="kxIndCatalog">
    ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
@@ -9980,6 +10187,29 @@ function openIndicators(){
     document.body.classList.add("kxOsc");
     qa("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
     renderChart(false);openIndicators()}));
+  const TPLS={swing:{ind:{ema20:1,ema50:1,supertrend:1,volume:1},osc:"rsi"},
+    intraday:{ind:{ema20:1,vwap:1,vwapBands:1,volume:1},osc:"macd"},
+    minimal:{ind:{volume:1},osc:"rsi"},
+    full:{ind:{ribbon:1,bollinger:1,atrBands:1,swingMarks:1,volume:1},osc:"scoreline"}};
+  const applyTpl=(tpl,name)=>{
+    Object.keys(state.indicators).forEach(k=>state.indicators[k]=!!tpl.ind[k]);
+    state.osc=tpl.osc||state.osc;
+    store.set("indicators",state.indicators);store.set("osc",state.osc);
+    qa("#indList input").forEach(inp=>{if(inp.dataset.ind)inp.checked=!!state.indicators[inp.dataset.ind]});
+    qa("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
+    renderChart(false);openIndicators();toast("Indicator template applied: "+name+".")};
+  qa("#modalBox [data-tpl]").forEach(b=>b.addEventListener("click",()=>
+    applyTpl(TPLS[b.dataset.tpl],b.textContent)));
+  qa("#modalBox [data-tpl-custom]").forEach(b=>b.addEventListener("click",()=>{
+    const t=(store.get("tbIndTemplates",[])||[])[+b.dataset.tplCustom];
+    if(t)applyTpl(t,t.name)}));
+  q("#tbTplSave").onclick=()=>{
+    const name=(prompt("Template name (e.g. My swing set):")||"").trim().slice(0,28);
+    if(!name)return;
+    const list=store.get("tbIndTemplates",[])||[];
+    list.push({name,ind:{...state.indicators},osc:state.osc});
+    store.set("tbIndTemplates",list.slice(-8));
+    openIndicators();toast("Template saved: "+name+".")};
   q("#kxIndSearch").addEventListener("input",e=>{
     const v=e.target.value.trim().toLowerCase();
     qa("#kxIndCatalog .kxIndRow").forEach(r=>{
@@ -10009,7 +10239,7 @@ function renderDetails(){
      <button id="kxDetClose" aria-label="Close details panel">✕</button></div>
    <div class="kxDetSub">${esc(META[sym].name)} · ${esc(META[sym].sector)} · ${modeLabel()}</div>
    <div class="kxDetScore">${a.score}<small>/100 Trade Score</small></div>
-   <div class="kxDetVerdict ${a.setup?"up":""}">${a.setup?"SETUP — gates pass":"NO TRADE — "+esc(a.reason)}</div>
+   <div class="kxDetVerdict ${unifiedGate(sym,a).pass?"up":""}">${unifiedGate(sym,a).pass?"SETUP — all gates pass":"NO TRADE — "+esc(unifiedGate(sym,a).failed.join("; "))}</div>
    ${[["Trend",a.parts.trend+"/30"],["Momentum",a.parts.momentum+"/25 · RSI "+a.rsi.toFixed(0)],
       ["Volume",a.parts.volume+"/15"],["Structure",a.parts.structure+"/15"],
       ["RS vs NIFTY 20d",rs],
@@ -10415,7 +10645,8 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     if(!el){
       el=document.createElement("span");el.id="tbProv";
       el.setAttribute("role","status");
-      document.body.appendChild(el); /* body-level: header transform would trap position:fixed */
+      const hdr=document.querySelector("header"),bell=document.querySelector("#bellBtn");
+      if(hdr&&bell)hdr.insertBefore(el,bell);else document.body.appendChild(el);
     }
     let mode="SAMPLE"; try{mode=DataAdapter.mode(state.symbol)}catch(e){}
     const [label,col,tip]=MAP[mode]||MAP.SAMPLE;
@@ -10423,13 +10654,16 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     const last=bars[bars.length-1];
     const asof=last?new Date(last.time*1000).toLocaleDateString("en-IN",
       {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
-    el.title=tip+(asof?" · last bar "+asof:"")+" · no order is placed from this terminal";
-    el.innerHTML='<i style="background:'+col+'"></i>'+label+
+    const scope=mode==="IMPORTED"?"MIXED · "+state.symbol+" imported · rest sample":
+      mode==="SAMPLE"?"SYNTHETIC · sample":label;
+    el.title=tip+(mode==="IMPORTED"?" — only "+state.symbol+" is imported; indices and other symbols stay sample":"")
+      +(asof?" · last bar "+asof:"")+" · no order is placed from this terminal";
+    el.innerHTML='<i style="background:'+col+'"></i>'+scope+
       (asof?' <small>'+asof+'</small>':"");
     el.dataset.mode=mode;
   }
   const st=document.createElement("style");
-  st.textContent="#tbProv{position:fixed;right:14px;bottom:14px;z-index:120;background:rgba(255,255,255,.92);"+
+  st.textContent="#tbProv{position:static;flex:none;background:rgba(255,255,255,.92);"+
     "display:inline-flex;align-items:center;gap:5px;"+
     "font-size:10px;font-weight:700;letter-spacing:.07em;color:#888;border:1px solid #e6e6e6;"+
     "border-radius:99px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}"+
@@ -10437,10 +10671,348 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     "#tbProv small{font-weight:500;letter-spacing:0;color:#aaa}"+
     "body.dark #tbProv{border-color:#2a2f3d;background:rgba(28,32,43,.92)}"+
     "@media(max-width:1600px){#tbProv small{display:none}}"+
-    "@media(max-width:900px){#tbProv{right:10px;bottom:118px}}";
+    "@media(max-width:900px){#tbProv{font-size:9px;padding:2px 6px}#tbProv small{display:none}}";
   document.head.appendChild(st);
   chip(); setInterval(chip,1500);
   window.__tbProvRefresh=chip;
+})();
+</script>
+<style>
+/* ===== QA-deep fix layer (25 Dec 2026) ===== */
+body:not(.tbUnlocked) #app,body:not(.tbUnlocked) .sheet,body:not(.tbUnlocked) #guideBack,
+body:not(.tbUnlocked) #paletteBack,body:not(.tbUnlocked) #modalBack{visibility:hidden!important}
+/* readable inputs in both themes */
+.field input,.field select,.field textarea,.indSettings input,#planner input,#planner select,
+.modal input,.modal select,.modal textarea,.filterBar input,.filterBar select,
+#bottomBody input,#bottomBody select,#bottomBody textarea{
+  background:var(--kx-bg,#fff)!important;color:var(--kx-text,#444)!important;
+  border:1px solid #d8d8d8!important;border-radius:4px}
+body.dark .field input,body.dark .field select,body.dark .field textarea,
+body.dark .indSettings input,body.dark #planner input,body.dark #planner select,
+body.dark .modal input,body.dark .modal select,body.dark .modal textarea,
+body.dark #bottomBody input,body.dark #bottomBody select,body.dark #bottomBody textarea{
+  background:#222735!important;color:#d6dbe6!important;border-color:#2a2f3d!important}
+.planOut,.checkList{background:var(--kx-soft,#f9f9f9)!important;color:var(--kx-text,#444)!important;
+  border:1px solid var(--kx-line,#eee);border-radius:4px;padding:10px 12px}
+body.dark .planOut,body.dark .checkList{background:#222735!important;color:#d6dbe6!important}
+/* desks replace the right pane (desktop) / full sheet (mobile) */
+@media(min-width:901px){
+  body.panelOpen #bottom{position:fixed;top:60px;right:0;bottom:0;left:min(29%,560px);
+    height:auto!important;z-index:65;border-left:1px solid var(--kx-line,#eee);
+    border-top:0;box-shadow:-12px 0 32px rgba(0,0,0,.06);display:flex;flex-direction:column}
+  body.railOn.panelOpen #bottom{left:calc(min(29%,560px) + 46px)}
+  body.panelOpen #bottomTabs{display:flex!important;flex:none;overflow-x:auto;scrollbar-width:none;
+    border-bottom:1px solid var(--kx-line,#eee);padding:6px 10px;gap:4px;background:var(--kx-bg,#fff)}
+  body.panelOpen #bottomBody{flex:1;min-height:0;overflow-y:auto;padding:18px 22px 40px}
+}
+@media(max-width:900px){
+  body.panelOpen #bottom{position:fixed;left:0;right:0;top:54px;bottom:56px;z-index:82;
+    height:auto!important;max-height:none;transform:none;display:flex;flex-direction:column;
+    border-radius:0}
+  body.panelOpen #bottomTabs{display:flex!important;flex:none;overflow-x:auto;scrollbar-width:none;
+    border-bottom:1px solid var(--kx-line,#eee);padding:6px 8px;gap:4px;background:var(--kx-bg,#fff)}
+  body.panelOpen #bottomBody{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 36px}
+  /* More / draw sheets: scrollable, above bottom nav */
+  .sheet{bottom:56px!important;max-height:calc(100dvh - 120px);overflow-y:auto;
+    -webkit-overflow-scrolling:touch}
+  .sheetGrid button{min-height:52px}
+  /* watchlist tabs never under bottom nav */
+  #watch{inset:54px 0 56px 0!important;height:auto!important}
+  .kxGroupBox{min-height:0!important}
+  .wlTabs{flex:none!important;position:relative;z-index:3;background:var(--kx-bg,#fff)}
+  body.dark .wlTabs{background:#1c202b}
+  /* chart toolbar: Plan/Analyse always reachable */
+  #toolbar{overflow-x:auto!important}
+  .kxPlanAnalyse{display:inline-flex!important;position:sticky;right:0;flex:none;background:var(--kx-bg,#fff);
+    padding-left:10px;box-shadow:-10px 0 12px -8px rgba(0,0,0,.18);z-index:2}
+  body.dark .kxPlanAnalyse{background:#1c202b}
+  .kxPlanAnalyse button{min-height:44px;padding:6px 8px;font-weight:600}
+  #kxDetailsBtn,#kxSaveBtn,#kxGearBtn,#kxCamBtn{display:none!important}
+  /* holdings: scrollable table with hint, no clipped empty text */
+  .kxTableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch;
+    box-shadow:inset -18px 0 14px -14px rgba(0,0,0,.25)}
+  .kxEmpty{white-space:normal;overflow-wrap:anywhere}
+  .kxSummary{grid-template-columns:1fr 1fr}
+  #toasts{bottom:70px!important;left:12px;right:12px;max-width:none}
+  .kxSampleTag{display:inline!important}
+  header .idxStrip{display:flex!important}
+}
+.btab{background:none;border:0;padding:8px 10px;font-size:13px;color:var(--kx-grey,#999);
+  cursor:pointer;white-space:nowrap;border-radius:3px;min-height:40px}
+.btab.active{color:var(--kx-orange,#ff5722);font-weight:600}
+#collapseBtn{margin-left:auto}
+
+#bottom:not(.open){height:0!important;min-height:0!important;overflow:hidden;border:0!important}
+body.panelOpen #bottomTabs>div{display:none!important}
+body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff);flex:none}
+.kxBarEmpty{background:var(--kx-soft,#f9f9f9)!important;background-image:none!important}
+.tbWlTools{order:3}
+#planner{max-height:calc(100% - 16px);overflow-y:auto}
+.kxLegRow{display:flex;align-items:center;gap:6px}
+
+@media(max-width:900px){
+  #kxAddWatch,#kxTypeBtn,#kxLayoutBtn,#kxNoteBtn,#kxTrashBtn,#kxUndoBtn,#kxRedoBtn,
+  #kxAlertsBtn,#kxFsBtn{display:none!important}
+  header .kxIdx:nth-child(2){display:none!important}
+  table.kxTable{min-width:620px;font-size:13px}
+  .kxTable td,.kxTable th{padding-left:10px;padding-right:10px}
+}
+/* provenance chips per panel */
+.tbProvChip{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;
+  letter-spacing:.06em;color:#888;border:1px solid var(--kx-line,#e6e6e6);border-radius:99px;
+  padding:3px 9px;white-space:nowrap;vertical-align:middle;margin-left:10px}
+.tbProvChip i{width:7px;height:7px;border-radius:50%;background:#e0a100;display:inline-block}
+.tbProvChip[data-mode="IMPORTED"] i,.tbProvChip[data-mode="MIXED"] i{background:#387ed1}
+.tbProvChip[data-mode="LIVE"] i{background:#089981}
+/* breadth / sector strip */
+.tbBreadth{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 26px}
+.tbBreadth .tbBItem{font-size:12.5px;color:var(--kx-grey,#999)}
+.tbBreadth .tbBItem b{color:var(--kx-text,#444)}
+.tbSector{border:1px solid var(--kx-line,#eee);background:var(--kx-soft,#f9f9f9);border-radius:3px;
+  padding:6px 10px;font-size:12px;cursor:pointer;color:var(--kx-text,#444);min-height:36px}
+.tbSector:hover{border-color:#c9d8ea;color:var(--kx-blue,#387ed1)}
+/* screener star + scan label */
+.kxStar{background:none;border:0;color:#bbb;font-size:17px;cursor:pointer;padding:6px;min-width:38px;min-height:40px}
+.kxStar.on{color:#e0a100}.kxStar:hover{color:#e0a100}
+.kxPillLbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--kx-grey,#999);align-self:center}
+.kxPills{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+/* indicator templates */
+.tbTplRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.tbTplRow span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--kx-grey,#999)}
+/* watchlist import/export */
+.tbWlTools{display:flex;gap:8px;padding:8px 2px;flex:none}
+.tbWlTools button{flex:1;border:1px solid var(--kx-line,#eee);background:var(--kx-bg,#fff);
+  color:var(--kx-blue,#387ed1);border-radius:3px;padding:9px 6px;font-size:12.5px;cursor:pointer;min-height:42px}
+body.dark .tbWlTools button{background:#1c202b}
+.tbPreview{font-size:13px;line-height:1.7;margin:10px 0}
+.tbPreview .ok{color:#2e7d32}.tbPreview .bad{color:var(--kx-down,#df514c)}
+/* legend values + targets */
+.kxLegVal{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--kx-text,#444);font-weight:600}
+.kxLegRow button{min-width:28px;min-height:28px}
+#avatarBtn{width:38px;height:38px}
+.kxLink,.kxDots{min-height:40px}
+.kxBarEmpty{height:auto!important;padding:18px;margin-top:20px}
+body.dark .kxBarEmpty{background:#222735;border-color:#2a2f3d}
+body.dark #bellCount{background:var(--kx-orange,#ff5722);color:#fff}
+</style>
+<script>
+/* ===== QA-deep fix layer: menus/Esc, provenance chips, breadth strip,
+   hover legend values, watchlist import/export preview. Patterns from
+   RESEARCH-REPOS-DEEP.md (OpenTerminalUI provenance/import-preview,
+   OpenTerminal hover legend, market-lab breadth/sector) — own code. */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
+function closeAllMenus(){
+  qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").forEach(m=>m.remove());
+  qa("#avatarMenu,#toolsMenu,#bottomMoreMenu,#indMenu,#searchDrop,#kxSearchDrop,#kxColMenu")
+    .forEach(m=>m.classList.remove("open"));
+}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  if(q("#gateBack.open"))return;
+  const had=qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").length||
+    qa("#avatarMenu.open,#toolsMenu.open,#bottomMoreMenu.open,#indMenu.open,#kxColMenu.open").length;
+  closeAllMenus();
+  if(q("#moreSheet.open,#drawSheet.open")){closeSheets();e.stopPropagation()}
+  else if(had)e.stopPropagation();
+},true);
+document.addEventListener("click",e=>{
+  if(e.target.closest("#indBtn,#toolsBtn,#bottomMoreBtn,#kxWlFilter,#kxGhSort,#kxGhMenu,#kxScrCols"))
+    qa(".kxMenu,.kxRowMenu").forEach(m=>m.remove()),
+    q("#avatarMenu")&&q("#avatarMenu").classList.remove("open");
+},true);
+
+/* per-panel provenance chips */
+function provText(){
+  let mode="SAMPLE";try{mode=DataAdapter.mode(state.symbol)}catch(e){}
+  const imp=Object.keys(typeof imported!=="undefined"?imported:{});
+  if(mode==="IMPORTED"||imp.length)
+    return{mode:"MIXED",text:"MIXED · "+imp.join(", ")+" imported · rest sample"};
+  if(mode==="LIVE")return{mode,text:"LIVE · local backend"};
+  if(mode==="MOCK")return{mode:"SAMPLE",text:"SYNTHETIC · mock feed"};
+  return{mode:"SAMPLE",text:"SYNTHETIC · sample bars"};
+}
+function addChips(root){
+  if(!root)return;
+  const heads=root.querySelectorAll(".kxPageHead,.deskHead,.kxHi");
+  heads.forEach(h=>{
+    let chip=h.querySelector(".tbProvChip");
+    const p=provText();
+    if(!chip){chip=document.createElement("span");chip.className="tbProvChip";
+      chip.title="Data provenance for this panel — sample is never dressed as live";
+      h.appendChild(chip)}
+    const html="<i></i>"+p.text;
+    if(chip.innerHTML!==html)chip.innerHTML=html;
+    chip.dataset.mode=p.mode;
+  });
+}
+const chipObs=new MutationObserver(()=>{
+  addChips(q("#dashboard"));addChips(q("#bottomBody"));
+});
+["#dashboard","#bottomBody"].forEach(sel=>{const el=q(sel);
+  if(el)chipObs.observe(el,{childList:true,subtree:true})});
+setInterval(()=>{addChips(q("#dashboard"));addChips(q("#bottomBody"))},4000);
+
+/* breadth + sector strip on dashboard */
+function fillBreadth(){
+  const el=q("#dashboard .tbBreadth");
+  if(!el||el.dataset.done)return;
+  try{
+    const rows=deskRows();
+    const adv=rows.filter(r=>r.a.changePct>0).length,
+          dec=rows.filter(r=>r.a.changePct<0).length;
+    const above=rows.filter(r=>{const b=DataAdapter.getBars(r.sym,"1D");
+      const e=emaVals(b.map(x=>x.close),50).at(-1);return e&&r.a.last.close>e}).length;
+    const sec={};rows.forEach(r=>{(sec[META[r.sym].sector]=sec[META[r.sym].sector]||[]).push(r.a.changePct)});
+    const secs=Object.entries(sec).map(([s,v])=>[s,v.reduce((t,x)=>t+x,0)/v.length])
+      .sort((a,b)=>b[1]-a[1]);
+    el.innerHTML='<span class="tbBItem">Breadth (core 13) <b><span class="up">'+adv+' up</span> · '+
+      '<span class="down">'+dec+' down</span></b></span>'+
+      '<span class="tbBItem">Above EMA 50 <b>'+above+'/'+rows.length+'</b></span>'+
+      secs.map(([s,v])=>'<button class="tbSector" data-sector="'+esc(s)+'" title="Open screener filtered to '+esc(s)+'">'+
+        esc(s)+' <b class="'+(v>=0?"up":"down")+'">'+(v>=0?"+":"−")+Math.abs(v).toFixed(2)+'%</b></button>').join("");
+    el.dataset.done="1";
+    el.querySelectorAll("[data-sector]").forEach(b=>b.addEventListener("click",()=>{
+      if(window.showPage)showPage("screener");
+      setTimeout(()=>{const sel=q("#kxScrSector");
+        if(sel){sel.value=b.dataset.sector;sel.dispatchEvent(new Event("change"))}},60);
+    }));
+  }catch(e){}
+}
+new MutationObserver(fillBreadth).observe(q("#dashboard"),{childList:true,subtree:true});
+fillBreadth();
+
+/* hover legend values at crosshair bar */
+const _updateLegend=updateLegend;
+updateLegend=function(bar){
+  _updateLegend(bar);
+  try{
+    const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:
+      DataAdapter.getBars(state.symbol,state.tf);
+    bar=bar||bars[bars.length-1];if(!bar)return;
+    const i=bars.findIndex(b=>b.time===bar.time);if(i<0)return;
+    const closes=bars.map(b=>b.close);
+    const vals={
+      ema20:emaVals(closes,20)[i],ema50:emaVals(closes,50)[i],
+      sma20:smaVals(closes,20)[i],sma50:smaVals(closes,50)[i],
+      bollinger:(bollingerVals(closes).mid||[])[i],
+      vwap:vwapVals(bars)[i],vwapBands:vwapVals(bars)[i],
+      supertrend:(supertrendVals(bars).line||[])[i],
+      psar:psarVals(bars)[i],donchian:(donchianVals(bars).mid||[])[i],
+      ichimoku:(ichimokuVals(bars).tenkan||[])[i],
+      ribbon:emaVals(closes,21)[i],atrBands:null,swingMarks:null,divergence:null,
+      volume:bar.volume};
+    qa("#kxLegend .kxLegRow").forEach(row=>{
+      const eye=row.querySelector("[data-leg-eye]");if(!eye)return;
+      const k=eye.dataset.legEye,v=vals[k];
+      let span=row.querySelector(".kxLegVal");
+      if(!span){span=document.createElement("span");span.className="kxLegVal";
+        row.insertBefore(span,eye)}
+      span.textContent=(v===null||v===undefined||!isFinite(v))?"—":
+        k==="volume"?Number(v).toLocaleString("en-IN"):fmt(v);
+    });
+    const rsi=rsiVals(closes)[i];
+    const head=q("#kxLegend .kxLegOhlc");
+    if(head&&rsi!==null&&rsi!==undefined&&!head.querySelector(".tbRsi")){
+      const sp=document.createElement("span");sp.className="tbRsi";
+      sp.textContent=" · RSI "+rsi.toFixed(0);head.appendChild(sp);
+    }else if(head&&head.querySelector(".tbRsi")&&rsi!=null){
+      head.querySelector(".tbRsi").textContent=" · RSI "+rsi.toFixed(0);
+    }
+  }catch(e){}
+};
+
+/* watchlist import/export with preview */
+function userTab(){
+  let t=store.get("watchTab","wl1");
+  return["wl5","wl6","wl7","wl8"].includes(t)?t:"wl5";
+}
+function parseSymbols(text){
+  return[...new Set(String(text||"").toUpperCase().split(/[\s,;]+/)
+    .map(x=>x.replace(/^(NSE|BSE):/,"").trim()).filter(Boolean))];
+}
+window.tbWlImportExport=function(){
+  const tab=userTab(),names=wlNames();
+  openModal('<h2>Watchlist import / export</h2>'+
+   '<p>Paste symbols (comma, space or newline separated; TradingView <code>NSE:INFY</code> format works). '+
+   'Preview first — unknown symbols are rejected, never given an invented price. Target: <b>'+
+   esc(names[tab])+'</b> (Watchlist '+tab.slice(2)+').</p>'+
+   '<div class="field"><label>Symbols to import</label>'+
+   '<textarea id="tbWlText" rows="5" placeholder="INFY, TCS, NSE:CUPID" style="width:100%"></textarea></div>'+
+   '<div class="tbPreview" id="tbWlPreview">Paste symbols to preview valid / duplicate / invalid.</div>'+
+   '<div class="btnRow"><button class="btn" id="tbWlExport">Export current list</button>'+
+   '<button class="btn" onclick="closeModal()">Cancel</button>'+
+   '<button class="btn primary" id="tbWlConfirm" disabled>Import valid symbols</button></div>');
+  const ta=q("#tbWlText"),prev=q("#tbWlPreview"),confirm=q("#tbWlConfirm");
+  const classify=()=>{
+    const syms=parseSymbols(ta.value);
+    const list=wlUserLists()[tab]||[];
+    const valid=syms.filter(x=>knownSymbol(x)&&!list.includes(x));
+    const dup=syms.filter(x=>knownSymbol(x)&&list.includes(x));
+    const bad=syms.filter(x=>!knownSymbol(x));
+    prev.innerHTML=syms.length?
+      '<span class="ok">Valid ('+valid.length+'): '+esc(valid.join(", ")||"—")+'</span><br>'+
+      'Already in list ('+dup.length+'): '+esc(dup.join(", ")||"—")+'<br>'+
+      '<span class="bad">Not in tracked universe, rejected ('+bad.length+'): '+esc(bad.join(", ")||"—")+'</span>'
+      :"Paste symbols to preview valid / duplicate / invalid.";
+    confirm.disabled=!valid.length;
+    confirm.textContent=valid.length?"Import "+valid.length+" valid symbol"+(valid.length===1?"":"s"):"Import valid symbols";
+    return valid;
+  };
+  ta.addEventListener("input",classify);
+  confirm.onclick=()=>{
+    const valid=classify();if(!valid.length)return;
+    const user=wlUserLists();user[tab]=[...(user[tab]||[]),...valid];
+    store.set("userWatchlists",user);store.set("watchTab",tab);
+    closeModal();renderWatchlist();
+    toast(valid.length+" symbol"+(valid.length===1?"":"s")+" imported into "+names[tab]+".");
+  };
+  q("#tbWlExport").onclick=()=>{
+    const list=wlUserLists()[tab]||[];
+    download("tradebrain-watchlist-"+tab.slice(2)+".txt",
+      list.map(x=>"NSE:"+x).join("\n"),"text/plain");
+    toast("Watchlist "+tab.slice(2)+" exported ("+list.length+" symbols).");
+  };
+  ta.focus();
+};
+(function addWlTools(){
+  const watch=q("#watch");if(!watch||q("#tbWlTools"))return;
+  const row=document.createElement("div");row.className="tbWlTools";row.id="tbWlTools";
+  row.innerHTML='<button id="tbWlImpBtn">Import symbols…</button>'+
+    '<button id="tbWlExpBtn">Export list</button>';
+  const tabs=q("#wlTabs");
+  if(tabs&&tabs.parentNode===watch)watch.insertBefore(row,tabs);
+  else watch.appendChild(row);
+  q("#tbWlImpBtn").onclick=()=>window.tbWlImportExport();
+  q("#tbWlExpBtn").onclick=()=>{
+    const tab=userTab(),list=wlUserLists()[tab]||[];
+    download("tradebrain-watchlist-"+tab.slice(2)+".txt",
+      list.map(x=>"NSE:"+x).join("\n"),"text/plain");
+    toast("Watchlist "+tab.slice(2)+" exported ("+list.length+" symbols).");
+  };
+})();
+
+/* legend values on first paint (hover updates after that) */
+let tbHoverAt=0;
+document.addEventListener("mousemove",e=>{
+  if(e.target.closest&&e.target.closest("#chartWrap"))tbHoverAt=Date.now()},{passive:true});
+setInterval(()=>{
+  const rows=qa("#kxLegend .kxLegRow");
+  if(rows.length&&!q("#kxLegend .kxLegVal")&&Date.now()-tbHoverAt>2500){
+    try{updateLegend()}catch(e){}}
+},1200);
+/* desk open: close watch sheet on mobile so panel is reachable */
+const _loadSymbolTb=loadSymbol;
+loadSymbol=function(sym,tf){_loadSymbolTb(sym,tf);
+  if(innerWidth<=900){const w=q("#watch");if(w)w.classList.remove("sheetOpen")}
+  if(window.__tbProvRefresh)setTimeout(window.__tbProvRefresh,60)};
+const _openTab=openTab;
+openTab=function(tab,force){
+  _openTab(tab,force);
+  if(innerWidth<=900){const w=q("#watch");if(w)w.classList.remove("sheetOpen")}
+  addChips(q("#bottomBody"));
+};
 })();
 </script>
 </body>
