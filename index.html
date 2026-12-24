@@ -1606,6 +1606,10 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
+      <button class="railBtn" data-tool="ray" aria-label="Ray"><em>Ray</em><span class="tip">Ray — extends right</span></button>
+      <button class="railBtn" data-tool="vline" aria-label="Vertical line"><em>V-Line</em><span class="tip">Vertical line</span></button>
+      <button class="railBtn" data-tool="rect" aria-label="Zone rectangle"><em>Zone</em><span class="tip">Zone rectangle</span></button>
+      <button class="railBtn" data-tool="text" aria-label="Text note"><em>Text</em><span class="tip">Text note</span></button>
       <button class="railBtn" data-tool="measure" aria-label="Measure move">↔<em>Measure</em><span class="tip">Measure % move, bars and R (G)</span></button>
       <div class="railSep"></div>
       <button class="railBtn" data-tool="long" aria-label="Long position planner">↗<em>Long</em><span class="tip">Long plan (L)</span></button>
@@ -1638,7 +1642,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Presets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Momentum</button><button data-preset="full">Full</button></div><h4>Overlays</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (normalised %)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare symbol" style="width:100%"></select></label><h4>Chart context</h4><label><input type="checkbox" id="levelToggle"> Auto support / resistance<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Volume profile (visible bars)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>EMA fast<input id="setEmaFast" type="number" min="2" max="100"></label><label>EMA slow<input id="setEmaSlow" type="number" min="3" max="200"></label><label>RSI period<input id="setRsi" type="number" min="2" max="50"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings persist. Trade Score always uses EMA 20/50 + RSI 14 so scores stay comparable.</div></div>
+          <div class="menu" id="indMenu"><h4>Presets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Momentum</button><button data-preset="full">Full</button></div><h4>Overlays</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (normalised %)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare symbol" style="width:100%"></select></label><h4>Chart context</h4><label><input type="checkbox" id="levelToggle"> Auto support / resistance<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Volume profile (visible bars)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>EMA fast<input id="setEmaFast" type="number" min="2" max="100"></label><label>EMA slow<input id="setEmaSlow" type="number" min="3" max="200"></label><label>RSI period<input id="setRsi" type="number" min="2" max="50"></label><label>Supertrend period<input id="setStPeriod" type="number" min="2" max="50"></label><label>Supertrend multiplier<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI period<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings persist. Trade Score always uses EMA 20/50 + RSI 14 so scores stay comparable.</div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved layouts — symbol, timeframe, indicators, split">▦ Layouts</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this symbol">✎ Note</button>
@@ -1669,7 +1673,7 @@ body.dark .dashVerdict{color:var(--text)}
         <div id="oscTabs">
           <button data-osc="rsi" class="active">RSI 14</button>
           <button data-osc="macd">MACD</button>
-          <button data-osc="stoch">Stochastic</button><button data-osc="trend">Trend</button><button data-osc="momentum">Momentum</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Volatility</button><button data-osc="scoreline">Score</button><button id="oscToggle" aria-label="Collapse oscillator pane">▾</button>
+          <button data-osc="stoch">Stochastic</button><button data-osc="adx">ADX</button><button data-osc="atr">ATR</button><button data-osc="obv">OBV</button><button data-osc="cci">CCI</button><button data-osc="williams">Williams %R</button><button data-osc="trend">Trend</button><button data-osc="momentum">Momentum</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Volatility</button><button data-osc="scoreline">Score</button><button id="oscToggle" aria-label="Collapse oscillator pane">▾</button>
         </div>
         <div id="osc"></div>
       </div>
@@ -1963,6 +1967,66 @@ function adxVals(bars,p=14){const n=bars.length,out=new Array(n).fill(null);if(n
   for(let i=start+1;i<dx.length;i++){if(dx[i]===null)continue;
     adx=(adx*(p-1)+dx[i])/p;if(i+1<n)out[i+1]=adx}
   return out}
+
+/* Repos-max pass (25 Dec 2026): own indicator maths, standard formulas.
+   Depth patterns inspired by TradeCanvas (MIT) / KLineChart (Apache-2.0)
+   catalogues; no code copied. See RESEARCH-REPOS.md. */
+function supertrendVals(bars,p=10,mult=3){
+  const atr=atrVals(bars,p),line=new Array(bars.length).fill(null),dir=new Array(bars.length).fill(0);
+  let fUp=null,fLo=null,trend=1;
+  bars.forEach((b,i)=>{ if(!atr[i])return;
+    const mid=(b.high+b.low)/2,bUp=mid+mult*atr[i],bLo=mid-mult*atr[i];
+    fUp=(fUp===null||bUp<fUp||bars[i-1].close>fUp)?bUp:fUp;
+    fLo=(fLo===null||bLo>fLo||bars[i-1].close<fLo)?bLo:fLo;
+    if(trend===1&&b.close<fLo)trend=-1; else if(trend===-1&&b.close>fUp)trend=1;
+    dir[i]=trend; line[i]=trend===1?fLo:fUp; });
+  return{line,dir};
+}
+function ichimokuVals(bars){
+  const mid=(i,p)=>{ if(i<p-1)return null; let h=-Infinity,l=Infinity;
+    for(let j=i-p+1;j<=i;j++){h=Math.max(h,bars[j].high);l=Math.min(l,bars[j].low)} return(h+l)/2 };
+  const tenkan=bars.map((_,i)=>mid(i,9)),kijun=bars.map((_,i)=>mid(i,26));
+  const senkouA=bars.map((_,i)=>i>=26&&tenkan[i-26]!==null&&kijun[i-26]!==null?(tenkan[i-26]+kijun[i-26])/2:null);
+  const senkouB=bars.map((_,i)=>i>=26?mid(i-26,52):null);
+  const chikou=bars.map((_,i)=>i+26<bars.length?bars[i+26].close:null);
+  return{tenkan,kijun,senkouA,senkouB,chikou};
+}
+function psarVals(bars,step=0.02,maxAf=0.2){
+  const out=new Array(bars.length).fill(null); if(bars.length<3)return out;
+  let up=bars[1].close>=bars[0].close,sar=up?bars[0].low:bars[0].high,
+      ep=up?bars[0].high:bars[0].low,af=step;
+  for(let i=1;i<bars.length;i++){ const b=bars[i];
+    sar=sar+af*(ep-sar);
+    if(up){ sar=Math.min(sar,bars[i-1].low,i>1?bars[i-2].low:sar);
+      if(b.low<sar){up=false;sar=ep;ep=b.low;af=step}
+      else if(b.high>ep){ep=b.high;af=Math.min(maxAf,af+step)} }
+    else{ sar=Math.max(sar,bars[i-1].high,i>1?bars[i-2].high:sar);
+      if(b.high>sar){up=true;sar=ep;ep=b.high;af=step}
+      else if(b.low<ep){ep=b.low;af=Math.min(maxAf,af+step)} }
+    out[i]=sar; }
+  return out;
+}
+function donchianVals(bars,p=20){
+  const up=new Array(bars.length).fill(null),lo=new Array(bars.length).fill(null),mid=new Array(bars.length).fill(null);
+  bars.forEach((_,i)=>{ if(i<p-1)return; let h=-Infinity,l=Infinity;
+    for(let j=i-p+1;j<=i;j++){h=Math.max(h,bars[j].high);l=Math.min(l,bars[j].low)}
+    up[i]=h;lo[i]=l;mid[i]=(h+l)/2 });
+  return{up,lo,mid};
+}
+function obvVals(bars){ let v=0; return bars.map((b,i)=>{
+  if(i>0)v+=b.close>bars[i-1].close?b.volume:b.close<bars[i-1].close?-b.volume:0; return v }) }
+function cciVals(bars,p=20){
+  const tp=bars.map(b=>(b.high+b.low+b.close)/3);
+  return tp.map((v,i)=>{ if(i<p-1)return null;
+    const w=tp.slice(i-p+1,i+1),m=w.reduce((a,x)=>a+x,0)/p;
+    const md=w.reduce((a,x)=>a+Math.abs(x-m),0)/p;
+    return md? (v-m)/(0.015*md) : 0 });
+}
+function williamsVals(bars,p=14){
+  return bars.map((b,i)=>{ if(i<p-1)return null; let h=-Infinity,l=Infinity;
+    for(let j=i-p+1;j<=i;j++){h=Math.max(h,bars[j].high);l=Math.min(l,bars[j].low)}
+    return h===l?-50:(h-b.close)/(h-l)*-100 });
+}
 function trendStrengthVals(bars){const closes=bars.map(b=>b.close);
   const e9=emaVals(closes,9),e21=emaVals(closes,21),e50=emaVals(closes,50),e200=emaVals(closes,200),adx=adxVals(bars);
   return closes.map((c,i)=>{const pts=[e9[i],e21[i],e50[i],e200[i]];
@@ -2081,7 +2145,7 @@ const state={
   paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",false), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",false), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
   layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
@@ -2095,7 +2159,10 @@ const IND_DEFS=[
  ["bollinger","Bollinger Bands (20, 2)","#9d8fd0"],["vwap","VWAP (intraday)","#d98cb3"],
  ["ribbon","EMA ribbon 9/21/50/200","#3ecf8e"],["vwapBands","VWAP bands (intraday)","#d98cb3"],
  ["atrBands","ATR trailing bands","#e0655f"],["swingMarks","Swing high / low marks","#7aa7d9"],
- ["divergence","RSI divergence marks","#e0b34c"],["volume","Volume","#68766d"]];
+ ["divergence","RSI divergence marks","#e0b34c"],["volume","Volume","#68766d"],
+ ["sma20","SMA 20","#5b8def"],["supertrend","Supertrend (10, 3)","#089981"],
+ ["ichimoku","Ichimoku cloud","#7aa7d9"],["psar","Parabolic SAR","#e0a100"],
+ ["donchian","Donchian channel (20)","#9d8fd0"]];
 function toast(msg,kind=""){const box=$("#toasts");while(box.children.length>=3)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
@@ -2105,7 +2172,7 @@ $("#modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeM
 
 const chartEl=$("#chart");
 const chart=LightweightCharts.createChart(chartEl,{
-  layout:{background:{color:"transparent"},textColor:"#9daba2",fontFamily:"Inter,system-ui,sans-serif",fontSize:11,attributionLogo:false},
+  layout:{background:{color:"transparent"},textColor:"#9daba2",fontFamily:"Inter,system-ui,sans-serif",fontSize:11,attributionLogo:true},
   grid:{vertLines:{color:"rgba(255,255,255,.035)"},horzLines:{color:"rgba(255,255,255,.035)"}},
   rightPriceScale:{borderColor:"#232c27",scaleMargins:{top:0.06,bottom:0.17}},
   timeScale:{borderColor:"#232c27",timeVisible:true,secondsVisible:false,rightOffset:3},
@@ -2197,6 +2264,21 @@ function renderChart(fit=true){
   if(state.indicators.atrBands){const atr=atrVals(bars),e21=emaVals(closes,21);
     addLine(bars.map((b,i)=>e21[i]!==null&&atr[i]?e21[i]+2*atr[i]:null),"rgba(224,101,95,.6)");
     addLine(bars.map((b,i)=>e21[i]!==null&&atr[i]?e21[i]-2*atr[i]:null),"rgba(62,207,142,.6)")}
+  if(state.indicators.sma20)addLine(smaVals(closes,20),"#5b8def");
+  if(state.indicators.supertrend){const st=supertrendVals(bars,state.indSettings.stPeriod||10,state.indSettings.stMult||3);
+    addLine(bars.map((b,i)=>st.dir[i]===1?st.line[i]:null),"#089981",2);
+    addLine(bars.map((b,i)=>st.dir[i]===-1?st.line[i]:null),"#f23645",2);}
+  if(state.indicators.ichimoku){const ic=ichimokuVals(bars);
+    addLine(ic.tenkan,"rgba(242,54,69,.75)");addLine(ic.kijun,"rgba(56,126,209,.85)",2);
+    addLine(ic.senkouA,"rgba(8,153,129,.55)");addLine(ic.senkouB,"rgba(242,54,69,.45)");
+    addLine(ic.chikou,"rgba(157,143,208,.7)");}
+  if(state.indicators.psar){const s=chart.addLineSeries({color:"#e0a100",lineWidth:1,
+      lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:2,
+      priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    s.setData(toLine(bars,psarVals(bars)));overlaySeries.push(s);}
+  if(state.indicators.donchian){const dc=donchianVals(bars);
+    addLine(dc.up,"rgba(157,143,208,.8)");addLine(dc.mid,"rgba(157,143,208,.4)");
+    addLine(dc.lo,"rgba(157,143,208,.8)");}
   if(priceSeries&&(state.indicators.swingMarks||state.indicators.divergence)){
     const marks=[];
     if(state.indicators.swingMarks){const{highs,lows}=swingPts(bars);
@@ -2260,6 +2342,25 @@ function renderOsc(bars){
     [65,40].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
       crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="adx"){
+    line(adxVals(bars),"#e0a100",2);
+    [25,20].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="atr"){
+    line(atrVals(bars),"#df514c",2);
+  }else if(state.osc==="obv"){
+    line(obvVals(bars),"#387ed1",2);
+  }else if(state.osc==="cci"){
+    line(cciVals(bars,state.indSettings.cciPeriod||20),"#9d8fd0",2);
+    [100,-100].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="williams"){
+    line(williamsVals(bars),"#089981",2);
+    [-20,-80].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
   }else{
     line(stochVals(bars).k,"#7aa7d9",2);
     [80,20].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
@@ -2319,6 +2420,30 @@ function renderDrawings(){
         priceLines.push(priceSeries.createPriceLine({price:d.b.price,color:"rgba(157,143,208,.8)",
           lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
           title:(pct>=0?"+":"")+pct.toFixed(1)+"%"}));}
+    }else if(d.kind==="ray"||d.kind==="rect"||d.kind==="vline"||d.kind==="text"){
+      const mk=(pts,color,w=2)=>{const s=chart.addLineSeries({color,lineWidth:w,
+        priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+        s.setData(pts);trendSeries.push(s);return s};
+      if(d.kind==="ray"){const bars=state.visibleBars,last=bars[bars.length-1];
+        const dt=d.b.time-d.a.time,dp=d.b.price-d.a.price;
+        const endT=last?Math.max(last.time,d.b.time):d.b.time;
+        const endP=dt?d.a.price+dp*(endT-d.a.time)/dt:d.b.price;
+        mk([{time:d.a.time,value:d.a.price},{time:endT,value:endP}].sort((x,y)=>x.time-y.time),"#387ed1");}
+      else if(d.kind==="vline"){const bars=state.visibleBars;
+        if(bars.length){const lo=Math.min(...bars.map(b=>b.low)),hi=Math.max(...bars.map(b=>b.high));
+          mk([{time:d.a.time,value:lo},{time:d.a.time,value:hi}],"rgba(56,126,209,.65)",1);}}
+      else if(d.kind==="rect"){const t1=Math.min(d.a.time,d.b.time),t2=Math.max(d.a.time,d.b.time);
+        const p1=Math.min(d.a.price,d.b.price),p2=Math.max(d.a.price,d.b.price);
+        mk([{time:t1,value:p2},{time:t2,value:p2}],"rgba(56,126,209,.8)",1);
+        mk([{time:t1,value:p1},{time:t2,value:p1}],"rgba(56,126,209,.8)",1);
+        mk([{time:t1,value:p1},{time:t1,value:p2}],"rgba(56,126,209,.8)",1);
+        mk([{time:t2,value:p1},{time:t2,value:p2}],"rgba(56,126,209,.8)",1);
+        if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:p2,color:"rgba(56,126,209,.5)",
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+          title:"Zone "+fmt(p1)+"–"+fmt(p2)}));}
+      else{const s=mk([{time:d.a.time,value:d.a.price}],"rgba(0,0,0,0)",1);
+        try{s.setMarkers([{time:d.a.time,position:"aboveBar",color:"#387ed1",
+          shape:"circle",text:d.text||"Note"}])}catch(e){}}
     }else if(d.kind==="trend"){
       const s=chart.addLineSeries({color:"#2dd4bf",lineWidth:2,priceLineVisible:false,
         lastValueVisible:false,crosshairMarkerVisible:false});
@@ -2346,6 +2471,10 @@ function setTool(tool){
   else if(tool==="trend"){hint.textContent="Click the first point of the trend line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="measure"){hint.textContent="Click the start of the move to measure · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="ray"){hint.textContent="Click the first point of the ray — it extends to the right edge · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="vline"){hint.textContent="Click on the chart to place a vertical line · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="rect"){hint.textContent="Click one corner of the zone rectangle · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="text"){hint.textContent="Click where the text note should sit · Esc to cancel";hint.classList.add("open")}
   else hint.classList.remove("open");
   if(tool==="long"||tool==="short")openPlanner(tool);
 }
@@ -2382,20 +2511,33 @@ function drawingLabel(sym,d){
   if(d.kind==="hline")return `H-line @ ${fmt(d.price)}`;
   if(d.kind==="fib")return `Fibonacci ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
   if(d.kind==="trend")return `Trend ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
+  if(d.kind==="ray")return `Ray ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
+  if(d.kind==="vline")return `V-line @ ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
+  if(d.kind==="rect")return `Zone ${fmt(Math.min(d.a.price,d.b.price))} – ${fmt(Math.max(d.a.price,d.b.price))}`;
+  if(d.kind==="text")return `Text “${d.text||"Note"}” @ ${fmt(d.a.price)}`;
   if(d.kind==="measure"){const pct=(d.b.price/d.a.price-1)*100;
     return `Measure ${fmt(d.a.price)} → ${fmt(d.b.price)} (${pct>=0?"+":""}${pct.toFixed(2)}%)`}
   return d.kind;
 }
 function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
-  openModal(`<h2>Drawings</h2>
-   <p>Every saved drawing across your shares. Jump loads that symbol; delete removes one drawing (Ctrl+Z brings it back).</p>
+  const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
+  openModal(`<h2>Object tree</h2>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Delete removes one drawing (Ctrl+Z brings it back).</p>
+   <h3 style="margin-top:12px">Indicators on chart (${activeInd.length})</h3>
+   ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
+     <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
+     :`<div class="empty"><b>No indicators on</b>Open fx Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}
+   <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use H-line, Trend, Fibonacci or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, V-line, Zone, Text, Fibonacci or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+  $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
+    state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
+    renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
   $$("#modalBox [data-draw-jump]").forEach(b=>b.onclick=()=>{closeModal();loadSymbol(b.dataset.drawJump)});
   $$("#modalBox [data-draw-del]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawDel.split(":");pushDrawHistory();
@@ -2411,12 +2553,31 @@ chart.subscribeClick(param=>{
   if(price===null||time===null)return;
   price=snapPrice(time,price);
   const list=state.drawings[state.symbol]||(state.drawings[state.symbol]=[]);
-  if(state.tool==="hline"){
+  if(state.tool==="hline"||state.tool==="vline"){
     pushDrawHistory();
-    list.push({kind:"hline",price,mode:DataAdapter.mode(state.symbol)});store.set("drawings",state.drawings);
-    renderDrawings();toast(`Horizontal line at ${fmt(price)} (${DataAdapter.mode(state.symbol).toLowerCase()} price).`);
+    if(state.tool==="hline")list.push({kind:"hline",price,mode:DataAdapter.mode(state.symbol)});
+    else list.push({kind:"vline",a:{time,price},mode:DataAdapter.mode(state.symbol)});
+    store.set("drawings",state.drawings);
+    renderDrawings();toast(state.tool==="hline"
+      ?`Horizontal line at ${fmt(price)} (${DataAdapter.mode(state.symbol).toLowerCase()} price).`
+      :"Vertical line placed and saved.");
     setTool("cursor");
-  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"){
+  }else if(state.tool==="text"){
+    const at={time,price};
+    openModal(`<h2>Text note on chart</h2>
+     <p>Saved with ${state.symbol} drawings on this device. Keep it short — it sits above the candle.</p>
+     <div class="field"><label>Text</label>
+     <input id="drawTextIn" maxlength="40" placeholder="e.g. Breakout watch"></div>
+     <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
+     <button class="btn primary" id="drawTextSave">Place text</button></div>`);
+    setTimeout(()=>{const i=$("#drawTextIn");if(i)i.focus()},60);
+    $("#drawTextSave").onclick=()=>{const txt=($("#drawTextIn").value||"Note").trim().slice(0,40)||"Note";
+      pushDrawHistory();
+      list.push({kind:"text",a:at,text:txt,mode:DataAdapter.mode(state.symbol)});
+      store.set("drawings",state.drawings);closeModal();renderDrawings();
+      toast("Text note placed and saved.");};
+    setTool("cursor");
+  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"){
     const kind=state.tool;
     if(!pendingTrend){pendingTrend={time,price};
       $("#drawHint").textContent="Now click the second point · Esc to cancel";}
@@ -2426,7 +2587,9 @@ chart.subscribeClick(param=>{
       renderDrawings();
       if(kind==="measure"){const m=measureStats(d);
         toast(`Measured ${fmt(d.a.price)} → ${fmt(d.b.price)} · ${m.pct>=0?"+":""}${m.pct.toFixed(2)}%${m.bars!==null?" · "+m.bars+" bars":""}${m.r!==null?" · "+m.r.toFixed(2)+"R vs 1.5×ATR stop":""} (${DataAdapter.mode(state.symbol).toLowerCase()} bars).`)}
-      else toast(kind==="fib"?"Fibonacci retracement drawn and saved.":"Trend line drawn and saved.");
+      else toast(kind==="fib"?"Fibonacci retracement drawn and saved."
+        :kind==="ray"?"Ray drawn and saved — extends to the right edge."
+        :kind==="rect"?"Zone rectangle drawn and saved.":"Trend line drawn and saved.");
       setTool("cursor");}
   }
 });
@@ -6770,18 +6933,25 @@ function syncIndSettings(){
   $("#setEmaFast").value=state.indSettings.emaFast;
   $("#setEmaSlow").value=state.indSettings.emaSlow;
   $("#setRsi").value=state.indSettings.rsi;
+  if($("#setStPeriod"))$("#setStPeriod").value=state.indSettings.stPeriod||10;
+  if($("#setStMult"))$("#setStMult").value=state.indSettings.stMult||3;
+  if($("#setCci"))$("#setCci").value=state.indSettings.cciPeriod||20;
   const rsiBtn=document.querySelector('#oscTabs [data-osc="rsi"]');
   if(rsiBtn)rsiBtn.textContent="RSI "+state.indSettings.rsi;
   const labels={ema20:"EMA "+state.indSettings.emaFast,ema50:"EMA "+state.indSettings.emaSlow};
   $$("#indList label").forEach(l=>{const inp=l.querySelector("input");
     if(inp&&labels[inp.dataset.ind])l.childNodes[1].textContent=" "+labels[inp.dataset.ind]+" ";});
 }
-[["setEmaFast","emaFast",2,100],["setEmaSlow","emaSlow",3,200],["setRsi","rsi",2,50]].forEach(([id,key,lo,hi])=>{
+[["setEmaFast","emaFast",2,100],["setEmaSlow","emaSlow",3,200],["setRsi","rsi",2,50],["setStPeriod","stPeriod",2,50],["setCci","cciPeriod",2,60]].forEach(([id,key,lo,hi])=>{
   $("#"+id).addEventListener("change",e=>{
     state.indSettings[key]=clamp(Math.round(+e.target.value)||state.indSettings[key],lo,hi);
     store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
     toast("Indicator settings saved.");});});
 syncIndSettings();
+{const el=$("#setStMult");if(el)el.addEventListener("change",e=>{
+  state.indSettings.stMult=Math.min(8,Math.max(1,+e.target.value||3));
+  store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
+  toast("Indicator settings saved.");});}
 document.body.classList.toggle("comfort",state.density==="comfort");
 $("#densityBtn").addEventListener("click",()=>{
   state.density=state.density==="comfort"?"compact":"comfort";
@@ -9566,7 +9736,10 @@ qa(".kxChartTabs button").forEach(b=>b.addEventListener("click",()=>chartTab(b.d
 const IND_LABELS={ema20:["EMA 20","#089981"],ema50:["EMA 50","#e0a100"],sma50:["SMA 50","#387ed1"],
  bollinger:["Bollinger Bands","#9d8fd0"],vwap:["VWAP","#d98cb3"],ribbon:["EMA ribbon","#4caf50"],
  vwapBands:["VWAP bands","#d98cb3"],atrBands:["ATR bands","#df514c"],
- swingMarks:["Swing marks","#387ed1"],divergence:["RSI divergence","#e0a100"],volume:["Volume","#999"]};
+ swingMarks:["Swing marks","#387ed1"],divergence:["RSI divergence","#e0a100"],volume:["Volume","#999"],
+ sma20:["SMA 20","#5b8def"],supertrend:["Supertrend (10, 3)","#089981"],
+ ichimoku:["Ichimoku cloud","#7aa7d9"],psar:["Parabolic SAR","#e0a100"],
+ donchian:["Donchian channel (20)","#9d8fd0"]};
 let kxHiddenInd=new Set(store.get("kxHiddenInd",[]));
 function renderLegend(bar){
   const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:DataAdapter.getBars(state.symbol,state.tf);
@@ -9646,7 +9819,8 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["hline","Horizontal line","─"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["ray","Ray","↗"],["hline","Horizontal line","─"],["vline","Vertical line","│"]]},
+ {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
  {id:"plan",icon:"↗",label:"Position plan",tools:[["long","Long plan","↗"],["short","Short plan","↘"]]}];
@@ -9760,9 +9934,9 @@ function setRange(r){
   try{chart.timeScale().setVisibleLogicalRange({from:bars.length-n,to:bars.length+3})}catch(e){}
 }
 /* indicators catalog */
-const IND_CATS=[["Trend",["ema20","ema50","sma50","ribbon"]],
+const IND_CATS=[["Trend",["ema20","ema50","sma20","sma50","ribbon","supertrend","ichimoku","psar"]],
  ["Momentum",["divergence"]],["Volume",["volume","vwap","vwapBands"]],
- ["Volatility",["bollinger","atrBands"]],["Our composites",["swingMarks"]]];
+ ["Volatility",["bollinger","atrBands","donchian"]],["Our composites",["swingMarks"]]];
 let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
 function openIndicators(){
   const bars=DataAdapter.getBars(state.symbol,"1D");
@@ -9781,8 +9955,10 @@ function openIndicators(){
    ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
    <div class="kxMenuHead">Oscillator pane</div>
-   ${[["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],["trend","Trend strength"],
-      ["momentum","Momentum"],["volpress","Volume pressure"],["volatility","Volatility"],["scoreline","Score line"]]
+   ${[["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],["adx","ADX 14"],["atr","ATR 14"],
+      ["obv","On-balance volume"],["cci","CCI 20"],["williams","Williams %R"],
+      ["trend","Trend strength"],["momentum","Momentum"],["volpress","Volume pressure"],
+      ["volatility","Volatility"],["scoreline","Score line"]]
      .map(([k,l])=>`<div class="kxIndRow" data-ind-row="osc-${k}">
        <span class="kxLegDot" style="background:#387ed1"></span><span class="kxIndName">${l}</span>
        <button class="kxBtn" style="padding:5px 12px" data-osc-pick="${k}">${state.osc===k?"Shown":"Show"}</button></div>`).join("")}
@@ -10011,9 +10187,9 @@ chartWrap.addEventListener("contextmenu",e=>{
     ["Copy price "+(last?fmt(last.close):""),()=>{
       if(navigator.clipboard&&last)navigator.clipboard.writeText(String(last.close));
       toast("Price copied: "+(last?fmt(last.close):""))}],
-    ["Remove indicators",()=>{Object.keys(state.indicators).forEach(k=>state.indicators[k]=false);
+    ["Remove "+Object.keys(state.indicators).filter(k=>state.indicators[k]&&k!=="volume").length+" indicator(s)",()=>{Object.keys(state.indicators).forEach(k=>state.indicators[k]=false);
       state.indicators.volume=true;store.set("indicators",state.indicators);renderChart(false)}],
-    ["Drawing list",()=>openDrawingList()],
+    ["Object Tree…",()=>openDrawingList()],
     ["Settings…",()=>openIndicators()]],
     {getBoundingClientRect:()=>({bottom:e.clientY,left:e.clientX,right:e.clientX})});
 });
@@ -10221,5 +10397,51 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
 #bottomBody .chip,#bottomBody .badge{border-radius:3px!important}
 </style>
 
+
+<script>
+/* ===== Repos-max layer (25 Dec 2026) — provenance chip + legend values.
+   Provenance-chip pattern inspired by OpenTerminalUI (MIT); own code.
+   No orders, sample/mock always labelled. See RESEARCH-REPOS.md. */
+(function(){
+  "use strict";
+  const MAP={LIVE:["LIVE","#089981","Live bars from your local backend"],
+    MOCK:["SYNTHETIC","#e0a100","Mock feed — practice only, not market prices"],
+    SAMPLE:["SYNTHETIC","#e0a100","Sample practice bars — not market prices"],
+    IMPORTED:["CACHED","#387ed1","Your imported CSV bars, stored on this device"],
+    STALE:["CACHED","#df514c","Backend offline — showing last cached bars"],
+    DELAYED:["DELAYED","#e0a100","Delayed bars"]};
+  function chip(){
+    let el=document.getElementById("tbProv");
+    if(!el){
+      el=document.createElement("span");el.id="tbProv";
+      el.setAttribute("role","status");
+      document.body.appendChild(el); /* body-level: header transform would trap position:fixed */
+    }
+    let mode="SAMPLE"; try{mode=DataAdapter.mode(state.symbol)}catch(e){}
+    const [label,col,tip]=MAP[mode]||MAP.SAMPLE;
+    const bars=(state.visibleBars&&state.visibleBars.length)?state.visibleBars:[];
+    const last=bars[bars.length-1];
+    const asof=last?new Date(last.time*1000).toLocaleDateString("en-IN",
+      {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
+    el.title=tip+(asof?" · last bar "+asof:"")+" · no order is placed from this terminal";
+    el.innerHTML='<i style="background:'+col+'"></i>'+label+
+      (asof?' <small>'+asof+'</small>':"");
+    el.dataset.mode=mode;
+  }
+  const st=document.createElement("style");
+  st.textContent="#tbProv{position:fixed;right:14px;bottom:14px;z-index:120;background:rgba(255,255,255,.92);"+
+    "display:inline-flex;align-items:center;gap:5px;"+
+    "font-size:10px;font-weight:700;letter-spacing:.07em;color:#888;border:1px solid #e6e6e6;"+
+    "border-radius:99px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}"+
+    "#tbProv i{width:7px;height:7px;border-radius:50%;display:inline-block}"+
+    "#tbProv small{font-weight:500;letter-spacing:0;color:#aaa}"+
+    "body.dark #tbProv{border-color:#2a2f3d;background:rgba(28,32,43,.92)}"+
+    "@media(max-width:1600px){#tbProv small{display:none}}"+
+    "@media(max-width:900px){#tbProv{right:10px;bottom:118px}}";
+  document.head.appendChild(st);
+  chip(); setInterval(chip,1500);
+  window.__tbProvRefresh=chip;
+})();
+</script>
 </body>
 </html>
