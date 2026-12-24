@@ -1525,6 +1525,44 @@ body.railOn #workspace{grid-template-columns:340px 46px minmax(0,1fr)!important}
   #mobileNav button{gap:2px;padding-top:6px}
 }
 #oscTabs button{color:#9b9b9b}
+
+/* ===== Kite Dashboard landing (2026.12.24) — Kite opens Dashboard, not chart ===== */
+#dashboard{display:none;grid-column:2;grid-row:1;overflow-y:auto;background:#f9f9f9;padding:30px 40px 40px;min-width:0}
+body.dark #dashboard{background:var(--bg)}
+body.dashOn #dashboard{display:block}
+body.dashOn #chartCol{display:none}
+body.railOn #dashboard{grid-column:3}
+body.focusMode #dashboard{display:none}
+.dashHi{font-size:24px;font-weight:400;color:#444;margin:0 0 4px}
+body.dark .dashHi{color:var(--text)}
+.dashSub{font-size:13px;color:#9b9b9b;margin:0 0 26px}
+.dashGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:980px}
+.dashCard{background:#fff;border:1px solid #eee;border-radius:4px;padding:20px 22px}
+body.dark .dashCard{background:var(--panel);border-color:var(--line)}
+.dashCard.wide{grid-column:1/-1}
+.dashCard h3{font-size:15px;font-weight:600;color:#444;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center}
+body.dark .dashCard h3{color:var(--text)}
+.dashCard h3 button{background:none;border:0;color:#387ed1;font-size:12.5px;cursor:pointer;font-weight:500;padding:4px}
+.dashBig{font-size:30px;font-weight:300;color:#333;line-height:1.1}
+body.dark .dashBig{color:var(--text)}
+.dashBig small{font-size:13px;color:#9b9b9b}
+.dashRows{margin-top:14px;border-top:1px solid #f5f5f5}
+.dashRow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f9f9f9;font-size:13px;color:#666;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+button.dashRow{cursor:pointer}
+button.dashRow:hover{color:#387ed1}
+.dashRow b{color:#444;font-weight:600;font-variant-numeric:tabular-nums}
+body.dark .dashRow b{color:var(--text)}
+.dashRow .up{color:#4caf50}.dashRow .down{color:#df514c}
+.dashNote{font-size:12px;color:#9b9b9b;line-height:1.6;margin:10px 0 0}
+.dashVerdict{font-size:15px;font-weight:600;color:#444}
+body.dark .dashVerdict{color:var(--text)}
+@media(max-width:900px){
+  #workspace{grid-template-columns:minmax(0,1fr)!important}
+  #chartCol{grid-column:1}
+  #dashboard{grid-column:1;padding:20px 16px 28px}
+  .dashGrid{grid-template-columns:1fr;gap:14px}
+  .dashHi{font-size:20px}
+}
 </style>
 
 </head>
@@ -1581,6 +1619,7 @@ body.railOn #workspace{grid-template-columns:340px 46px minmax(0,1fr)!important}
       <button class="railBtn" id="fsBtn" aria-label="Focus chart fullscreen">⛶<em>Focus</em><span class="tip">Focus chart — fullscreen, no rails (F)</span></button>
     </nav>
 
+    <section id="dashboard" aria-label="Dashboard"></section>
     <section id="chartCol">
       <button id="exitFocusBtn" aria-label="Exit Focus mode">✕ Exit Focus <span class="escHint">Esc</span></button>
       <div id="toolbar">
@@ -8142,6 +8181,119 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
       mnav.forEach(x=>x.classList.remove('active'));
     }
   });
+})();
+</script>
+
+<script>
+/* Kite Dashboard landing: Kite opens on Dashboard (watchlist left, summary
+   cards right); chart opens only on scrip click. Layout pattern only. */
+(function(){
+  const $=s=>document.querySelector(s);
+  const inr=n=>(n<0?"−₹":"₹")+fmt(Math.abs(n),0);
+  const cls=n=>n>=0?"up":"down";
+  const sign=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
+  function renderDashboard(){
+    const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+    const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
+    const avg=rows.reduce((t,r)=>t+r.a.score,0)/Math.max(rows.length,1);
+    const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
+    const open=state.paper.filter(x=>x.status==="open"),closed=state.paper.filter(x=>x.status==="closed");
+    const unreal=open.reduce((t,x)=>t+paperPnl(x,analyseSymbol(x.symbol).last.close),0);
+    const realised=closed.reduce((t,x)=>t+paperPnl(x,x.exit),0);
+    const invested=open.reduce((t,x)=>t+x.entry*x.qty,0);
+    const plans=lcPlans();
+    const active=plans.filter(x=>x.state==="ACTIVE"),approved=plans.filter(x=>x.state==="APPROVED"),
+          ideas=plans.filter(x=>x.state==="IDEA");
+    const today=new Date().toISOString().slice(0,10);
+    const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
+    const mode=DataAdapter.mode(state.symbol);
+    const top=setups.slice(0,3);
+    $("#dashboard").innerHTML=`
+      <h2 class="dashHi">Hi, Vansh</h2>
+      <p class="dashSub">TradeBrain dashboard · ${mode.toLowerCase()} data · no orders are placed from here. Click any share in the watchlist to open its chart.</p>
+      <div class="dashGrid">
+        <div class="dashCard"><h3>Equity <button data-dash="funds">Funds</button></h3>
+          <div class="dashBig">${inr(state.capital)} <small>capital</small></div>
+          <div class="dashRows">
+            <div class="dashRow"><span>Risk per trade (${state.riskPct}%)</span><b>${inr(state.capital*state.riskPct/100)}</b></div>
+            <div class="dashRow"><span>Day risk limit (${state.dayRiskPct}%)</span><b>${inr(state.capital*state.dayRiskPct/100)}</b></div>
+            <div class="dashRow"><span>Position slots free</span><b>${Math.max(0,2-open.length)} of 2</b></div>
+          </div></div>
+        <div class="dashCard"><h3>Holdings <button data-dash="paper">Paper book</button></h3>
+          <div class="dashBig">${open.length} <small>open paper position${open.length===1?"":"s"}</small></div>
+          <div class="dashRows">
+            <div class="dashRow"><span>Invested (paper)</span><b>${inr(invested)}</b></div>
+            <div class="dashRow"><span>Unrealised P&amp;L</span><b class="${cls(unreal)}">${inr(unreal)}</b></div>
+            <div class="dashRow"><span>Realised P&amp;L (${closed.length} closed)</span><b class="${cls(realised)}">${inr(realised)}</b></div>
+          </div></div>
+        <div class="dashCard"><h3>Positions <button data-dash="plans">Plans</button></h3>
+          <div class="dashBig">${active.length} <small>active plan${active.length===1?"":"s"}</small></div>
+          <div class="dashRows">
+            <div class="dashRow"><span>Approved, waiting trigger</span><b>${approved.length}</b></div>
+            <div class="dashRow"><span>Ideas on desk</span><b>${ideas.length}</b></div>
+            ${active.slice(0,2).map(x=>`<button class="dashRow" data-dash-sym="${x.symbol}"><span>${x.symbol} · entry ${fmt(x.entry)}</span><b>stop ${fmt(x.stop)}</b></button>`).join("")}
+          </div></div>
+        <div class="dashCard"><h3>Market overview <button data-dash="desk">Morning Desk</button></h3>
+          <div class="dashRows" style="border-top:0;margin-top:0">
+            <button class="dashRow" data-dash-sym="NIFTY"><span>NIFTY</span><b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${sign(nifty.changePct)}</span></b></button>
+            <button class="dashRow" data-dash-sym="BANKNIFTY"><span>BANKNIFTY</span><b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${sign(bank.changePct)}</span></b></button>
+            <div class="dashRow"><span>Breadth (core 13)</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
+            <div class="dashRow"><span>Average Trade Score</span><b>${avg.toFixed(0)}/100</b></div>
+          </div>
+          <p class="dashNote">Indices and breadth on ${mode.toLowerCase()} bars — check live prices in Kite before any decision.</p></div>
+        <div class="dashCard wide"><h3>Analysis snapshot <button data-dash="analysis">Open analysis</button></h3>
+          ${top.length?`<div class="dashRows" style="border-top:0;margin-top:0">${top.map(r=>`
+            <button class="dashRow" data-dash-sym="${r.sym}"><span><b>${r.sym}</b> · score ${r.a.score} · ${r.a.tags[0]||""}</span>
+            <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${sign(r.a.changePct)}</span></b></button>`).join("")}</div>
+            <p class="dashNote">${setups.length} setup${setups.length===1?"":"s"} passing gates on ${mode.toLowerCase()} bars. A setup is a plan candidate, not a buy signal — entry only on trigger, stop decided first.</p>`
+          :`<div class="dashVerdict">NO TRADE — no setup passes the gates right now.</div>
+            <p class="dashNote">That is a valid answer. Forcing a trade through a failed gate is how capital leaks. Watchlist stays on the left; click a share to study its chart.</p>`}
+        </div>
+        <div class="dashCard wide"><h3>IPO — mainboard only <button data-dash="ipo">Bids</button></h3>
+          ${ipos.length?`<div class="dashRows" style="border-top:0;margin-top:0">${ipos.map(i=>`
+            <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (sample)":""} · closes ${i.close}${i.close===today?" · <b>closing today, mandate by 5:00 PM IST</b>":""}</span>
+            <b>${ipoVerdict(i).verdict}</b></div>`).join("")}</div>`
+          :`<p class="dashNote" style="margin:0">No mainboard IPO on record. Add researched IPOs in Bids — SME IPOs are excluded.</p>`}
+        </div>
+      </div>`;
+    document.querySelectorAll("[data-dash]").forEach(b=>b.addEventListener("click",()=>{
+      const t=b.dataset.dash;
+      if(t==="funds")openTab("analysis",true);else openTab(t,true);
+      if(window.innerWidth<=900)$("#sheetBack").classList.add("open");
+    }));
+    document.querySelectorAll("[data-dash-sym]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.dashSym)));
+  }
+  function setNavActive(label){
+    document.querySelectorAll("#kiteNav button").forEach(b=>
+      b.classList.toggle("active",b.textContent===label));
+  }
+  function showDashboard(){
+    document.body.classList.add("dashOn");
+    const bottom=$("#bottom");if(bottom)bottom.classList.remove("open");
+    document.body.classList.remove("panelOpen");
+    setNavActive("Dashboard");renderDashboard();
+  }
+  function showChart(){
+    if(!document.body.classList.contains("dashOn"))return;
+    document.body.classList.remove("dashOn");setNavActive("");
+    [30,150,400].forEach(ms=>setTimeout(()=>{try{chart.applyOptions({width:chartEl.clientWidth,height:chartEl.clientHeight});
+      const o=document.querySelector("#osc");oscChart.applyOptions({width:o.clientWidth,height:o.clientHeight})}catch(e){}
+      window.dispatchEvent(new Event("resize"))},ms));
+  }
+  window.showDashboard=showDashboard;window.showChart=showChart;
+  /* any symbol load = user asked for chart (watchlist row, search, palette) */
+  const _loadSymbol=loadSymbol;
+  loadSymbol=function(sym,tf){_loadSymbol(sym,tf);showChart()};
+  /* Dashboard nav + brand go home, not to analysis panel */
+  document.addEventListener("click",e=>{
+    const navBtn=e.target.closest("#kiteNav button");
+    if(navBtn&&navBtn.textContent==="Dashboard"){e.stopPropagation();e.preventDefault();showDashboard();return}
+    if(e.target.closest(".brand")){showDashboard()}
+  },true);
+  /* default landing: Dashboard on desktop; mobile watchlist-first (existing) */
+  document.body.classList.add("dashOn");
+  setNavActive("Dashboard");
+  try{renderDashboard()}catch(e){console.error(e)}
 })();
 </script>
 </body>
