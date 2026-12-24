@@ -1324,6 +1324,156 @@ input,select,textarea{background:var(--panel);color:var(--text)}
 @media(max-width:900px){
   #watch{height:calc(100dvh - 56px)!important;max-height:none}
 }
+
+/* ===== Kite-clone shell v2 (2026.12.24) — layout pattern only ===== */
+body{font-family:"Open Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f9f9f9;color:#444}
+body.dark{background:#161a22;color:#d6dbe6}
+header{height:60px;padding:0 20px;gap:18px;background:#fff;border-bottom:1px solid #eee;box-shadow:none}
+body.dark header{background:var(--panel);border-color:var(--line)}
+.brand{font-size:19px;font-weight:700;letter-spacing:-.02em;color:#444}
+body.dark .brand{color:var(--text)}
+.brand span{color:#f6461a}
+.searchWrap,.market,#livePill,#helpBtn,#lockBtn{display:none!important}
+header .idxStrip{display:flex;gap:26px;margin-left:10px}
+header .idxChip{flex-direction:column;align-items:flex-start;gap:0;line-height:1.25}
+header .idxChip span:first-child{font-size:11px;color:#9b9b9b;font-weight:600;text-transform:uppercase}
+header .idxChip b{font-size:13px;font-weight:600}
+#kiteNav{display:flex;gap:4px;margin-left:auto;align-items:center}
+#kiteNav button{background:none;border:0;font-size:14px;color:#666;padding:10px 13px;cursor:pointer;font-weight:400;border-radius:4px}
+#kiteNav button:hover{color:#387ed1}
+#kiteNav button.active{color:#f6461a;font-weight:600}
+#avatarBtn{width:34px;height:34px;border-radius:50%;background:#387ed1;color:#fff;border:0;font-size:12px;font-weight:700;cursor:pointer;flex:none}
+#avatarMenu{position:absolute;top:56px;right:16px;min-width:230px;background:#fff;border:1px solid #e6e6e6;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.14);z-index:120;padding:6px;display:none}
+body.dark #avatarMenu{background:var(--panel3);border-color:var(--line2)}
+#avatarMenu.open{display:block}
+#avatarMenu button{display:flex;width:100%;padding:10px 12px;background:none;border:0;text-align:left;font-size:13.5px;color:#444;cursor:pointer;border-radius:4px}
+body.dark #avatarMenu button{color:var(--text)}
+#avatarMenu button:hover{background:#f4f7fb;color:#387ed1}
+#avatarMenu .amHead{padding:10px 12px;border-bottom:1px solid #eee;margin-bottom:4px}
+#avatarMenu .amHead b{display:block;font-size:14px}
+#avatarMenu .amHead span{font-size:11.5px;color:#9b9b9b}
+#themeBtn{display:none!important}
+#bellBtn{color:#666}
+/* workspace proportions */
+#workspace{grid-template-columns:360px minmax(0,1fr)!important}
+body.railOn #workspace{grid-template-columns:360px 46px minmax(0,1fr)!important}
+#watch{border-right:1px solid #e6e6e6;background:#fff}
+body.dark #watch{background:var(--panel);border-color:var(--line)}
+#chartCol{background:#fff}
+body.dark #chartCol{background:var(--panel)}
+/* watchlist: search top, rows, numbered tabs footer — Kite marketwatch */
+#watch{display:flex;flex-direction:column}
+#watchHead{display:none}
+.wlAdd{order:1;padding:14px 16px 10px}
+.wlAdd input{border:1px solid #e0e0e0;border-radius:4px;padding:10px 12px;font-size:13px;background:#fff}
+body.dark .wlAdd input{background:var(--panel2);border-color:var(--line2)}
+.wlAdd .rbtn{display:none}
+#watchCount{display:none!important}
+#watchList{order:2;flex:1;overflow-y:auto}
+#watchTiles{order:2}
+.wlTabs{order:3;border-top:1px solid #eee;border-bottom:0;padding:8px 16px;justify-content:center;gap:6px;background:#fff}
+body.dark .wlTabs{background:var(--panel);border-color:var(--line)}
+.wlTab{min-width:34px;min-height:34px;border-radius:4px;font-size:13px;color:#666}
+.wlTab.active{background:#387ed1;color:#fff;font-weight:600;box-shadow:none}
+#watchTools{order:4}
+.wrow{min-height:46px;padding:8px 18px;border-left:0}
+.wrow.active{background:#f4f7fb;box-shadow:none}
+body.dark .wrow.active{background:var(--accent-dim)}
+.wleft{flex-direction:row;align-items:center;gap:8px}
+.wsym{font-size:14px;color:#444;font-weight:400}
+body.dark .wsym{color:var(--text)}
+.wmeta{display:flex!important;margin:0}
+.wmeta .tagchip,.wmeta .spark{display:none!important}
+.scoreNum{font-size:10.5px;color:#387ed1;background:rgba(56,126,209,.09);border-radius:3px;padding:1px 5px;font-weight:700}
+.scoreNum::before{content:""}
+.wright{flex-direction:row;align-items:baseline;gap:10px}
+.wpx{font-size:14px;color:#444}
+body.dark .wpx{color:var(--text)}
+.wchg{font-size:12px;min-width:52px;text-align:right}
+/* chart header Kite-like */
+#toolbar{padding:14px 20px 10px;border-bottom:1px solid #eee}
+body.dark #toolbar{border-color:var(--line)}
+#symTitle{font-size:18px;font-weight:600;color:#333}
+body.dark #symTitle{color:var(--text)}
+#symSub{font-size:12px;color:#9b9b9b}
+#symPrice{font-size:16px}
+.seg button,.tbtn{font-size:13px;color:#666}
+#analyseBtn{background:#387ed1;color:#fff;border:0;border-radius:4px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+#planBtn{background:#fff;color:#387ed1;border:1px solid #387ed1;border-radius:4px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+body.dark #planBtn{background:transparent}
+#ohlc{left:20px;font-size:12px}
+/* no bottom tab bar / status bar in default view */
+#bottomTabs{display:none!important}
+#statusbar{display:none!important}
+#bottom{border-top:1px solid #e6e6e6}
+#bottom.open{box-shadow:0 -8px 30px rgba(0,0,0,.08)}
+#oscTabs{padding:2px 16px;border-bottom:1px solid #f0f0f0}
+#oscTabs button{font-size:11px;color:#b0b0b0;min-height:26px}
+#oscTabs button.active{color:#387ed1}
+#oscWrap{height:104px}
+/* mobile — Kite app */
+@media(max-width:900px){
+  header{height:54px;padding:0 14px}
+  #kiteNav{display:none}
+  header .idxStrip{display:flex;gap:16px;margin-left:2px}
+  header .idxChip b{font-size:12px}
+  .brand{font-size:17px}
+  #watch{top:54px;bottom:58px;transform:none;display:none}
+  #watch.sheetOpen{display:flex}
+  #watchClose{display:none}
+  .wlTabs{order:1;border-top:0;border-bottom:1px solid #eee;justify-content:flex-start;overflow-x:auto;padding:8px 12px}
+  .wlAdd{order:2;padding:10px 14px}
+  #watchList{order:3}
+  .wrow{min-height:58px;padding:10px 16px}
+  .wsym,.wpx{font-size:15px}
+  #toolbar{padding:12px 14px 8px}
+  #analyseBtn,#planBtn{display:none}
+  #mobileNav{height:58px}
+  #mobileNav button{font-size:11px;color:#666}
+  #mobileNav button.active{color:#387ed1}
+  #bottom{bottom:58px}
+}
+
+/* kite v2 pass 2 */
+.wrow{animation:none!important;opacity:1!important}
+.scoreNum{background:rgba(56,126,209,.08)!important;color:#387ed1!important}
+.scoreNum b{color:#387ed1!important;background:none!important}
+header .idxChip{flex-direction:row;flex-wrap:wrap;column-gap:6px;max-width:150px}
+header .idxChip span:first-child{flex-basis:100%}
+.wlTabs{justify-content:center}
+.wlTab.active{background:rgba(56,126,209,.12);color:#387ed1}
+#oscTabs button{font-size:10.5px}
+@media(max-width:900px){
+  #mSearchBtn,#bellBtn{display:none!important}
+  header .idxStrip{gap:14px}
+  .wlTabs{justify-content:flex-start}
+}
+
+/* kite v2 pass 3 */
+header .idxChip{display:grid;grid-template-columns:auto auto;column-gap:6px;align-items:baseline}
+header .idxChip span:first-child{grid-column:1/3}
+.wlTabs{width:100%;justify-content:center!important}
+.wrow{min-height:44px;padding:6px 18px}
+#oscTabs button{color:#c4c4c4}
+#oscTabs button.active{color:#387ed1}
+@media(max-width:900px){
+  header .idxChip:nth-child(2){display:none}
+  .wlTabs{justify-content:flex-start!important}
+  .wrow{min-height:56px}
+}
+
+/* kite v2 pass 4 */
+header .idxChip{text-align:left;justify-items:start}
+#bottomBody{background:#f9f9f9}
+body.dark #bottomBody{background:var(--bg)}
+
+/* kite v2 pass 5 */
+header .idxChip{padding-left:0}
+@media(max-width:900px){
+  #tfSeg{border:0!important;background:none!important;box-shadow:none!important}
+  #tfSeg button{border:0!important;background:none!important}
+  #tfSeg button.active{color:#387ed1;font-weight:700}
+}
 </style>
 
 </head>
@@ -1841,7 +1991,7 @@ const state={
   paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",false), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
   layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
@@ -2757,7 +2907,7 @@ function renderWatchlist(){
         ${sparkSvg(sym,a)}
         <span class="scoreNum"><b>${a.score}</b></span></span></span>
       <span class="wright"><span class="wpx">${fmt(a.last.close)}</span>
-      <span class="wchg ${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}% · ${chgInr>=0?"+":""}₹${fmt(chgInr)}</span></span>
+      <span class="wchg ${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}%</span></span>
     </button>
     ${["wl5","wl6","wl7","wl8"].includes(tab)?`<span class="wlRowBtns">
       <button data-wl-up="${sym}" title="Move up" aria-label="Move ${sym} up">↑</button>
@@ -7861,6 +8011,86 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     if(n==="plans"&&typeof openTab==="function"){closeSheets();openTab("plans");
       const sb=$("#sheetBack");if(sb)sb.classList.add("open");b.classList.add("active")}
   }));
+})();
+</script>
+
+<script>
+/* Kite-clone shell v2 wiring */
+(function(){
+  const hdr=document.querySelector('header');
+  const idx=document.querySelector('#idxStrip');
+  const brand=hdr.querySelector('.brand');
+  if(idx&&brand)brand.after(idx);
+  const nav=document.createElement('nav');nav.id='kiteNav';nav.setAttribute('aria-label','Main');
+  const items=[['Dashboard','analysis','Analysis desk'],['Orders','plans','Plans / call cards'],
+    ['Positions','intraday','Intraday desk (paper)'],['Holdings','paper','Paper book'],
+    ['Funds','risk','Risk desk'],['Apps','apps','IPO, scanner and more']];
+  items.forEach(([label,tab,title],i)=>{
+    const b=document.createElement('button');b.textContent=label;b.title=title;
+    if(i===0)b.classList.add('active');
+    b.addEventListener('click',()=>{
+      nav.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+      if(tab==='apps'){const m=document.querySelector('#moreSheet');
+        document.querySelector('#sheetBack').classList.add('open');m.classList.add('open');return}
+      if(tab==='risk'){openTab('analysis',true);return}
+      openTab(tab,true);
+    });
+    nav.appendChild(b);
+  });
+  const bell=document.querySelector('#bellBtn');
+  hdr.insertBefore(nav,bell);
+  const av=document.createElement('button');av.id='avatarBtn';av.textContent='VB';
+  av.setAttribute('aria-label','Account menu');hdr.appendChild(av);
+  const menu=document.createElement('div');menu.id='avatarMenu';
+  menu.innerHTML='<div class="amHead"><b>Vansh Babbar</b><span>TradeBrain · sample data · no orders</span></div>';
+  const mk=(label,fn)=>{const b=document.createElement('button');b.textContent=label;
+    b.addEventListener('click',()=>{menu.classList.remove('open');fn()});menu.appendChild(b)};
+  mk('Dark / Light theme',()=>{const t=document.querySelector('#themeBtn');if(t)t.click()});
+  mk('Alerts',()=>openTab('alerts',true));
+  mk('Data & import',()=>openTab('data',true));
+  mk('Help & shortcuts',()=>document.querySelector('#helpBtn').click());
+  mk('Lock terminal',()=>document.querySelector('#lockBtn').click());
+  document.body.appendChild(menu);
+  av.addEventListener('click',e=>{e.stopPropagation();menu.classList.toggle('open')});
+  document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.classList.remove('open')});
+  /* Analyse / Plan buttons in chart toolbar */
+  const tb=document.querySelector('#toolbar');
+  const ab=document.createElement('button');ab.id='analyseBtn';ab.textContent='Analyse';
+  ab.title='Analysis desk — setups, NO TRADE, call cards';
+  ab.addEventListener('click',()=>openTab('analysis',true));
+  const pb=document.createElement('button');pb.id='planBtn';pb.textContent='Plan';
+  pb.title='Long position planner';
+  pb.addEventListener('click',()=>{const l=document.querySelector('[data-tool="long"]');if(l)l.click()});
+  tb.appendChild(pb);tb.appendChild(ab);
+  /* watchlist search placeholder like Kite */
+  const add=document.querySelector('#wlAddSym');
+  if(add)add.placeholder='Search eg: reliance, cupid, nifty';
+  /* mobile nav — Kite app labels */
+  const mnav=[...document.querySelectorAll('#mobileNav button')];
+  const ml=[['watch','Watchlist'],['orders','Orders'],['portfolio','Portfolio'],['bids','Bids'],['apps','Apps']];
+  mnav.forEach((b,i)=>{if(!ml[i])return;b.dataset.nav2=ml[i][0];
+    b.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=ml[i][1]})});
+  mnav.forEach(b=>b.addEventListener('click',()=>{
+    const n=b.dataset.nav2;if(!n)return;
+    mnav.forEach(x=>x.classList.remove('active'));b.classList.add('active');
+    if(n==='watch'){closeSheets();document.querySelector('#watch').classList.add('sheetOpen');b.classList.add('active')}
+    else if(n==='orders'){closeSheets();openTab('plans',true);document.querySelector('#sheetBack').classList.add('open');b.classList.add('active')}
+    else if(n==='portfolio'){closeSheets();openTab('paper',true);document.querySelector('#sheetBack').classList.add('open');b.classList.add('active')}
+    else if(n==='bids'){closeSheets();openTab('ipo',true);document.querySelector('#sheetBack').classList.add('open');b.classList.add('active')}
+    else if(n==='apps'){openSheet('#moreSheet','more');b.classList.add('active')}
+  },true));
+  /* mobile default: watchlist first, like Kite app */
+  if(window.innerWidth<=900){
+    document.querySelector('#watch').classList.add('sheetOpen');
+    const w=mnav[0];if(w)w.classList.add('active');
+  }
+  /* row tap on mobile goes to chart */
+  document.querySelector('#watchList').addEventListener('click',e=>{
+    if(window.innerWidth<=900&&e.target.closest('.wrow')){
+      document.querySelector('#watch').classList.remove('sheetOpen');
+      mnav.forEach(x=>x.classList.remove('active'));
+    }
+  });
 })();
 </script>
 </body>
