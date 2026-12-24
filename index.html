@@ -1136,7 +1136,196 @@ body.watchEdit #watchTools{display:flex}
   .wrow{padding:12px}
   #mobileNav button{font-size:11px}
 }
+
+/* ===== Kite-style visual redesign (2026.12.24) — layout pattern inspired by
+   clean broker terminals; no third-party branding/assets/code. ===== */
+:root{--accent:#387ed1;--accent-ink:#fff;--accent-dim:rgba(56,126,209,.10);
+  --up:#4caf50;--down:#df514c;--amber:#e0a100;--r:8px;--r-sm:6px}
+body{--bg:#f7f8fa;--bg2:#f7f8fa;--panel:#fff;--panel2:#f7f8fa;--panel3:#fff;
+  --line:#e8ebef;--line2:#d9dee6;--text:#333;--muted:#666;--faint:#9b9b9b;
+  --shadow:0 8px 28px rgba(30,40,60,.14),0 2px 6px rgba(30,40,60,.08);
+  background:var(--bg);font-size:13px}
+body::before{display:none}
+body.dark{--bg:#161a22;--bg2:#161a22;--panel:#1c202b;--panel2:#222735;--panel3:#262c3b;
+  --line:#2a2f3d;--line2:#363d4f;--text:#d6dbe6;--muted:#9aa3b5;--faint:#6f7789;
+  --accent:#5b9bd5;--accent-dim:rgba(91,155,213,.14);
+  --shadow:0 16px 38px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.4);background:var(--bg)}
+/* header — slim, Kite-like */
+header{height:52px;padding:0 16px;gap:16px;background:var(--panel);
+  border-bottom:1px solid var(--line);box-shadow:0 1px 2px rgba(30,40,60,.04);z-index:65}
+.brand{font-size:17px;font-weight:700;color:var(--text)}
+.brand span{color:var(--accent)}
+.searchWrap{width:min(300px,30vw)}
+.searchWrap input{background:var(--panel2);border:1px solid transparent;border-radius:4px;
+  padding:8px 12px 8px 32px;font-size:13px}
+.searchWrap input:focus{border-color:var(--line2);background:var(--panel);outline:none}
+.market .st{font-size:12px;color:var(--muted);font-weight:500}
+#sourceSel,#importBtn,#dataBadge{display:none!important}
+.livePill{border:0;background:none;color:var(--amber);font-size:10px;padding:4px 2px}
+.hbtn,#lockBtn,#themeBtn{background:none;border:0;color:var(--muted);font-size:13px;
+  font-weight:500;padding:8px 10px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.hbtn:hover,#lockBtn:hover,#themeBtn:hover{color:var(--accent);background:var(--accent-dim)}
+#bellBtn{background:none;border:0;color:var(--muted);width:36px;height:36px;position:relative;cursor:pointer}
+#bellBtn svg{width:19px;height:19px}
+/* indices in header */
+header .idxStrip{padding:0;gap:22px;overflow:visible}
+header .idxChip{background:none;border:0;padding:2px 0;min-height:0;font-size:12.5px;gap:8px;border-radius:0}
+header .idxChip span:first-child{color:var(--muted);font-weight:600;letter-spacing:0}
+header .idxChip b{font-weight:600;color:var(--text)}
+header .srcBadge{display:none}
+/* workspace: watchlist LEFT, chart dominates */
+#workspace{grid-template-columns:322px minmax(0,1fr)!important;background:var(--bg)}
+body.railOn #workspace{grid-template-columns:322px 46px minmax(0,1fr)!important}
+#watch{grid-column:1;grid-row:1;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#chartCol{grid-column:2;grid-row:1;background:var(--panel);min-width:0}
+body.railOn #chartCol{grid-column:3}
+#rail{grid-column:2;grid-row:1;background:var(--panel);border-right:1px solid var(--line)}
+body.focusMode #watch{display:none}
+body.focusMode #workspace{grid-template-columns:minmax(0,1fr)!important}
+body.focusMode #chartCol{grid-column:1}
+/* watchlist — Kite rows */
+#watchHead{display:none}
+.wlTabs{padding:10px 14px 6px;gap:2px;border-bottom:1px solid var(--line)}
+.wlTab{background:none;border:0;border-radius:4px;padding:5px 9px;font-size:12.5px;
+  font-weight:500;color:var(--muted);min-height:30px;min-width:30px}
+.wlTab:hover{color:var(--accent);background:var(--accent-dim)}
+.wlTab.active{background:none;color:var(--accent);font-weight:700;
+  box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+#watchCount{padding:8px 16px 2px!important;font-size:11px;color:var(--faint);
+  text-transform:uppercase;letter-spacing:.06em}
+.wlAdd{display:flex!important;padding:8px 14px 10px;gap:0}
+.wlAdd input{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+  padding:8px 10px;font-size:12.5px;text-transform:none;flex:1;min-width:0;color:var(--text)}
+.wlAdd input::placeholder{color:var(--faint)}
+.wlAdd .rbtn{margin-left:8px;background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer}
+#watchList{overflow-y:auto;flex:1;min-height:0}
+.wrowWrap{border-bottom:1px solid var(--line)}
+.wrow{display:flex;justify-content:space-between;align-items:center;width:100%;
+  padding:11px 16px;background:none;border:0;border-left:3px solid transparent;
+  text-align:left;cursor:pointer;min-height:52px}
+.wrow:hover{background:var(--panel2)}
+.wrow.active{background:var(--accent-dim);border-left-color:var(--accent)}
+.wleft{display:flex;flex-direction:column;gap:1px;min-width:0}
+.wsym{font-size:13.5px;font-weight:500;color:var(--text);white-space:nowrap}
+.wsym .tagchip,.wmeta{display:none!important}
+.wright{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.wpx{font-size:13.5px;font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
+.wchg{font-size:11.5px;font-variant-numeric:tabular-nums}
+.wlRowBtns button{color:var(--faint)}
+#watchClose{display:none}
+/* chart toolbar — plain text controls */
+#toolbar{padding:12px 18px 10px;gap:14px;border-bottom:1px solid var(--line);background:var(--panel)}
+#symTitle{font-size:17px;font-weight:600;color:var(--text);display:inline}
+#symSub{font-size:11.5px;color:var(--faint);margin-top:1px}
+#symPrice{font-size:15px;font-weight:600}
+#symPrice .scoreChip,#symPrice .tagchip{display:none}
+.seg{background:none;border:0;padding:0;gap:2px}
+.seg button{padding:5px 8px;font-size:12.5px;color:var(--muted);border-radius:4px;font-weight:500}
+.seg button:hover{color:var(--accent);background:var(--accent-dim)}
+.seg button.active{background:none;color:var(--accent);font-weight:700}
+.tbtn{background:none;border:0;padding:6px 8px;font-size:12.5px;color:var(--muted);font-weight:500;border-radius:4px}
+.tbtn:hover{color:var(--accent);background:var(--accent-dim)}
+.tbtn.active{color:var(--accent);background:var(--accent-dim);border:0}
+#ohlc{background:none;border:0;backdrop-filter:none;font-size:11.5px;color:var(--faint);
+  top:8px;left:18px;padding:0}
+#ohlc b{color:var(--muted);font-weight:500}
+#chartWrap{background:var(--panel)}
+#oscWrap{height:118px;background:var(--panel)}
+#oscTabs{display:flex;gap:2px;padding:4px 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+#oscTabs button{background:none;border:0;color:var(--faint);font-size:11.5px;padding:5px 8px;cursor:pointer;white-space:nowrap}
+#oscTabs button.active{color:var(--accent);font-weight:700}
+/* bottom tabs — plain */
+#bottom{background:var(--panel);border-top:1px solid var(--line)}
+#bottomTabs{display:flex;gap:2px;padding:0 12px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.btab{background:none;border:0;color:var(--muted);font-size:13px;font-weight:500;
+  padding:11px 12px;cursor:pointer;white-space:nowrap}
+.btab:hover{color:var(--accent)}
+.btab.active,.btab[aria-selected="true"]{color:var(--accent);font-weight:700;
+  box-shadow:inset 0 -2px 0 var(--accent)}
+#collapseBtn{margin-left:auto;background:none;border:0;color:var(--faint);font-size:12px;cursor:pointer;padding:10px}
+#statusbar{display:flex;gap:16px;align-items:center;padding:5px 16px;font-size:11px;
+  color:var(--faint);background:var(--panel);border-top:1px solid var(--line)}
+#statusbar a{color:var(--faint)}
+#statusbar .grow{flex:1}
+#resetBtn{background:none;border:0;color:var(--faint);font-size:11px;cursor:pointer}
+/* panels/cards in light */
+.card,.panelCard{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+input,select,textarea{background:var(--panel);color:var(--text)}
+.btn{border-radius:4px}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+#gate{background:var(--panel);border-radius:10px}
+#gatePass{background:var(--panel2)}
+#gateBtn{background:var(--accent);color:#fff;border-radius:6px}
+.menu,#searchDrop,#toolsMenu{background:var(--panel);border:1px solid var(--line2);border-radius:8px}
+.sheet{background:var(--panel)}
+/* mobile — Kite app */
+@media(max-width:900px){
+  header{height:50px;padding:0 12px;gap:8px}
+  .searchWrap{display:none}
+  header .idxStrip{display:none}
+  .market{display:none}
+  #workspace{grid-template-columns:minmax(0,1fr)!important}
+  #chartCol{grid-column:1}
+  #watch{position:fixed;inset:0 0 56px 0;z-index:80;transform:translateX(-102%);
+    transition:transform .22s ease;border-right:0}
+  #watch.sheetOpen{transform:none}
+  #watchClose{display:block;position:absolute;top:8px;right:10px;z-index:2;
+    background:none;border:0;color:var(--muted);font-size:13px;padding:8px;cursor:pointer}
+  #toolbar{padding:10px 14px 6px;gap:8px}
+  #symTitle{font-size:16px}
+  #tfSeg{order:5;width:100%;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}
+  #tfSeg button{flex:1;padding:7px 0;font-size:13px}
+  #oscWrap{height:104px}
+  #bottom{background:var(--panel);border-radius:14px 14px 0 0}
+  #watch::before,#bottom::before,.sheet::before{display:none}
+  .sheet{background:var(--panel);border-radius:14px 14px 0 0}
+  .sheetGrid button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}
+  #statusbar{display:none}
+  #mobileNav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);
+    border-top:1px solid var(--line);flex:none;z-index:90;
+    padding-bottom:env(safe-area-inset-bottom)}
+  #mobileNav button{background:none;border:0;color:var(--muted);font-size:10.5px;
+    font-weight:500;padding:7px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+  #mobileNav button.active{color:var(--accent);background:none}
+  #mobileNav .nic svg{width:20px;height:20px;display:block}
+  .wrow{min-height:56px;padding:12px 16px}
+  .wsym,.wpx{font-size:14.5px}
+}
+
+/* redesign pass 2 */
+#oscTabs{position:static;background:none;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;backdrop-filter:none;padding:2px 12px;max-width:100%}
+#oscTabs button{background:none;border:0;min-height:30px;padding:5px 8px}
+#oscTabs button.active{background:none;border:0;color:var(--accent);font-weight:700}
+.livePill{color:var(--faint)!important;font-weight:600;letter-spacing:.04em}
+.wrow{min-height:54px;padding:9px 16px}
+#app{max-width:100vw;overflow:hidden}
+@media(max-width:900px){
+  #helpBtn{display:none}
+  #lockBtn{padding:8px 4px}
+  header{gap:4px}
+  .brand{font-size:16px}
+  #toolbar{flex-wrap:wrap}
+  #oscTabs{overflow-x:auto}
+}
+
+/* redesign pass 3 */
+@media(max-width:900px){
+  #watch{height:auto!important;top:0;bottom:56px;border-radius:0;box-shadow:none}
+  .livePill{display:none}
+  #themeBtn{font-size:0;padding:8px 6px}
+  #themeBtn::first-letter{font-size:15px}
+}
+
+/* redesign pass 4 */
+#bottomTabs{flex:none;min-height:44px}
+#bottomBody{overflow-y:auto;min-height:0}
+@media(max-width:900px){
+  #watch{height:calc(100dvh - 56px)!important;max-height:none}
+}
 </style>
+
 </head>
 <body>
 <div id="gateBack" role="dialog" aria-modal="true" aria-label="Password required">
@@ -7617,6 +7806,60 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     if(n==="chart"){closeSheets();b.classList.add("active")}
     else if(n==="analysis"||n==="plans"){closeSheets();openTab(n);
       $("#sheetBack").classList.add("open");b.classList.add("active")}
+  }));
+})();
+</script>
+<script>
+/* Kite-style layout wiring: theme, indices to header, numbered watchlist tabs,
+   mobile nav mapping. Layout pattern only — no third-party code/assets. */
+(function(){
+  const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+  function chartTheme(dark){
+    const t=dark?{text:"#9aa3b5",grid:"rgba(255,255,255,.045)",border:"#2a2f3d",cross:"rgba(91,155,213,.4)",label:"#26314a"}
+                :{text:"#9b9b9b",grid:"rgba(60,70,90,.07)",border:"#e8ebef",cross:"rgba(56,126,209,.35)",label:"#387ed1"};
+    const opts={layout:{background:{color:"transparent"},textColor:t.text},
+      grid:{vertLines:{color:t.grid},horzLines:{color:t.grid}},
+      rightPriceScale:{borderColor:t.border},timeScale:{borderColor:t.border},
+      crosshair:{vertLine:{color:t.cross,labelBackgroundColor:t.label},
+                 horzLine:{color:t.cross,labelBackgroundColor:t.label}}};
+    try{chart.applyOptions(opts)}catch(e){}
+    try{oscChart.applyOptions(opts)}catch(e){}
+    try{if(window.chart2)chart2.applyOptions(opts)}catch(e){}
+  }
+  function setTheme(dark,save){
+    document.body.classList.toggle("dark",dark);
+    const b=$("#themeBtn");if(b)b.textContent=dark?"☀ Light":"☾ Dark";
+    if(save)try{localStorage.setItem("tb2.theme",JSON.stringify(dark?"dark":"light"))}catch(e){}
+    chartTheme(dark);
+  }
+  const hdr=$("header");
+  const idx=$("#idxStrip");
+  if(hdr&&idx){const sp=hdr.querySelector(".hspacer");hdr.insertBefore(idx,sp?sp.nextSibling:null)}
+  const themeBtn=document.createElement("button");
+  themeBtn.id="themeBtn";themeBtn.title="Toggle light / dark theme";
+  const bell=$("#bellBtn");if(bell)hdr.insertBefore(themeBtn,bell);else hdr.appendChild(themeBtn);
+  let saved=null;try{saved=JSON.parse(localStorage.getItem("tb2.theme")||"null")}catch(e){}
+  setTheme(saved==="dark",false);
+  themeBtn.addEventListener("click",()=>setTheme(!document.body.classList.contains("dark"),true));
+  /* numbered watchlist tabs like Kite 1-8, full name in tooltip + count line */
+  const shorten=()=>$$("#wlTabs .wlTab").forEach((b,i)=>{
+    if(!b.dataset.full)b.dataset.full=b.textContent.trim();
+    b.title=b.dataset.full;b.textContent=String(i+1)});
+  shorten();
+  const wl=$("#wlTabs");
+  if(wl)new MutationObserver(()=>shorten()).observe(wl,{childList:true});
+  const add=$("#wlAddSym");if(add)add.placeholder="Search & add symbol";
+  /* mobile nav: Watchlist / Plans / Chart / Paper / More */
+  const nav=$$("#mobileNav button");
+  const labels=[["watch","Watchlist"],["plans","Plans"],["chart","Chart"],["paper","Paper"],["more","More"]];
+  nav.forEach((b,i)=>{if(!labels[i])return;b.dataset.nav=labels[i][0];
+    b.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=labels[i][1]})});
+  nav.forEach(b=>b.addEventListener("click",()=>{
+    const n=b.dataset.nav;
+    if(n==="paper"&&typeof openTab==="function"){closeSheets();openTab("paper");
+      const sb=$("#sheetBack");if(sb)sb.classList.add("open");b.classList.add("active")}
+    if(n==="plans"&&typeof openTab==="function"){closeSheets();openTab("plans");
+      const sb=$("#sheetBack");if(sb)sb.classList.add("open");b.classList.add("active")}
   }));
 })();
 </script>
