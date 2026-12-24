@@ -8296,5 +8296,1893 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   try{renderDashboard()}catch(e){console.error(e)}
 })();
 </script>
+<!-- ===== Kite-exact layout layer (2026.12.24) — screenshot layout pattern only;
+     TradeBrain name/mark, sample/our-state numbers, no third-party branding. ===== -->
+<style>
+:root{--kx-orange:#ff5722;--kx-blue:#387ed1;--kx-text:#444;--kx-grey:#999;--kx-line:#eee;
+ --kx-up:#4caf50;--kx-down:#df514c;--kx-bg:#fff;--kx-soft:#f9f9f9;--kx-head:#fbfbfb}
+body.dark{--kx-text:#d6dbe6;--kx-grey:#9aa3b5;--kx-line:#2a2f3d;--kx-bg:#1c202b;--kx-soft:#222735;--kx-head:#222735}
+body{font-family:"Open Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--kx-bg);color:var(--kx-text);font-size:14px}
+.up{color:var(--kx-up)!important}.down{color:var(--kx-down)!important}
+/* ---------- top bar ---------- */
+header{height:60px;padding:0 20px 0 clamp(16px,3vw,60px);gap:18px;background:var(--kx-bg);border-bottom:1px solid var(--kx-line);box-shadow:none;position:relative;z-index:70}
+.brand{display:none!important}
+header .idxStrip{display:flex;gap:10px;margin:0;align-items:baseline;white-space:nowrap;overflow:hidden}
+.kxIdx{font-size:13px;color:var(--kx-text);white-space:nowrap}
+.kxIdx b{font-weight:600}.kxIdx .kxChg{color:var(--kx-grey)}
+.kxSampleTag{font-size:10px;color:#c4c4c4;letter-spacing:.04em}
+.kxCentre{display:flex;align-items:center;gap:12px;margin-left:auto}
+.kxMark{width:26px;height:18px;background:var(--kx-orange);clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,26% 50%);flex:none;cursor:pointer;border:0;padding:0}
+.kxDefault{display:flex;align-items:center;justify-content:space-between;gap:24px;width:178px;height:38px;padding:0 12px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:3px;font-size:13px;color:var(--kx-text);cursor:pointer}
+body.dark .kxDefault{border-color:var(--kx-line)}
+.kxDefault span:last-child{color:var(--kx-grey);font-size:11px}
+.kxGridBtn{width:38px;height:38px;border:1px solid #e6e6e6;background:var(--kx-soft);border-radius:3px;color:#888;cursor:pointer;display:grid;place-items:center}
+body.dark .kxGridBtn{border-color:var(--kx-line)}
+.kxGridBtn svg{width:17px;height:17px}
+#kiteNav{display:flex;gap:2px;margin-left:auto;align-items:center}
+#kiteNav button{background:none;border:0;font-size:14px;color:#666;padding:10px 14px;cursor:pointer;font-weight:400;white-space:nowrap}
+body.dark #kiteNav button{color:var(--kx-grey)}
+#kiteNav button:hover{color:var(--kx-blue)}
+#kiteNav button.active{color:var(--kx-orange);font-weight:600}
+.kxIconBtn{background:none;border:0;color:#555;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;position:relative;flex:none}
+body.dark .kxIconBtn{color:var(--kx-grey)}
+.kxIconBtn svg{width:19px;height:19px}
+#bellBtn{color:#555;width:38px;height:38px}
+#bellCount{position:absolute;top:2px;right:0;background:var(--kx-orange);color:#fff;font-size:9px;font-weight:700;border-radius:99px;padding:1px 5px;display:none}
+#bellCount.on{display:block}
+#avatarBtn{width:30px;height:30px;border-radius:50%;background:#f3e8fd;color:#7b1fa2;border:0;font-size:11px;font-weight:600;cursor:pointer;flex:none}
+body.dark #avatarBtn{background:#3a2b4d;color:#ce93d8}
+#avatarMenu{top:56px;right:16px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.13);min-width:240px}
+.kxMenu{position:absolute;top:54px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.13);z-index:130;padding:6px;display:none;min-width:220px}
+body.dark .kxMenu{border-color:var(--kx-line)}
+.kxMenu.open{display:block}
+.kxMenu button{display:flex;width:100%;padding:9px 12px;background:none;border:0;text-align:left;font-size:13.5px;color:var(--kx-text);cursor:pointer;border-radius:3px;justify-content:space-between;gap:16px}
+.kxMenu button:hover{background:#f4f7fb;color:var(--kx-blue)}
+body.dark .kxMenu button:hover{background:var(--kx-soft)}
+.kxMenu .kxMenuHead{padding:8px 12px 6px;font-size:11px;letter-spacing:.06em;color:var(--kx-grey);text-transform:uppercase}
+/* ---------- workspace / watchlist ---------- */
+#workspace{grid-template-columns:minmax(350px,29%) minmax(0,1fr)!important;background:var(--kx-bg)}
+body.railOn #workspace{grid-template-columns:minmax(350px,29%) 46px minmax(0,1fr)!important}
+#watch{grid-column:1;background:var(--kx-bg);border-right:1px solid var(--kx-line);display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:18px 20px 0 clamp(16px,3vw,60px)}
+#chartCol{grid-column:2;background:var(--kx-bg);min-width:0;display:flex;flex-direction:column}
+body.railOn #chartCol{grid-column:3}
+#dashboard{grid-column:2;background:var(--kx-bg);overflow-y:auto;padding:0;min-width:0}
+body.railOn #dashboard{grid-column:3}
+#watchHead,#watchCount,#watchTools,#watchTiles{display:none!important}
+.kxSearch{order:1;display:flex;align-items:center;gap:8px;border:1px solid #e0e0e0;border-radius:3px;height:44px;padding:0 8px 0 14px;background:var(--kx-bg);position:relative;flex:none}
+body.dark .kxSearch{border-color:var(--kx-line)}
+.kxSearch:focus-within{border-color:#9ec7ee;box-shadow:0 0 0 1px #cfe5fa}
+.kxSearch svg{width:15px;height:15px;color:#bbb;flex:none}
+.kxSearch input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:13px;color:var(--kx-text);padding:0}
+.kxSearch input::placeholder{color:#bbb}
+.kxKbd{border:1px solid #e6e6e6;background:var(--kx-soft);color:#aaa;font-size:11px;border-radius:3px;padding:3px 8px;white-space:nowrap;cursor:pointer}
+.kxFilterBtn{background:none;border:0;color:#999;cursor:pointer;padding:6px;display:grid;place-items:center}
+.kxFilterBtn svg{width:16px;height:16px}
+.kxSearchDrop{position:absolute;top:calc(100% + 4px);left:-1px;right:-1px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:3px;box-shadow:0 10px 28px rgba(0,0,0,.13);z-index:90;display:none;max-height:340px;overflow-y:auto}
+.kxSearchDrop.open{display:block}
+.kxSearchDrop .kxSdRow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:0;border-bottom:1px solid #f5f5f5;text-align:left;cursor:pointer;font-size:13px;color:var(--kx-text)}
+.kxSearchDrop .kxSdRow:hover{background:#f9f9f9}
+.kxSearchDrop .kxSdRow small{color:var(--kx-grey)}
+.kxSearchDrop .kxSdAdd{margin-left:auto;color:var(--kx-blue);font-size:16px;padding:2px 6px}
+.kxWlLine{order:2;display:flex;justify-content:space-between;align-items:center;padding:14px 2px 12px;flex:none}
+.kxWlName{background:none;border:0;padding:0;font-size:13px;color:#888;cursor:pointer}
+.kxWlName:hover,.kxWlName.open{color:var(--kx-orange)}
+.kxNewGroup{background:none;border:0;padding:0;font-size:13px;color:var(--kx-blue);cursor:pointer}
+.kxGroupBox{order:3;border:1px solid var(--kx-line);border-radius:3px;overflow-y:auto;flex:1;min-height:0;background:var(--kx-bg)}
+.kxGroupHead{display:flex;justify-content:space-between;align-items:center;background:var(--kx-soft);padding:9px 16px;font-size:13px;color:var(--kx-text);border-bottom:1px solid var(--kx-line);position:sticky;top:0;z-index:2}
+.kxGroupHead small{color:var(--kx-grey)}
+.kxGroupHead .kxGhIcons{display:flex;gap:4px}
+.kxGroupHead .kxGhIcons button{background:none;border:0;color:#bbb;cursor:pointer;padding:3px 5px;font-size:13px}
+#watchList{order:3;overflow:visible;flex:none}
+.wrowWrap{border-bottom:1px solid #f2f2f2;position:relative}
+body.dark .wrowWrap{border-color:var(--kx-line)}
+.wrow{display:grid;grid-template-columns:1fr auto auto auto auto;align-items:center;gap:14px;width:100%;min-height:52px;padding:6px 16px;background:none;border:0;text-align:left;cursor:pointer;font-size:14px}
+.wrow:hover{background:#fbfbfb}body.dark .wrow:hover{background:var(--kx-soft)}
+.wrow.active{background:#fdf3ef}body.dark .wrow.active{background:var(--kx-soft)}
+.wsym{font-size:14px;font-weight:400;white-space:nowrap}
+.wsym small{display:none;color:var(--kx-grey);font-size:11px;font-weight:400}
+.kxWchg{color:#888;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;min-width:52px}
+.kxWpct{color:#888;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;min-width:58px}
+.kxWarrow{font-size:11px;width:12px;text-align:center}
+.kxWltp{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;min-width:74px}
+.wlRowBtns{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:none;gap:2px;background:var(--kx-bg);padding:2px}
+.wrowWrap:hover .wlRowBtns{display:flex}
+.wlRowBtns button{background:none;border:0;color:#bbb;cursor:pointer;padding:4px 6px;font-size:12px}
+.wlRowBtns button:hover{color:var(--kx-blue)}
+.kxWlEmpty{padding:26px 18px;color:var(--kx-grey);font-size:13px;line-height:1.65}
+.kxWlEmpty b{display:block;color:var(--kx-text);font-weight:500;margin-bottom:4px}
+/* selector panel */
+.kxSelector{padding:14px 14px 8px}
+.kxSelSearch{display:flex;align-items:center;gap:8px;border:1px solid #9ec7ee;box-shadow:0 0 0 1px #cfe5fa;border-radius:3px;height:44px;padding:0 8px 0 14px}
+.kxSelSearch svg{width:15px;height:15px;color:#999}
+.kxSelSearch input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:14px;color:var(--kx-text)}
+.kxSelSearch input::placeholder{color:#bbb}
+.kxSelTabs{display:flex;align-items:center;gap:26px;border-bottom:1px solid var(--kx-line);margin-top:16px}
+.kxSelTabs button{background:none;border:0;font-size:14px;color:var(--kx-text);padding:8px 2px;cursor:pointer}
+.kxSelTabs button.active{color:var(--kx-orange);box-shadow:inset 0 -2px 0 var(--kx-orange)}
+.kxSelTabs .kxNewList{margin-left:auto;color:var(--kx-blue);font-size:13px}
+.kxFavLabel{font-size:11px;font-weight:600;letter-spacing:.05em;color:#666;padding:16px 2px 6px}
+.kxSelRow{display:flex;align-items:baseline;gap:18px;width:100%;padding:11px 2px;background:none;border:0;border-bottom:1px solid #f5f5f5;text-align:left;cursor:pointer;font-size:14px;color:var(--kx-text)}
+.kxSelRow:hover{background:#fbfbfb}
+.kxSelRow .kxSelNum{width:14px;color:#666}
+.kxSelRow.active,.kxSelRow.active .kxSelNum{color:var(--kx-orange)}
+.kxSelRow small{color:var(--kx-grey);font-size:12px}
+.kxSelRow .kxSelCount{margin-left:auto;color:#bbb;font-size:12px}
+/* bottom numbered tabs */
+.wlTabs{order:4;display:flex;align-items:stretch;gap:0;border-top:1px solid var(--kx-line);padding:0 2px;background:var(--kx-bg);flex:none;margin:0 -20px 0 calc(-1*clamp(16px,3vw,60px));padding-left:clamp(16px,3vw,60px);padding-right:20px}
+.wlTab{background:none;border:0;border-top:2px solid transparent;font-size:13px;color:#888;min-width:44px;min-height:46px;cursor:pointer;padding:0}
+.wlTab:hover{color:var(--kx-blue)}
+.wlTab.active{color:var(--kx-orange);border-top-color:var(--kx-orange);font-weight:500;box-shadow:none;background:none}
+.kxWlFootIcons{margin-left:auto;display:flex;align-items:center;gap:2px}
+.kxWlFootIcons button{background:none;border:0;color:#888;cursor:pointer;padding:8px 6px;font-size:15px;display:grid;place-items:center}
+.kxWlFootIcons svg{width:16px;height:16px}
+/* ---------- main pages ---------- */
+.kxTabs{display:flex;gap:34px;border-bottom:1px solid var(--kx-line);padding:0 40px;flex:none;background:var(--kx-bg)}
+.kxTabs button{background:none;border:0;font-size:14px;color:var(--kx-text);padding:16px 2px 13px;cursor:pointer;white-space:nowrap}
+.kxTabs button.active{color:var(--kx-orange);box-shadow:inset 0 -2px 0 var(--kx-orange)}
+.kxPage{padding:30px 40px 48px;max-width:1240px}
+.kxHi{font-size:28px;font-weight:400;color:var(--kx-text);margin:0 0 34px}
+.kxHiRule{border-bottom:1px solid var(--kx-line);margin:-18px 0 30px}
+.kxMarginGrid{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.kxMarginHead{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--kx-text);margin-bottom:26px}
+.kxMarginHead svg{width:19px;height:19px;color:#666}
+.kxMarginBody{display:flex;gap:34px}
+.kxBigNum{font-size:46px;font-weight:300;line-height:1.05;color:var(--kx-text);font-variant-numeric:tabular-nums}
+.kxBigSub{color:var(--kx-grey);font-size:13px;margin-top:8px}
+.kxMarginSide{border-left:1px solid var(--kx-line);padding-left:30px;display:flex;flex-direction:column;gap:16px;justify-content:center;min-width:190px}
+.kxSideRow{display:flex;gap:14px;font-size:13.5px}
+.kxSideRow span{color:var(--kx-grey);min-width:104px}
+.kxSideRow b{font-weight:400;color:var(--kx-text);font-variant-numeric:tabular-nums}
+.kxStmt{background:none;border:0;padding:0;color:var(--kx-blue);font-size:13.5px;cursor:pointer;text-align:left}
+.kxStmt i{font-style:normal;color:var(--kx-blue);margin-right:6px}
+.kxSectionTitle{font-size:17px;font-weight:400;color:var(--kx-text);margin:58px 0 24px}
+.kxHoldFlex{display:flex;gap:34px;align-items:flex-start}
+.kxPnlBig{font-size:46px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}
+.kxPnlBig small{font-size:14px;margin-left:8px}
+.kxHoldSide{border-left:1px solid var(--kx-line);padding-left:30px;margin-left:120px;display:flex;flex-direction:column;gap:16px;justify-content:center}
+.kxBar{display:flex;height:56px;margin-top:34px;width:100%}
+.kxBarSeg{height:100%;min-width:2px;position:relative;cursor:pointer}
+.kxBarSeg:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% - 6px);left:50%;transform:translateX(-50%);background:#222;color:#fff;font-size:12px;font-weight:600;padding:8px 12px;border-radius:4px;white-space:pre-line;text-align:center;z-index:5;pointer-events:none}
+.kxBarEmpty{height:56px;margin-top:34px;background:var(--kx-soft);border:1px dashed #e0e0e0;display:grid;place-items:center;color:var(--kx-grey);font-size:13px}
+.kxBarFoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:12px}
+.kxBarTotal{font-size:16px;color:var(--kx-text);font-variant-numeric:tabular-nums}
+.kxRadios{display:flex;gap:26px;font-size:13px;color:#888}
+.kxRadios label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.kxRadios input{accent-color:var(--kx-blue);width:15px;height:15px;margin:0}
+.kxQuiet{margin-top:58px;border-top:1px solid var(--kx-line)}
+.kxQuiet h3{font-size:16px;font-weight:400;margin:26px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.kxQuiet h3 button{background:none;border:0;color:var(--kx-blue);font-size:13px;cursor:pointer}
+.kxQRow{display:flex;justify-content:space-between;gap:16px;width:100%;padding:12px 2px;border:0;border-bottom:1px solid #f5f5f5;background:none;text-align:left;font-size:13.5px;color:var(--kx-text)}
+body.dark .kxQRow{border-color:var(--kx-line)}
+button.kxQRow{cursor:pointer}button.kxQRow:hover{color:var(--kx-blue)}
+.kxQRow small{color:var(--kx-grey)}
+.kxQRow b{font-weight:500;font-variant-numeric:tabular-nums}
+.kxNote{color:var(--kx-grey);font-size:12.5px;line-height:1.65;margin:12px 0 0}
+.kxVerdict{font-size:15px;color:var(--kx-text);padding:12px 2px;border-bottom:1px solid #f5f5f5}
+/* tables (screener / holdings / ipo / orders) */
+.kxPageHead{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:8px}
+.kxPageTitle{font-size:19px;font-weight:400;color:var(--kx-text);margin:0}
+.kxSelect{border:1px solid #e0e0e0;border-radius:3px;background:var(--kx-bg);color:var(--kx-text);font-size:13.5px;padding:8px 30px 8px 12px;cursor:pointer}
+body.dark .kxSelect{border-color:var(--kx-line)}
+.kxBtn{border:1px solid #e0e0e0;background:var(--kx-bg);border-radius:3px;color:var(--kx-text);font-size:13.5px;padding:8px 16px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+body.dark .kxBtn{border-color:var(--kx-line)}
+.kxBtn:hover{border-color:#c9d8ea;color:var(--kx-blue)}
+.kxLink{background:none;border:0;color:var(--kx-blue);font-size:13.5px;cursor:pointer;padding:6px 4px;display:inline-flex;gap:6px;align-items:center}
+.kxHeadRight{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.kxTableSearch{display:flex;align-items:center;gap:8px;border:1px solid #e6e6e6;border-radius:3px;height:36px;padding:0 12px;background:var(--kx-bg)}
+body.dark .kxTableSearch{border-color:var(--kx-line)}
+.kxTableSearch svg{width:14px;height:14px;color:#bbb}
+.kxTableSearch input{border:0;outline:0;background:none;font-size:13.5px;color:var(--kx-text);width:110px}
+.kxTableSearch input::placeholder{color:#bbb}
+.kxTableWrap{overflow-x:auto;margin-top:10px}
+table.kxTable{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+.kxTable th{text-align:left;font-weight:400;color:var(--kx-grey);font-size:13px;padding:14px 14px 12px;border-bottom:1px solid var(--kx-line);white-space:nowrap}
+.kxTable th.num,.kxTable td.num{text-align:right}
+.kxTable td{padding:0 14px;height:54px;border-bottom:1px solid #f2f2f2;color:var(--kx-text);vertical-align:middle;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.dark .kxTable td{border-color:var(--kx-line)}
+.kxTable tbody tr{cursor:pointer}
+.kxTable tbody tr:hover{background:#fbfbfb}body.dark .kxTable tbody tr:hover{background:var(--kx-soft)}
+.kxTable td .kxSub{display:block;color:var(--kx-grey);font-size:12.5px;margin-top:2px}
+.kxTable tr.kxTotal td{font-weight:600;border-bottom:0;cursor:default}
+.kxDots{background:none;border:0;color:#888;font-size:17px;cursor:pointer;padding:6px 8px}
+.kxChip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;padding:4px 12px;border-radius:3px;background:#f0f0f0;color:#888}
+.kxChip.open{background:#e8f5e9;color:#2e7d32}
+.kxChip.upcoming{background:#e3f0fb;color:var(--kx-blue)}
+.kxChip.verdict{background:none;border:1px solid #e0e0e0;color:#888;font-weight:500}
+.kxTableFoot{display:flex;align-items:center;gap:16px;padding:16px 2px;color:var(--kx-grey);font-size:13px;flex-wrap:wrap}
+.kxTableFoot .kxPager{margin-left:auto;display:flex;align-items:center;gap:8px}
+.kxPager button{border:1px solid #e6e6e6;background:var(--kx-bg);border-radius:3px;min-width:34px;height:34px;color:#888;cursor:pointer}
+.kxPager button:disabled{opacity:.4;cursor:default}
+.kxPager input{width:44px;height:34px;border:1px solid #e6e6e6;border-radius:3px;text-align:center;background:var(--kx-bg);color:var(--kx-text)}
+.kxSummary{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin:26px 0 10px}
+.kxStat .kxStatLabel{color:var(--kx-grey);font-size:13.5px;margin-bottom:8px}
+.kxStat .kxStatVal{font-size:27px;font-weight:500;color:var(--kx-text);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:10px}
+.kxStat .kxStatVal small{font-size:15px;color:var(--kx-grey);font-weight:400}
+.kxPctChip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:3px;background:#fdecea;color:var(--kx-down)}
+.kxPctChip.pos{background:#e8f5e9;color:#2e7d32}
+.kxFilterRow{display:none;gap:16px;flex-wrap:wrap;align-items:flex-end;padding:16px 2px;border-bottom:1px solid var(--kx-line)}
+.kxFilterRow.open{display:flex}
+.kxFilterRow label{font-size:12px;color:var(--kx-grey);display:flex;flex-direction:column;gap:6px}
+.kxFilterRow input,.kxFilterRow select{border:1px solid #e0e0e0;border-radius:3px;padding:7px 10px;font-size:13px;background:var(--kx-bg);color:var(--kx-text)}
+.kxColMenu{position:absolute;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.13);z-index:120;padding:10px 14px;display:none}
+.kxColMenu.open{display:block}
+.kxColMenu label{display:flex;gap:9px;align-items:center;padding:6px 2px;font-size:13.5px;cursor:pointer;color:var(--kx-text)}
+.kxEmpty{padding:44px 10px;text-align:left;color:var(--kx-grey);font-size:14px;line-height:1.7}
+.kxEmpty b{display:block;color:var(--kx-text);font-weight:500;font-size:15px;margin-bottom:4px}
+/* row menu */
+.kxRowMenu{position:fixed;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 10px 32px rgba(0,0,0,.16);z-index:200;padding:6px 0;min-width:230px;display:none}
+body.dark .kxRowMenu{border-color:var(--kx-line)}
+.kxRowMenu.open{display:block}
+.kxRowMenu button{display:flex;width:100%;padding:10px 18px;background:none;border:0;text-align:left;font-size:13.5px;color:var(--kx-text);cursor:pointer;gap:12px;align-items:center}
+.kxRowMenu button:hover{background:#f9f9f9;color:var(--kx-blue)}
+body.dark .kxRowMenu button:hover{background:var(--kx-soft)}
+.kxRowMenu .kxRmTop{display:flex;border-bottom:1px solid var(--kx-line);margin-bottom:4px}
+.kxRowMenu .kxRmTop button{flex-direction:column;gap:3px;align-items:center;font-size:12px;color:#888;padding:10px}
+.kxRowMenu .kxRmTop button span{font-size:16px;color:var(--kx-text)}
+/* ---------- chart page ---------- */
+#confluence{display:none!important}
+.kxChartTabs{display:flex;gap:34px;border-bottom:1px solid var(--kx-line);padding:0 40px;background:var(--kx-bg);flex:none}
+.kxChartTabs button{background:none;border:0;font-size:14px;color:var(--kx-text);padding:16px 2px 13px;cursor:pointer}
+.kxChartTabs button.active{color:var(--kx-orange);box-shadow:inset 0 -2px 0 var(--kx-orange)}
+#toolbar{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--kx-line);background:var(--kx-bg);flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#toolbar::-webkit-scrollbar{display:none}
+#symTitle,#symSub,#symPrice,#typeSeg,#tfSeg,#layoutBtn,#noteBtn,#splitBtn,#replayBtn,#drawToggle{display:none!important}
+.kxToolBtn{background:none;border:0;color:#555;font-size:13.5px;padding:8px 9px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;border-radius:3px;white-space:nowrap}
+body.dark .kxToolBtn{color:var(--kx-grey)}
+.kxToolBtn:hover{background:#f7f7f7;color:var(--kx-text)}
+body.dark .kxToolBtn:hover{background:var(--kx-soft)}
+.kxToolBtn svg{width:17px;height:17px}
+.kxToolBtn .kxFx{font-style:italic;font-family:Georgia,serif;font-size:15px}
+.kxToolSep{width:1px;height:22px;background:var(--kx-line);margin:0 5px;flex:none}
+.kxChartSearch{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--kx-text);background:none;border:0;cursor:pointer;padding:8px 6px;white-space:nowrap}
+.kxChartSearch svg{width:15px;height:15px;color:#888}
+.kxPlanAnalyse{margin-left:8px;display:flex;gap:14px}
+.kxPlanAnalyse button{background:none;border:0;font-size:13px;cursor:pointer;padding:6px 2px}
+#planBtn{color:var(--kx-blue)!important;background:none!important;border:0!important;font-weight:500}
+#analyseBtn{color:var(--kx-orange)!important;background:none!important;border:0!important;font-weight:500}
+#ohlc{position:static;background:none;border:0;backdrop-filter:none;padding:10px 18px 2px;font-size:13px;color:#888;flex:none}
+#ohlc b{font-weight:400}
+#ohlc .kxOhlcSym{color:var(--kx-text)}
+#chartWrap{background:var(--kx-bg);flex:1;min-height:0;position:relative}
+#oscWrap{display:none!important}
+body.kxOsc #oscWrap{display:block!important;height:110px;background:var(--kx-bg);border-top:1px solid var(--kx-line)}
+#oscTabs{padding:2px 16px;border-bottom:1px solid var(--kx-line)}
+#oscTabs button{background:none;border:0;color:var(--kx-grey);font-size:11.5px;padding:5px 8px;cursor:pointer}
+#oscTabs button.active{color:var(--kx-blue);font-weight:600}
+.kxChartPage{display:none;overflow-y:auto;padding:30px 40px 48px;max-width:1100px}
+.kxChartPage.open{display:block}
+body.kxChartSub #chartWrap,body.kxChartSub #ohlc{display:none!important}
+/* bottom panel quiet */
+#bottom{background:var(--kx-bg);border-top:1px solid var(--kx-line)}
+#bottomBody{background:var(--kx-bg)}
+#bottomTabs{display:none!important}
+#statusbar{display:none!important}
+.card,.panelCard{background:var(--kx-bg);border:1px solid var(--kx-line);border-radius:4px;box-shadow:none}
+#gate{background:var(--kx-bg);border:1px solid var(--kx-line);border-radius:6px;box-shadow:0 12px 36px rgba(0,0,0,.12)}
+#gate h1 span{color:var(--kx-orange)}
+#gateBtn{background:var(--kx-orange);color:#fff;border-radius:4px}
+#gatePass{background:var(--kx-bg);border:1px solid #e0e0e0;border-radius:4px}
+#toasts .toast{background:#222;color:#fff;border-radius:4px}
+/* ---------- mobile ---------- */
+@media(max-width:900px){
+ header{height:54px;padding:0 14px;gap:10px}
+ .kxCentre,.kxDefault,.kxGridBtn,#kiteNav,.kxCartBtn{display:none!important}
+ header .idxStrip{gap:8px}
+ .kxIdx{font-size:12px}.kxIdx .kxChg{display:none}
+ .kxMark{width:22px;height:15px}
+ #workspace{grid-template-columns:minmax(0,1fr)!important}
+ #chartCol,#dashboard{grid-column:1}
+ #watch{position:fixed;inset:54px 0 56px 0;z-index:80;transform:none;display:none;padding:14px 14px 0;border-right:0}
+ #watch.sheetOpen{display:flex}
+ .wlTabs{margin:0 -14px;padding-left:14px;padding-right:14px}
+ .wlTab{min-width:38px}
+ .wrow{grid-template-columns:1fr auto;gap:4px 14px;min-height:58px;padding:8px 14px}
+ .wsym{font-size:15px}.wsym small{display:block;margin-top:2px}
+ .kxWchg,.kxWarrow{display:none}
+ .kxWltp{font-size:15px;min-width:0}
+ .kxWpct{grid-column:2;font-size:12px;min-width:0}
+ .kxTabs,.kxChartTabs{padding:0 16px;gap:24px;overflow-x:auto}
+ .kxPage{padding:22px 16px 40px}
+ .kxHi{font-size:23px;margin-bottom:26px}
+ .kxMarginGrid{grid-template-columns:1fr;gap:38px}
+ .kxBigNum,.kxPnlBig{font-size:38px}
+ .kxHoldSide{margin-left:0}
+ .kxHoldFlex{flex-wrap:wrap}
+ .kxSummary{grid-template-columns:1fr 1fr;gap:22px}
+ .kxStat .kxStatVal{font-size:22px}
+ #mobileNav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--kx-bg);border-top:1px solid var(--kx-line);flex:none;z-index:90;height:56px;padding-bottom:env(safe-area-inset-bottom)}
+ #mobileNav button{background:none;border:0;color:#888;font-size:10.5px;font-weight:400;padding:7px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+ #mobileNav button.active{color:var(--kx-orange)}
+ #mobileNav .nic svg{width:20px;height:20px;display:block}
+ #toolbar{padding:6px 10px}
+ .kxChartPage{padding:22px 16px 40px}
+ #bottom{bottom:56px}
+}
+</style>
+<script>
+/* Kite-exact layout wiring — layout pattern only, TradeBrain data/state. */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
+const ORANGE="#ff5722",BLUE="#387ed1";
+const BAR_COLS=["#3b6fe0","#0aa5e8","#1e88e5","#8e24aa","#26a69a","#fb8c00","#5e35b1","#00897b"];
+const ico={
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+ filter:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>',
+ cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><path d="M3 3h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 7H6"/></svg>',
+ layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
+ equity:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M11 3a9 9 0 1 0 9 9h-9V3Z"/><path d="M14 3a9 9 0 0 1 7 7h-7V3Z"/></svg>',
+ drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>',
+ refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></svg>',
+ download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg>',
+ columns:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
+if(!META.SENSEX)META.SENSEX={name:"Sensex",base:81500,flag:"INDEX",sector:"Index"};
+let kxPage="dashboard",kxDashTab="dashboard",kxBarMetric="current",kxHoldMetric="current";
+let kxSelectorOpen=false,kxSelTab="my",kxSort="manual",kxRendering=false;
+const modeLabel=()=>DataAdapter.mode(state.symbol).toLowerCase();
+const signed=(n,d=2)=>(n>=0?"+":"−")+fmt(Math.abs(n),d);
+const pctSigned=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
+const cls=n=>n>=0?"up":"down";
+function chgOf(a){return a.last.close-a.last.close/(1+a.changePct/100)}
+function openPaper(){return state.paper.filter(p=>p.status==="open")}
+function holdingsData(){
+  return openPaper().map(p=>{wlRegister(p.symbol);const a=analyseSymbol(p.symbol);
+    const ltp=a.last.close,invested=p.entry*p.qty,cur=ltp*p.qty,pnl=paperPnl(p,ltp);
+    const dayPnl=(cur-cur/(1+a.changePct/100))*(p.side==="short"?-1:1);
+    return{p,sym:p.symbol,qty:p.qty,avg:p.entry,ltp,invested,cur,pnl,
+      netPct:invested?pnl/invested*100:0,dayPnl,changePct:a.changePct}});
+}
+function barHtml(rows,metric){
+  if(!rows.length)return`<div class="kxBarEmpty">No open paper holdings — the bar fills when a paper position opens.</div>`;
+  const val=r=>metric==="invested"?r.invested:metric==="pnl"?Math.abs(r.pnl):r.cur;
+  const total=rows.reduce((t,r)=>t+val(r),0)||1;
+  return`<div class="kxBar">${rows.map((r,i)=>
+    `<div class="kxBarSeg" style="width:${Math.max(val(r)/total*100,1.5)}%;background:${BAR_COLS[i%BAR_COLS.length]}"
+      data-tip="${esc(r.sym)}\n(₹${fmt(val(r))})" data-bar-sym="${esc(r.sym)}" title="${esc(r.sym)} (₹${fmt(val(r))})"></div>`).join("")}</div>`;
+}
+function barFoot(rows,metric,radioName){
+  const val=r=>metric==="invested"?r.invested:metric==="pnl"?r.pnl:r.cur;
+  const total=rows.reduce((t,r)=>t+val(r),0);
+  return`<div class="kxBarFoot"><span class="kxBarTotal">₹${fmt(total)}</span>
+   <span class="kxRadios">${[["current","Current value"],["invested","Invested"],["pnl","P&L"]].map(([v,l])=>
+    `<label><input type="radio" name="${radioName}" value="${v}" ${metric===v?"checked":""}>${l}</label>`).join("")}</span></div>`;
+}
+function bindBar(scope,onMetric){
+  qa(scope+" [data-bar-sym]").forEach(el=>el.addEventListener("click",()=>loadSymbol(el.dataset.barSym)));
+  qa(scope+" input[type=radio]").forEach(r=>r.addEventListener("change",()=>onMetric(r.value)));
+}
+/* ---------------- header ---------------- */
+const hdr=q("header");
+const idxStrip=q("#idxStrip");
+function renderIndices(){
+  const mk=(label,sym)=>{const a=analyseSymbol(sym);const chg=chgOf(a);
+    return`<span class="kxIdx">${label} <b class="${cls(chg)}">${fmt(a.last.close)}</b>
+      <span class="kxChg">${chg>=0?"":"−"}${fmt(Math.abs(chg))} (${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%)</span></span>`};
+  idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
+    `<span class="kxSampleTag" title="Index values on ${modeLabel()} bars — not live quotes">${modeLabel()}</span>`;
+  idxStrip.querySelectorAll(".kxIdx").forEach((el,i)=>{el.style.cursor="pointer";
+    el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" bars — click for chart";
+    el.addEventListener("click",()=>loadSymbol(i?"SENSEX":"NIFTY"))});
+}
+const mark=document.createElement("button");mark.className="kxMark";mark.title="TradeBrain — Dashboard";
+mark.setAttribute("aria-label","TradeBrain dashboard");
+const centre=document.createElement("div");centre.className="kxCentre";
+centre.innerHTML=`<button class="kxDefault" id="kxDefaultBtn" aria-haspopup="true"><span>Default</span><span>▾</span></button>
+ <button class="kxGridBtn" id="kxGridBtn" aria-label="Apps and tools" title="Apps and tools">${ico.grid}</button>`;
+centre.prepend(mark);
+const nav=q("#kiteNav");
+nav.innerHTML=["Dashboard","Orders","Holdings","Positions","IPO & Bids","Funds"].map(l=>
+ `<button data-kxnav="${l}" class="${l==="Dashboard"?"active":""}">${l}</button>`).join("");
+const cart=document.createElement("button");cart.className="kxIconBtn kxCartBtn";cart.innerHTML=ico.cart;
+cart.title="Plans basket";cart.setAttribute("aria-label","Plans basket");
+cart.addEventListener("click",()=>showPage("orders"));
+hdr.insertBefore(idxStrip,hdr.firstChild);
+hdr.insertBefore(centre,nav);
+const bell=q("#bellBtn");hdr.insertBefore(cart,bell);
+const av=q("#avatarBtn");if(av){av.textContent="VB";av.title="Vansh Babbar · TradeBrain";}
+function kxMenu(id,head,items,anchorRight){
+  let m=q("#"+id);
+  if(m){m.remove();return null}
+  qa(".kxMenu").forEach(x=>x.remove());
+  m=document.createElement("div");m.className="kxMenu open";m.id=id;
+  m.innerHTML=(head?`<div class="kxMenuHead">${head}</div>`:"")+
+    items.map(([l,fn,sub])=>`<button data-i="${esc(l)}"><span>${esc(l)}</span>${sub?`<small style="color:#bbb">${esc(sub)}</small>`:""}</button>`).join("");
+  document.body.appendChild(m);
+  const r=anchorRight.getBoundingClientRect();
+  m.style.top=(r.bottom+6)+"px";
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-12))+"px";
+  m.querySelectorAll("button").forEach((b,i)=>b.addEventListener("click",()=>{m.remove();items[i][1]()}));
+  setTimeout(()=>document.addEventListener("click",function h(e){
+    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
+  return m;
+}
+q("#kxDefaultBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxDefaultMenu","Workspace",[
+    ["Default",()=>showPage("dashboard")],
+    ["Morning Desk",()=>openTab("desk",true)],
+    ["Analysis desk",()=>openTab("analysis",true)],
+    ["Scanner",()=>openTab("scanner",true)],
+    ["Universe — Active Best",()=>openTab("universe",true)],
+    ["Day report",()=>openTab("report",true)]],e.currentTarget)});
+q("#kxGridBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxAppsMenu","Apps",[
+    ["Analysis desk",()=>openTab("analysis",true)],
+    ["Morning Desk",()=>openTab("desk",true)],
+    ["Intraday desk (paper)",()=>openTab("intraday",true)],
+    ["Universe",()=>openTab("universe",true)],
+    ["Backtest",()=>openTab("backtest",true)],
+    ["Options sim",()=>openTab("options",true)],
+    ["Alerts",()=>openTab("alerts",true)],
+    ["Data & import",()=>openTab("data",true)],
+    ["Day report",()=>openTab("report",true)]],e.currentTarget)});
+mark.addEventListener("click",()=>showPage("dashboard"));
+/* avatar menu: add apps/help entries */
+const am=q("#avatarMenu");
+if(am&&!am.querySelector("[data-kx-am]")){
+  const add=(label,fn)=>{const b=document.createElement("button");b.textContent=label;
+    b.dataset.kxAm="1";b.addEventListener("click",()=>{am.classList.remove("open");fn()});am.appendChild(b)};
+  add("Apps & tools",()=>q("#kxGridBtn").click());
+  add("IPO & Bids",()=>showPage("ipo"));
+  add("Funds · risk desk",()=>showPage("funds"));
+}
+/* ---------------- watchlist ---------------- */
+const watch=q("#watch");
+const wlAdd=watch.querySelector(".wlAdd");
+wlAdd.className="kxSearch";
+wlAdd.innerHTML=`${ico.search}<input id="wlAddSym" maxlength="20" autocomplete="off"
+  placeholder="Search eg: infy bse, nifty fut, index fund, et" aria-label="Search instruments">
+  <button class="kxKbd" id="kxCtrlK" title="Command palette">Ctrl + K</button>
+  <button class="kxFilterBtn" id="kxWlFilter" aria-label="Sort and filter watchlist" title="Sort watchlist">${ico.filter}</button>
+  <div class="kxSearchDrop" id="kxSearchDrop"></div>`;
+const wlLine=document.createElement("div");wlLine.className="kxWlLine";
+wlLine.innerHTML=`<button class="kxWlName" id="kxWlName" aria-haspopup="true"></button>
+ <button class="kxNewGroup" id="kxNewGroup">+ New group</button>`;
+const groupBox=document.createElement("div");groupBox.className="kxGroupBox";groupBox.id="kxGroupBox";
+watch.appendChild(wlLine);watch.appendChild(groupBox);
+groupBox.appendChild(q("#watchList"));
+const wlTabs=q("#wlTabs");watch.appendChild(wlTabs);
+function currentTab(){let t=store.get("watchTab","wl1");
+  return["wl1","wl2","wl3","wl4","wl5","wl6","wl7","wl8"].includes(t)?t:"wl1"}
+function setTab(t){store.set("watchTab",t);kxSelectorOpen=false;renderWatchlist()}
+renderWatchlist=function(){
+  renderIndices();
+  const tab=currentTab(),names=wlNames(),lists=wlLists();
+  const syms=[...new Set(lists[tab]||[])];syms.forEach(s=>wlRegister(s));
+  const num=tab.slice(2);
+  const nameBtn=q("#kxWlName");
+  nameBtn.innerHTML=`Watchlist ${num} (${syms.length} / 250) <span style="font-size:10px">▾</span>`;
+  nameBtn.title=names[tab]+" — click to switch lists";
+  nameBtn.classList.toggle("open",kxSelectorOpen);
+  /* bottom numbered tabs 1-7 + layers/+ (8th via selector) */
+  wlTabs.innerHTML=[1,2,3,4,5,6,7].map(i=>{
+    const k="wl"+i;return`<button class="wlTab ${k===tab?"active":""}" data-wl="${k}"
+      title="Watchlist ${i} · ${esc(names[k])}" aria-selected="${k===tab}">${i}</button>`}).join("")+
+    `<span class="kxWlFootIcons">
+      <button id="kxWlLayers" title="All lists (incl. Watchlist 8 · ${esc(names.wl8)})" aria-label="All watchlists">${ico.layers}</button>
+      <button id="kxWlPlus" title="New list" aria-label="New watchlist">+</button></span>`;
+  wlTabs.querySelectorAll(".wlTab").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.wl)));
+  q("#kxWlLayers").addEventListener("click",()=>{kxSelectorOpen=!kxSelectorOpen;renderWatchlist()});
+  q("#kxWlPlus").addEventListener("click",newList);
+  const box=q("#kxGroupBox");
+  if(kxSelectorOpen){box.innerHTML=`<div class="kxGroupHead" style="color:#bbb"><span>Default <small>(${syms.length})</small></span><span class="kxGhIcons"><span>⌃</span><span>⧉</span><span>✎</span><span>⋮</span></span></div>`+selectorHtml(tab,names,lists);bindSelector(tab,names);return}
+  let rows=syms.map((sym,i)=>({sym,a:analyseSymbol(sym),ord:i}));
+  if(kxSort==="score")rows.sort((x,y)=>y.a.score-x.a.score);
+  else if(kxSort==="change")rows.sort((x,y)=>y.a.changePct-x.a.changePct);
+  else if(kxSort==="price")rows.sort((x,y)=>y.a.last.close-x.a.last.close);
+  else if(kxSort==="symbol")rows.sort((x,y)=>x.sym.localeCompare(y.sym));
+  const userList=["wl5","wl6","wl7","wl8"].includes(tab);
+  box.innerHTML=`<div class="kxGroupHead"><span>Default <small>(${syms.length})</small></span>
+    <span class="kxGhIcons"><button id="kxGhSort" title="Sort: ${kxSort}">⇅</button>
+    ${userList?`<button id="kxGhRename" title="Rename ${esc(names[tab])}">✎</button>`:""}
+    <button id="kxGhMenu" title="List options">⋮</button></span></div>
+   <div id="watchList">${rows.length?rows.map(({sym,a})=>{
+     const chg=chgOf(a),up=a.changePct>=0;
+     return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${sym}"
+       title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
+       <span class="wsym ${up?"up":"down"}">${sym}<small>NSE</small></span>
+       <span class="kxWchg">${chg>=0?"":"−"}${fmt(Math.abs(chg))}</span>
+       <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
+       <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
+       <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
+       ${userList?`<span class="wlRowBtns"><button data-wl-del="${sym}" title="Remove ${sym}" aria-label="Remove ${sym}">✕</button></span>`:""}
+      </div>`}).join("")
+     :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No symbols in this list"}</b>
+       Search above and tap + to add a symbol. A watchlist is not a buy signal — score and gates still decide.</div>`}
+   </div>`;
+  box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
+    loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
+  box.querySelectorAll("[data-wl-del]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();const user=wlUserLists();
+    user[tab]=(user[tab]||[]).filter(s=>s!==b.dataset.wlDel);
+    store.set("userWatchlists",user);toast(b.dataset.wlDel+" removed from "+names[tab]+".");renderWatchlist()}));
+  const sortBtn=q("#kxGhSort");if(sortBtn)sortBtn.addEventListener("click",sortMenu);
+  const rn=q("#kxGhRename");if(rn)rn.addEventListener("click",()=>renameList(tab,names));
+  const gm=q("#kxGhMenu");if(gm)gm.addEventListener("click",e=>{e.stopPropagation();
+    kxMenu("kxGhMenuPop",names[tab],[
+      ["Sort: list order",()=>{kxSort="manual";renderWatchlist()}],
+      ["Sort: score",()=>{kxSort="score";renderWatchlist()}],
+      ["Sort: change %",()=>{kxSort="change";renderWatchlist()}],
+      ["Switch list…",()=>{kxSelectorOpen=true;renderWatchlist()}],
+      ...(userList?[["Rename list",()=>renameList(tab,names)]]:[])],e.currentTarget)});
+};
+function sortMenu(e){e.stopPropagation();
+  kxMenu("kxSortMenu","Sort watchlist",[
+    ["List order",()=>{kxSort="manual";renderWatchlist()}],
+    ["Score ↓",()=>{kxSort="score";renderWatchlist()}],
+    ["Change ↓",()=>{kxSort="change";renderWatchlist()}],
+    ["Price ↓",()=>{kxSort="price";renderWatchlist()}],
+    ["Symbol A–Z",()=>{kxSort="symbol";renderWatchlist()}]],e.currentTarget)}
+function renameList(tab,names){
+  openModal(`<h2>Rename Watchlist ${tab.slice(2)}</h2>
+   <p>Your name shows as the sublabel in the list selector.</p>
+   <div class="field"><label>List name</label><input id="kxRenameInp" maxlength="24" value="${esc(names[tab])}"></div>
+   <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
+   <button class="btn primary" id="kxRenameSave">Save</button></div>`);
+  q("#kxRenameSave").onclick=()=>{const v=q("#kxRenameInp").value.trim();if(!v)return;
+    const nm=wlNames();nm[tab]=v;
+    store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
+    closeModal();toast("Watchlist renamed to "+v+".");renderWatchlist()};
+}
+function newList(){
+  const user=wlUserLists();
+  const empty=["wl6","wl7","wl8","wl5"].find(k=>!(user[k]||[]).length);
+  if(empty){setTab(empty);toast("Watchlist "+empty.slice(2)+" is yours — search above and tap + to add symbols.");
+    q("#wlAddSym").focus()}
+  else{kxSelectorOpen=true;renderWatchlist();
+    toast("All 8 lists are in use — pick one to reuse, or clear a list first.","warn")}
+}
+function selectorHtml(tab,names,lists){
+  const rows=[1,2,3,4,5,6,7,8].map(i=>{const k="wl"+i;
+    return`<button class="kxSelRow ${k===tab?"active":""}" data-sel="${k}" title="${esc(names[k])}">
+      <span class="kxSelNum">${i}</span><span>Watchlist ${i}</span>
+      <small>${esc(names[k])}</small>
+      <span class="kxSelCount">${(lists[k]||[]).length} / 250</span></button>`}).join("");
+  return`<div class="kxSelector">
+   <div class="kxSelSearch">${ico.search}<input id="kxSelSearchInp" placeholder="Search lists" aria-label="Search lists">
+     <span class="kxKbd">Ctrl + Shift + K</span></div>
+   <div class="kxSelTabs"><button data-seltab="my" class="${kxSelTab==="my"?"active":""}">My lists</button>
+     <button data-seltab="discover" class="${kxSelTab==="discover"?"active":""}">Discover</button>
+     <button class="kxNewList" id="kxNewListBtn">+ New list</button></div>
+   ${kxSelTab==="my"?`<div class="kxFavLabel">FAVORITES</div><div id="kxSelRows">${rows}</div>`
+     :`<div class="kxFavLabel">DISCOVER</div>
+       <div class="kxWlEmpty" style="padding:14px 2px">Lists 1–4 are TradeBrain's ranked lists —
+       High Performers, Analysis Ready, Momentum Quality and Pullback Watch — rebuilt from
+       ${modeLabel()} bars. There is no public list directory in TradeBrain.</div>
+       <div id="kxSelRows">${rows}</div>`}
+  </div>`;
+}
+function bindSelector(tab,names){
+  qa("#kxGroupBox [data-sel]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.sel)));
+  qa("#kxGroupBox [data-seltab]").forEach(b=>b.addEventListener("click",()=>{
+    kxSelTab=b.dataset.seltab;renderWatchlist()}));
+  const nl=q("#kxNewListBtn");if(nl)nl.addEventListener("click",newList);
+  const inp=q("#kxSelSearchInp");
+  if(inp){inp.focus();inp.addEventListener("input",()=>{
+    const v=inp.value.trim().toLowerCase();
+    qa("#kxSelRows .kxSelRow").forEach(r=>{
+      r.style.display=!v||r.textContent.toLowerCase().includes(v)?"":"none"})})}
+}
+q("#kxWlName").addEventListener("click",()=>{kxSelectorOpen=!kxSelectorOpen;renderWatchlist()});
+q("#kxNewGroup").addEventListener("click",()=>{
+  const tab=currentTab();
+  if(["wl5","wl6","wl7","wl8"].includes(tab)){q("#wlAddSym").focus();
+    toast("Search a symbol and tap + to add it to "+wlNames()[tab]+".")}
+  else{setTab("wl5");q("#wlAddSym").focus();
+    toast("Lists 1–4 are ranked automatically — your own symbols go in Watchlist 5 ("+wlNames().wl5+").")}});
+q("#kxWlFilter").addEventListener("click",sortMenu);
+q("#kxCtrlK").addEventListener("click",()=>{
+  document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}))});
+/* search dropdown: click = chart, + = add to user list */
+const searchInp=q("#wlAddSym"),searchDrop=q("#kxSearchDrop");
+function addToUserList(sym){
+  wlRegister(sym);let tab=currentTab();
+  if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
+  const user=wlUserLists(),list=user[tab]||[];
+  if(!list.includes(sym)){list.push(sym);user[tab]=list;store.set("userWatchlists",user)}
+  store.set("watchTab",tab);kxSelectorOpen=false;
+  toast(sym+" added to Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — presence is not a buy signal.");
+  renderWatchlist();
+}
+function renderSearchDrop(){
+  const v=searchInp.value.trim().toUpperCase();
+  if(!v){searchDrop.classList.remove("open");searchDrop.innerHTML="";return}
+  const pool=[...new Set([...Object.keys(META),...wlAllSymbols()])];
+  const hits=pool.filter(s=>s.includes(v)||(META[s]&&META[s].name.toUpperCase().includes(v))).slice(0,8);
+  searchDrop.innerHTML=hits.length?hits.map(s=>{wlRegister(s);const a=analyseSymbol(s);
+    return`<button class="kxSdRow" data-sd="${s}"><span class="${cls(a.changePct)}">${s}</span>
+     <small>${esc(META[s].name)} · NSE</small>
+     <span style="margin-left:auto" class="${cls(a.changePct)}">${fmt(a.last.close)}</span>
+     <span class="kxSdAdd" data-sd-add="${s}" title="Add to watchlist">+</span></button>`}).join("")
+    :`<div class="kxWlEmpty"><b>No match in tracked universe</b>Press Enter to add “${esc(v)}” as a custom symbol.</div>`;
+  searchDrop.classList.add("open");
+  searchDrop.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",e=>{
+    if(e.target.closest("[data-sd-add]"))return;
+    searchDrop.classList.remove("open");searchInp.value="";
+    loadSymbol(b.dataset.sd);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
+  searchDrop.querySelectorAll("[data-sd-add]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();searchDrop.classList.remove("open");searchInp.value="";
+    addToUserList(b.dataset.sdAdd)}));
+}
+searchInp.addEventListener("input",renderSearchDrop);
+searchInp.addEventListener("focus",renderSearchDrop);
+searchInp.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){const v=searchInp.value.trim().toUpperCase();
+    if(/^[A-Z0-9&.\-]{1,20}$/.test(v)){searchDrop.classList.remove("open");searchInp.value="";addToUserList(v)}}
+  if(e.key==="Escape"){searchDrop.classList.remove("open");searchInp.blur()}});
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".kxSearch"))searchDrop.classList.remove("open")});
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey&&e.shiftKey&&(e.key==="K"||e.key==="k")){e.preventDefault();
+    kxSelectorOpen=!kxSelectorOpen;renderWatchlist()}});
+/* ---------------- pages ---------------- */
+const dash=q("#dashboard");
+function pageShell(tabHtml,inner){return tabHtml+`<div class="kxPage">${inner}</div>`}
+function dashTabs(active){
+  return`<div class="kxTabs"><button data-dtab="dashboard" class="${active==="dashboard"?"active":""}">Dashboard</button>
+   <button data-dtab="screener" class="${active==="screener"?"active":""}">Stock screener</button></div>`}
+function marginBlock(label,icon,big,sub,sideRows,stmtPage){
+  return`<div><div class="kxMarginHead">${icon}<span>${label}</span></div>
+   <div class="kxMarginBody"><div><div class="kxBigNum">${big}</div><div class="kxBigSub">${sub}</div></div>
+   <div class="kxMarginSide">${sideRows.map(([k,v])=>
+     `<div class="kxSideRow"><span>${k}</span><b>${v}</b></div>`).join("")}
+     <button class="kxStmt" data-stmt="${stmtPage}"><i>◉</i>View statement</button></div></div></div>`}
+function renderDashboardKx(){
+  const rows=deskRows(),setups=rows.filter(r=>r.a.setup);
+  const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
+  const avg=rows.reduce((t,r)=>t+r.a.score,0)/Math.max(rows.length,1);
+  const nifty=analyseSymbol("NIFTY"),bank=analyseSymbol("BANKNIFTY");
+  const hold=holdingsData();
+  const invested=hold.reduce((t,r)=>t+r.invested,0),cur=hold.reduce((t,r)=>t+r.cur,0);
+  const pnl=hold.reduce((t,r)=>t+r.pnl,0),pnlPct=invested?pnl/invested*100:0;
+  const today=new Date().toISOString().slice(0,10);
+  const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
+  const top=(setups.length?setups:rows).slice(0,3);
+  dash.innerHTML=pageShell(dashTabs("dashboard"),`
+   <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
+   <div class="kxMarginGrid">
+    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Margin available",
+      [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
+    ${marginBlock("Commodity",ico.drop,"0","Margin available",
+      [["Margins used","0"],["Opening balance","0"]],"funds")}
+   </div>
+   <p class="kxNote">Equity is your TradeBrain capital (paper/risk desk) on ${modeLabel()} bars — no orders are placed from here. Commodity is not used.</p>
+   <h3 class="kxSectionTitle">Holdings (${hold.length})</h3>
+   <div class="kxHoldFlex"><div>
+     <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>${fmt(pnl)}${hold.length?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
+     <div class="kxBigSub">P&amp;L</div></div>
+    <div class="kxHoldSide">
+     <div class="kxSideRow"><span>Current value</span><b>${cur>=1000?(cur/1000).toFixed(2)+"k":fmt(cur,0)}</b></div>
+     <div class="kxSideRow"><span>Investment</span><b>${invested>=1000?(invested/1000).toFixed(2)+"k":fmt(invested,0)}</b></div>
+    </div></div>
+   <div id="kxDashBar">${barHtml(hold,kxBarMetric)}${barFoot(hold,kxBarMetric,"kxDashMetric")}</div>
+   ${hold.length?"":`<p class="kxNote">Paper book is empty. Open a paper position from the scanner or a chart plan and it will show here like holdings.</p>`}
+   <div class="kxQuiet">
+    <h3>Top setups <button data-go="analysis">Open analysis</button></h3>
+    ${setups.length?top.map(r=>`<button class="kxQRow" data-sym-go="${r.sym}">
+      <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small></span>
+      <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button>`).join("")+
+      `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing score, trend and RR gates on ${modeLabel()} bars. A setup is a plan candidate, not a buy signal.</p>`
+     :`<div class="kxVerdict">NO TRADE — no setup passes the gates right now.</div>
+       <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade through a failed gate is how capital leaks.</p>`}
+    <h3>Market overview <button data-go="desk">Morning Desk</button></h3>
+    <button class="kxQRow" data-sym-go="NIFTY"><span>NIFTY 50 <small>${modeLabel()}</small></span>
+      <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button>
+    <button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
+      <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button>
+    <div class="kxQRow"><span>Breadth (core 13)</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
+    <div class="kxQRow"><span>Average Trade Score</span><b>${avg.toFixed(0)}/100</b></div>
+    <h3>IPO — mainboard only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
+    ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
+      <small>closes ${esc(i.close)}${i.close===today?" · closing today, mandate by 5:00 PM IST":""}${i.sample?" · sample":""}</small></span>
+      <b>${ipoVerdict(i).verdict}</b></div>`).join("")
+     :`<p class="kxNote">No mainboard IPO on record. Add researched IPOs in IPO &amp; Bids — SME IPOs are excluded.</p>`}
+   </div>`);
+  bindDashCommon();
+  bindBar("#kxDashBar",v=>{kxBarMetric=v;renderDashboardKx()});
+}
+function bindDashCommon(){
+  qa("#dashboard [data-dtab]").forEach(b=>b.addEventListener("click",()=>{
+    kxDashTab=b.dataset.dtab;showPage(kxDashTab==="screener"?"screener":"dashboard")}));
+  qa("#dashboard [data-stmt]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.stmt)));
+  qa("#dashboard [data-go]").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.go,true)));
+  qa("#dashboard [data-go-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.goPage)));
+  qa("#dashboard [data-sym-go]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.symGo)));
+}
+/* screener */
+let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
+  minScore:0,sector:"",verdict:"",sort:"score",pills:new Set()};
+const SCR_COLS={instrument:"Instrument",price:"Price",change:"Change %",mcap:"Market Cap (Cr)",
+ pe:"P/E Ratio",sector:"Sector",score:"Score",rsi:"RSI",trend:"Trend",rs:"RS 20d",verdict:"Verdict"};
+const SCR_PRESETS={overview:["instrument","price","change","mcap","pe","sector","score"],
+ performance:["instrument","price","change","rs","rsi","score"],
+ valuation:["instrument","price","mcap","pe","sector","score"],
+ score:["instrument","score","trend","rsi","verdict","change"]};
+function screenerRows(){
+  let syms;
+  if(kxScr.universe==="core")syms=UNIVERSE.filter(([s])=>s!=="NIFTY"&&s!=="BANKNIFTY").map(([s])=>s);
+  else if(kxScr.universe==="best"){try{syms=wlRotation().active.map(e=>e.symbol)}catch(e){syms=wlAllSymbols()}}
+  else syms=wlAllSymbols();
+  syms=[...new Set(syms)];syms.forEach(s=>wlRegister(s));
+  let rows=syms.map(sym=>({sym,a:analyseSymbol(sym)}));
+  if(kxScr.q)rows=rows.filter(r=>r.sym.includes(kxScr.q)||META[r.sym].name.toUpperCase().includes(kxScr.q));
+  if(kxScr.minScore)rows=rows.filter(r=>r.a.score>=kxScr.minScore);
+  if(kxScr.sector)rows=rows.filter(r=>META[r.sym].sector===kxScr.sector);
+  if(kxScr.verdict==="setup")rows=rows.filter(r=>r.a.setup);
+  if(kxScr.verdict==="no")rows=rows.filter(r=>!r.a.setup);
+  if(kxScr.pills.has("gainers"))rows=rows.filter(r=>r.a.changePct>0);
+  if(kxScr.pills.has("losers"))rows=rows.filter(r=>r.a.changePct<0);
+  if(kxScr.pills.has("setup"))rows=rows.filter(r=>r.a.setup);
+  if(kxScr.pills.has("score65"))rows=rows.filter(r=>r.a.score>=65);
+  if(kxScr.pills.has("uptrend"))rows=rows.filter(r=>r.a.parts.trend>=18);
+  const s=kxScr.sort;
+  rows.sort((x,y)=>s==="change"?y.a.changePct-x.a.changePct:s==="price"?y.a.last.close-x.a.last.close
+    :s==="symbol"?x.sym.localeCompare(y.sym):y.a.score-x.a.score);
+  return rows;
+}
+function renderScreener(){
+  const rows=screenerRows(),per=kxScr.per;
+  const pages=Math.max(1,Math.ceil(rows.length/per));
+  kxScr.page=clamp(kxScr.page,1,pages);
+  const slice=rows.slice((kxScr.page-1)*per,kxScr.page*per);
+  const cols=kxScr.cols||SCR_PRESETS[kxScr.preset];
+  const sectors=[...new Set(wlAllSymbols().map(s=>META[s]&&META[s].sector).filter(Boolean))].sort();
+  const cell=(r,c)=>{const a=r.a;
+    switch(c){
+     case "instrument":return`<td title="${esc(META[r.sym].name)}">${r.sym}</td>`;
+     case "price":return`<td class="num">${fmt(a.last.close)}</td>`;
+     case "change":return`<td class="num ${cls(a.changePct)}">${a.changePct>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</td>`;
+     case "mcap":case "pe":return`<td class="num" style="color:#bbb">—</td>`;
+     case "sector":return`<td>${esc(META[r.sym].sector)}</td>`;
+     case "score":return`<td class="num"><b>${a.score}</b></td>`;
+     case "rsi":return`<td class="num">${a.rsi.toFixed(0)}</td>`;
+     case "trend":return`<td class="num">${a.parts.trend}/30</td>`;
+     case "rs":return`<td class="num">${(()=>{try{const v=relStrength(r.sym).rs20;return v===null?"—":pctSigned(v)}catch(e){return"—"}})()}</td>`;
+     case "verdict":return`<td>${a.setup?'<span class="up">SETUP</span>':'<span style="color:#999">NO TRADE</span>'}</td>`;
+     default:return"<td>—</td>"}};
+  dash.innerHTML=pageShell(dashTabs("screener"),`
+   <div class="kxPageHead"><h2 class="kxPageTitle">All Stocks (${rows.length})</h2>
+    <select class="kxSelect" id="kxScrUni" aria-label="Universe">
+      <option value="tracked" ${kxScr.universe==="tracked"?"selected":""}>Tracked universe</option>
+      <option value="core" ${kxScr.universe==="core"?"selected":""}>Core 13</option>
+      <option value="best" ${kxScr.universe==="best"?"selected":""}>Active Best</option></select>
+    <button class="kxBtn" id="kxScrFilters">${ico.filter.replace('width="24"','width="15"')} Filters</button>
+    <button class="kxIconBtn" id="kxScrRefresh" title="Re-run screener" aria-label="Re-run screener">${ico.refresh}</button>
+    <span class="kxHeadRight">
+     <span class="kxTableSearch">${ico.search}<input id="kxScrSearch" placeholder="Search" value="${esc(kxScr.q)}" aria-label="Search stocks"></span>
+     <span style="position:relative"><button class="kxLink" id="kxScrCols">${ico.columns} Columns</button>
+      <span class="kxColMenu" id="kxColMenu" style="right:0;top:34px">
+      ${Object.entries(SCR_COLS).map(([k,l])=>`<label><input type="checkbox" data-col="${k}" ${cols.includes(k)?"checked":""} ${k==="instrument"?"disabled":""}>${l}</label>`).join("")}
+      </span></span>
+     <button class="kxLink" id="kxScrDownload">${ico.download} Download</button></span></div>
+   <div class="kxPills">${[["overview","Overview"],["performance","Performance"],["valuation","Valuation"],["score","Our Score"]]
+     .map(([k,l])=>`<button class="kxPill ${kxScr.preset===k&&!kxScr.cols?"active":""}" data-preset="${k}">${l}</button>`).join("")}
+     <span class="kxPillSep"></span>
+     ${[["gainers","Gainers"],["losers","Losers"],["setup","SETUP only"],["score65","Score ≥ 65"],["uptrend","Uptrend"]]
+     .map(([k,l])=>`<button class="kxPill ${kxScr.pills.has(k)?"active":""}" data-pill="${k}">${l}</button>`).join("")}</div>
+   <div class="kxFilterRow" id="kxScrFilterRow">
+     <label>Min score<input id="kxScrMinScore" type="number" min="0" max="100" step="5" value="${kxScr.minScore}"></label>
+     <label>Sector<select id="kxScrSector"><option value="">All sectors</option>
+       ${sectors.map(s=>`<option ${kxScr.sector===s?"selected":""}>${esc(s)}</option>`).join("")}</select></label>
+     <label>Verdict<select id="kxScrVerdict"><option value="">All</option>
+       <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>SETUP only</option>
+       <option value="no" ${kxScr.verdict==="no"?"selected":""}>NO TRADE only</option></select></label>
+     <label>Sort<select id="kxScrSort">
+       ${[["score","Score ↓"],["change","Change % ↓"],["price","Price ↓"],["symbol","Symbol A–Z"]]
+         .map(([v,l])=>`<option value="${v}" ${kxScr.sort===v?"selected":""}>${l}</option>`).join("")}</select></label>
+     <button class="kxBtn" id="kxScrClear">Clear filters</button></div>
+   <div class="kxTableWrap"><table class="kxTable"><thead><tr>
+     ${cols.map(c=>`<th class="${["instrument","sector","verdict"].includes(c)?"":"num"}">${SCR_COLS[c]}</th>`).join("")}
+     <th></th></tr></thead><tbody>
+     ${slice.map(r=>`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
+       <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
+       ||`<tr><td colspan="${cols.length+1}"><div class="kxEmpty"><b>No share passes this screen</b>Loosen a filter — or accept NO TRADE today.</div></td></tr>`}
+   </tbody></table></div>
+   <div class="kxTableFoot"><span>Showing ${rows.length?(kxScr.page-1)*per+1:0}-${Math.min(kxScr.page*per,rows.length)} of ${rows.length}</span>
+     <span class="kxPager"><span>Show</span>
+      <select class="kxSelect" id="kxScrPer" style="padding:6px 26px 6px 10px">
+       ${[10,25,50].map(n=>`<option ${per===n?"selected":""}>${n}</option>`).join("")}</select>
+      <button id="kxScrFirst" ${kxScr.page<=1?"disabled":""}>«</button>
+      <button id="kxScrPrev" ${kxScr.page<=1?"disabled":""}>‹</button>
+      <span>Page</span><input id="kxScrPageInp" value="${kxScr.page}" aria-label="Page">
+      <span>of ${pages}</span>
+      <button id="kxScrNext" ${kxScr.page>=pages?"disabled":""}>›</button>
+      <button id="kxScrLast" ${kxScr.page>=pages?"disabled":""}>»</button></span></div>
+   <p class="kxNote">${modeLabel()} universe (${rows.length} tracked names, not the full market). Market cap and P/E are not in ${modeLabel()} data, so they show — rather than invented numbers.</p>`);
+  bindDashCommon();
+  const rerender=()=>{kxScr.page=1;renderScreener()};
+  q("#kxScrUni").onchange=e=>{kxScr.universe=e.target.value;rerender()};
+  q("#kxScrFilters").onclick=()=>q("#kxScrFilterRow").classList.toggle("open");
+  q("#kxScrRefresh").onclick=()=>{renderScreener();toast("Screener re-run on "+modeLabel()+" bars.")};
+  q("#kxScrSearch").addEventListener("input",e=>{kxScr.q=e.target.value.trim().toUpperCase();
+    kxScr.page=1;const pos=e.target.selectionStart;renderScreener();
+    const inp=q("#kxScrSearch");inp.focus();inp.setSelectionRange(pos,pos)});
+  q("#kxScrCols").onclick=e=>{e.stopPropagation();q("#kxColMenu").classList.toggle("open")};
+  qa("#kxColMenu [data-col]").forEach(cb=>cb.addEventListener("change",()=>{
+    const cur=new Set(kxScr.cols||SCR_PRESETS[kxScr.preset]);
+    cb.checked?cur.add(cb.dataset.col):cur.delete(cb.dataset.col);
+    kxScr.cols=Object.keys(SCR_COLS).filter(c=>cur.has(c));renderScreener();
+    q("#kxColMenu").classList.add("open")}));
+  qa("#dashboard [data-preset]").forEach(b=>b.addEventListener("click",()=>{
+    kxScr.preset=b.dataset.preset;kxScr.cols=null;renderScreener()}));
+  qa("#dashboard [data-pill]").forEach(b=>b.addEventListener("click",()=>{
+    kxScr.pills.has(b.dataset.pill)?kxScr.pills.delete(b.dataset.pill):kxScr.pills.add(b.dataset.pill);
+    rerender()}));
+  q("#kxScrMinScore").onchange=e=>{kxScr.minScore=+e.target.value||0;rerender()};
+  q("#kxScrSector").onchange=e=>{kxScr.sector=e.target.value;rerender()};
+  q("#kxScrVerdict").onchange=e=>{kxScr.verdict=e.target.value;rerender()};
+  q("#kxScrSort").onchange=e=>{kxScr.sort=e.target.value;renderScreener()};
+  q("#kxScrClear").onclick=()=>{Object.assign(kxScr,{minScore:0,sector:"",verdict:"",q:""});
+    kxScr.pills.clear();rerender()};
+  q("#kxScrDownload").onclick=()=>{
+    const csv=["Instrument,Price,Change %,Market Cap (Cr),P/E Ratio,Sector,Score",
+      ...rows.map(r=>[r.sym,r.a.last.close.toFixed(2),r.a.changePct.toFixed(2),"","",
+        META[r.sym].sector,r.a.score].join(","))].join("\n");
+    download("tradebrain-screener.csv",csv);toast("Screener CSV downloaded ("+modeLabel()+" data).")};
+  q("#kxScrPer").onchange=e=>{kxScr.per=+e.target.value;rerender()};
+  const go=p=>{kxScr.page=clamp(p,1,pages);renderScreener()};
+  q("#kxScrFirst").onclick=()=>go(1);q("#kxScrPrev").onclick=()=>go(kxScr.page-1);
+  q("#kxScrNext").onclick=()=>go(kxScr.page+1);q("#kxScrLast").onclick=()=>go(pages);
+  q("#kxScrPageInp").onchange=e=>go(+e.target.value||1);
+  qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
+    if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
+  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
+}
+function rowMenu(sym,anchor){
+  qa(".kxRowMenu").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="kxRowMenu open";
+  m.innerHTML=`<div class="kxRmTop">
+     <button data-rm="plan"><span>↗</span>Plan</button>
+     <button data-rm="analyse"><span>+</span>Analyse</button></div>
+    <button data-rm="chart">↗&nbsp; Chart</button>
+    <button data-rm="options">≋&nbsp; Option chain</button>
+    <button data-rm="alert">🔔&nbsp; Create alert</button>
+    <button data-rm="tech">∿&nbsp; Technicals</button>
+    <button data-rm="watch">≣&nbsp; Add to marketwatch</button>
+    <button data-rm="basket">🛒&nbsp; Add to basket (Plans)</button>
+    <button data-rm="fund">◉&nbsp; Fundamentals</button>`;
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect();
+  m.style.top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-12)+"px";
+  m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-12))+"px";
+  m.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{
+    const act=b.dataset.rm;m.remove();
+    if(act==="chart")loadSymbol(sym);
+    else if(act==="plan"){loadSymbol(sym);setTimeout(()=>{const l=q('[data-tool="long"]');if(l)l.click()},80)}
+    else if(act==="analyse"){loadSymbol(sym);setTimeout(()=>openTab("analysis",true),80)}
+    else if(act==="options"){loadSymbol(sym);setTimeout(()=>chartTab("options"),80)}
+    else if(act==="tech"){loadSymbol(sym);setTimeout(()=>chartTab("technicals"),80)}
+    else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
+    else if(act==="watch")addToUserList(sym);
+    else if(act==="basket")showPage("orders");
+    else if(act==="alert"){loadSymbol(sym);setTimeout(()=>openAlertsPanel(),80)}
+  }));
+  setTimeout(()=>document.addEventListener("click",function h(e){
+    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
+}
+/* holdings */
+let kxHoldQ="",kxHoldFilter="all";
+function renderHoldings(){
+  let hold=holdingsData();
+  const all=hold;
+  if(kxHoldFilter==="long")hold=hold.filter(r=>r.p.side!=="short");
+  if(kxHoldFilter==="short")hold=hold.filter(r=>r.p.side==="short");
+  if(kxHoldQ)hold=hold.filter(r=>r.sym.includes(kxHoldQ));
+  const invested=all.reduce((t,r)=>t+r.invested,0),cur=all.reduce((t,r)=>t+r.cur,0);
+  const pnl=all.reduce((t,r)=>t+r.pnl,0),day=all.reduce((t,r)=>t+r.dayPnl,0);
+  const pnlPct=invested?pnl/invested*100:0,dayPct=cur?day/cur*100:0;
+  const big=(n)=>{const s=fmt(Math.abs(n));const [a,b]=s.split(".");
+    return`<span>${n<0?"−":""}${a}<small>.${b||"00"}</small></span>`};
+  dash.innerHTML=`<div class="kxPage">
+   <div class="kxPageHead"><h2 class="kxPageTitle">Holdings (${all.length})</h2>
+    <select class="kxSelect" id="kxHoldFilter" aria-label="Holdings filter">
+      <option value="all" ${kxHoldFilter==="all"?"selected":""}>All equity</option>
+      <option value="long" ${kxHoldFilter==="long"?"selected":""}>Paper long</option>
+      <option value="short" ${kxHoldFilter==="short"?"selected":""}>Paper short</option></select>
+    <span class="kxHeadRight">
+     <span class="kxTableSearch">${ico.search}<input id="kxHoldSearch" placeholder="Search" value="${esc(kxHoldQ)}" aria-label="Search holdings"></span>
+     <button class="kxLink" id="kxHoldFamily">👥 Family</button>
+     <button class="kxLink" id="kxHoldAnalytics">◉ Analytics</button>
+     <button class="kxLink" id="kxHoldDownload">${ico.download} Download</button></span></div>
+   <div class="kxSummary">
+     <div class="kxStat"><div class="kxStatLabel">Total investment</div><div class="kxStatVal">${big(invested)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Current value</div><div class="kxStatVal">${big(cur)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Day's P&amp;L</div>
+       <div class="kxStatVal ${cls(day)}">${big(day)}<span class="kxPctChip ${day>=0?"pos":""}">${pctSigned(dayPct)}</span></div></div>
+     <div class="kxStat"><div class="kxStatLabel">Total P&amp;L</div>
+       <div class="kxStatVal ${cls(pnl)}">${big(pnl)}<span class="kxPctChip ${pnl>=0?"pos":""}">${pctSigned(pnlPct)}</span></div></div>
+   </div>
+   <div class="kxTableWrap"><table class="kxTable"><thead><tr>
+     <th>Instrument</th><th class="num">Qty.</th><th class="num">Avg. cost</th><th class="num">LTP</th>
+     <th class="num">Invested</th><th class="num">Cur. val</th><th class="num">P&amp;L</th><th class="num">Net chg.</th><th></th>
+   </tr></thead><tbody>
+   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">paper ${esc(r.p.side||"long")} · ${modeLabel()}</span></td>
+     <td class="num">${r.qty}</td><td class="num">${fmt(r.avg)}</td><td class="num">${fmt(r.ltp)}</td>
+     <td class="num">${fmt(r.invested)}</td><td class="num">${fmt(r.cur)}</td>
+     <td class="num ${cls(r.pnl)}">${r.pnl<0?"−":""}${fmt(Math.abs(r.pnl))}</td>
+     <td class="num ${cls(r.netPct)}">${r.netPct>=0?"+":"−"}${Math.abs(r.netPct).toFixed(2)}%</td>
+     <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
+    ||`<tr><td colspan="9"><div class="kxEmpty"><b>No paper holdings</b>
+      Open a paper position from the screener or a chart plan — it appears here with P&amp;L on ${modeLabel()} bars. Real holdings stay in your broker; TradeBrain places no orders.</div></td></tr>`}
+   ${all.length?`<tr class="kxTotal"><td></td><td></td><td></td><td class="num">Total</td>
+     <td class="num">${fmt(invested)}</td><td class="num">${fmt(cur)}</td>
+     <td class="num ${cls(pnl)}">${fmt(pnl)}</td><td class="num ${cls(pnlPct)}">${Math.abs(pnlPct).toFixed(2)}%</td><td></td></tr>`:""}
+   </tbody></table></div>
+   <div id="kxHoldBar">${barHtml(all,kxHoldMetric)}${barFoot(all,kxHoldMetric,"kxHoldMetric")}</div>
+   <p class="kxNote">Paper book on ${modeLabel()} bars. LTP is the last ${modeLabel()} close, not a live quote.</p>
+  </div>`;
+  bindBar("#kxHoldBar",v=>{kxHoldMetric=v;renderHoldings()});
+  q("#kxHoldFilter").onchange=e=>{kxHoldFilter=e.target.value;renderHoldings()};
+  q("#kxHoldSearch").addEventListener("input",e=>{kxHoldQ=e.target.value.trim().toUpperCase();
+    const pos=e.target.selectionStart;renderHoldings();
+    const inp=q("#kxHoldSearch");inp.focus();inp.setSelectionRange(pos,pos)});
+  q("#kxHoldFamily").onclick=()=>toast("Family view is not in TradeBrain — this page is your paper book only.");
+  q("#kxHoldAnalytics").onclick=()=>openTab("analysis",true);
+  q("#kxHoldDownload").onclick=()=>{
+    download("tradebrain-holdings.csv",
+      ["Instrument,Qty,Avg cost,LTP,Invested,Cur val,P&L,Net chg %",
+       ...all.map(r=>[r.sym,r.qty,r.avg,r.ltp.toFixed(2),r.invested.toFixed(2),
+         r.cur.toFixed(2),r.pnl.toFixed(2),r.netPct.toFixed(2)].join(","))].join("\n"));
+    toast("Holdings CSV downloaded (paper, "+modeLabel()+" bars).")};
+  qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
+    if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
+  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
+}
+/* orders = plans, positions = intraday/paper, funds = risk desk */
+function renderOrders(){
+  const plans=lcPlans();
+  dash.innerHTML=`<div class="kxPage">
+   <div class="kxPageHead"><h2 class="kxPageTitle">Orders (${plans.length})</h2>
+    <span class="kxHeadRight"><button class="kxBtn" id="kxNewPlan">+ New plan</button>
+    <button class="kxLink" id="kxOrdersDesk">Plans desk</button></span></div>
+   <p class="kxNote" style="margin:0 0 8px">TradeBrain orders are plans and call cards — nothing is sent to a broker. You place any real order yourself after checking the live price.</p>
+   <div class="kxTableWrap"><table class="kxTable"><thead><tr>
+     <th>Instrument</th><th>Type</th><th class="num">Entry</th><th class="num">Stop</th>
+     <th class="num">Target</th><th class="num">Qty.</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>
+   ${plans.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">${esc(p.engine||"plan")} · score ${p.score??"—"}</span></td>
+     <td>${esc(p.category||"SWING")}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
+     <td class="num">${fmt(p.target1)}</td><td class="num">${p.qty||0}</td>
+     <td><span class="kxChip ${p.state==="ACTIVE"?"open":p.state==="APPROVED"?"upcoming":""}">${esc(p.state)}</span></td>
+     <td>${esc(String(p.created_at||"").slice(0,10))}</td>
+     <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")
+    ||`<tr><td colspan="9"><div class="kxEmpty"><b>No plans yet</b>
+      Analyse a setup and save it as an idea — it lands here as an order-plan with entry, stop and target decided before money moves.</div></td></tr>`}
+   </tbody></table></div></div>`;
+  q("#kxNewPlan").onclick=()=>{const l=q('[data-tool="long"]');if(l)l.click()};
+  q("#kxOrdersDesk").onclick=()=>openTab("plans",true);
+  qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
+    if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
+  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
+}
+function renderPositions(){
+  const hold=holdingsData();
+  const pnl=hold.reduce((t,r)=>t+r.pnl,0);
+  dash.innerHTML=`<div class="kxPage">
+   <div class="kxPageHead"><h2 class="kxPageTitle">Positions (${hold.length})</h2>
+    <span class="kxHeadRight"><button class="kxBtn" id="kxIntraDesk">Intraday desk (paper)</button></span></div>
+   <div class="kxSummary" style="grid-template-columns:repeat(3,1fr)">
+     <div class="kxStat"><div class="kxStatLabel">Open paper positions</div><div class="kxStatVal">${hold.length}<small> of 2 slots</small></div></div>
+     <div class="kxStat"><div class="kxStatLabel">Unrealised P&amp;L</div><div class="kxStatVal ${cls(pnl)}">${fmt(pnl)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Day risk limit</div><div class="kxStatVal">₹${fmt(state.capital*state.dayRiskPct/100,0)}<small>${state.dayRiskPct}% of capital</small></div></div>
+   </div>
+   <div class="kxTableWrap"><table class="kxTable"><thead><tr>
+     <th>Instrument</th><th class="num">Qty.</th><th class="num">Avg.</th><th class="num">LTP</th>
+     <th class="num">P&amp;L</th><th class="num">Chg.</th><th></th></tr></thead><tbody>
+   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">paper ${esc(r.p.side||"long")}</span></td>
+     <td class="num">${r.qty}</td><td class="num">${fmt(r.avg)}</td><td class="num">${fmt(r.ltp)}</td>
+     <td class="num ${cls(r.pnl)}">${fmt(r.pnl)}</td>
+     <td class="num ${cls(r.changePct)}">${pctSigned(r.changePct)}</td>
+     <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
+    ||`<tr><td colspan="7"><div class="kxEmpty"><b>No open positions</b>
+      Intraday is paper only: session phases, opening range + VWAP setups, max 2 paper trades a day, square-off 15:15 IST.</div></td></tr>`}
+   </tbody></table></div>
+   <p class="kxNote">Real intraday needs your explicit approval — never assumed. Prices on ${modeLabel()} bars.</p></div>`;
+  q("#kxIntraDesk").onclick=()=>openTab("intraday",true);
+  qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
+    if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
+  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
+}
+function renderFunds(){
+  const hold=holdingsData();
+  const heat=hold.reduce((t,r)=>t+Math.abs(r.avg-(r.p.stop||r.avg*0.94))*r.qty,0);
+  const blocked=(state.ipos||[]).filter(i=>ipoStatusDerived(i)==="Applied")
+    .reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
+  dash.innerHTML=`<div class="kxPage">
+   <h2 class="kxHi" style="margin-bottom:30px">Funds</h2>
+   <div class="kxMarginGrid">
+    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Margin available",
+      [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
+    ${marginBlock("Commodity",ico.drop,"0","Margin available",
+      [["Margins used","0"],["Opening balance","0"]],"funds")}
+   </div>
+   <div class="kxQuiet"><h3>Risk desk <button data-go="report">Day report</button></h3>
+    ${[["Capital", "₹"+fmt(state.capital,0)],
+       ["Risk per trade ("+state.riskPct+"%)","₹"+fmt(state.capital*state.riskPct/100,0)],
+       ["Day loss limit ("+state.dayRiskPct+"%)","₹"+fmt(state.capital*state.dayRiskPct/100,0)],
+       ["Open heat (if all stops hit)","₹"+fmt(heat,0)],
+       ["Position slots free",Math.max(0,2-hold.length)+" of 2"],
+       ["Capital blocked in applied IPOs","₹"+fmt(blocked,0)]]
+      .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${v}</b></div>`).join("")}
+    <p class="kxNote">This is a risk desk, not a broker funds page — no money moves here. Blocked IPO money is not trading capital until the mandate releases.</p>
+   </div></div>`;
+  bindDashCommon();
+}
+/* IPO */
+let kxIpoTab="ipo",kxIpoQ="";
+function ipoDateRange(i){
+  const f=s=>{if(!s)return"—";const d=new Date(s+"T00:00:00");
+    const day=d.getDate(),suf=day%10===1&&day!==11?"st":day%10===2&&day!==12?"nd":day%10===3&&day!==13?"rd":"th";
+    return day+"<sup>"+suf+"</sup>"};
+  const mon=s=>s?new Date(s+"T00:00:00").toLocaleDateString("en-IN",{month:"short"}):"";
+  if(i.open&&i.close)return f(i.open)+" — "+f(i.close)+" "+mon(i.close);
+  return f(i.close)+" "+mon(i.close);
+}
+function renderIpoKx(){
+  if(!state.ipos.length&&!store.get("ipoSeeded",false)){
+    state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
+  const today=new Date().toISOString().slice(0,10);
+  let list=[...state.ipos].sort((a,b)=>(a.close||"9999").localeCompare(b.close||"9999"));
+  if(kxIpoQ)list=list.filter(i=>i.name.toUpperCase().includes(kxIpoQ));
+  const tabs=[["ipo","IPO"],["govt","Govt. securities"],["auctions","Auctions"],
+    ["corp","Corporate actions"],["sse","SSE IPO"]];
+  const emptyNote={govt:"Government securities are not tracked in TradeBrain — your IPO capital stays for mainboard equity issues.",
+    auctions:"No auctions here. TradeBrain tracks mainboard IPOs only.",
+    corp:"Corporate actions for your watchlist names are verified in research, not listed here — results/board-meeting blackouts still gate new entries.",
+    sse:"Social Stock Exchange IPOs are not tracked — mainboard only, SME hard-excluded."};
+  dash.innerHTML=`<div class="kxTabs">${tabs.map(([k,l])=>
+    `<button data-ipotab="${k}" class="${kxIpoTab===k?"active":""}">${l}</button>`).join("")}</div>
+   <div class="kxPage">
+   ${kxIpoTab!=="ipo"?`<div class="kxEmpty"><b>${tabs.find(t=>t[0]===kxIpoTab)[1]}</b>${emptyNote[kxIpoTab]}</div>`
+   :`<div class="kxPageHead"><h2 class="kxPageTitle">IPOs (${list.filter(i=>i.close>=today).length})</h2>
+     <span class="kxHeadRight">
+      <span class="kxTableSearch">${ico.search}<input id="kxIpoSearch" placeholder="Search" value="${esc(kxIpoQ)}" aria-label="Search IPOs"></span>
+      <button class="kxLink" id="kxIpoAdd">+ Add IPO</button></span></div>
+    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
+      <th>Instrument</th><th>Date</th><th class="num">Price (₹)</th>
+      <th class="num">Min. amount (₹)</th><th>Verdict</th><th></th><th></th></tr></thead><tbody>
+    ${list.map(i=>{const v=ipoVerdict(i);
+      const status=i.close<today?"CLOSED":i.open&&i.open>today?"UPCOMING":"OPEN";
+      const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
+      return`<tr data-ipo-row="${esc(String(i.id))}"><td>${esc(sym)}
+        ${ipoStatusDerived(i)==="Applied"?'<span class="kxChip open" style="margin-left:10px">1 Application</span>':""}
+        <span class="kxSub">${esc(i.name)}${i.sample?" · sample entry":""}</span></td>
+       <td>${ipoDateRange(i)}</td>
+       <td class="num">${fmt(i.priceLow||i.price||0,0)} - ${fmt(i.price||0,0)}</td>
+       <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
+       <td><span class="kxChip verdict">${v.verdict}</span></td>
+       <td><span class="kxChip ${status==="OPEN"?"open":status==="UPCOMING"?"upcoming":""}">${status}</span></td>
+       <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
+     ||`<tr><td colspan="7"><div class="kxEmpty"><b>No mainboard IPOs tracked</b>Add one from research — SME IPOs are hard-excluded.</div></td></tr>`}
+    </tbody></table></div>
+    <p class="kxNote">Mainboard only — SME IPOs are hard-excluded. Entries are manual/research-fed; nothing is scraped. GMP is an unofficial note and never decides a verdict alone; QIB-led subscription quality decides.</p>`}
+   </div>`;
+  qa("#dashboard [data-ipotab]").forEach(b=>b.addEventListener("click",()=>{
+    kxIpoTab=b.dataset.ipotab;renderIpoKx()}));
+  const si=q("#kxIpoSearch");
+  if(si)si.addEventListener("input",e=>{kxIpoQ=e.target.value.trim().toUpperCase();
+    const pos=e.target.selectionStart;renderIpoKx();
+    const inp=q("#kxIpoSearch");inp.focus();inp.setSelectionRange(pos,pos)});
+  const add=q("#kxIpoAdd");if(add)add.onclick=()=>openTab("ipo",true);
+  qa("#dashboard [data-ipo-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();
+    const ipo=state.ipos.find(i=>String(i.id)===b.dataset.ipoMenu);if(!ipo)return;
+    const v=ipoVerdict(ipo);
+    kxMenu("kxIpoMenuPop",ipo.name,[
+      ["Verdict: "+v.verdict,()=>openModal(`<h2>${esc(ipo.name)}</h2>
+        <p><b>Verdict: ${v.verdict}</b> · status ${esc(ipoStatusDerived(ipo))}</p>
+        <ul>${v.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
+        <p>${esc(ipo.note||"")}</p>
+        <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)],
+      ["Mark Applied",()=>{ipo.status="Applied";store.set("ipos",state.ipos);renderIpoKx()}],
+      ["Mark Skipped",()=>{ipo.status="Skipped";store.set("ipos",state.ipos);renderIpoKx()}],
+      ["Edit in tracker",()=>openTab("ipo",true)],
+      ["Delete",()=>{state.ipos=state.ipos.filter(i=>i!==ipo);
+        store.set("ipos",state.ipos);renderIpoKx();toast("IPO removed: "+ipo.name)}]
+    ],b)}));
+}
+/* page router */
+const PAGE_NAV={dashboard:"Dashboard",screener:"Dashboard",orders:"Orders",
+  holdings:"Holdings",positions:"Positions",ipo:"IPO & Bids",funds:"Funds"};
+function setNavActive(label){
+  qa("#kiteNav button").forEach(b=>b.classList.toggle("active",b.textContent===label));
+  qa("#mobileNav button").forEach(b=>b.classList.toggle("active",
+    b.dataset.kxnav===label||(label==="IPO & Bids"&&b.dataset.kxnav==="More")));
+}
+function showPage(page){
+  kxPage=page;
+  document.body.classList.add("dashOn");
+  document.body.classList.remove("kxChartSub");
+  const bottom=q("#bottom");if(bottom)bottom.classList.remove("open");
+  document.body.classList.remove("panelOpen");
+  if(innerWidth<=900)watch.classList.remove("sheetOpen");
+  setNavActive(PAGE_NAV[page]||"");
+  ({dashboard:renderDashboardKx,screener:renderScreener,holdings:renderHoldings,
+    orders:renderOrders,positions:renderPositions,ipo:renderIpoKx,funds:renderFunds}[page]||renderDashboardKx)();
+  dash.scrollTop=0;
+}
+window.showPage=showPage;
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#kiteNav button");
+  if(!b)return;
+  const label=b.dataset.kxnav||b.textContent.trim();
+  if(label==="Dashboard")return; /* legacy capture handler renders, observer re-renders exact */
+  e.stopPropagation();e.preventDefault();
+  showPage({"Orders":"orders","Holdings":"holdings","Positions":"positions",
+    "IPO & Bids":"ipo","Funds":"funds"}[label]||"dashboard");
+},true);
+/* legacy dashboard renderer -> exact page */
+new MutationObserver(()=>{
+  if(kxRendering||!document.body.classList.contains("dashOn"))return;
+  if(dash.querySelector(".kxPage,.kxTabs"))return;
+  if(dash.textContent.includes("TradeBrain dashboard"))kxPage="dashboard";
+  kxRendering=true;
+  try{showPage(kxPage==="chart"?"dashboard":kxPage)}finally{kxRendering=false}
+}).observe(dash,{childList:true});
+/* mobile nav */
+const mnav=qa("#mobileNav button");
+const MLABELS=[["Watchlist","watch"],["Dashboard","dashboard"],["Orders","orders"],
+  ["Holdings","holdings"],["More","more"]];
+mnav.forEach((b,i)=>{if(!MLABELS[i])return;b.dataset.kxnav=MLABELS[i][0];b.dataset.kxpage=MLABELS[i][1];
+  b.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=MLABELS[i][0]})});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#mobileNav button");if(!b||!b.dataset.kxpage)return;
+  e.stopPropagation();e.preventDefault();
+  const p=b.dataset.kxpage;
+  mnav.forEach(x=>x.classList.toggle("active",x===b));
+  if(p==="watch"){closeSheets();watch.classList.add("sheetOpen");renderWatchlist()}
+  else if(p==="more"){closeSheets();
+    kxMenu("kxMoreMenu","More",[
+      ["IPO & Bids",()=>showPage("ipo")],["Positions",()=>showPage("positions")],
+      ["Stock screener",()=>showPage("screener")],["Funds · risk desk",()=>showPage("funds")],
+      ["Analysis desk",()=>openTab("analysis",true)],
+      ["Morning Desk",()=>openTab("desk",true)],
+      ["Alerts",()=>openAlertsPanel()],
+      ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click()}],
+      ["Help & shortcuts",()=>q("#helpBtn").click()],
+      ["Lock terminal",()=>q("#lockBtn").click()]],
+      Object.assign(b,{getBoundingClientRect:()=>({bottom:innerHeight-120,left:innerWidth-240,right:innerWidth-10})}))}
+  else showPage(p);
+},true);
+/* ---------------- chart page ---------------- */
+const chartCol=q("#chartCol"),toolbar=q("#toolbar"),chartWrap=q("#chartWrap");
+const chartTabs=document.createElement("div");chartTabs.className="kxChartTabs";
+chartTabs.innerHTML=[["chart","Chart"],["options","Option chain"],["fundamentals","Fundamentals"],
+ ["technicals","Technicals"]].map(([k,l])=>
+ `<button data-ctab="${k}" class="${k==="chart"?"active":""}">${l}</button>`).join("");
+chartCol.insertBefore(chartTabs,toolbar);
+const chartPage=document.createElement("div");chartPage.className="kxChartPage";chartPage.id="kxChartPage";
+chartCol.appendChild(chartPage);
+/* flex row: chart + split + details */
+const chartFlex=document.createElement("div");chartFlex.id="kxChartFlex";
+chartCol.insertBefore(chartFlex,chartWrap);
+chartCol.insertBefore(q("#ohlc"),chartFlex);
+chartFlex.appendChild(chartWrap);
+const splitWrap=q("#splitWrap");if(splitWrap)chartFlex.appendChild(splitWrap);
+const details=document.createElement("aside");details.id="kxDetails";details.setAttribute("aria-label","Symbol details");
+chartFlex.appendChild(details);
+/* legend overlay inside chart */
+const legend=document.createElement("div");legend.id="kxLegend";
+chartWrap.appendChild(legend);
+/* drawing rail inside chart */
+const rail=document.createElement("div");rail.id="kxRail";rail.setAttribute("aria-label","Drawing tools");
+chartWrap.appendChild(rail);
+q("#rail").style.display="none";
+/* range strip */
+const rangeStrip=document.createElement("div");rangeStrip.id="kxRangeStrip";
+chartCol.insertBefore(rangeStrip,q("#oscWrap"));
+let kxRange=store.get("kxRange","6M");
+/* toolbar rebuild — legacy controls preserved hidden (ids/handlers live) */
+const legacyTools=document.createElement("div");legacyTools.id="kxLegacyTools";
+while(toolbar.firstChild)legacyTools.appendChild(toolbar.firstChild);
+chartCol.appendChild(legacyTools);
+const TF_LABEL={"5m":"5","15m":"15","1h":"60","1D":"D","1W":"W"};
+toolbar.innerHTML=`
+ <button class="kxChartSearch" id="kxChartSearch" title="Search symbol">${ico.search}<span id="kxChartSym">${esc(state.symbol)}</span></button>
+ <button class="kxToolBtn" id="kxAddWatch" title="Add to watchlist" aria-label="Add to watchlist">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
+ <span class="kxToolSep"></span>
+ <button class="kxToolBtn" id="kxTfBtn" title="Interval" aria-haspopup="true"><b id="kxTfLabel">${TF_LABEL[state.tf]||"D"}</b></button>
+ <button class="kxToolBtn" id="kxTypeBtn" title="Chart type" aria-haspopup="true">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4v16M7 8h4v7H7zM16 3v18M16 6h4v9h-4z" transform="translate(-1.5 0)"/></svg></button>
+ <span class="kxToolSep"></span>
+ <button class="kxToolBtn" id="kxIndBtn" title="Indicators"><span class="kxFx">fx</span> Indicators</button>
+ <button class="kxToolBtn" id="kxLayoutBtn" title="Chart layout" aria-haspopup="true">${ico.grid}</button>
+ <button class="kxToolBtn" id="kxNoteBtn" title="Note and tag for this symbol" aria-label="Symbol note">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="m9 15 5-5 2 2-5 5H9v-2Z"/></svg></button>
+ <button class="kxToolBtn" id="kxTrashBtn" title="Remove drawings" aria-label="Remove drawings">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg></button>
+ <button class="kxToolBtn" id="kxUndoBtn" title="Undo drawing" aria-label="Undo drawing">↩</button>
+ <button class="kxToolBtn" id="kxRedoBtn" title="Redo drawing" aria-label="Redo drawing">↪</button>
+ <span style="flex:1"></span>
+ <button class="kxToolBtn" id="kxDetailsBtn" title="Symbol details panel" aria-pressed="false">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+ <button class="kxToolBtn" id="kxAlertsBtn" title="Alerts" aria-label="Alerts panel">🔔</button>
+ <button class="kxToolBtn" id="kxSaveBtn" title="Save layout" aria-haspopup="true">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/></svg> Save <span style="font-size:10px">▾</span></button>
+ <button class="kxToolBtn" id="kxGearBtn" title="Chart settings" aria-haspopup="true" aria-label="Chart settings">⚙</button>
+ <button class="kxToolBtn" id="kxCamBtn" title="Export chart PNG" aria-label="Export chart PNG">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+ <button class="kxToolBtn" id="kxFsBtn" title="Fullscreen chart" aria-label="Fullscreen chart">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+ <span class="kxPlanAnalyse"><button id="kxPlanBtn">Plan</button><button id="kxAnalyseBtn">Analyse</button></span>`;
+function chartTab(tab){
+  qa(".kxChartTabs button").forEach(b=>b.classList.toggle("active",b.dataset.ctab===tab));
+  if(tab==="chart"){document.body.classList.remove("kxChartSub");chartPage.classList.remove("open");
+    setTimeout(()=>window.dispatchEvent(new Event("resize")),60);return}
+  document.body.classList.add("kxChartSub");chartPage.classList.add("open");
+  const sym=state.symbol,a=analyseSymbol(sym);
+  if(tab==="options"){
+    chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Option chain</h2>
+     <p class="kxNote" style="margin:0 0 18px">TradeBrain has no live option chain — the options sim prices strategies with Black–Scholes on a ${modeLabel()} spot. Paper only; verify lot size and prices in your broker before any real trade.</p>
+     <div class="kxQRow"><span>NIFTY spot (${modeLabel()})</span><b>${fmt(analyseSymbol("NIFTY").last.close,0)}</b></div>
+     <div class="kxQRow"><span>${esc(sym)} last (${modeLabel()})</span><b>${fmt(a.last.close)}</b></div>
+     <div class="kxQRow"><span>ATR (daily)</span><b>${fmt(a.atr)} · ${(a.atr/a.last.close*100).toFixed(2)}%</b></div>
+     <p style="margin-top:22px"><button class="kxBtn" id="kxOpenOptions">Open options sim</button></p>`;
+    q("#kxOpenOptions").onclick=()=>openTab("options",true);
+  }else if(tab==="fundamentals"){
+    chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Fundamentals</h2>
+     <p class="kxNote" style="margin:0 0 18px">No fundamentals feed in TradeBrain — nothing here is invented. This is the analysis snapshot on ${modeLabel()} bars; check results, valuation and events in research before deciding.</p>
+     ${[["Symbol",sym+" · "+META[sym].name],["Sector",META[sym].sector],
+        ["Trade Score",a.score+"/100"],["Verdict",a.setup?"SETUP — gates pass":"NO TRADE — "+a.reason],
+        ["Tags",a.tags.join(", ")],["RSI 14",a.rsi.toFixed(0)],
+        ["Entry draft / stop / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
+        ["Reward : risk","1 : "+a.rr.toFixed(2)]]
+       .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
+     <p style="margin-top:22px"><button class="kxBtn" id="kxFundAnalysis">Open analysis desk</button></p>`;
+    q("#kxFundAnalysis").onclick=()=>openTab("analysis",true);
+  }else{
+    const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
+    const e20=emaVals(closes,20).at(-1),e50=emaVals(closes,50).at(-1);
+    const lv=swingLevels(bars);
+    chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Technicals</h2>
+     <p class="kxNote" style="margin:0 0 18px">${esc(indicatorReading(bars))}</p>
+     ${[["Trade Score",a.score+"/100 · trend "+a.parts.trend+"/30 · momentum "+a.parts.momentum+"/25"],
+        ["Price vs EMA 20",fmt(a.last.close)+" vs "+fmt(e20||0)],
+        ["Price vs EMA 50",fmt(a.last.close)+" vs "+fmt(e50||0)],
+        ["RSI 14",a.rsi.toFixed(0)],["ATR",fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"%)"],
+        ["Support",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
+        ["Resistance",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
+        ["Verdict",a.setup?"SETUP":"NO TRADE — "+a.reason]]
+       .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
+     <p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
+      <button class="kxBtn" id="kxTechInd">Indicators</button>
+      <button class="kxBtn" id="kxTechOsc">${document.body.classList.contains("kxOsc")?"Hide":"Show"} oscillator pane</button>
+      <button class="kxBtn" id="kxTechAnalysis">Analysis desk</button></p>`;
+    q("#kxTechInd").onclick=openIndicators;
+    q("#kxTechOsc").onclick=()=>{document.body.classList.toggle("kxOsc");chartTab("technicals")};
+    q("#kxTechAnalysis").onclick=()=>openTab("analysis",true);
+  }
+}
+window.chartTab=chartTab;
+qa(".kxChartTabs button").forEach(b=>b.addEventListener("click",()=>chartTab(b.dataset.ctab)));
+/* legend + OHLC */
+const IND_LABELS={ema20:["EMA 20","#089981"],ema50:["EMA 50","#e0a100"],sma50:["SMA 50","#387ed1"],
+ bollinger:["Bollinger Bands","#9d8fd0"],vwap:["VWAP","#d98cb3"],ribbon:["EMA ribbon","#4caf50"],
+ vwapBands:["VWAP bands","#d98cb3"],atrBands:["ATR bands","#df514c"],
+ swingMarks:["Swing marks","#387ed1"],divergence:["RSI divergence","#e0a100"],volume:["Volume","#999"]};
+let kxHiddenInd=new Set(store.get("kxHiddenInd",[]));
+function renderLegend(bar){
+  const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:DataAdapter.getBars(state.symbol,state.tf);
+  bar=bar||bars[bars.length-1];if(!bar)return;
+  const i=bars.findIndex(b=>b.time===bar.time);
+  const prev=i>0?bars[i-1].close:bar.open;
+  const chg=bar.close-prev,pct=prev?chg/prev*100:0,up=chg>=0;
+  const tfTxt=state.tf==="1D"?"1D":state.tf;
+  const ohlc=`<span class="${up?"kxTeal":"down"}">O${fmt(bar.open)} H${fmt(bar.high)} L${fmt(bar.low)} C${fmt(bar.close)} ${signed(chg)} (${pctSigned(pct)})</span>`;
+  q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${tfTxt} · NSE</span>
+    <span class="kxModeDot" title="${modeLabel()} bars">${modeLabel()}</span> ${ohlc}`;
+  const indRows=Object.keys(IND_LABELS).filter(k=>state.indicators[k]).map(k=>{
+    const [label,col]=IND_LABELS[k],hidden=kxHiddenInd.has(k);
+    return`<div class="kxLegRow ${hidden?"hidden":""}"><span class="kxLegDot" style="background:${col}"></span>
+     <span>${label}</span>
+     <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
+     <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
+  legend.innerHTML=`<div class="kxLegHead">${esc(state.symbol)} · ${tfTxt} · NSE</div>
+    <div class="kxLegOhlc">${ohlc}</div>${indRows}`;
+  legend.querySelectorAll("[data-leg-eye]").forEach(b=>b.addEventListener("click",()=>{
+    const k=b.dataset.legEye;
+    kxHiddenInd.has(k)?kxHiddenInd.delete(k):kxHiddenInd.add(k);
+    store.set("kxHiddenInd",[...kxHiddenInd]);applyIndVisibility();renderLegend()}));
+  legend.querySelectorAll("[data-leg-x]").forEach(b=>b.addEventListener("click",()=>{
+    state.indicators[b.dataset.legX]=false;store.set("indicators",state.indicators);
+    qa("#indList input").forEach(inp=>{if(inp.dataset.ind===b.dataset.legX)inp.checked=false});
+    renderChart(false)}));
+}
+function applyIndVisibility(){
+  /* hide = temporarily off for rendering, restored from legend eye */
+  const saved={...state.indicators};
+  kxHiddenInd.forEach(k=>{if(state.indicators[k])state.indicators[k]=false});
+  renderChart(false);
+  state.indicators=saved;
+}
+updateLegend=function(bar){renderLegend(bar)};
+/* chart colours: white, teal/red candles, volume bottom */
+const _renderChart=renderChart;
+renderChart=function(fit){
+  _renderChart(fit);
+  try{
+    const dark=document.body.classList.contains("dark");
+    chart.applyOptions({layout:{background:{color:dark?"#1c202b":"#ffffff"},
+      textColor:dark?"#9aa3b5":"#999",fontFamily:'"Open Sans",sans-serif',fontSize:12},
+      grid:{vertLines:{color:dark?"rgba(255,255,255,.05)":"#f5f5f5"},
+            horzLines:{color:dark?"rgba(255,255,255,.05)":"#f5f5f5"}},
+      rightPriceScale:{borderColor:dark?"#2a2f3d":"#eee",scaleMargins:{top:0.06,bottom:0.20}},
+      timeScale:{borderColor:dark?"#2a2f3d":"#eee"},
+      crosshair:{vertLine:{color:"#bbb",width:1,style:2,labelBackgroundColor:"#444"},
+                 horzLine:{color:"#bbb",width:1,style:2,labelBackgroundColor:"#444"}}});
+    if(priceSeries&&typeof priceSeries.applyOptions==="function")
+      priceSeries.applyOptions({upColor:"#089981",downColor:"#f23645",
+        borderUpColor:"#089981",borderDownColor:"#f23645",
+        wickUpColor:"#089981",wickDownColor:"#f23645",
+        priceLineColor:state.visibleBars&&state.visibleBars.length&&
+          state.visibleBars.at(-1).close>=state.visibleBars.at(-2)?.close?"#089981":"#f23645"});
+    chart.priceScale("vol").applyOptions({scaleMargins:{top:0.82,bottom:0}});
+    if(volumeSeries){
+      const bars=visible();
+      volumeSeries.setData(bars.map(b=>({time:b.time,value:b.volume,
+        color:b.close>=b.open?"rgba(8,153,129,.45)":"rgba(242,54,69,.45)"})));}
+  }catch(e){}
+  try{if(typeof chart2!=="undefined"&&chart2){
+    const dark=document.body.classList.contains("dark");
+    chart2.applyOptions({layout:{background:{color:dark?"#1c202b":"#ffffff"},
+      textColor:dark?"#9aa3b5":"#999",fontFamily:'"Open Sans",sans-serif',fontSize:12},
+      grid:{vertLines:{color:dark?"rgba(255,255,255,.05)":"#f5f5f5"},
+            horzLines:{color:dark?"rgba(255,255,255,.05)":"#f5f5f5"}},
+      rightPriceScale:{borderColor:dark?"#2a2f3d":"#eee"},
+      timeScale:{borderColor:dark?"#2a2f3d":"#eee"}});
+    if(typeof splitCandle!=="undefined"&&splitCandle)splitCandle.applyOptions(
+      {upColor:"#089981",downColor:"#f23645",borderUpColor:"#089981",
+       borderDownColor:"#f23645",wickUpColor:"#089981",wickDownColor:"#f23645"});
+  }}catch(e){}
+  renderLegend();renderDetails();updateTfLabel();
+};
+/* drawing rail: grouped tools, flyouts, last-used per group persisted */
+const RAIL_GROUPS=[
+ {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["hline","Horizontal line","─"]]},
+ {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"]]},
+ {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
+ {id:"plan",icon:"↗",label:"Position plan",tools:[["long","Long plan","↗"],["short","Short plan","↘"]]}];
+let kxRailLast=store.get("kxRailLast",{});
+function renderRail(){
+  rail.innerHTML=RAIL_GROUPS.map(g=>{
+    const last=kxRailLast[g.id]||g.tools[0][0];
+    const tool=g.tools.find(t=>t[0]===last)||g.tools[0];
+    return`<span class="kxRailGroup"><button class="kxRailBtn ${state.tool===tool[0]?"active":""}"
+      data-rail-group="${g.id}" data-rail-tool="${tool[0]}" title="${tool[1]}${g.tools.length>1?" — hold / right-click for more":""}"
+      aria-label="${tool[1]}">${tool[2]}</button>
+      ${g.tools.length>1?`<button class="kxRailCaret" data-rail-fly="${g.id}" aria-label="More ${g.label} tools">›</button>`:""}</span>`}).join("")+
+   `<span class="kxRailSep"></span>
+    <button class="kxRailBtn ${state.magnet?"active":""}" id="kxRailMagnet" title="Magnet — snap to OHLC" aria-label="Magnet snap">⊙</button>
+    <button class="kxRailBtn" id="kxRailUndo" title="Undo drawing" aria-label="Undo drawing">↩</button>
+    <button class="kxRailBtn" id="kxRailList" title="Drawing list" aria-label="Drawing list">☰</button>
+    <button class="kxRailBtn" id="kxRailClear" title="Clear drawings" aria-label="Clear drawings">✕</button>`;
+  rail.querySelectorAll("[data-rail-tool]").forEach(b=>b.addEventListener("click",()=>{
+    pickTool(b.dataset.railGroup,b.dataset.railTool)}));
+  rail.querySelectorAll("[data-rail-fly]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();railFlyout(b.dataset.railFly,b)}));
+  rail.querySelectorAll("[data-rail-group]").forEach(b=>b.addEventListener("contextmenu",e=>{
+    e.preventDefault();railFlyout(b.dataset.railGroup,b)}));
+  q("#kxRailMagnet").onclick=()=>{const mb=q("#magnetBtn");if(mb)mb.click();renderRail()};
+  q("#kxRailUndo").onclick=()=>undoDrawings();
+  q("#kxRailList").onclick=()=>openDrawingList();
+  q("#kxRailClear").onclick=()=>{const c=q("#clearDraw");if(c)c.click()};
+}
+function pickTool(group,tool){
+  kxRailLast[group]=tool;store.set("kxRailLast",kxRailLast);
+  setTool(tool);renderRail();
+}
+function railFlyout(groupId,anchor){
+  const g=RAIL_GROUPS.find(x=>x.id===groupId);if(!g||g.tools.length<2)return;
+  qa(".kxFlyout").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="kxFlyout";
+  m.innerHTML=`<div class="kxMenuHead">${g.label}</div>`+g.tools.map(([t,l,ic])=>
+    `<button data-fly-tool="${t}" class="${state.tool===t?"active":""}"><span>${ic}</span>${l}
+     ${kxRailLast[groupId]===t?'<small style="margin-left:auto;color:#bbb">last used</small>':""}</button>`).join("");
+  chartWrap.appendChild(m);
+  const r=anchor.getBoundingClientRect(),wr=chartWrap.getBoundingClientRect();
+  m.style.left=(r.right-wr.left+8)+"px";m.style.top=(r.top-wr.top)+"px";
+  m.querySelectorAll("[data-fly-tool]").forEach(b=>b.addEventListener("click",()=>{
+    m.remove();pickTool(groupId,b.dataset.flyTool)}));
+  setTimeout(()=>document.addEventListener("click",function h(e){
+    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
+}
+/* timeframe dropdown */
+const TF_GROUPS=[["Minutes",[["5m","5 minutes"],["15m","15 minutes"]]],
+ ["Hours",[["1h","1 hour"]]],["Days",[["1D","1 day"]]],["Weeks",[["1W","1 week"]]],
+ ["Months",[["1M","1 month — aggregates daily bars"]]]];
+let kxTfFav=new Set(store.get("kxTfFav",["1D","15m"]));
+function updateTfLabel(){const el=q("#kxTfLabel");if(el)el.textContent=TF_LABEL[state.tf]||"D";
+  const s=q("#kxChartSym");if(s)s.textContent=state.symbol}
+function openTfDropdown(anchor){
+  qa(".kxDrop").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="kxDrop";m.id="kxTfDrop";
+  const favRows=[...kxTfFav].map(tf=>{
+    const found=TF_GROUPS.flatMap(g=>g[1]).find(t=>t[0]===tf);
+    return found?tfRow(found[0],found[1]):""}).join("");
+  m.innerHTML=`<div class="kxDropSearch">${ico.search}<input id="kxTfSearch" placeholder="Search interval" aria-label="Search interval"></div>
+   ${favRows?`<div class="kxMenuHead">Favourites</div><div class="kxTfRows">${favRows}</div>`:""}
+   ${TF_GROUPS.map(([g,items])=>`<div class="kxMenuHead" data-tf-group="${g}">${g}</div>
+     <div class="kxTfRows">${items.map(([tf,l])=>tfRow(tf,l)).join("")}</div>`).join("")}`;
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect();
+  m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,r.left-40)+"px";
+  bindTfRows(m);
+  const inp=m.querySelector("#kxTfSearch");inp.focus();
+  inp.addEventListener("input",()=>{
+    const v=inp.value.trim().toLowerCase();
+    m.querySelectorAll(".kxTfRow").forEach(row=>{
+      row.style.display=!v||row.textContent.toLowerCase().includes(v)?"":"none"})});
+  setTimeout(()=>document.addEventListener("click",function h(e){
+    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
+  function tfRow(tf,label){
+    return`<div class="kxTfRow ${state.tf===tf?"active":""}" data-tf="${tf}">
+      <button class="kxTfPick" data-tf-pick="${tf}"><b>${TF_LABEL[tf]||tf}</b><span>${label}</span></button>
+      <button class="kxTfStar ${kxTfFav.has(tf)?"on":""}" data-tf-star="${tf}"
+        title="${kxTfFav.has(tf)?"Remove favourite":"Add favourite"}" aria-label="Favourite ${label}">${kxTfFav.has(tf)?"★":"☆"}</button></div>`}
+  function bindTfRows(root){
+    root.querySelectorAll("[data-tf-pick]").forEach(b=>b.addEventListener("click",()=>{
+      const tf=b.dataset.tfPick;m.remove();
+      if(tf==="1M"){toast("Monthly view aggregates daily bars — showing 1D with All range.","warn");
+        loadSymbol(state.symbol,"1D");setRange("All");return}
+      loadSymbol(state.symbol,tf)}));
+    root.querySelectorAll("[data-tf-star]").forEach(b=>b.addEventListener("click",e=>{
+      e.stopPropagation();const tf=b.dataset.tfStar;
+      kxTfFav.has(tf)?kxTfFav.delete(tf):kxTfFav.add(tf);
+      store.set("kxTfFav",[...kxTfFav]);openTfDropdown(anchor)}));
+  }
+}
+/* range strip: zoom only, interval unchanged */
+const RANGES=["1D","5D","1M","3M","6M","YTD","1Y","All"];
+function renderRangeStrip(){
+  rangeStrip.innerHTML=RANGES.map(r=>
+    `<button data-range="${r}" class="${kxRange===r?"active":""}">${r}</button>`).join("")+
+   `<span class="kxRangeNote">${modeLabel()} bars · range zooms, interval stays ${TF_LABEL[state.tf]||state.tf}</span>`;
+  rangeStrip.querySelectorAll("[data-range]").forEach(b=>b.addEventListener("click",()=>setRange(b.dataset.range)));
+}
+function setRange(r){
+  kxRange=r;store.set("kxRange",r);renderRangeStrip();
+  const bars=visible();if(!bars.length)return;
+  const perDay={"5m":75,"15m":25,"1h":7,"1D":1,"1W":0.2}[state.tf]||1;
+  let n;
+  if(r==="All")n=bars.length;
+  else if(r==="YTD"){const y=new Date(bars.at(-1).time*1000).getUTCFullYear();
+    n=bars.filter(b=>new Date(b.time*1000).getUTCFullYear()===y).length||bars.length}
+  else n=Math.round({"1D":1,"5D":5,"1M":22,"3M":66,"6M":132,"1Y":252}[r]*perDay);
+  n=clamp(n,10,bars.length);
+  try{chart.timeScale().setVisibleLogicalRange({from:bars.length-n,to:bars.length+3})}catch(e){}
+}
+/* indicators catalog */
+const IND_CATS=[["Trend",["ema20","ema50","sma50","ribbon"]],
+ ["Momentum",["divergence"]],["Volume",["volume","vwap","vwapBands"]],
+ ["Volatility",["bollinger","atrBands"]],["Our composites",["swingMarks"]]];
+let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
+function openIndicators(){
+  const bars=DataAdapter.getBars(state.symbol,"1D");
+  const row=k=>{const [label,col]=IND_LABELS[k]||[k,"#999"];
+    return`<div class="kxIndRow" data-ind-row="${k}">
+     <span class="kxLegDot" style="background:${col}"></span><span class="kxIndName">${label}</span>
+     <button class="kxTfStar ${kxIndFav.has(k)?"on":""}" data-ind-star="${k}" aria-label="Favourite ${label}">${kxIndFav.has(k)?"★":"☆"}</button>
+     <label class="kxSwitch"><input type="checkbox" data-ind-toggle="${k}" ${state.indicators[k]?"checked":""}>
+       <span></span></label></div>`};
+  const fav=[...kxIndFav].filter(k=>IND_LABELS[k]);
+  openModal(`<h2>Indicators</h2>
+   <div class="kxDropSearch" style="margin-bottom:10px">${ico.search}
+     <input id="kxIndSearch" placeholder="Search indicators" aria-label="Search indicators"></div>
+   <p class="kxNote" style="margin:0 0 14px"><b style="color:var(--kx-text)">What the chart is saying:</b> ${esc(indicatorReading(bars))}</p>
+   <div id="kxIndCatalog">
+   ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
+   ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
+   <div class="kxMenuHead">Oscillator pane</div>
+   ${[["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],["trend","Trend strength"],
+      ["momentum","Momentum"],["volpress","Volume pressure"],["volatility","Volatility"],["scoreline","Score line"]]
+     .map(([k,l])=>`<div class="kxIndRow" data-ind-row="osc-${k}">
+       <span class="kxLegDot" style="background:#387ed1"></span><span class="kxIndName">${l}</span>
+       <button class="kxBtn" style="padding:5px 12px" data-osc-pick="${k}">${state.osc===k?"Shown":"Show"}</button></div>`).join("")}
+   </div>
+   <div class="btnRow"><button class="btn" id="kxIndPresets">Presets &amp; settings</button>
+   <button class="btn primary" onclick="closeModal()">Done</button></div>`);
+  qa("#modalBox [data-ind-toggle]").forEach(cb=>cb.addEventListener("change",()=>{
+    state.indicators[cb.dataset.indToggle]=cb.checked;
+    store.set("indicators",state.indicators);
+    qa("#indList input").forEach(inp=>{if(inp.dataset.ind===cb.dataset.indToggle)inp.checked=cb.checked});
+    qa("#modalBox [data-ind-toggle='"+cb.dataset.indToggle+"']").forEach(x=>x.checked=cb.checked);
+    renderChart(false)}));
+  qa("#modalBox [data-ind-star]").forEach(b=>b.addEventListener("click",()=>{
+    const k=b.dataset.indStar;
+    kxIndFav.has(k)?kxIndFav.delete(k):kxIndFav.add(k);
+    store.set("kxIndFav",[...kxIndFav]);openIndicators()}));
+  qa("#modalBox [data-osc-pick]").forEach(b=>b.addEventListener("click",()=>{
+    state.osc=b.dataset.oscPick;store.set("osc",state.osc);
+    document.body.classList.add("kxOsc");
+    qa("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
+    renderChart(false);openIndicators()}));
+  q("#kxIndSearch").addEventListener("input",e=>{
+    const v=e.target.value.trim().toLowerCase();
+    qa("#kxIndCatalog .kxIndRow").forEach(r=>{
+      r.style.display=!v||r.textContent.toLowerCase().includes(v)?"":"none"})});
+  q("#kxIndPresets").onclick=()=>{closeModal();
+    const b=q("#indBtn");if(b)b.click()};
+}
+window.openIndicators=openIndicators;
+/* details panel */
+let kxDetailsOn=store.get("kxDetails",false);
+function renderDetails(){
+  details.classList.toggle("open",kxDetailsOn);
+  const btn=q("#kxDetailsBtn");if(btn)btn.setAttribute("aria-pressed",String(kxDetailsOn));
+  if(!kxDetailsOn){details.innerHTML="";return}
+  const sym=state.symbol,a=analyseSymbol(sym);
+  const bars=DataAdapter.getBars(sym,"1D"),lv=swingLevels(bars);
+  let rs="—";try{const v=relStrength(sym).rs20;if(v!==null)rs=pctSigned(v)}catch(e){}
+  const rows=deskRows();
+  const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
+  const aboveEma=rows.filter(r=>{const b=DataAdapter.getBars(r.sym,"1D");
+    const e=emaVals(b.map(x=>x.close),50).at(-1);return e&&r.a.last.close>e}).length;
+  const secMap={};rows.forEach(r=>{const s=META[r.sym].sector;
+    (secMap[s]=secMap[s]||[]).push(r.a.changePct)});
+  const secs=Object.entries(secMap).map(([s,v])=>[s,v.reduce((t,x)=>t+x,0)/v.length])
+    .sort((x,y)=>y[1]-x[1]).slice(0,4);
+  details.innerHTML=`<div class="kxDetHead"><span>${esc(sym)}</span>
+     <button id="kxDetClose" aria-label="Close details panel">✕</button></div>
+   <div class="kxDetSub">${esc(META[sym].name)} · ${esc(META[sym].sector)} · ${modeLabel()}</div>
+   <div class="kxDetScore">${a.score}<small>/100 Trade Score</small></div>
+   <div class="kxDetVerdict ${a.setup?"up":""}">${a.setup?"SETUP — gates pass":"NO TRADE — "+esc(a.reason)}</div>
+   ${[["Trend",a.parts.trend+"/30"],["Momentum",a.parts.momentum+"/25 · RSI "+a.rsi.toFixed(0)],
+      ["Volume",a.parts.volume+"/15"],["Structure",a.parts.structure+"/15"],
+      ["RS vs NIFTY 20d",rs],
+      ["Support",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
+      ["Resistance",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
+      ["Entry / stop / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)]]
+     .map(([k,v])=>`<div class="kxDetRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
+   <div class="kxMenuHead" style="padding-left:0;margin-top:18px">Breadth · core 13</div>
+   <div class="kxBreadth"><span class="up" style="flex:${adv||0.1}"></span><span class="down" style="flex:${dec||0.1}"></span></div>
+   <div class="kxDetRow"><span>Advances / declines</span><b><span class="up">${adv}</span> / <span class="down">${dec}</span></b></div>
+   <div class="kxDetRow"><span>Above EMA 50</span><b>${aboveEma} of ${rows.length}</b></div>
+   <div class="kxMenuHead" style="padding-left:0;margin-top:18px">Sector strength</div>
+   ${secs.map(([s,v])=>`<div class="kxDetRow"><span>${esc(s)}</span><b class="${cls(v)}">${pctSigned(v)}</b></div>`).join("")}
+   <p class="kxNote">On ${modeLabel()} bars. Details inform the plan; gates still decide.</p>`;
+  q("#kxDetClose").onclick=()=>{kxDetailsOn=false;store.set("kxDetails",false);renderDetails();
+    setTimeout(()=>window.dispatchEvent(new Event("resize")),60)};
+}
+/* alerts panel: Alerts / Log tabs */
+function openAlertsPanel(){
+  const items=typeof inboxItems==="function"?inboxItems():[];
+  const active=items.filter(it=>typeof inboxActive!=="function"||inboxActive(it));
+  openModal(`<h2>Alerts</h2>
+   <div class="kxTabs" style="padding:0;margin:-6px 0 14px">
+     <button data-atab="alerts" class="active">Alerts</button>
+     <button data-atab="log">Log</button></div>
+   <div id="kxAlertsBody"></div>
+   <div class="btnRow"><button class="btn" id="kxAlertsFull">Alert Center</button>
+   <button class="btn primary" onclick="closeModal()">Done</button></div>`);
+  const body=q("#kxAlertsBody");
+  const paint=tab=>{
+    qa("#modalBox [data-atab]").forEach(b=>b.classList.toggle("active",b.dataset.atab===tab));
+    if(tab==="alerts"){
+      body.innerHTML=(state.alerts.length?state.alerts.map(a=>
+        `<div class="kxQRow"><span><b>${esc(a.symbol)}</b> <small>${esc(ALERT_LABELS[a.type]||a.type)}${["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value)}${a.repeat?" · repeats":""}</small></span>
+         <button class="kxLink" data-del-alert2="${a.id}">Delete</button></div>`).join("")
+        :`<div class="kxEmpty"><b>No active price alerts</b>Create one in the Alert Center; it evaluates in this open tab on ${modeLabel()} bars.</div>`)+
+       (active.length?`<div class="kxMenuHead" style="padding-left:0;margin-top:16px">Inbox · ${active.length} active</div>`+
+        active.slice(0,6).map(it=>`<div class="kxQRow"><span><b>${esc(it.title)}</b>
+          <small>${esc(it.body||"")}</small></span>
+          <span style="display:flex;gap:6px"><button class="kxLink" data-ack="${esc(it.id)}">Ack</button>
+          <button class="kxLink" data-snooze="${esc(it.id)}">Snooze</button></span></div>`).join(""):"");
+      body.querySelectorAll("[data-del-alert2]").forEach(b=>b.addEventListener("click",()=>{
+        state.alerts=state.alerts.filter(a=>a.id!==+b.dataset.delAlert2);
+        store.set("alerts",state.alerts);updateBadges();paint("alerts")}));
+      const mutate=(id,fn)=>{const list=inboxItems();const it=list.find(x=>x.id===id);
+        if(!it)return;fn(it);saveInbox(list);updateBadges();paint("alerts")};
+      body.querySelectorAll("[data-ack]").forEach(b=>b.addEventListener("click",()=>
+        mutate(b.dataset.ack,it=>{it.acked=true;it.read=true})));
+      body.querySelectorAll("[data-snooze]").forEach(b=>b.addEventListener("click",()=>
+        mutate(b.dataset.snooze,it=>{it.snoozeUntil=Date.now()+30*60000;it.read=true})));
+    }else{
+      const log=state.alertLog||[];
+      body.innerHTML=log.length?log.slice(0,15).map(l=>
+        `<div class="kxQRow"><span>${esc(l)}</span></div>`).join("")
+        :`<div class="kxEmpty"><b>Nothing fired yet</b>Triggered alerts collect here with time and price.</div>`;
+    }};
+  qa("#modalBox [data-atab]").forEach(b=>b.addEventListener("click",()=>paint(b.dataset.atab)));
+  paint("alerts");
+  q("#kxAlertsFull").onclick=()=>{closeModal();openTab("alerts",true)};
+}
+window.openAlertsPanel=openAlertsPanel;
+/* layout picker */
+let kxLayout=store.get("kxLayout","1");
+let kxSync=store.get("kxSync",{symbol:true,timeframe:false,crosshair:true});
+function applyLayoutMode(mode){
+  kxLayout=mode;store.set("kxLayout",mode);
+  document.body.classList.toggle("kxSplitSide",mode==="2side");
+  if(mode==="1"){if(state.split.on)setSplit(false,true)}
+  else{
+    if(kxSync.symbol){state.split.sym="SAME"}
+    if(kxSync.timeframe){state.split.tf=state.tf}
+    store.set("split",state.split);
+    const ss=q("#splitSym"),st=q("#splitTf");
+    if(ss)ss.value=state.split.sym;if(st)st.value=state.split.tf;
+    setSplit(true,true);renderSplit();
+  }
+  setTimeout(()=>window.dispatchEvent(new Event("resize")),80);
+}
+function openLayoutPicker(anchor){
+  qa(".kxDrop").forEach(m=>m.remove());
+  const m=document.createElement("div");m.className="kxDrop";m.id="kxLayoutDrop";
+  const cell=(mode,label,svg,disabled,note)=>`<button class="kxLayoutCell ${kxLayout===mode?"active":""}"
+    data-layout-mode="${mode}" ${disabled?"disabled":""} title="${note||label}">${svg}<span>${label}</span></button>`;
+  const g=(rects)=>`<svg viewBox="0 0 48 32">${rects.map(r=>
+    `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="none" stroke="currentColor" stroke-width="1.6"/>`).join("")}</svg>`;
+  m.innerHTML=`<div class="kxMenuHead">Chart layout</div>
+   <div class="kxLayoutGrid">
+    ${cell("1","1 chart",g([[4,4,40,24]]))}
+    ${cell("2side","2 side by side",g([[4,4,19,24],[25,4,19,24]]))}
+    ${cell("2stack","2 stacked",g([[4,4,40,11],[4,17,40,11]]))}
+    ${cell("4","4 charts",g([[4,4,19,11],[25,4,19,11],[4,17,19,11],[25,17,19,11]]),true,
+      "4-chart grid needs a second chart engine pass — disabled rather than half-working. 1 and 2 layouts are fully supported.")}
+   </div>
+   <div class="kxMenuHead">Sync second chart</div>
+   ${[["symbol","Symbol"],["timeframe","Timeframe"],["crosshair","Crosshair"]]
+     .map(([k,l])=>`<label class="kxSyncRow"><span>${l}</span>
+       <span class="kxSwitch"><input type="checkbox" data-sync="${k}" ${kxSync[k]?"checked":""}><span></span></span></label>`).join("")}
+   <p class="kxNote" style="padding:0 12px 10px">Crosshair sync is built into the split engine. Symbol/timeframe sync apply when a 2-chart layout is picked.</p>`;
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect();
+  m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,Math.min(r.left-120,innerWidth-300))+"px";
+  m.querySelectorAll("[data-layout-mode]").forEach(b=>b.addEventListener("click",()=>{
+    applyLayoutMode(b.dataset.layoutMode);m.remove();
+    toast("Layout: "+b.textContent.trim()+".")}));
+  m.querySelectorAll("[data-sync]").forEach(cb=>cb.addEventListener("change",()=>{
+    kxSync[cb.dataset.sync]=cb.checked;store.set("kxSync",kxSync);
+    if(kxLayout!=="1")applyLayoutMode(kxLayout)}));
+  setTimeout(()=>document.addEventListener("click",function h(e){
+    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
+}
+/* toolbar wiring */
+q("#kxChartSearch").addEventListener("click",()=>{
+  document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}))});
+q("#kxAddWatch").addEventListener("click",()=>addToUserList(state.symbol));
+q("#kxTfBtn").addEventListener("click",e=>{e.stopPropagation();openTfDropdown(e.currentTarget)});
+q("#kxTypeBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxTypeMenu","Chart type",[
+    ["Candles",()=>setChartType("candles")],["Heikin Ashi",()=>setChartType("heikin")],
+    ["Line",()=>setChartType("line")],["Area",()=>setChartType("area")]],e.currentTarget)});
+function setChartType(t){const b=q('#typeSeg [data-type="'+t+'"]');if(b)b.click();renderLegend()}
+q("#kxIndBtn").addEventListener("click",openIndicators);
+q("#kxLayoutBtn").addEventListener("click",e=>{e.stopPropagation();openLayoutPicker(e.currentTarget)});
+q("#kxNoteBtn").addEventListener("click",()=>{const b=q("#noteBtn");if(b)b.click()});
+q("#kxTrashBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxTrashMenu","Remove",[
+    ["All drawings on "+state.symbol,()=>{const c=q("#clearDraw");if(c)c.click();renderRail()}],
+    ["All indicators",()=>{Object.keys(state.indicators).forEach(k=>state.indicators[k]=false);
+      state.indicators.volume=true;store.set("indicators",state.indicators);renderChart(false)}],
+    ["Compare overlay",()=>setCompare("")]],e.currentTarget)});
+q("#kxUndoBtn").addEventListener("click",()=>undoDrawings());
+q("#kxRedoBtn").addEventListener("click",()=>redoDrawings());
+q("#kxDetailsBtn").addEventListener("click",()=>{
+  kxDetailsOn=!kxDetailsOn;store.set("kxDetails",kxDetailsOn);renderDetails();
+  setTimeout(()=>window.dispatchEvent(new Event("resize")),60)});
+q("#kxAlertsBtn").addEventListener("click",openAlertsPanel);
+q("#kxSaveBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxSaveMenu","Save",[
+    ["Save layout…",()=>openLayouts()],
+    ["Saved layouts",()=>openLayouts()],
+    ["Export chart PNG",()=>exportChartPng()]],e.currentTarget)});
+q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
+  kxMenu("kxGearMenu","Chart settings",[
+    ["Indicators & presets",()=>openIndicators()],
+    [(document.body.classList.contains("kxOsc")?"Hide":"Show")+" oscillator pane",
+      ()=>{document.body.classList.toggle("kxOsc");
+        setTimeout(()=>window.dispatchEvent(new Event("resize")),60)}],
+    ["Auto support / resistance",()=>{const t=q("#levelToggle");if(t){t.checked=!t.checked;
+      t.dispatchEvent(new Event("change"))}}],
+    ["Volume profile",()=>{const t=q("#vpToggle");if(t){t.checked=!t.checked;
+      t.dispatchEvent(new Event("change"))}}],
+    ["Replay / practice",()=>{const b=q("#replayBtn");if(b)b.click()}],
+    ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click();renderChart(false)}]],e.currentTarget)});
+function exportChartPng(){
+  try{const shot=chart.takeScreenshot();
+    const a=document.createElement("a");
+    a.href=shot.toDataURL("image/png");
+    a.download="tradebrain-"+state.symbol+"-"+state.tf+".png";a.click();
+    toast("Chart PNG exported ("+modeLabel()+" bars).")}
+  catch(e){toast("PNG export failed in this browser.","warn")}}
+q("#kxCamBtn").addEventListener("click",exportChartPng);
+q("#kxFsBtn").addEventListener("click",()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if(chartCol.requestFullscreen)chartCol.requestFullscreen().catch(()=>{});
+  const f=q("#fsBtn");if(f&&!chartCol.requestFullscreen)f.click()});
+q("#kxPlanBtn").addEventListener("click",()=>{const l=q('[data-tool="long"]');if(l)l.click()});
+q("#kxAnalyseBtn").addEventListener("click",()=>openTab("analysis",true));
+/* context menu on chart: reset / refresh / copy price / remove indicator / settings */
+chartWrap.addEventListener("contextmenu",e=>{
+  if(e.target.closest("#kxRail,#kxLegend,.kxFlyout"))return;
+  e.preventDefault();
+  const bars=visible(),last=bars[bars.length-1];
+  kxMenu("kxChartCtx","Chart",[
+    ["Reset chart view",()=>{try{chart.timeScale().fitContent()}catch(err){}setRange(kxRange)}],
+    ["Refresh chart",()=>renderChart(false)],
+    ["Copy price "+(last?fmt(last.close):""),()=>{
+      if(navigator.clipboard&&last)navigator.clipboard.writeText(String(last.close));
+      toast("Price copied: "+(last?fmt(last.close):""))}],
+    ["Remove indicators",()=>{Object.keys(state.indicators).forEach(k=>state.indicators[k]=false);
+      state.indicators.volume=true;store.set("indicators",state.indicators);renderChart(false)}],
+    ["Drawing list",()=>openDrawingList()],
+    ["Settings…",()=>openIndicators()]],
+    {getBoundingClientRect:()=>({bottom:e.clientY,left:e.clientX,right:e.clientX})});
+});
+/* loadSymbol wrap: chart page state */
+const _loadSymbolKx=loadSymbol;
+loadSymbol=function(sym,tf){
+  _loadSymbolKx(sym,tf);
+  kxPage="chart";setNavActive("");
+  document.body.classList.remove("dashOn");
+  chartTab("chart");updateTfLabel();renderRail();renderRangeStrip();
+  if(kxSync.symbol&&state.split.on&&state.split.sym!=="SAME"){/* keep user second symbol */}
+  setTimeout(()=>{renderLegend();renderDetails();
+    window.dispatchEvent(new Event("resize"))},80);
+};
+/* init */
+renderWatchlist();
+renderRail();renderRangeStrip();updateTfLabel();
+if(kxLayout==="2side")document.body.classList.add("kxSplitSide");
+if(innerWidth<=900){watch.classList.add("sheetOpen");
+  mnav.forEach((b,i)=>b.classList.toggle("active",i===0))}
+showPage("dashboard");
+if(innerWidth<=900){watch.classList.add("sheetOpen");
+  mnav.forEach((b,i)=>b.classList.toggle("active",i===0))}
+try{renderChart(false)}catch(e){}
+})();
+</script>
+<style>
+/* screener pills */
+.kxPills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 4px}
+.kxPill{border:1px solid #e0e0e0;background:var(--kx-bg);border-radius:99px;color:#666;font-size:12.5px;padding:6px 14px;cursor:pointer}
+body.dark .kxPill{border-color:var(--kx-line);color:var(--kx-grey)}
+.kxPill:hover{border-color:#c9d8ea;color:var(--kx-blue)}
+.kxPill.active{background:#fdf3ef;border-color:#f5c6b3;color:var(--kx-orange);font-weight:600}
+body.dark .kxPill.active{background:var(--kx-soft)}
+.kxPillSep{width:1px;height:20px;background:var(--kx-line);margin:0 4px}
+/* chart flex / split / details */
+#kxChartFlex{display:flex;flex:1;min-height:0;min-width:0}
+#kxChartFlex #chartWrap{flex:1.4;min-width:0;position:relative}
+body.splitOn #kxChartFlex{flex-direction:column}
+body.splitOn.kxSplitSide #kxChartFlex{flex-direction:row}
+#splitWrap{display:none;flex:1;min-height:150px;border-top:1px solid var(--kx-line);flex-direction:column;background:var(--kx-bg)}
+body.splitOn #splitWrap{display:flex}
+body.splitOn.kxSplitSide #splitWrap{border-top:0;border-left:1px solid var(--kx-line);min-width:0}
+#splitHead{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--kx-line);font-size:12.5px;color:#888;flex-wrap:wrap}
+#splitHead select{border:1px solid #e0e0e0;border-radius:3px;padding:5px 8px;background:var(--kx-bg);color:var(--kx-text);font-size:12.5px}
+#chart2Wrap{flex:1;position:relative;min-height:0}#chart2{position:absolute;inset:0}
+#kxDetails{display:none;width:300px;flex:none;border-left:1px solid var(--kx-line);background:var(--kx-bg);overflow-y:auto;padding:20px 22px}
+#kxDetails.open{display:block}
+.kxDetHead{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;color:var(--kx-text)}
+.kxDetHead button{background:none;border:0;color:#bbb;cursor:pointer;font-size:15px}
+.kxDetSub{color:var(--kx-grey);font-size:12.5px;margin:4px 0 18px}
+.kxDetScore{font-size:40px;font-weight:300;color:var(--kx-text);line-height:1}
+.kxDetScore small{font-size:13px;color:var(--kx-grey)}
+.kxDetVerdict{font-size:13px;color:#888;margin:8px 0 18px}
+.kxDetRow{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #f5f5f5;font-size:13px}
+body.dark .kxDetRow{border-color:var(--kx-line)}
+.kxDetRow span{color:var(--kx-grey)}.kxDetRow b{font-weight:500;color:var(--kx-text);text-align:right}
+.kxBreadth{display:flex;height:8px;border-radius:99px;overflow:hidden;margin:6px 0 10px;background:#f0f0f0}
+.kxBreadth .up{background:#4caf50}.kxBreadth .down{background:#df514c}
+/* legend overlay */
+#kxLegend{position:absolute;top:10px;left:58px;z-index:8;font-size:12.5px;color:#888;pointer-events:none;max-width:calc(100% - 140px)}
+#kxLegend button{pointer-events:auto}
+.kxLegHead{font-weight:600;color:var(--kx-text);font-size:13px}
+.kxLegOhlc{margin:2px 0 6px;white-space:nowrap}
+.kxTeal{color:#089981}
+.kxModeDot{font-size:10px;color:#c4c4c4;letter-spacing:.04em;margin:0 4px}
+.kxLegRow{display:flex;align-items:center;gap:7px;padding:2px 0;color:#888}
+.kxLegRow.hidden{opacity:.45}
+.kxLegDot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.kxLegRow button{background:none;border:0;color:#bbb;cursor:pointer;padding:2px 3px;font-size:12px}
+.kxLegRow button:hover{color:var(--kx-blue)}
+/* drawing rail */
+#kxRail{position:absolute;left:0;top:0;bottom:0;width:46px;z-index:9;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:2px;background:var(--kx-bg);border-right:1px solid var(--kx-line)}
+.kxRailGroup{display:flex;align-items:center;position:relative}
+.kxRailBtn{width:36px;height:36px;background:none;border:0;border-radius:4px;color:#666;font-size:16px;cursor:pointer;display:grid;place-items:center}
+body.dark .kxRailBtn{color:var(--kx-grey)}
+.kxRailBtn:hover{background:#f5f5f5;color:var(--kx-text)}
+body.dark .kxRailBtn:hover{background:var(--kx-soft)}
+.kxRailBtn.active{background:#fdf3ef;color:var(--kx-orange)}
+body.dark .kxRailBtn.active{background:var(--kx-soft)}
+.kxRailCaret{position:absolute;right:-3px;bottom:2px;background:none;border:0;color:#bbb;font-size:11px;cursor:pointer;padding:2px}
+.kxRailSep{width:24px;height:1px;background:var(--kx-line);margin:8px 0}
+.kxFlyout{position:absolute;z-index:40;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 10px 32px rgba(0,0,0,.16);padding:6px;min-width:210px}
+body.dark .kxFlyout{border-color:var(--kx-line)}
+.kxFlyout button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;background:none;border:0;text-align:left;font-size:13.5px;color:var(--kx-text);cursor:pointer;border-radius:3px}
+.kxFlyout button:hover{background:#f9f9f9;color:var(--kx-blue)}
+.kxFlyout button.active{color:var(--kx-orange)}
+/* range strip */
+#kxRangeStrip{display:flex;gap:2px;align-items:center;padding:6px 16px 6px 58px;border-top:1px solid var(--kx-line);background:var(--kx-bg);flex:none;overflow-x:auto;scrollbar-width:none}
+#kxRangeStrip button{background:none;border:0;font-size:12.5px;color:#888;padding:6px 10px;cursor:pointer;border-radius:3px;white-space:nowrap}
+#kxRangeStrip button:hover{color:var(--kx-blue)}
+#kxRangeStrip button.active{color:var(--kx-orange);font-weight:600;background:#fdf3ef}
+body.dark #kxRangeStrip button.active{background:var(--kx-soft)}
+.kxRangeNote{margin-left:auto;font-size:11px;color:#c4c4c4;white-space:nowrap}
+/* dropdowns: timeframe / layout */
+.kxDrop{position:fixed;z-index:220;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 12px 36px rgba(0,0,0,.16);padding:8px;min-width:280px;max-height:70vh;overflow-y:auto}
+body.dark .kxDrop{border-color:var(--kx-line)}
+.kxDropSearch{display:flex;align-items:center;gap:8px;border:1px solid #e0e0e0;border-radius:3px;height:38px;padding:0 12px;margin:4px 4px 8px}
+body.dark .kxDropSearch{border-color:var(--kx-line)}
+.kxDropSearch svg{width:14px;height:14px;color:#bbb;flex:none}
+.kxDropSearch input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:13.5px;color:var(--kx-text)}
+.kxTfRow{display:flex;align-items:center;border-radius:3px}
+.kxTfRow:hover{background:#f9f9f9}body.dark .kxTfRow:hover{background:var(--kx-soft)}
+.kxTfRow.active .kxTfPick{color:var(--kx-orange)}
+.kxTfPick{flex:1;display:flex;gap:14px;align-items:baseline;background:none;border:0;padding:9px 12px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--kx-text)}
+.kxTfPick b{min-width:26px;font-weight:600}
+.kxTfPick span{color:#888}
+.kxTfStar{background:none;border:0;color:#ccc;font-size:16px;cursor:pointer;padding:6px 10px}
+.kxTfStar.on{color:#e0a100}
+.kxLayoutGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px}
+.kxLayoutCell{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 8px;border:1px solid #e6e6e6;border-radius:4px;background:var(--kx-bg);color:#888;font-size:12.5px;cursor:pointer}
+body.dark .kxLayoutCell{border-color:var(--kx-line)}
+.kxLayoutCell svg{width:48px;height:32px}
+.kxLayoutCell:hover{border-color:#c9d8ea;color:var(--kx-blue)}
+.kxLayoutCell.active{border-color:var(--kx-orange);color:var(--kx-orange)}
+.kxLayoutCell:disabled{opacity:.4;cursor:not-allowed}
+.kxSyncRow{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-size:13.5px;color:var(--kx-text);cursor:pointer}
+/* indicators catalog */
+.kxIndRow{display:flex;align-items:center;gap:12px;padding:9px 6px;border-bottom:1px solid #f5f5f5;font-size:14px;color:var(--kx-text)}
+body.dark .kxIndRow{border-color:var(--kx-line)}
+.kxIndName{flex:1}
+.kxSwitch{position:relative;display:inline-block;width:38px;height:22px;flex:none}
+.kxSwitch input{opacity:0;width:0;height:0;position:absolute}
+.kxSwitch span{position:absolute;inset:0;background:#e0e0e0;border-radius:99px;cursor:pointer;transition:.18s}
+.kxSwitch span::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.kxSwitch input:checked+span{background:var(--kx-blue)}
+.kxSwitch input:checked+span::after{transform:translateX(16px)}
+.modal{background:var(--kx-bg);color:var(--kx-text);border:1px solid var(--kx-line);border-radius:6px}
+.modal h2{font-weight:500}
+#planner{background:var(--kx-bg);border:1px solid var(--kx-line);border-radius:6px;color:var(--kx-text);box-shadow:0 12px 36px rgba(0,0,0,.14)}
+@media(max-width:900px){
+ #kxLegend{left:52px;font-size:11.5px}
+ #kxRail{width:42px}
+ #kxRangeStrip{padding-left:52px}
+ .kxRangeNote{display:none}
+ #kxDetails{position:absolute;right:0;top:0;bottom:0;z-index:30;box-shadow:-12px 0 32px rgba(0,0,0,.12);width:min(300px,86vw)}
+ #kxChartFlex{position:relative}
+ .kxToolBtn{padding:8px 6px;font-size:12.5px}
+ #kxIndBtn{font-size:0}#kxIndBtn .kxFx{font-size:15px}
+ .kxPlanAnalyse{display:none}
+}
+#kxLegacyTools{position:absolute;width:1px;height:1px;overflow:visible;visibility:hidden;pointer-events:none}
+#kxLegacyTools #indMenu.open{visibility:visible;pointer-events:auto;position:fixed;top:112px;right:24px;left:auto;z-index:230;background:var(--kx-bg);border:1px solid var(--kx-line);border-radius:6px;box-shadow:0 12px 36px rgba(0,0,0,.16);width:300px;max-height:72vh;overflow-y:auto;padding:14px}
+header{gap:12px}
+.kxIdx{font-size:12.5px}
+.kxDefault{width:152px}
+#kiteNav button{padding:10px 11px;font-size:13.5px}
+.wrow{gap:10px;padding:6px 14px;font-size:13.5px}
+.wsym{font-size:13.5px}
+.kxWchg{min-width:46px;font-size:12.5px}
+.kxWpct{min-width:52px;font-size:12.5px}
+.kxWltp{min-width:66px;font-size:13.5px}
+.kxGroupBox{overflow-x:hidden}
+.wlTab{min-width:40px}
+.kxTable th{text-transform:none;letter-spacing:0}
+@media(max-width:900px){
+ .kxSampleTag{display:none}
+ .kxIdx{font-size:11.5px}
+ header .idxStrip{gap:7px}
+}
+@media(max-width:900px){
+ .wsym::after{display:none!important}
+ .wrow{grid-template-columns:1fr auto;grid-template-rows:auto auto;row-gap:2px}
+ .wsym{grid-row:1/3;align-self:center}
+ .kxWltp{grid-column:2;grid-row:1}
+ .kxWpct{grid-column:2;grid-row:2}
+}
+@media(max-width:900px){#ohlc{display:none}}
+#splitHead .slbl{letter-spacing:.06em;font-size:11px}
+#splitClose{background:none;border:1px solid #e0e0e0;border-radius:3px;color:#888;padding:6px 12px;cursor:pointer}
+.kxEmpty{white-space:normal;max-width:760px}
+</style>
+
 </body>
 </html>
