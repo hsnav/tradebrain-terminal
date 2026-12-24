@@ -8731,7 +8731,7 @@ const watch=q("#watch");
 const wlAdd=watch.querySelector(".wlAdd");
 wlAdd.className="kxSearch";
 wlAdd.innerHTML=`${ico.search}<input id="wlAddSym" maxlength="20" autocomplete="off"
-  placeholder="Search eg: infy bse, nifty fut, index fund, et" aria-label="Search instruments">
+  placeholder="Search eg: infy bse, nifty fut" aria-label="Search instruments">
   <button class="kxKbd" id="kxCtrlK" title="Command palette">Ctrl + K</button>
   <button class="kxFilterBtn" id="kxWlFilter" aria-label="Sort and filter watchlist" title="Sort watchlist">${ico.filter}</button>
   <div class="kxSearchDrop" id="kxSearchDrop"></div>`;
@@ -8940,13 +8940,17 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
+   <div class="kxStrip"><span class="kxStripTitle">Morning scan</span>
+    <span class="kxStripItem">${setups.length?`<b>${setups.length} setup${setups.length===1?"":"s"}</b> passing gates · top <b>${top[0].sym}</b> score ${top[0].a.score}`:`<b>NO TRADE</b> · no setup passes gates`}</span>
+    <span class="kxStripItem">Breadth <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
+    <span class="kxStripItem">Avg score <b>${avg.toFixed(0)}/100</b></span>
+    <button data-go="desk">Open Morning Desk →</button></div>
    <div class="kxMarginGrid">
     ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Margin available",
       [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
     ${marginBlock("Commodity",ico.drop,"0","Margin available",
       [["Margins used","0"],["Opening balance","0"]],"funds")}
    </div>
-   <p class="kxNote">Equity is your TradeBrain capital (paper/risk desk) on ${modeLabel()} bars — no orders are placed from here. Commodity is not used.</p>
    <h3 class="kxSectionTitle">Holdings (${hold.length})</h3>
    <div class="kxHoldFlex"><div>
      <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>${fmt(pnl)}${hold.length?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
@@ -8956,11 +8960,10 @@ function renderDashboardKx(){
      <div class="kxSideRow"><span>Investment</span><b>${invested>=1000?(invested/1000).toFixed(2)+"k":fmt(invested,0)}</b></div>
     </div></div>
    <div id="kxDashBar">${barHtml(hold,kxBarMetric)}${barFoot(hold,kxBarMetric,"kxDashMetric")}</div>
-   ${hold.length?"":`<p class="kxNote">Paper book is empty. Open a paper position from the scanner or a chart plan and it will show here like holdings.</p>`}
    <div class="kxQuiet">
     <h3>Top setups <button data-go="analysis">Open analysis</button></h3>
     ${setups.length?top.map(r=>`<button class="kxQRow" data-sym-go="${r.sym}">
-      <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small></span>
+      <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small><span class="kxSetupPlan">Entry ${fmt(r.a.entry)} · Stop ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · RR 1:${r.a.rr.toFixed(1)}</span></span>
       <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button>`).join("")+
       `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing score, trend and RR gates on ${modeLabel()} bars. A setup is a plan candidate, not a buy signal.</p>`
      :`<div class="kxVerdict">NO TRADE — no setup passes the gates right now.</div>
@@ -9500,7 +9503,7 @@ toolbar.innerHTML=`
  <span style="flex:1"></span>
  <button class="kxToolBtn" id="kxDetailsBtn" title="Symbol details panel" aria-pressed="false">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
- <button class="kxToolBtn" id="kxAlertsBtn" title="Alerts" aria-label="Alerts panel">🔔</button>
+ <button class="kxToolBtn" id="kxAlertsBtn" title="Alerts" aria-label="Alerts panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
  <button class="kxToolBtn" id="kxSaveBtn" title="Save layout" aria-haspopup="true">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/></svg> Save <span style="font-size:10px">▾</span></button>
  <button class="kxToolBtn" id="kxGearBtn" title="Chart settings" aria-haspopup="true" aria-label="Chart settings">⚙</button>
@@ -10182,6 +10185,40 @@ header{gap:12px}
 #splitHead .slbl{letter-spacing:.06em;font-size:11px}
 #splitClose{background:none;border:1px solid #e0e0e0;border-radius:3px;color:#888;padding:6px 12px;cursor:pointer}
 .kxEmpty{white-space:normal;max-width:760px}
+
+/* ===== Aur better Kite pass (24 Dec night) — detail match vs Vansh screenshots ===== */
+*{scrollbar-width:thin;scrollbar-color:#d9d9d9 transparent}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#d9d9d9;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+#bellCount{background:#fff;color:var(--kx-orange);border:1px solid #f5c6b3;font-size:8.5px;padding:0 4px;top:0;right:2px}
+.kxBarEmpty{border:0;background:linear-gradient(90deg,#e8eef7 0 38%,#e3f2f8 38% 72%,#f3e8f7 72% 100%);color:#9b9b9b;font-size:12.5px}
+.kxNote{font-size:12px;margin-top:8px}
+.kxPill{padding:5px 12px;font-size:12px;color:#999}
+.kxPill.active{font-weight:500}
+.kxTable td b{font-weight:500}
+#kxLegend .kxLegHead,#kxLegend .kxLegOhlc{display:none}
+#kxLegend{top:34px}
+.kxStrip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--kx-line);border-radius:3px;padding:12px 16px;margin:-6px 0 34px;background:var(--kx-bg)}
+.kxStrip .kxStripTitle{font-size:13px;font-weight:600;color:var(--kx-text)}
+.kxStrip .kxStripItem{font-size:13px;color:#666}
+.kxStrip .kxStripItem b{color:var(--kx-text);font-weight:600}
+.kxStrip button{margin-left:auto;background:none;border:0;color:var(--kx-blue);font-size:13px;cursor:pointer;padding:4px 2px}
+.kxStrip button:hover{text-decoration:underline}
+.kxSetupPlan{display:block;color:#999;font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
+.wrow .scoreNum{display:none}
+@media(max-width:900px){.kxKbd{display:none}.kxStrip{margin-bottom:24px}.kxStrip button{margin-left:0}}
+
+/* aur better pass 3 — legend + analysis panel quiet Kite style */
+#kxLegend{background:rgba(255,255,255,.88);border-radius:3px;padding:4px 8px;left:54px;top:8px;font-size:12px;line-height:1.7}
+body.dark #kxLegend{background:rgba(20,24,32,.88)}
+#bottomBody{padding:18px 28px}
+#bottomBody .btn,#bottomBody button.btn{border:1px solid #e0e0e0;background:var(--kx-bg);border-radius:3px;color:var(--kx-text);font-weight:500;box-shadow:none}
+#bottomBody .btn:hover{color:var(--kx-blue);border-color:#c9d8ea}
+#bottomBody .chip,#bottomBody .badge{border:1px solid var(--kx-line);background:var(--kx-soft);color:#888;border-radius:3px;font-weight:500;letter-spacing:.02em}
+#bottomBody h3{font-weight:500;color:var(--kx-text)}
+#bottomBody .card{border-radius:3px}
+
+#bottomBody .btn,#bottomBody button{border-radius:3px!important}
+#bottomBody .chip,#bottomBody .badge{border-radius:3px!important}
 </style>
 
 </body>
