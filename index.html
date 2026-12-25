@@ -7324,7 +7324,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday12";
+const TB_VERSION="2026.12.27-sunday13";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11680,7 +11680,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday12</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday13</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12206,6 +12206,57 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   document.head.appendChild(st);
   chip();setInterval(chip,1000);
   window.tbCandleCountdown=compute;window.__tbCandleRefresh=chip;
+})();
+</script>
+
+<script>
+/* ===== Round-13 layer (25 Dec 2026) — tick-flash on price change.
+   Pattern: MIT trading terminals flash watchlist price green/red on
+   up/down tick (owen-alderson/crypto-terminal MIT, golden-layout-app
+   MIT — public-web text read 25 Dec). Adapted honestly: flash only
+   when a re-rendered LTP actually differs from the previous render,
+   so static sample bars never flash and Monday live ticks will.
+   First render seeds silently; sort/tab/theme re-renders with the
+   same price do not flash. Reduced-motion respected. Own code. */
+(function(){
+  "use strict";
+  const prev=new Map(),stats={up:0,down:0,last:""};
+  const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function num(t){const v=parseFloat(String(t).replace(/[^0-9.\-]/g,""));return isFinite(v)?v:null}
+  function scan(){
+    const items=[];
+    document.querySelectorAll(".wrow[data-sym] .kxWltp").forEach(el=>{
+      const row=el.closest(".wrow");if(row)items.push([row.dataset.sym,el])});
+    document.querySelectorAll("#idxStrip .kxIdx b").forEach((el,i)=>{
+      items.push([i?"SENSEX":"NIFTY",el])});
+    items.forEach(([sym,el])=>{
+      const v=num(el.textContent);if(v===null)return;
+      const old=prev.get(sym);prev.set(sym,v);
+      if(old===undefined||old===v||document.hidden||reduced())return;
+      const up=v>old,cls=up?"tbFlashUp":"tbFlashDown";
+      el.classList.remove("tbFlashUp","tbFlashDown");void el.offsetWidth;
+      el.classList.add(cls);el.dataset.tbFlash=up?"up":"down";
+      stats[up?"up":"down"]++;stats.last=sym+" "+old+"->"+v;
+      setTimeout(()=>{el.classList.remove(cls);delete el.dataset.tbFlash},800);
+    });
+  }
+  let queued=false;
+  function queue(){if(queued)return;queued=true;
+    requestAnimationFrame(()=>{queued=false;scan()})}
+  const st=document.createElement("style");
+  st.textContent=".kxWltp,#idxStrip .kxIdx b{border-radius:4px;padding:1px 4px;margin:-1px -4px;"+
+    "transition:background-color .7s ease}"+
+    ".tbFlashUp{background-color:rgba(8,153,129,.22)!important}"+
+    ".tbFlashDown{background-color:rgba(223,81,76,.22)!important}"+
+    "body.dark .tbFlashUp{background-color:rgba(8,153,129,.38)!important}"+
+    "body.dark .tbFlashDown{background-color:rgba(223,81,76,.38)!important}";
+  document.head.appendChild(st);
+  ["kxGroupBox","idxStrip"].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)new MutationObserver(queue).observe(el,{childList:true,subtree:true});
+  });
+  scan();
+  window.tbFlashStats=stats;window.__tbFlashScan=scan;
 })();
 </script>
 </body>
