@@ -7326,7 +7326,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday18";
+const TB_VERSION="2026.12.27-sunday19";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9056,6 +9056,16 @@ body.dark .kxRowMenu{border-color:var(--kx-line)}
 .kxRowMenu button{display:flex;width:100%;padding:10px 18px;background:none;border:0;text-align:left;font-size:13.5px;color:var(--kx-text);cursor:pointer;gap:12px;align-items:center}
 .kxRowMenu button:hover{background:#f9f9f9;color:var(--kx-blue)}
 body.dark .kxRowMenu button:hover{background:var(--kx-soft)}
+.kxFlagDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;flex:0 0 9px}
+.kxFlagRow{display:flex;align-items:center;gap:8px;padding:9px 18px;border-top:1px solid var(--kx-line);margin-top:4px}
+.kxFlagRow span{font-size:12px;color:var(--kx-grey);margin-right:2px}
+.kxFlagBtn{width:22px!important;height:22px;border-radius:50%!important;padding:0!important;border:2px solid transparent!important;flex:0 0 22px}
+.kxFlagBtn.on{border-color:var(--kx-text)!important;box-shadow:0 0 0 2px var(--kx-bg) inset}
+.kxFlagClear{width:auto!important;padding:4px 8px!important;font-size:12px!important;color:var(--kx-grey)!important}
+.kxFlagFilter{display:flex;gap:6px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--kx-line);flex-wrap:wrap}
+.kxFlagFilter button{border:1px solid var(--kx-line);background:none;color:var(--kx-grey);border-radius:999px;padding:3px 9px;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.kxFlagFilter button.on{color:var(--kx-text);border-color:var(--kx-text);font-weight:700}
+.kxFlagFilter .kxFlagDot{margin-right:0}
 .kxRowMenu .kxRmTop{display:flex;border-bottom:1px solid var(--kx-line);margin-bottom:4px}
 .kxRowMenu .kxRmTop button{flex-direction:column;gap:3px;align-items:center;font-size:12px;color:#888;padding:10px}
 .kxRowMenu .kxRmTop button span{font-size:16px;color:var(--kx-text)}
@@ -9160,7 +9170,16 @@ const ico={
  columns:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
 if(!META.SENSEX)META.SENSEX={name:"Sensex",base:81500,flag:"INDEX",sector:"Index"};
 let kxPage="dashboard",kxDashTab="dashboard",kxBarMetric="current",kxHoldMetric="current";
-let kxSelectorOpen=false,kxSelTab="my",kxSort="manual",kxRendering=false;
+let kxSelectorOpen=false,kxSelTab="my",kxSort="manual",kxRendering=false,kxFlagFilter="";
+/* Round 19: colour flag tags (Kite custom-group colours + TradingView
+   watchlist flags, public-web text read 25 Dec; pattern only, own code).
+   One flag per symbol, meaning is the user's own (e.g. green = setup
+   near, yellow = watch, red = avoid). A flag is organisation, never a
+   buy signal — score and gates still decide. */
+const TB_FLAGS=[["red","#e53935"],["orange","#fb8c00"],["yellow","#f9a825"],["green","#089981"],["blue","#2962ff"]];
+function tbFlagOf(sym){const f=store.get("flagTags",{});return TB_FLAGS.some(([k])=>k===f[sym])?f[sym]:""}
+function tbSetFlag(sym,color){const f=store.get("flagTags",{});
+  if(color)f[sym]=color;else delete f[sym];store.set("flagTags",f)}
 const modeLabel=()=>DataAdapter.mode(state.symbol).toLowerCase();
 const signed=(n,d=2)=>(n>=0?"+":"−")+fmt(Math.abs(n),d);
 const pctSigned=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
@@ -9323,27 +9342,39 @@ renderWatchlist=function(){
   else if(kxSort==="price")rows.sort((x,y)=>y.a.last.close-x.a.last.close);
   else if(kxSort==="symbol")rows.sort((x,y)=>x.sym.localeCompare(y.sym));
   rows.sort((x,y)=>(y.pinned-x.pinned)||0); /* Kite pin pattern: pinned stay on top, sort order kept within groups (stable) */
+  const flagTags=store.get("flagTags",{});
+  const flagCounts={};rows.forEach(r=>{const c=flagTags[r.sym];if(c)flagCounts[c]=(flagCounts[c]||0)+1});
+  if(kxFlagFilter&&!flagCounts[kxFlagFilter])kxFlagFilter="";
+  const shownRows=kxFlagFilter?rows.filter(r=>flagTags[r.sym]===kxFlagFilter):rows;
   const userList=["wl5","wl6","wl7","wl8"].includes(tab);
   box.innerHTML=`<div class="kxGroupHead"><span>Default <small>(${syms.length})</small></span>
     <span class="kxGhIcons"><button id="kxGhSort" title="Sort: ${kxSort}">⇅</button>
     ${userList?`<button id="kxGhRename" title="Rename ${esc(names[tab])}">✎</button>`:""}
     <button id="kxGhMenu" title="List options">⋮</button></span></div>
-   <div id="watchList">${rows.length?rows.map(({sym,a,pinned})=>{
+   ${Object.keys(flagCounts).length?`<div class="kxFlagFilter" role="group" aria-label="Filter by flag colour">
+     <button data-flag-filter="" class="${kxFlagFilter?"":"on"}">All</button>
+     ${TB_FLAGS.filter(([k])=>flagCounts[k]).map(([k,hex])=>`<button data-flag-filter="${k}" class="${kxFlagFilter===k?"on":""}" title="Show only ${k}-flagged"><span class="kxFlagDot" style="background:${hex}"></span>${k} ${flagCounts[k]}</button>`).join("")}
+    </div>`:""}
+   <div id="watchList">${shownRows.length?shownRows.map(({sym,a,pinned})=>{
      const chg=chgOf(a),up=a.changePct>=0;
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${sym}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
-       <span class="wsym ${up?"up":"down"}">${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
+       <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>=0?"":"−"}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
        <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
        <button class="kxDots" data-wl-menu="${sym}" data-wl-tab="${tab}" aria-label="${sym} actions" aria-haspopup="menu">⋮</button>
       </div>`}).join("")
+     :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged symbols here</b>
+       Tap All above to see the full list.</div>`
      :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No symbols in this list"}</b>
        Search above and tap + to add a symbol. A watchlist is not a buy signal — score and gates still decide.</div>`}
    </div>`;
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
+  box.querySelectorAll("[data-flag-filter]").forEach(b=>b.addEventListener("click",()=>{
+    kxFlagFilter=b.dataset.flagFilter;renderWatchlist()}));
   box.querySelectorAll("[data-wl-menu]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();
     rowMenu(b.dataset.wlMenu,b,{removeTab:userList?b.dataset.wlTab:null,pinTab:b.dataset.wlTab})}));
@@ -9769,7 +9800,11 @@ function rowMenu(sym,anchor,opts){
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
     items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
   if(opts.removeTab)items.push(["remove","Remove from watchlist"]);
-  m.innerHTML=items.map(([k,l])=>`<button data-rm="${k}" role="menuitem">${l}</button>`).join("");
+  const curFlag=tbFlagOf(sym);
+  m.innerHTML=items.map(([k,l])=>`<button data-rm="${k}" role="menuitem">${l}</button>`).join("")+
+    `<div class="kxFlagRow"><span>Flag</span>${TB_FLAGS.map(([k,hex])=>
+      `<button class="kxFlagBtn ${curFlag===k?"on":""}" data-flag="${k}" title="${k} flag" aria-label="Flag ${sym} ${k}" style="background:${hex}"></button>`).join("")}
+     ${curFlag?`<button class="kxFlagClear" data-flag="">Clear</button>`:""}</div>`;
   document.body.appendChild(m);
   const r=anchor.getBoundingClientRect();
   m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.offsetHeight-12))+"px";
@@ -9780,6 +9815,10 @@ function rowMenu(sym,anchor,opts){
   const kh=e=>{if(e.key==="Escape")close()};
   setTimeout(()=>{document.addEventListener("click",h);
     document.addEventListener("keydown",kh)},0);
+  m.querySelectorAll("[data-flag]").forEach(b=>b.addEventListener("click",()=>{
+    const c=b.dataset.flag;close();tbSetFlag(sym,c);
+    toast(c?sym+" flagged "+c+" — organisation only, not a buy signal.":sym+" flag cleared.");
+    renderWatchlist()}));
   m.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{
     const act=b.dataset.rm;close();
     const sd=q("#kxSearchDrop");if(sd)sd.classList.remove("open");
@@ -11684,7 +11723,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday18</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday19</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
