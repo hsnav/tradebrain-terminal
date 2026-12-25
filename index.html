@@ -2779,10 +2779,10 @@ function setTool(tool){
   $$(".railBtn[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
   const hint=$("#drawHint");
   if(tool==="hline"){hint.textContent="Click on the chart to place a horizontal line · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="trend"){hint.textContent="Click the first point of the trend line · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="trend"){hint.textContent="Click the first point of the trend line — hold Shift on the second click to snap horizontal / 45° · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="measure"){hint.textContent="Click the start of the move to measure · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="ray"){hint.textContent="Click the first point of the ray — it extends to the right edge · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="ray"){hint.textContent="Click the first point of the ray — it extends to the right edge; hold Shift on the second click to snap horizontal / 45° · Esc to cancel";hint.classList.add("open")}
   else if(tool==="hray"){hint.textContent="Click the swing point — horizontal ray extends right from there only · Esc to cancel";hint.classList.add("open")}
   else if(tool==="vline"){hint.textContent="Click on the chart to place a vertical line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="cross"){hint.textContent="Click on the chart to place a cross line (price + date) · Esc to cancel";hint.classList.add("open")}
@@ -2870,7 +2870,7 @@ chart.subscribeClick(param=>{
   /* Round 25: Shift+click on chart starts a measure from that point
      (TradingView measure pattern) — flag set by capture mousedown. */
   if(state.tool==="cursor"&&window.tbShiftMeasureAt&&Date.now()-window.tbShiftMeasureAt<900){
-    window.tbShiftMeasureAt=0;setTool("measure");pendingTrend={time,price};
+    window.tbShiftMeasureAt=0;setTool("measure");pendingTrend={time,price,sym:state.symbol};
     const hh=$("#drawHint");hh.textContent="Measuring — now click the second point · Esc to cancel";hh.classList.add("open");
     if(window.tbRound25Stats){window.tbRound25Stats.start++;window.tbRound25Stats.last="shift-measure"}
     return;
@@ -2906,17 +2906,59 @@ chart.subscribeClick(param=>{
     setTool("cursor");
   }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"){
     const kind=state.tool;
-    if(!pendingTrend){pendingTrend={time,price};
-      $("#drawHint").textContent="Now click the second point · Esc to cancel";}
+    /* Round 28 defect fix: a half-drawn two-point drawing must not
+       complete on a different share with the old share's price point
+       (flip symbol mid-draw). Restart as first point here instead. */
+    if(pendingTrend&&pendingTrend.sym&&pendingTrend.sym!==state.symbol){
+      pendingTrend=null;
+      toast("Share badal gaya — drawing ka pehla point yahin se dobara rakho.","warn");}
+    if(!pendingTrend){pendingTrend={time,price,sym:state.symbol};
+      $("#drawHint").textContent=(kind==="trend"||kind==="ray")
+        ?"Now click the second point — hold Shift to snap horizontal / 45° · Esc to cancel"
+        :"Now click the second point · Esc to cancel";}
     else{pushDrawHistory();
-      const d={kind,a:pendingTrend,b:{time,price},mode:DataAdapter.mode(state.symbol)};
+      let bTime=time,bPrice=price,snapped=false;
+      /* Round 28: TradingView trendline/channel + Shift snaps the
+         second point to horizontal / 45 degrees (screen-space angle,
+         projected so the endpoint follows the mouse along the snap). */
+      if((kind==="trend"||kind==="ray")&&window.tbShiftSnapAt&&
+         Date.now()-window.tbShiftSnapAt<900){
+        window.tbShiftSnapAt=0;
+        try{
+          const ax=chart.timeScale().timeToCoordinate(pendingTrend.time);
+          const ay=priceSeries.priceToCoordinate(pendingTrend.price);
+          if(ax!==null&&ay!==null){
+            const dx=param.point.x-ax,dy=param.point.y-ay;
+            if(Math.hypot(dx,dy)>4){
+              const step=Math.PI/4;
+              const ang=Math.round(Math.atan2(dy,dx)/step)*step;
+              const proj=dx*Math.cos(ang)+dy*Math.sin(ang);
+              const sx=ax+proj*Math.cos(ang),sy=ay+proj*Math.sin(ang);
+              const t2=chart.timeScale().coordinateToTime(sx);
+              const p2=priceSeries.coordinateToPrice(sy);
+              if(t2!==null&&p2!==null){
+                bTime=t2;bPrice=p2;snapped=true;
+                const deg=Math.round(Math.abs(ang)*180/Math.PI)%180;
+                if(deg===0)bPrice=pendingTrend.price;
+                if(deg===90)bTime=pendingTrend.time;
+                if(window.tbRound28Stats){window.tbRound28Stats.snap++;
+                  window.tbRound28Stats.last=kind+":"+deg}
+              }
+            }
+          }
+        }catch(e){}
+      }
+      const d={kind,a:{time:pendingTrend.time,price:pendingTrend.price},
+        b:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)};
       list.push(d);store.set("drawings",state.drawings);pendingTrend=null;
       renderDrawings();
       if(kind==="measure"){const m=measureStats(d);
         toast(`Measured ${fmt(d.a.price)} → ${fmt(d.b.price)} · ${m.pct>=0?"+":""}${m.pct.toFixed(2)}%${m.bars!==null?" · "+m.bars+" bars":""}${m.r!==null?" · "+m.r.toFixed(2)+"R vs 1.5×ATR stop":""} (${DataAdapter.mode(state.symbol).toLowerCase()} bars).`)}
       else toast(kind==="fib"?"Fibonacci retracement drawn and saved."
         :kind==="ray"?"Ray drawn and saved — extends to the right edge."
-        :kind==="rect"?"Zone rectangle drawn and saved.":"Trend line drawn and saved.");
+        :kind==="rect"?"Zone rectangle drawn and saved."
+        :(kind==="trend"?"Trend line":"Ray")+" drawn and saved"+
+          (snapped?" — Shift-snapped horizontal / 45°.":"."));
       setTool("cursor");}
   }
 });
@@ -7032,7 +7074,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45°</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7373,7 +7415,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday27";
+const TB_VERSION="2026.12.27-sunday28";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -8899,6 +8941,11 @@ body.dark .kxDefault{border-color:var(--kx-line)}
 body.dark .kxGridBtn{border-color:var(--kx-line)}
 .kxGridBtn svg{width:17px;height:17px}
 #kiteNav{display:flex;gap:2px;margin-left:auto;align-items:center}
+/* Round 28 defect fix: at 1440 the nav container shrank and the
+   Funds button slid under the cart icon (28px overlap, screenshot).
+   Nav never shrinks; tighter padding under 1550 makes room. */
+#kiteNav{flex:none}
+@media(max-width:1550px){#kiteNav button{padding:10px 8px}header{gap:10px}}
 #kiteNav button{background:none;border:0;font-size:14px;color:#666;padding:10px 14px;cursor:pointer;font-weight:400;white-space:nowrap}
 body.dark #kiteNav button{color:var(--kx-grey)}
 #kiteNav button:hover{color:var(--kx-blue)}
@@ -11830,7 +11877,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday27</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday28</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13254,6 +13301,50 @@ document.addEventListener("keydown",e=>{
 });
 window.tbRound27Stats=stats;
 window.tbArmHray=armHray;
+})();
+</script>
+<script>
+/* Round 28 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView trendline/channel + Shift snaps to 45 degrees or
+   horizontal (in.tradingview.com/support/shortcuts and charting-
+   library Shortcuts, public-web text read 25 Dec; no video frame-
+   by-frame). Gap here: a clean horizontal trend line or a true 45
+   degree slope meant eyeballing the second click. Adopted better:
+   hold Shift on the second click of a trend line or ray and the
+   endpoint snaps in screen space to the nearest horizontal / 45
+   degree / vertical direction, projected along the snap so it still
+   follows the mouse. Plain second clicks are untouched; Shift+click
+   with no half-drawn trend/ray still starts a measure (round 25).
+   Defect fixed in the same pass: a half-drawn two-point drawing
+   completed on a different share using the old share's price point
+   after a symbol flip — the pending point now carries its symbol
+   and restarts honestly on the new share. Guards: gate locked,
+   overlay/menu/sheet open, replay running, non-canvas targets.
+   No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={snap:0,blocked:0,last:""};
+function blocked(){
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,"+
+     "#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+     "#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+  if(innerWidth<=900&&document.querySelector("#watch.sheetOpen"))return true;
+  return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+    .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+      return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+}
+document.addEventListener("mousedown",e=>{
+  if(!e.shiftKey||e.button!==0)return;
+  const w=document.getElementById("chartWrap");
+  if(!w||!w.contains(e.target)||e.target.tagName!=="CANVAS")return;
+  if(typeof state==="undefined"||(state.tool!=="trend"&&state.tool!=="ray")||
+     typeof pendingTrend==="undefined"||!pendingTrend)return;
+  if(blocked()||(state.replay&&state.replay.on)){stats.blocked++;stats.last="blocked";return}
+  window.tbShiftSnapAt=Date.now();stats.last="armed:"+state.tool;
+},true);
+window.tbRound28Stats=stats;
 })();
 </script>
 </body>
