@@ -1613,9 +1613,9 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
-      <button class="railBtn" data-tool="ray" aria-label="Ray"><em>Ray</em><span class="tip">Ray — extends right</span></button>
-      <button class="railBtn" data-tool="vline" aria-label="Vertical line"><em>V-Line</em><span class="tip">Vertical line</span></button>
-      <button class="railBtn" data-tool="rect" aria-label="Zone rectangle"><em>Zone</em><span class="tip">Zone rectangle</span></button>
+      <button class="railBtn" data-tool="ray" aria-label="Ray"><em>Ray</em><span class="tip">Ray — extends right (Alt+J)</span></button>
+      <button class="railBtn" data-tool="vline" aria-label="Vertical line"><em>V-Line</em><span class="tip">Vertical line (Alt+V)</span></button>
+      <button class="railBtn" data-tool="rect" aria-label="Zone rectangle"><em>Zone</em><span class="tip">Zone rectangle (Shift+Alt+R)</span></button>
       <button class="railBtn" data-tool="text" aria-label="Text note"><em>Text</em><span class="tip">Text note</span></button>
       <button class="railBtn" data-tool="measure" aria-label="Measure move">↔<em>Measure</em><span class="tip">Measure % move, bars and R (G)</span></button>
       <div class="railSep"></div>
@@ -6992,7 +6992,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7325,7 +7325,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday16";
+const TB_VERSION="2026.12.27-sunday17";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11683,7 +11683,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday16</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday17</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12468,6 +12468,63 @@ body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSearchDrop .kxSdRow:focus{ba
     if(flip(e.shiftKey?-1:1))e.preventDefault();
   });
   window.tbFlipSymbol=flip;window.tbRound16Stats=stats;
+})();
+</script>
+<style>
+/* Round-17 palette fix: long search text ran UNDER the Close pill
+   (screenshot-verified mobile+desktop, light+dark). Reserve its space. */
+#palette input{padding-right:122px;box-sizing:border-box}
+</style>
+<script>
+/* ===== Round-17 layer (25 Dec 2026) — drawing keyboard completed:
+   Alt+V vertical line, Alt+J ray, Shift+Alt+R zone rectangle.
+   Pattern: TradingView shortcuts (public-web text read 25 Dec:
+   in.tradingview.com/support/shortcuts — Vertical line Alt+V,
+   Horizontal ray Alt+J, Rectangle Shift+Alt+R). Gap here: V-Line,
+   Ray and Zone tools existed on the rail but had no keyboard path,
+   unlike H-Line/Trend/Fib (Alt+H/T/F), so marking a date, a ray or
+   a zone broke the keyboard flow. Adapted: same setTool() as the
+   rail buttons (hint bar + Esc cancel unchanged); guards typing,
+   gate locked, palette/modal/menu/sheet open; chart must be open
+   or an honest toast says so instead of silently arming a tool
+   behind the dashboard. Own code, no Buy/Sell items. */
+(function(){
+  "use strict";
+  const stats={vline:0,ray:0,rect:0,last:""};
+  function chartOpen(){
+    if(document.body.classList.contains("dashOn")||
+       document.body.classList.contains("kxChartSub"))return false;
+    const w=document.getElementById("chartWrap");
+    if(!w)return false;
+    const r=w.getBoundingClientRect(),cs=getComputedStyle(w);
+    return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden";
+  }
+  function overlayOpen(){
+    if(document.querySelector("#gateBack.open,#paletteBack.open,#modalBack.open,"+
+      "#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+      "#watch.sheetOpen,#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+    return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+      .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+        return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+  }
+  function arm(tool,label){
+    if(!chartOpen()){stats.last="no-chart";
+      toast("Open a chart first, then the "+label+" tool arms.","warn");return "no-chart"}
+    setTool(tool);stats[tool]++;stats.last=tool;return tool;
+  }
+  document.addEventListener("keydown",e=>{
+    if(!e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#gateBack.open")||
+       !document.body.classList.contains("tbUnlocked"))return;
+    if(overlayOpen())return;
+    const k=(e.key||"").toLowerCase();
+    if(!e.shiftKey&&k==="v"){e.preventDefault();arm("vline","vertical line")}
+    else if(!e.shiftKey&&k==="j"){e.preventDefault();arm("ray","ray")}
+    else if(e.shiftKey&&k==="r"){e.preventDefault();arm("rect","zone rectangle")}
+  });
+  window.tbRound17Stats=stats;
 })();
 </script>
 </body>
