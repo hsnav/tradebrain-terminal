@@ -6974,7 +6974,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> command palette</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7303,7 +7303,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday2";
+const TB_VERSION="2026.12.27-sunday3";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10660,6 +10660,8 @@ q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
       t.dispatchEvent(new Event("change"))}}],
     ["Volume profile",()=>{const t=q("#vpToggle");if(t){t.checked=!t.checked;
       t.dispatchEvent(new Event("change"))}}],
+    ["Data window (Alt+D)",()=>{if(window.tbToggleDataWin)window.tbToggleDataWin()}],
+    [(window.tbDrawingsHidden?"Show":"Hide")+" drawings (Ctrl+Alt+H)",()=>{if(window.tbToggleDrawings)window.tbToggleDrawings()}],
     ["Replay / practice",()=>{const b=q("#replayBtn");if(b)b.click()}],
     ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click();renderChart(false)}]],e.currentTarget)});
 function exportChartPng(){
@@ -11581,6 +11583,8 @@ function closeBottomPanel(){
 }
 function escBack(){
   if(overlayOpen())return false; /* existing handlers close top layer */
+  const dw=q("#tbDataWin.open");
+  if(dw&&window.tbToggleDataWin){window.tbToggleDataWin();return true}
   const det=q("#kxDetails.open");
   if(det){det.classList.remove("open");return true}
   if(closeBottomPanel())return true;
@@ -11628,7 +11632,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday2</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday3</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -11684,6 +11688,112 @@ document.addEventListener("keydown",e=>{
 new MutationObserver(()=>{if(selSym)paint()})
   .observe(document.querySelector("#watch")||document.body,{childList:true,subtree:true});
 window.tbKbSel=()=>selSym;
+})();
+</script>
+
+<style>
+/* Round 3: Data Window (TradingView Alt+D pattern, own code) */
+#tbDataWin{position:absolute;top:48px;right:66px;z-index:18;width:228px;display:none;
+  background:var(--kx-bg,#fff);color:var(--kx-text,#444);border:1px solid var(--kx-line,#e0e0e0);
+  border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px 12px;font-size:12px}
+#tbDataWin.open{display:block}
+#tbDataWin h4{margin:0 0 2px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center}
+#tbDataWin .dwSub{color:var(--kx-grey,#9b9b9b);font-size:11px;margin-bottom:7px}
+#tbDataWin table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#tbDataWin td{padding:2.5px 0}
+#tbDataWin td:last-child{text-align:right;font-weight:600}
+#tbDataWin .dwClose{border:0;background:transparent;color:inherit;cursor:pointer;font-size:13px;padding:2px 4px}
+#tbDataWin .dwNote{margin-top:7px;color:var(--kx-grey,#9b9b9b);font-size:10.5px;line-height:1.45}
+@media(max-width:900px){#tbDataWin{left:10px;right:10px;width:auto;top:44px}}
+</style>
+<script>
+/* Round 3 (25 Dec 2026) — researched patterns, clean-room own code:
+   TradingView Data Window Alt+D + Hide drawings Ctrl+Alt+H
+   (in.tradingview.com/support/shortcuts); Kite marketwatch sort/pin
+   already present, not duplicated. Values come from the same bars and
+   indicator functions the chart uses — nothing invented. */
+(function(){
+  const wrap=document.querySelector("#chartWrap");if(!wrap)return;
+  const panel=document.createElement("div");panel.id="tbDataWin";
+  panel.setAttribute("role","complementary");panel.setAttribute("aria-label","Data window");
+  wrap.appendChild(panel);
+  let open=false;try{open=localStorage.getItem("tb2.dataWin")==="1"}catch(e){}
+  let cacheKey="",cache=null,curTime=null;
+  const f2=v=>v===null||v===undefined||!isFinite(v)?"—":fmt(v);
+  function indicators(bars){
+    const key=state.symbol+"|"+state.tf+"|"+bars.length+"|"+(bars.length?bars[bars.length-1].time:0);
+    if(key===cacheKey&&cache)return cache;
+    const closes=bars.map(b=>b.close);
+    cache={ema20:emaVals(closes,20),ema50:emaVals(closes,50),rsi:rsiVals(closes),
+      atr:atrVals(bars),pulse:tbPulseVals(bars)};
+    cacheKey=key;return cache;
+  }
+  function render(){
+    panel.classList.toggle("open",open);
+    if(!open)return;
+    const bars=state.visibleBars||[];
+    if(!bars.length){panel.innerHTML="<h4>Data window</h4><div class='dwSub'>No bars loaded.</div>";return}
+    let i=bars.length-1;
+    if(curTime!==null){const j=bars.findIndex(b=>b.time===curTime);if(j>=0)i=j}
+    const b=bars[i],ind=indicators(bars);
+    const chg=b.open?(b.close-b.open)/b.open*100:0;
+    const range=b.close?(b.high-b.low)/b.close*100:0;
+    const d=new Date(b.time*1000);
+    const when=(state.tf==="1D"||state.tf==="1W")
+      ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})
+      :d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"});
+    const pu=ind.pulse.score[i],zone=ind.pulse.zone[i];
+    const row=(k,v)=>"<tr><td>"+k+"</td><td>"+v+"</td></tr>";
+    panel.innerHTML="<h4><span>"+state.symbol+" · "+state.tf+"</span>"+
+      "<button class='dwClose' aria-label='Close data window'>✕</button></h4>"+
+      "<div class='dwSub'>"+when+(i===bars.length-1?" · latest bar":" · crosshair bar")+" · "+((document.querySelector("#dataBadge")||{}).textContent||"SAMPLE").trim()+"</div>"+
+      "<table>"+
+      row("Open",f2(b.open))+row("High",f2(b.high))+row("Low",f2(b.low))+row("Close",f2(b.close))+
+      row("Bar change","<span class='"+(chg>=0?"up":"down")+"'>"+(chg>=0?"+":"")+chg.toFixed(2)+"%</span>")+
+      row("Range",range.toFixed(2)+"%")+
+      row("Volume",b.volume?Math.round(b.volume).toLocaleString("en-IN"):"—")+
+      row("EMA 20 / 50",f2(ind.ema20[i])+" / "+f2(ind.ema50[i]))+
+      row("RSI 14",ind.rsi[i]===null?"—":ind.rsi[i].toFixed(1))+
+      row("ATR 14",f2(ind.atr[i]))+
+      row("TB Pulse",pu===null?"—":Math.round(pu)+" ("+zone+")")+
+      "</table><div class='dwNote'>Move the crosshair to read any bar exactly. Alt+D toggles, Esc closes.</div>";
+    panel.querySelector(".dwClose").addEventListener("click",()=>toggle(false));
+  }
+  function toggle(force){
+    open=typeof force==="boolean"?force:!open;
+    try{localStorage.setItem("tb2.dataWin",open?"1":"0")}catch(e){}
+    render();
+  }
+  window.tbToggleDataWin=()=>toggle();
+  try{chart.subscribeCrosshairMove(p=>{curTime=p&&p.time?p.time:null;if(open)render()})}catch(e){}
+  setInterval(()=>{if(open)render()},1200);
+  /* Hide / show drawings without deleting them */
+  window.tbDrawingsHidden=false;
+  const origRenderDrawings=renderDrawings;
+  renderDrawings=function(){
+    if(window.tbDrawingsHidden){
+      trendSeries=clearSeries(trendSeries);
+      priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
+      return;
+    }
+    origRenderDrawings();
+  };
+  window.tbToggleDrawings=function(){
+    window.tbDrawingsHidden=!window.tbDrawingsHidden;
+    renderDrawings();
+    toast(window.tbDrawingsHidden?"Drawings hidden — Ctrl+Alt+H to show.":"Drawings shown.");
+  };
+  document.addEventListener("keydown",e=>{
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#gateBack.open"))return;
+    if(e.key==="Escape"&&open){e.stopPropagation();toggle(false);return}
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="d"||e.key==="D")){
+      e.preventDefault();toggle();return}
+    if(e.ctrlKey&&e.altKey&&(e.key==="h"||e.key==="H")){
+      e.preventDefault();window.tbToggleDrawings();return}
+  },true);
+  render();
 })();
 </script>
 </body>
