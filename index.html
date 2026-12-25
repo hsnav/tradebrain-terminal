@@ -6992,7 +6992,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7325,7 +7325,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday14";
+const TB_VERSION="2026.12.27-sunday15";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10659,6 +10659,7 @@ function openLayoutPicker(anchor){
 q("#kxChartSearch").addEventListener("click",()=>{
   document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}))});
 q("#kxAddWatch").addEventListener("click",()=>addToUserList(state.symbol));
+window.tbAddToUserList=addToUserList;
 q("#kxTfBtn").addEventListener("click",e=>{e.stopPropagation();openTfDropdown(e.currentTarget)});
 q("#kxTypeBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxTypeMenu","Chart type",[
@@ -11682,7 +11683,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday14</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday15</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12334,6 +12335,64 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
       e.preventDefault();copyChart();}
   });
   window.tbCopyChartPng=copyChart;window.tbCopyStats=stats;
+})();
+</script>
+
+<style>
+/* Round-15 search boxes fix (Vansh 19:03): search dabane par boxes.
+   Global :focus-visible drew a pill outline INSIDE the search box and
+   a white outline around the dropdown in dark; dropdown border was
+   light-only and it visually collided with the Default group header.
+   Container focus-within ring stays as the focus indicator. */
+.kxSearch input{background:transparent!important}
+.kxSearch input:focus,.kxSearch input:focus-visible{outline:none!important;box-shadow:none!important;background:transparent!important}
+.kxSearchDrop{border-color:var(--kx-line,#e6e6e6);box-shadow:0 14px 34px rgba(0,0,0,.22);z-index:120}
+body.dark .kxSearchDrop{border-color:#2a3040;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.kxSearchDrop .kxSdRow:focus,.kxSearchDrop .kxSdRow:focus-visible{outline:none!important;background:rgba(56,126,209,.10)}
+body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSearchDrop .kxSdRow:focus{background:#232936}
+.kxSearchDrop .kxSdRow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#palette input:focus,#palette input:focus-visible,.palette input:focus{outline:none!important;box-shadow:none!important}
+</style>
+<script>
+/* ===== Round-15 layer (25 Dec 2026) — Alt+R reset view, Alt+W add
+   to watchlist. Pattern: TradingView shortcuts (public-web text read
+   25 Dec: in.tradingview.com/support/shortcuts — Reset chart view
+   Alt+R, Add symbol to active watchlist Alt+W). Gap here: reset only
+   lived in the chart right-click menu and add-to-watchlist only on a
+   toolbar button, so after zooming/scrolling or browsing shares the
+   keyboard flow broke. Adapted: Alt+R = same reset as context menu
+   (fit + saved range, latest bars); Alt+W = same addToUserList as
+   toolbar (duplicate/unknown honest toast, presence is not a buy
+   signal). Typing/gate guarded. Own code. */
+(function(){
+  "use strict";
+  const stats={reset:0,added:0,last:""};
+  function resetView(){
+    const wrap=document.getElementById("chartWrap");
+    if(!wrap||!wrap.offsetParent||typeof chart==="undefined"){
+      toast("Open a chart first, then Alt+R resets its view.","warn");
+      stats.last="no-chart";return "no-chart";}
+    try{chart.timeScale().fitContent()}catch(e){}
+    try{if(typeof setRange==="function"&&typeof kxRange!=="undefined")setRange(kxRange)}catch(e){}
+    stats.reset++;stats.last="reset "+state.symbol;
+    toast("Chart view reset — latest "+state.symbol+" bars, saved range.");
+    return "reset";}
+  function addCurrent(){
+    if(typeof window.tbAddToUserList!=="function"||!state.symbol){stats.last="no-symbol";return "no-symbol"}
+    const ok=window.tbAddToUserList(state.symbol);
+    if(ok)stats.added++;
+    stats.last=(ok?"added ":"already ")+state.symbol;
+    return ok?"added":"already";}
+  document.addEventListener("keydown",e=>{
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#gateBack.open"))return;
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.key==="r"||e.key==="R")){
+      e.preventDefault();resetView();}
+    else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.key==="w"||e.key==="W")){
+      e.preventDefault();addCurrent();}
+  });
+  window.tbResetView=resetView;window.tbAddCurrent=addCurrent;window.tbRound15Stats=stats;
 })();
 </script>
 </body>
