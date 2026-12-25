@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
@@ -11476,12 +11478,16 @@ loadSymbol=function(sym,tf){
 };
 window.tbGoBack=goBack;window.tbNavStack=stack;
 function overlayOpen(){
-  return q("#gateBack.open")||document.body.classList.contains("focusMode")||
-    q("#tbBellPanel")||q(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop")||
-    q("#paletteBack.open,#guideBack.open,#modalBack.open,#planner.open")||
-    q("#indMenu.open,#avatarMenu.open,#toolsMenu.open,#bottomMoreMenu.open,#kxColMenu.open")||
-    q("#searchDrop.open,#kxSearchDrop.open")||
-    q("#drawSheet.open,#moreSheet.open");
+  if(document.body.classList.contains("focusMode"))return true;
+  /* only VISIBLE overlays may eat Esc — a hidden .open element left
+     behind must never swallow the key (Vansh 25 Dec: Esc dead) */
+  const vis=el=>{if(!el)return false;const cs=getComputedStyle(el);
+    return cs.display!=="none"&&cs.visibility!=="hidden"&&el.getClientRects().length>0};
+  return ["#gateBack.open","#tbBellPanel",".kxMenu",".kxRowMenu",".kxFlyout",".kxDrop",
+    "#paletteBack.open","#guideBack.open","#modalBack.open","#planner.open",
+    "#indMenu.open","#avatarMenu.open","#toolsMenu.open","#bottomMoreMenu.open","#kxColMenu.open",
+    "#searchDrop.open","#kxSearchDrop.open","#drawSheet.open","#moreSheet.open"]
+    .some(sel=>[...document.querySelectorAll(sel)].some(vis));
 }
 function closeBottomPanel(){
   const bottom=q("#bottom");
@@ -11525,5 +11531,6 @@ window.addEventListener("popstate",()=>{
 });
 })();
 </script>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.25-esc2</div>
 </body>
 </html>
