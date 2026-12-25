@@ -450,7 +450,12 @@ body.replayOn #watch,body.replayOn #confluence{opacity:.42;pointer-events:none;f
 .scanCards{display:none}
 #paletteBack{position:fixed;inset:0;background:rgba(3,5,4,.62);backdrop-filter:blur(4px);z-index:120;display:none;padding:12vh 16px 16px}
 #paletteBack.open{display:block}
-#palette{max-width:560px;margin:0 auto;background:linear-gradient(180deg,#1d2521,#121714);border:1px solid var(--line2);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;animation:palIn .16s ease-out}
+#palette{max-width:560px;margin:0 auto;background:#fff;color:#444;border:1px solid #e3e3e3;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.18);overflow:hidden;animation:palIn .16s ease-out}
+body.dark #palette{background:linear-gradient(180deg,#1d2521,#121714);color:var(--text);border-color:var(--line2)}
+#paletteList button{color:#444}
+body.dark #paletteList button{color:var(--text)}
+#palette input{color:#222}
+body.dark #palette input{color:var(--text)}
 @keyframes palIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
 #palette input{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:16px;outline:none}
 #paletteList{max-height:52dvh;overflow:auto;padding:8px}
@@ -3250,6 +3255,16 @@ function trailInfo(p,price){
 function loadSymbol(sym,tf){
   state.symbol=sym; if(tf)state.tf=tf;
   store.set("symbol",sym);store.set("tf",state.tf);
+  /* Recently viewed (Kite in-chart search pattern): last 12 charts,
+     newest first, shown at top of Ctrl+K palette. Own code. */
+  try{const rec=(store.get("recents",[])||[]).filter(s=>s!==sym&&META[s]);
+    rec.unshift(sym);store.set("recents",rec.slice(0,12))}catch(e){}
+  /* opening a chart on mobile closes the watchlist sheet AND its dim
+     backdrop together (round 6: backdrop stayed stuck over chart) */
+  if(window.innerWidth<=900){const w=document.querySelector("#watch");
+    if(w)w.classList.remove("sheetOpen");
+    const sb=document.querySelector("#sheetBack");
+    if(sb)sb.classList.remove("open")}
   stopReplay(); state.replay.on=false;document.body.classList.remove("replayOn");$("#replayBar").classList.remove("open");
   $("#replayBtn").classList.remove("active");$("#replayBtn").textContent="▶ Replay";
   planLines=[];$("#planner").classList.remove("open");
@@ -7209,7 +7224,9 @@ function renderPalette(){
   const acts=PALETTE_ACTIONS
     .filter(([label,kw])=>!q||label.toUpperCase().includes(q)||(kw||"").toUpperCase().includes(q))
     .map(([label,,run])=>({label,hint:"Action",run}));
-  paletteItems=q?[...syms,...acts].slice(0,14):acts.slice(0,14);
+  const recents=q?[]:(store.get("recents",[])||[]).filter(s=>META[s])
+    .map(s=>({label:s,hint:"Recently viewed · "+META[s].name,run:()=>loadSymbol(s)}));
+  paletteItems=q?[...syms,...acts].slice(0,14):[...recents,...acts].slice(0,14);
   paletteSel=clamp(paletteSel,0,Math.max(paletteItems.length-1,0));
   $("#paletteList").innerHTML=paletteItems.length?paletteItems.map((it,i)=>
     `<button data-pi="${i}" class="${i===paletteSel?"sel":""}"><span><b>${it.label}</b></span><span class="hint">${it.hint}</span></button>`).join("")
@@ -7303,7 +7320,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday5";
+const TB_VERSION="2026.12.27-sunday6";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11607,9 +11624,10 @@ function escBack(){
     document.body.classList.remove("kxChartSub");return true;
   }
   if(state.tool&&state.tool!=="cursor"&&typeof setTool==="function"){setTool("cursor");return true}
-  if(innerWidth<=900&&q("#watch.sheetOpen")&&
-     document.body.classList.contains("dashOn")){
-    /* watchlist-first home: Esc closes sheet to dashboard behind it */
+  if(innerWidth<=900&&q("#watch.sheetOpen")){
+    /* Esc closes the watchlist sheet first, dashboard or chart behind
+       it (round 6: Ctrl+Shift+number opened it over chart, Esc left
+       the dim backdrop stuck) */
     q("#watch").classList.remove("sheetOpen");
     q("#sheetBack")&&q("#sheetBack").classList.remove("open");
     return true;
@@ -11644,7 +11662,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday5</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday6</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
