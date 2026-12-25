@@ -7303,7 +7303,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday3";
+const TB_VERSION="2026.12.27-sunday4";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9292,21 +9292,23 @@ renderWatchlist=function(){
   q("#kxWlPlus").addEventListener("click",newList);
   const box=q("#kxGroupBox");
   if(kxSelectorOpen){box.innerHTML=`<div class="kxGroupHead" style="color:#bbb"><span>Default <small>(${syms.length})</small></span><span class="kxGhIcons"><span>⌃</span><span>⧉</span><span>✎</span><span>⋮</span></span></div>`+selectorHtml(tab,names,lists);bindSelector(tab,names);return}
-  let rows=syms.map((sym,i)=>({sym,a:analyseSymbol(sym),ord:i}));
+  const pins=(store.get("pinnedSymbols",{})[tab]||[]).filter(x=>syms.includes(x));
+  let rows=syms.map((sym,i)=>({sym,a:analyseSymbol(sym),ord:i,pinned:pins.includes(sym)}));
   if(kxSort==="score")rows.sort((x,y)=>y.a.score-x.a.score);
   else if(kxSort==="change")rows.sort((x,y)=>y.a.changePct-x.a.changePct);
   else if(kxSort==="price")rows.sort((x,y)=>y.a.last.close-x.a.last.close);
   else if(kxSort==="symbol")rows.sort((x,y)=>x.sym.localeCompare(y.sym));
+  rows.sort((x,y)=>(y.pinned-x.pinned)||0); /* Kite pin pattern: pinned stay on top, sort order kept within groups (stable) */
   const userList=["wl5","wl6","wl7","wl8"].includes(tab);
   box.innerHTML=`<div class="kxGroupHead"><span>Default <small>(${syms.length})</small></span>
     <span class="kxGhIcons"><button id="kxGhSort" title="Sort: ${kxSort}">⇅</button>
     ${userList?`<button id="kxGhRename" title="Rename ${esc(names[tab])}">✎</button>`:""}
     <button id="kxGhMenu" title="List options">⋮</button></span></div>
-   <div id="watchList">${rows.length?rows.map(({sym,a})=>{
+   <div id="watchList">${rows.length?rows.map(({sym,a,pinned})=>{
      const chg=chgOf(a),up=a.changePct>=0;
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${sym}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
-       <span class="wsym ${up?"up":"down"}">${sym}<small>NSE</small></span>
+       <span class="wsym ${up?"up":"down"}">${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>=0?"":"−"}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
@@ -9320,7 +9322,7 @@ renderWatchlist=function(){
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
   box.querySelectorAll("[data-wl-menu]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();
-    rowMenu(b.dataset.wlMenu,b,{removeTab:userList?b.dataset.wlTab:null})}));
+    rowMenu(b.dataset.wlMenu,b,{removeTab:userList?b.dataset.wlTab:null,pinTab:b.dataset.wlTab})}));
   box.querySelectorAll("[data-wl-del]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const user=wlUserLists();
     user[tab]=(user[tab]||[]).filter(s=>s!==b.dataset.wlDel);
@@ -9740,6 +9742,8 @@ function rowMenu(sym,anchor,opts){
   const items=[["chart","Chart"],["analyse","Analyse"],["plan","Plan"],
     ["alert","Create alert"],["watch","Add to watchlist"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
+  if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
+    items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
   if(opts.removeTab)items.push(["remove","Remove from watchlist"]);
   m.innerHTML=items.map(([k,l])=>`<button data-rm="${k}" role="menuitem">${l}</button>`).join("");
   document.body.appendChild(m);
@@ -9763,6 +9767,13 @@ function rowMenu(sym,anchor,opts){
     else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
     else if(act==="watch")addToUserList(sym);
     else if(act==="alert"){loadSymbol(sym);setTimeout(()=>openAlertsPanel(),80)}
+    else if(act==="pin"&&opts.pinTab){
+      const all=store.get("pinnedSymbols",{}),tab=opts.pinTab,cur=all[tab]||[];
+      const on=cur.includes(sym);
+      all[tab]=on?cur.filter(x=>x!==sym):[sym,...cur];
+      store.set("pinnedSymbols",all);
+      toast(sym+(on?" unpinned.":" pinned to top of Watchlist "+tab.slice(2)+"."));
+      renderWatchlist()}
     else if(act==="remove"&&opts.removeTab){
       const user=wlUserLists(),tab=opts.removeTab;
       user[tab]=(user[tab]||[]).filter(x=>x!==sym);
@@ -11632,7 +11643,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday3</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday4</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
