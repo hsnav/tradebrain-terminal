@@ -7004,7 +7004,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
-    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share</li>
+    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered)</li>
   </ul>
   <h3>Rules built in</h3>
   <ul>
@@ -7336,7 +7336,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday21";
+const TB_VERSION="2026.12.27-sunday22";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11792,7 +11792,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday21</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday22</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12770,6 +12770,65 @@ document.addEventListener("keydown",e=>{
   }
 });
 window.tbRound21Stats=stats;
+})();
+</script>
+
+<script>
+/* Round 22 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView watchlist/screener Alt+Enter flag/unflag symbol
+   (in.tradingview.com/support/shortcuts; MIT terminals stonks-cli /
+   stock-terminal / OmniTrading keyboard-first flow noted, pattern
+   only). Gap here: round-19 colour flags needed the three-dot menu
+   every time, so morning-scan marking broke keyboard flow.
+   Adopted better: Alt+Enter toggles the flag on the keyboard-
+   selected share (else the chart share), reusing the last colour
+   the user picked (default green) and remembering a cleared
+   colour for the next flag. Meaning stays the user's own —
+   organisation only, never a buy signal. Guards: typing, gate
+   locked, modal/palette/guide/menu open. No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={flag:0,unflag:0,lastSym:"",lastColor:""};
+const COLORS=["red","orange","yellow","green","blue"];
+function blocked(){
+  const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return true;
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,.kxRowMenu,.kxMenu"))return true;
+  return false;
+}
+function targetSym(){
+  const sel=(typeof window.tbKbSel==="function")?window.tbKbSel():null;
+  if(sel&&document.querySelector('[data-wl-row="'+sel+'"],[data-sym="'+sel+'"]'))return sel;
+  return (typeof state!=="undefined"&&state.symbol)||sel||"";
+}
+function toggleFlag(){
+  const sym=targetSym();if(!sym)return false;
+  const flags=store.get("flagTags",{});
+  const cur=COLORS.includes(flags[sym])?flags[sym]:"";
+  if(cur){
+    store.set("flagLastColor",cur);delete flags[sym];store.set("flagTags",flags);
+    toast(sym+" flag cleared — Alt+Enter re-flags "+cur+".");
+    stats.unflag++;stats.lastColor=cur;
+  }else{
+    let c=store.get("flagLastColor","green");
+    if(!COLORS.includes(c))c="green";
+    flags[sym]=c;store.set("flagTags",flags);
+    toast(sym+" flagged "+c+" — organisation only, not a buy signal.");
+    stats.flag++;stats.lastColor=c;
+  }
+  stats.lastSym=sym;
+  if(typeof renderWatchlist==="function")renderWatchlist();
+  return true;
+}
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.key!=="Enter")return;
+  if(blocked())return;
+  if(toggleFlag())e.preventDefault();
+});
+window.tbRound22Stats=stats;window.tbToggleFlag=toggleFlag;
 })();
 </script>
 </body>
