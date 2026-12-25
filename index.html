@@ -6989,7 +6989,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7321,7 +7321,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday9";
+const TB_VERSION="2026.12.27-sunday10";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10693,6 +10693,9 @@ q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
       t.dispatchEvent(new Event("change"))}}],
     ["Data window (Alt+D)",()=>{if(window.tbToggleDataWin)window.tbToggleDataWin()}],
     ["Go to date (Alt+G)",()=>{if(window.tbOpenGoTo)window.tbOpenGoTo()}],
+    [(window.tbScaleMode==="log"?"✓ ":"")+"Log scale (Alt+L)",()=>{if(window.tbToggleScale)window.tbToggleScale("log")}],
+    [(window.tbScaleMode==="pct"?"✓ ":"")+"Percent scale (Alt+P)",()=>{if(window.tbToggleScale)window.tbToggleScale("pct")}],
+    [(window.tbScaleInvert?"✓ ":"")+"Invert scale (Alt+I)",()=>{if(window.tbToggleInvert)window.tbToggleInvert()}],
     [(window.tbDrawingsHidden?"Show":"Hide")+" drawings (Ctrl+Alt+H)",()=>{if(window.tbToggleDrawings)window.tbToggleDrawings()}],
     ["Replay / practice",()=>{const b=q("#replayBtn");if(b)b.click()}],
     ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click();renderChart(false)}]],e.currentTarget)});
@@ -11665,7 +11668,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday9</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday10</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -11989,6 +11992,70 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     if(panel.classList.contains("open")&&!panel.contains(e.target)&&
        !e.target.closest("#themeBtn"))close();
   });
+})();
+</script>
+
+<style>
+/* Round 10: price-scale mode badge (log / percent / inverted) */
+#tbScaleChip{position:absolute;bottom:38px;left:52px;z-index:6;display:none;align-items:center;gap:6px;
+  background:var(--kx-bg,#fff);color:var(--kx-text,#222);border:1px solid var(--kx-line,#e6e6e6);
+  border-radius:999px;padding:3px 6px 3px 10px;font-size:11px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+#tbScaleChip.open{display:inline-flex}
+#tbScaleChip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:12px;padding:2px 4px;border-radius:999px}
+@media(max-width:900px){#tbScaleChip{left:44px;bottom:38px}}
+</style>
+<script>
+/* Round 10 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView price-scale shortcuts Alt+L log / Alt+P percent /
+   Alt+I invert (in.tradingview.com/support/shortcuts; charting-library
+   Shortcuts docs). Log spacing makes equal % moves equal height — the
+   right view for swing trendlines across a big run; percent rebases to
+   the first visible bar. Mode persists; a chip on the chart always
+   names the active scale so it can never silently mislead, and its x
+   resets to regular. Drawings/alerts keep their price values. */
+(function(){
+  const MODES={normal:0,log:1,pct:2};
+  let mode="normal",invert=false;
+  try{const m=store.get("scaleMode","normal");if(m in MODES)mode=m;
+      invert=!!store.get("scaleInvert",false)}catch(e){}
+  const chip=document.createElement("div");chip.id="tbScaleChip";
+  chip.setAttribute("role","status");chip.setAttribute("aria-label","Price scale mode");
+  const wrap=document.querySelector("#chartWrap");
+  if(wrap)wrap.appendChild(chip);else document.body.appendChild(chip);
+  function label(){const parts=[];
+    if(mode==="log")parts.push("LOG scale");
+    if(mode==="pct")parts.push("% scale");
+    if(invert)parts.push("inverted");
+    return parts.join(" · ")}
+  function apply(announce){
+    try{chart.priceScale("right").applyOptions({mode:MODES[mode],invertScale:invert})}catch(e){}
+    window.tbScaleMode=mode;window.tbScaleInvert=invert;
+    const l=label();
+    if(l){chip.innerHTML="<b>"+l+"</b><button id='tbScaleReset' aria-label='Reset to regular scale'>\u2715</button>";
+      chip.classList.add("open");
+      chip.querySelector("#tbScaleReset").addEventListener("click",()=>{
+        mode="normal";invert=false;save();apply(true)});
+    }else{chip.classList.remove("open");chip.innerHTML=""}
+    if(announce)toast(l?("Price scale: "+l+". Alt+L / Alt+P / Alt+I to change.")
+                        :"Price scale: regular.");
+  }
+  function save(){try{store.set("scaleMode",mode);store.set("scaleInvert",invert)}catch(e){}}
+  window.tbToggleScale=function(m){mode=(mode===m?"normal":m);save();apply(true)};
+  window.tbToggleInvert=function(){invert=!invert;save();apply(true)};
+  document.addEventListener("keydown",e=>{
+    if(document.querySelector("#gateBack.open"))return;
+    if(!e.altKey||e.ctrlKey||e.metaKey)return;
+    const k=(e.key||"").toLowerCase();
+    if(k!=="l"&&k!=="p"&&k!=="i")return;
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#modalBack.open"))return;
+    e.preventDefault();
+    if(k==="l")window.tbToggleScale("log");
+    else if(k==="p")window.tbToggleScale("pct");
+    else window.tbToggleInvert();
+  },true);
+  apply(false);
 })();
 </script>
 </body>
