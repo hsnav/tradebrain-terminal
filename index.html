@@ -1617,6 +1617,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
       <button class="railBtn" data-tool="regchan" aria-label="Regression channel"><em>RegCh</em><span class="tip">Regression channel — 2 clicks pick the bar range; least-squares line + ±1σ/±2σ bands fit the closes (Alt+B)</span></button>
       <button class="railBtn" data-tool="frvp" aria-label="Fixed-range volume profile"><em>FRVP</em><span class="tip">Fixed-range volume profile — 2 clicks pick the bar range; POC + 70% value area (VAH/VAL) from traded volume (Alt+U)</span></button>
+      <button class="railBtn" data-tool="triangle" aria-label="Triangle pattern"><em>Tri</em><span class="tip">Triangle pattern — 4 swing clicks A, B, C, D on alternating highs/lows; converging boundaries, apex + measured-move targets (Alt+K)</span></button>
       <button class="railBtn" data-tool="pitchfork" aria-label="Andrews pitchfork"><em>Fork</em><span class="tip">Andrews pitchfork — 3 swing clicks: A, then B, then C; median + parallel tines (Alt+Y)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
       <button class="railBtn" data-tool="fibext" aria-label="Fibonacci extension"><em>FibExt</em><span class="tip">Fibonacci extension — 3 clicks: A start, B end of move, C end of pullback; levels projected from C (Alt+X)</span></button>
@@ -1784,7 +1785,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
-  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
+  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
   <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
@@ -2767,6 +2768,54 @@ function frvpStats(d){
     pocDistPct:pocPrice?(last.close/pocPrice-1)*100:0,
     pos:last.close>vah?"above value area":last.close<val?"below value area":"inside value area"};
 }
+/* Round 37: triangle pattern stats — four swing points A, B, C, D
+   on alternating highs/lows (pattern: TradingView Triangle Pattern
+   drawing tool, four points A-D, A/C on one side and B/D on the
+   other; type from which boundary is flat — ascending = flat top +
+   rising lows, descending = flat bottom + falling highs,
+   symmetrical = both converging; measured-move target = widest
+   height projected from the breakout boundary; apex where the
+   boundaries meet. Public-web text read 25 Dec 2026, own maths
+   code). Geometry only from the four clicked points and bars
+   already on the chart (sample/imported/live as labelled);
+   nothing invented. */
+function triStats(d){
+  if(!d||!d.a||!d.b||!d.c||!d.d)return null;
+  if(!(d.a.time<d.b.time&&d.b.time<d.c.time&&d.c.time<d.d.time))return null;
+  const line=(p,q)=>{const dt=q.time-p.time;if(!dt)return null;
+    const sl=(q.price-p.price)/dt;
+    return{sl,at:t=>p.price+sl*(t-p.time),dPct:p.price?(q.price/p.price-1)*100:0}};
+  const l1=line(d.a,d.c),l2=line(d.b,d.d);
+  if(!l1||!l2)return null;
+  const t0=d.a.time,tEnd=d.d.time;
+  const upper=l1.at(t0)>=l2.at(t0)?l1:l2,lower=upper===l1?l2:l1;
+  const height=upper.at(t0)-lower.at(t0);
+  const widthEnd=upper.at(tEnd)-lower.at(tEnd);
+  if(!(height>0)||!(widthEnd>0))return null;
+  const bars=state.visibleBars||[],last=bars[bars.length-1];
+  const step=bars.length>2?bars[bars.length-1].time-bars[bars.length-2].time:86400;
+  if(!(step>0)||(tEnd-t0)<5*step)return null;
+  const flatU=Math.abs(upper.dPct)<0.75,flatL=Math.abs(lower.dPct)<0.75;
+  let type;
+  if(flatU&&lower.dPct>0.75)type="Ascending triangle";
+  else if(flatL&&upper.dPct<-0.75)type="Descending triangle";
+  else if(upper.dPct<-0.75&&lower.dPct>0.75)type="Symmetrical triangle";
+  else if(widthEnd<height)type="Converging triangle";
+  else if(widthEnd>height*1.05)type="Expanding (broadening) pattern";
+  else type="Parallel boundaries (not converging)";
+  let apexT=null,apexP=null;
+  if(lower.sl>upper.sl){const at=t0+height/(lower.sl-upper.sl);
+    if(at>tEnd){apexT=at;apexP=upper.at(at)}}
+  const lastT=last?last.time:tEnd,lastClose=last?last.close:null;
+  const upLast=upper.at(lastT),loLast=lower.at(lastT);
+  return{type,height,heightPct:lower.at(t0)?height/lower.at(t0)*100:0,
+    widthEnd,upper,lower,t0,tEnd,apexT,apexP,step,lastT,lastClose,
+    barsToApex:apexT!==null?Math.round((apexT-lastT)/step):null,
+    progress:apexT!==null?Math.max(0,Math.min(100,(lastT-t0)/(apexT-t0)*100)):null,
+    upLast,loLast,targetUp:upLast+height,targetDn:loLast-height,
+    pos:lastClose===null?"":lastClose>upLast?"above the upper boundary"
+      :lastClose<loLast?"below the lower boundary":"inside the triangle"};
+}
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
@@ -2834,6 +2883,46 @@ function renderDrawings(){
            "rgba(45,212,191,.9)",1,LightweightCharts.LineStyle.Dashed,true);
         mk([{time:st.t0,value:st.val},{time:st.lastTime,value:st.val}],
            "rgba(45,212,191,.9)",1,LightweightCharts.LineStyle.Dashed,true);
+      }
+    }else if(d.kind==="triangle"&&d.c&&d.d){
+      /* Round 37: triangle pattern — upper boundary (resistance,
+         red) and lower boundary (support, green) extended to the
+         apex or the latest bar, faint vertical connectors between
+         them, A/B/C/D markers, measured-move target price lines
+         (height projected from each boundary at the latest bar). */
+      const st=triStats(d);
+      if(st){
+        const endT=st.apexT!==null&&st.apexT<st.lastT?st.apexT:Math.max(st.lastT,st.tEnd);
+        const mk=(pts,color,w,style)=>{const ss=chart.addLineSeries({color,lineWidth:w,
+          lineStyle:style,priceLineVisible:false,lastValueVisible:false,
+          crosshairMarkerVisible:false});ss.setData(pts);trendSeries.push(ss);return ss};
+        const upS=mk([{time:st.t0,value:st.upper.at(st.t0)},{time:endT,value:st.upper.at(endT)}],
+          "rgba(224,101,95,.95)",2);
+        const loS=mk([{time:st.t0,value:st.lower.at(st.t0)},{time:endT,value:st.lower.at(endT)}],
+          "rgba(62,207,142,.95)",2);
+        for(let i=1;i<10;i++){const t=st.t0+(endT-st.t0)*i/10;
+          if(st.upper.at(t)>st.lower.at(t))
+            mk([{time:t,value:st.lower.at(t)},{time:t,value:st.upper.at(t)}],
+              "rgba(157,143,208,.18)",1);}
+        try{const upPts=st.upper===undefined?[]:[d.a,d.c].filter(pt=>Math.abs(st.upper.at(pt.time)-pt.price)<1e-9);
+          const loPts=[d.b,d.d].filter(pt=>Math.abs(st.lower.at(pt.time)-pt.price)<1e-9);
+          const altUp=[d.b,d.d].filter(pt=>Math.abs(st.upper.at(pt.time)-pt.price)<1e-9);
+          const altLo=[d.a,d.c].filter(pt=>Math.abs(st.lower.at(pt.time)-pt.price)<1e-9);
+          const mUp=(upPts.length?upPts:altUp).map(pt=>({time:pt.time,position:"aboveBar",
+            color:"#e0655f",shape:"circle",text:pt===d.a?"A":pt===d.b?"B":pt===d.c?"C":"D"}));
+          const mLo=(loPts.length?loPts:altLo).map(pt=>({time:pt.time,position:"belowBar",
+            color:"#3ecf8e",shape:"circle",text:pt===d.a?"A":pt===d.b?"B":pt===d.c?"C":"D"}));
+          if(mUp.length)upS.setMarkers(mUp.sort((x,y)=>x.time-y.time));
+          if(mLo.length)loS.setMarkers(mLo.sort((x,y)=>x.time-y.time));}catch(e){}
+        if(priceSeries){
+          priceLines.push(priceSeries.createPriceLine({price:st.targetUp,
+            color:"rgba(224,101,95,.65)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"△ measured up "+fmt(st.targetUp)}));
+          priceLines.push(priceSeries.createPriceLine({price:st.targetDn,
+            color:"rgba(62,207,142,.65)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"△ measured down "+fmt(st.targetDn)}));}
       }
     }else if(d.kind==="fibext"&&d.c){
       /* Round 34: trend-based Fibonacci extension — three points
@@ -2998,6 +3087,7 @@ function setTool(tool){
   else if(tool==="channel"){hint.textContent="Click the first point of the channel base line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="regchan"){hint.textContent="Regression channel: click the first bar of the stretch to fit (at least 5 bars) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="frvp"){hint.textContent="Fixed-range volume profile: click the first bar of the range (at least 10 bars) · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="triangle"){hint.textContent="Triangle pattern: click swing point A (first high or low) — four alternating swings A, B, C, D · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fibext"){hint.textContent="Fib extension: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
@@ -3052,6 +3142,10 @@ function drawingLabel(sym,d){
     const st=sym===state.symbol?frvpStats(d):null;
     if(st)return `Fixed-range volume profile · ${st.n} bars · POC ${fmt(st.pocPrice)} · VAH ${fmt(st.vah)} · VAL ${fmt(st.val)} · last ${st.pos} (${st.pocDistPct>=0?"+":""}${st.pocDistPct.toFixed(1)}% vs POC)`;
     return `Fixed-range volume profile · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
+  if(d.kind==="triangle"&&d.c&&d.d){
+    const st=triStats(d);
+    if(st)return `${st.type} · height ${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · measured up ${fmt(st.targetUp)} · down ${fmt(st.targetDn)}${st.barsToApex!==null?(st.barsToApex>=0?" · apex ~"+st.barsToApex+" bars ("+st.progress.toFixed(0)+"% there)":" · apex passed ~"+Math.abs(st.barsToApex)+" bars ago"):""} · last ${st.pos}`;
+    return `Triangle pattern A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · D ${fmt(d.d.price)}`}
   if(d.kind==="fibext"&&d.c){const lv=r=>fmt(d.c.price+r*(d.b.price-d.a.price));
     return `Fib extension A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · 100% ${lv(1)} · 161.8% ${lv(1.618)}`}
   if(d.kind==="fib")return `Fibonacci ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
@@ -3087,7 +3181,7 @@ function openDrawingList(){
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -3154,6 +3248,12 @@ chart.subscribeClick(param=>{
             const st=frvpStats(d);
             if(st)for(const yv of[st.pocPrice,st.vah,st.val]){
               dist=Math.min(dist,seg(X(st.t0),Y(yv),X(st.lastTime),Y(yv)));}
+          }else if(d.kind==="triangle"&&d.c&&d.d){
+            const st=triStats(d);
+            if(st){const endT=st.apexT!==null&&st.apexT<st.lastT?st.apexT:Math.max(st.lastT,st.tEnd);
+              dist=Math.min(
+                seg(X(st.t0),Y(st.upper.at(st.t0)),X(endT),Y(st.upper.at(endT))),
+                seg(X(st.t0),Y(st.lower.at(st.t0)),X(endT),Y(st.lower.at(endT))));}
           }else if(d.kind==="fib"){
             dist=seg(ax,ay,bx,by);
             for(const f of[0,0.236,0.382,0.5,0.618,0.786,1]){
@@ -3226,7 +3326,7 @@ chart.subscribeClick(param=>{
       store.set("drawings",state.drawings);closeModal();renderDrawings();
       toast("Text note placed and saved.");};
     setTool("cursor");
-  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"){
+  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"||state.tool==="triangle"){
     const kind=state.tool;
     /* Round 28 defect fix: a half-drawn two-point drawing must not
        complete on a different share with the old share's price point
@@ -3235,7 +3335,9 @@ chart.subscribeClick(param=>{
       pendingTrend=null;
       toast("Share badal gaya — drawing ka pehla point yahin se dobara rakho.","warn");}
     if(!pendingTrend){pendingTrend={time,price,sym:state.symbol};
-      $("#drawHint").textContent=kind==="fibext"
+      $("#drawHint").textContent=kind==="triangle"
+        ?"Now click swing point B (the opposite extreme) · Esc to cancel"
+        :kind==="fibext"
         ?"Now click swing point B (end of the move) · Esc to cancel"
         :kind==="pitchfork"
         ?"Now click swing point B (the opposite extreme) · Esc to cancel"
@@ -3252,9 +3354,11 @@ chart.subscribeClick(param=>{
         :kind==="ellipse"
         ?"Now click the opposite corner — hold Shift for a perfect circle · Esc to cancel"
         :"Now click the second point · Esc to cancel";}
-    else if((kind==="channel"||kind==="pitchfork"||kind==="fibext")&&!pendingTrend.b){
+    else if((kind==="channel"||kind==="pitchfork"||kind==="fibext"||kind==="triangle")&&!pendingTrend.b){
       pendingTrend.b={time,price};
-      $("#drawHint").textContent=kind==="fibext"
+      $("#drawHint").textContent=kind==="triangle"
+        ?"Now click swing point C (next swing on A's side) · Esc to cancel"
+        :kind==="fibext"
         ?"Now click swing point C (end of the pullback) — 61.8 / 100 / 161.8% levels project from C · Esc to cancel"
         :kind==="pitchfork"
         ?"Now click swing point C (the pullback) — median runs A through B–C midpoint, tines through B and C · Esc to cancel"
@@ -3263,7 +3367,20 @@ chart.subscribeClick(param=>{
       if(kind==="pitchfork"&&window.tbRound33Stats){window.tbRound33Stats.stage++;window.tbRound33Stats.last="pitchfork:b"}
       if(kind==="fibext"&&window.tbRound34Stats){window.tbRound34Stats.stage++;window.tbRound34Stats.last="fibext:b"}
     }
+    else if(kind==="triangle"&&!pendingTrend.c){
+      pendingTrend.c={time,price};
+      $("#drawHint").textContent="Now click swing point D (next swing on B's side) — boundaries, apex and measured-move targets build from A-D · Esc to cancel";
+      if(window.tbRound37Stats){window.tbRound37Stats.stage++;window.tbRound37Stats.last="triangle:c"}
+    }
     else{
+      if(kind==="triangle"&&!triStats({a:{time:pendingTrend.time,price:pendingTrend.price},
+          b:pendingTrend.b,c:pendingTrend.c,d:{time,price}})){
+        pendingTrend=null;
+        $("#drawHint").textContent="Triangle pattern: points must run A-B-C-D in time order, span at least 5 bars and not have crossed boundaries — click swing point A again · Esc to cancel";
+        toast("Triangle pattern needs four alternating swings in time order spanning at least 5 bars, with boundaries not already crossed — start again at A.","warn");
+        if(window.tbRound37Stats){window.tbRound37Stats.rejected++;window.tbRound37Stats.last="triangle:bad"}
+        return;
+      }
       if(kind==="regchan"&&!regChanStats({a:{time:pendingTrend.time,price:pendingTrend.price},b:{time,price}})){
         pendingTrend=null;
         $("#drawHint").textContent="Regression channel: range too small — click the first bar of a stretch of at least 5 bars · Esc to cancel";
@@ -3334,7 +3451,10 @@ chart.subscribeClick(param=>{
           }
         }catch(e){}
       }
-      const d=(kind==="channel"||kind==="pitchfork"||kind==="fibext")
+      const d=kind==="triangle"
+        ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
+          b:pendingTrend.b,c:pendingTrend.c,d:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
+        :(kind==="channel"||kind==="pitchfork"||kind==="fibext")
         ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
         :{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
@@ -3369,6 +3489,14 @@ chart.subscribeClick(param=>{
               "Volume spread across each bar's high–low — approximation, not tick data. "+
               "Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Fixed-range volume profile saved."})()
+        :kind==="triangle"?(()=>{const st=triStats(d);
+            if(window.tbRound37Stats){window.tbRound37Stats.drawn++;window.tbRound37Stats.last="triangle:done"}
+            return st?(st.type+" drawn and saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
+              " bars) — height "+fmt(st.height)+" ("+st.heightPct.toFixed(1)+"%), measured-move targets up "+
+              fmt(st.targetUp)+" / down "+fmt(st.targetDn)+
+              (st.barsToApex!==null?(st.barsToApex>=0?", apex ~"+st.barsToApex+" bars away ("+st.progress.toFixed(0)+"% of the way there)":", apex passed ~"+Math.abs(st.barsToApex)+" bars ago"):", boundaries not converging to an apex")+
+              ", last close "+st.pos+". Levels only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              :"Triangle pattern saved."})()
         :kind==="channel"?(()=>{const dt=d.b.time-d.a.time,sl=dt?(d.b.price-d.a.price)/dt:0;
             const off=d.c.price-(d.a.price+sl*(d.c.time-d.a.time));
             if(window.tbRound31Stats){window.tbRound31Stats.drawn++;window.tbRound31Stats.last="channel:done"}
@@ -7490,7 +7618,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7684,6 +7812,7 @@ const PALETTE_ACTIONS=[
  ["Fibonacci extension drawing","fib extension projection trend based abc levels target",()=>setTool("fibext")],
  ["Regression channel drawing","regression channel trend least squares sigma bands deviation pearson",()=>setTool("regchan")],
  ["Fixed-range volume profile drawing","fixed range volume profile poc vah val value area frvp anchored",()=>setTool("frvp")],
+ ["Triangle pattern drawing","triangle pattern ascending descending symmetrical breakout apex measured move consolidation",()=>setTool("triangle")],
  ["Drawing list","drawings",()=>openDrawingList()],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
@@ -7838,7 +7967,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday36";
+const TB_VERSION="2026.12.27-sunday37";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10877,7 +11006,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"],["fibext","Fib extension (3-point)","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -12300,7 +12429,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday36</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday37</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13645,6 +13774,7 @@ function pasteClip(){
     if(d.a&&typeof d.a.price==="number")d.a.price=tick(d.a.price*f);
     if(d.b&&typeof d.b.price==="number")d.b.price=tick(d.b.price*f);
     if(d.c&&typeof d.c.price==="number")d.c.price=tick(d.c.price*f);
+    if(d.d&&typeof d.d.price==="number")d.d.price=tick(d.d.price*f);
   }
   d.mode=DataAdapter.mode(state.symbol);
   pushDrawHistory();
@@ -13978,6 +14108,38 @@ document.addEventListener("keydown",e=>{
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
   if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
   e.preventDefault();setTool("frvp");
+});
+</script>
+<script>
+/* Round 37 (25 Dec 2026) — researched pattern, clean-room own code:
+   triangle pattern drawing tool (public-web text read 25 Dec:
+   TradingView Triangle Pattern drawing tool help — four points
+   A-D on alternating highs/lows, A/C one side, B/D the other,
+   type by which boundary is flat; measured-move target = widest
+   height projected from the breakout point and apex where the
+   boundaries meet, per tradingcharts.co / uptickflow.com triangle
+   guides; no video frame-by-frame, no code copied). Gap here
+   (grep-confirmed): no triangle/pattern tool at all — converging
+   consolidation had to be faked with two separate trend lines and
+   no apex, type or measured target. Adopted: triangle in Lines
+   flyout, static rail, mobile Draw sheet, Ctrl+K palette and
+   Alt+K — boundaries to apex/latest bar, A-D markers, measured
+   up/down target lines, type/height/apex/position in toast +
+   object tree, out-of-order / crossed / <5-bar points rejected
+   with a hint. Normal drawing: persists, Delete removes,
+   Ctrl+Z undoes, Ctrl+C/V pastes 1% higher, Esc cancels mid-draw,
+   Alt+E eraser distance covers both boundaries. Geometry only
+   from clicked points + bars already on the chart (sample /
+   imported / live as labelled) — no Buy/Sell items, no orders,
+   no invented data. */
+window.tbRound37Stats={tool:"triangle",drawn:0,rejected:0,stage:0,last:""};
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.key.toLowerCase()!=="k")return;
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
+  e.preventDefault();setTool("triangle");
 });
 </script>
 </body>
