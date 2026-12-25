@@ -1627,6 +1627,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="xabcd" aria-label="XABCD harmonic pattern"><em>XABCD</em><span class="tip">XABCD harmonic — 4 swing clicks X, A, B, C; B ratio names Gartley / Bat / Butterfly (Crab deep alternate), D potential reversal zone projected (Shift+Alt+X)</span></button>
       <button class="railBtn" data-tool="ewabc" aria-label="Elliott correction wave ABC"><em>EW ABC</em><span class="tip">Elliott correction ABC — 4 clicks: start 0, then ends of waves A, B, C against the prior trend; B retrace names zigzag / flat / expanded flat, C targets 0.618 / C=A / 1.618 projected from B end (Shift+Alt+M)</span></button>
       <button class="railBtn" data-tool="flatchan" aria-label="Flat top bottom channel"><em>FlatCh</em><span class="tip">Flat top / bottom channel — 3 clicks: two points on the sloped boundary, third click sets the horizontal flat boundary (only its price matters); flat top = rising lows under flat resistance, flat bottom = falling highs over flat support; apex, width now and measured level projected (Shift+Alt+F)</span></button>
+      <button class="railBtn" data-tool="disjoint" aria-label="Disjoint channel"><em>Disj</em><span class="tip">Disjoint channel — 4 clicks: two points on the first boundary, two on the second; both edges slope independently, so the channel can widen (megaphone) or narrow — width, apex and last-close state calculated (Shift+Alt+D)</span></button>
       <button class="railBtn" data-tool="pitchfork" aria-label="Andrews pitchfork"><em>Fork</em><span class="tip">Andrews pitchfork — 3 swing clicks: A, then B, then C; median + parallel tines (Alt+Y)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
       <button class="railBtn" data-tool="fibext" aria-label="Fibonacci extension"><em>FibExt</em><span class="tip">Fibonacci extension — 3 clicks: A start, B end of move, C end of pullback; levels projected from C (Alt+X)</span></button>
@@ -1794,7 +1795,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
-  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
+  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="disjoint">⧉ Disjoint channel</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
   <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
@@ -3444,6 +3445,99 @@ function flatChanStats(d){
       :"last close below both boundaries (flat "+fmt(flat)+
         ", sloped now "+fmt(slopedNow)+") — outside the channel on the bottom side"};
 }
+/* Round 47: disjoint channel stats — four clicked points
+   stored a, b on the first boundary and c, d on the second;
+   both edges slope independently (neither parallel nor one
+   flat). Pattern, public-web text read 26 Dec 2026, own
+   maths code: Fractal Chart docs — disjoint channel is two
+   independently angled boundary lines (four points, anchors
+   1-2 and 3-4), fill bounded to the overlapping time span;
+   Crodl channel guide — four clicks, two per edge, edges
+   fully independent, can converge, diverge or cross, the
+   tool for broadening / megaphone formations a parallel
+   channel cannot express; TradingCharts disjoint guide —
+   independent slopes, widening or narrowing, curve-fit
+   warning (require clean touches per line). Pattern/
+   attribution only, no code copied, no video frame-by-
+   frame. Gap here (grep-confirmed): disjoint absent as a
+   tool; parallel (round 31) forces equal slopes, flat
+   (round 46) forces one edge horizontal, regression
+   (round 35) fits closes — none lets both clicked edges
+   slope freely. Invalid geometry returns null and the
+   click flow rejects it: either edge out of time order or
+   under 5 bars, non-positive prices, edges with no time
+   overlap, or edges already crossed inside the overlapping
+   clicked span (not a channel where drawn). Quality issues
+   saved and flagged, not rejected: near-parallel edges
+   (that is a parallel channel), short overlap (<5 bars),
+   apex passed / edges crossed by the latest bar, an edge
+   extrapolated to/below zero. Type names the width trend:
+   diverging (megaphone), converging, near-parallel.
+   Geometry only from clicked points + bars already on the
+   chart (sample/imported/live as labelled); levels only,
+   nothing invented. */
+function disjointStats(d){
+  if(!d||!d.a||!d.b||!d.c||!d.d)return null;
+  if(!(d.a.price>0&&d.b.price>0&&d.c.price>0&&d.d.price>0))return null;
+  if(!(d.a.time<d.b.time)||!(d.c.time<d.d.time))return null;
+  const bars=state.visibleBars||[],last=bars[bars.length-1];
+  const step=bars.length>2?bars[bars.length-1].time-bars[bars.length-2].time:86400;
+  if(!(step>0))return null;
+  const span1=(d.b.time-d.a.time)/step,span2=(d.d.time-d.c.time)/step;
+  if(span1<5||span2<5)return null;
+  const ovStart=Math.max(d.a.time,d.c.time),ovEnd=Math.min(d.b.time,d.d.time);
+  if(!(ovEnd>ovStart))return null;
+  const slope1=(d.b.price-d.a.price)/(d.b.time-d.a.time);
+  const slope2=(d.d.price-d.c.price)/(d.d.time-d.c.time);
+  const e1=t=>d.a.price+slope1*(t-d.a.time);
+  const e2=t=>d.c.price+slope2*(t-d.c.time);
+  const wStart=e1(ovStart)-e2(ovStart),wEnd=e1(ovEnd)-e2(ovEnd);
+  if(!wStart||!wEnd||Math.sign(wStart)!==Math.sign(wEnd))return null;
+  const widthStart=Math.abs(wStart),widthEnd=Math.abs(wEnd);
+  const pct=(p,q,span)=>(Math.pow(q/p,1/span)-1)*100;
+  const slopePct1=pct(d.a.price,d.b.price,span1);
+  const slopePct2=pct(d.c.price,d.d.price,span2);
+  const lastT=last?last.time:ovEnd,lastClose=last?last.close:null;
+  const endT=Math.max(lastT,d.b.time,d.d.time);
+  const e1Now=e1(lastT),e2Now=e2(lastT);
+  const widthNow=Math.abs(e1Now-e2Now);
+  const midNow=(e1Now+e2Now)/2;
+  const widthPctNow=midNow>0?widthNow/midNow*100:null;
+  const converging=widthEnd<widthStart*0.98;
+  const diverging=widthEnd>widthStart*1.02;
+  const nearParallel=!converging&&!diverging;
+  const type=diverging?"Disjoint channel (diverging / megaphone)"
+    :converging?"Disjoint channel (converging)"
+    :"Disjoint channel (near-parallel)";
+  let apexT=null,barsToApex=null;
+  if(slope1!==slope2){apexT=ovStart-wStart/(slope1-slope2);
+    barsToApex=(apexT-lastT)/step}
+  const apexPassed=converging&&apexT!==null&&apexT<lastT;
+  const crossedNow=(e1Now-e2Now)===0||
+    Math.sign(e1Now-e2Now)!==Math.sign(wStart);
+  const flags=[];
+  if(nearParallel)flags.push("near-parallel");
+  if((ovEnd-ovStart)/step<5)flags.push("short-overlap");
+  if(apexPassed)flags.push("apex-passed");
+  if(crossedNow)flags.push("crossed-edges");
+  if(e1Now<=0||e2Now<=0)flags.push("edge-below-zero");
+  const lo=Math.min(e1Now,e2Now),hi=Math.max(e1Now,e2Now);
+  const stateNow=lastClose===null?"":lastClose>hi?"above":lastClose<lo?"below":"inside";
+  return{type,slope1,slope2,slopePct1,slopePct2,span1,span2,step,
+    ovStart,ovEnd,e1,e2,widthStart,widthEnd,lastT,lastClose,endT,
+    e1Now,e2Now,midNow,widthNow,widthPctNow,converging,diverging,
+    nearParallel,apexT,barsToApex,apexPassed,crossedNow,flags,stateNow,
+    pos:lastClose===null?"":crossedNow
+      ?"last close "+stateNow+" the edges, but the edges have crossed by the latest bar — apex passed, redraw on fresher swings"
+      :stateNow==="inside"
+      ?"last close inside the channel between edge 1 now "+fmt(e1Now)+
+        " and edge 2 now "+fmt(e2Now)
+      :stateNow==="above"
+      ?"last close above both edges (edge 1 now "+fmt(e1Now)+
+        ", edge 2 now "+fmt(e2Now)+") — outside the channel on the top side"
+      :"last close below both edges (edge 1 now "+fmt(e1Now)+
+        ", edge 2 now "+fmt(e2Now)+") — outside the channel on the bottom side"};
+}
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
@@ -3570,6 +3664,62 @@ function renderDrawings(){
             price:st.oneNow,color:"rgba(224,179,76,.7)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
             title:"Gann 1x1 now "+fmt(st.oneNow)}));
+        }
+      }
+    }else if(d.kind==="disjoint"&&d.d){
+      /* Round 47: disjoint channel — both independently
+         sloped edges (sky / gold) extended to the latest
+         bar, dashed midline across the overlap to the
+         latest bar, dotted connectors at the overlap ends,
+         A/B/C/D markers, label-only axis titles (round-46
+         lesson: long titles clip under the legend). */
+      const st=disjointStats(d);
+      if(st){
+        const mk=(pp,color,w,style)=>{const ss=chart.addLineSeries({color,lineWidth:w,
+          lineStyle:style,priceLineVisible:false,lastValueVisible:false,
+          crosshairMarkerVisible:false});ss.setData(pp);trendSeries.push(ss);return ss};
+        const clip=(t0,p0,slope)=>{
+          let t1=st.endT,p1=p0+slope*(t1-t0);
+          if(!(p1>0)&&slope!==0){p1=Math.max(p0*0.01,0.01);
+            t1=t0+(p1-p0)/slope;
+            if(t1<t0){t1=t0;p1=p0}}
+          return[{time:t0,value:p0},{time:t1,value:p1}]};
+        mk(clip(d.a.time,d.a.price,st.slope1),"rgba(125,211,252,.95)",2);
+        mk(clip(d.c.time,d.c.price,st.slope2),"rgba(224,179,76,.95)",2);
+        const midAt=t=>(st.e1(t)+st.e2(t))/2;
+        mk([{time:st.ovStart,value:midAt(st.ovStart)},
+            {time:st.endT,value:Math.max(midAt(st.endT),0.01)}],
+           "rgba(167,139,250,.55)",1,LightweightCharts.LineStyle.Dashed);
+        mk([{time:st.ovStart,value:st.e1(st.ovStart)},
+            {time:st.ovStart,value:st.e2(st.ovStart)}],
+           "rgba(157,143,208,.5)",1,LightweightCharts.LineStyle.Dotted);
+        mk([{time:st.ovEnd,value:st.e1(st.ovEnd)},
+            {time:st.ovEnd,value:st.e2(st.ovEnd)}],
+           "rgba(157,143,208,.5)",1,LightweightCharts.LineStyle.Dotted);
+        try{
+          const pts=[{time:d.a.time,price:d.a.price,text:"A"},
+                     {time:d.b.time,price:d.b.price,text:"B"},
+                     {time:d.c.time,price:d.c.price,text:"C"},
+                     {time:d.d.time,price:d.d.price,text:"D"}]
+            .sort((x,y)=>x.time-y.time);
+          const carrier=mk(pts.map(pt=>({time:pt.time,value:pt.price})),"rgba(0,0,0,0)",1);
+          carrier.setMarkers(pts.map(pt=>({time:pt.time,
+            position:pt.price>=midAt(pt.time)?"aboveBar":"belowBar",
+            color:"#a78bfa",shape:"circle",text:pt.text})));
+        }catch(e){}
+        if(priceSeries){
+          if(st.e1Now>0)priceLines.push(priceSeries.createPriceLine({
+            price:st.e1Now,color:"rgba(125,211,252,.8)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"Edge 1"}));
+          if(st.e2Now>0)priceLines.push(priceSeries.createPriceLine({
+            price:st.e2Now,color:"rgba(224,179,76,.85)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"Edge 2"}));
+          if(st.midNow>0)priceLines.push(priceSeries.createPriceLine({
+            price:st.midNow,color:"rgba(167,139,250,.7)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"Mid"}));
         }
       }
     }else if(d.kind==="flatchan"&&d.c){
@@ -4168,6 +4318,7 @@ function setTool(tool){
   else if(tool==="xabcd"){hint.textContent="XABCD harmonic: click swing point X (start of the XA leg) — then A, B (B ratio names Gartley / Bat / Butterfly), then C; D reversal zone projects from the ratios · Esc to cancel";hint.classList.add("open")}
   else if(tool==="ewabc"){hint.textContent="Elliott correction ABC: click point 0 (start of wave A, against the prior trend) — then A end, B end (B retrace names zigzag / flat / expanded flat), then C end; C=A target projects from B end · Esc to cancel";hint.classList.add("open")}
   else if(tool==="flatchan"){hint.textContent="Flat top / bottom channel: click the first point on the sloped boundary — then a second point on it, then click where the horizontal flat boundary should sit (only that click's price matters) · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="disjoint"){hint.textContent="Disjoint channel: click the first point on the first boundary — then a second point on it, then two points on the second boundary; both edges slope independently (widening = megaphone, narrowing = converging) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fibext"){hint.textContent="Fib extension: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
@@ -4226,6 +4377,10 @@ function drawingLabel(sym,d){
     const st=gannStats(d);
     if(st)return `${st.type} · anchor ${fmt(d.a.price)} · 1x1 scale ${st.slope>=0?"+":""}${fmt(st.slope)}/bar (${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}%/bar over ${st.spanBars} bars) · at latest bar 2x1 ${fmt(st.twoNow)} · 1x1 ${fmt(st.oneNow)} · 1x2 ${fmt(st.halfNow)}${st.flags.length?" · flag: "+st.flags.join(", "):""} · ${st.pos} · clicked scale, not a fixed 45°`;
     return `Gann fan anchor ${fmt(d.a.price)} · scale point ${fmt(d.b.price)}`}
+  if(d.kind==="disjoint"&&d.d){
+    const st=disjointStats(d);
+    if(st)return `${st.type} · edge 1 ${st.slopePct1>=0?"+":""}${st.slopePct1.toFixed(2)}%/bar, edge 2 ${st.slopePct2>=0?"+":""}${st.slopePct2.toFixed(2)}%/bar · width ${fmt(st.widthStart)} → ${fmt(st.widthEnd)} across the overlap, now ${fmt(st.widthNow)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · edge 1 now ${fmt(st.e1Now)} · edge 2 now ${fmt(st.e2Now)} · ${st.converging?(st.barsToApex>=0?"apex ~"+Math.round(st.barsToApex)+" bars away":"apex passed ~"+Math.abs(Math.round(st.barsToApex))+" bars ago"):st.diverging?"diverging (width growing)":"near-parallel width"} · ${st.flags.length?"flag: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
+    return `Disjoint channel A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · D ${fmt(d.d.price)}`}
   if(d.kind==="flatchan"&&d.c){
     const st=flatChanStats(d);
     if(st)return `${st.type} · flat ${fmt(st.flat)} · sloped ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}%/bar over ${Math.round(st.spanBars)} bars · sloped now ${fmt(st.slopedNow)} · width now ${fmt(st.heightNow)}${st.heightPctNow!==null?" ("+st.heightPctNow.toFixed(1)+"%)":""} · height at A ${fmt(st.heightStart)}${st.measured!==null?" · measured beyond flat "+fmt(st.measured):""} · ${st.converging?(st.barsToApex>=0?"apex ~"+Math.round(st.barsToApex)+" bars away":"apex passed ~"+Math.abs(Math.round(st.barsToApex))+" bars ago"):st.diverging?"diverging (width growing)":"parallel width"} · ${st.flags.length?"flag: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
@@ -4297,7 +4452,7 @@ function openDrawingList(){
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -4374,6 +4529,15 @@ chart.subscribeClick(param=>{
                 if(t2>d.a.time)
                   dist=Math.min(dist,seg(X(d.a.time),Y(d.a.price),X(t2),Y(p2)));
               }}
+          }else if(d.kind==="disjoint"&&d.d){
+            const st=disjointStats(d);
+            if(st){const midAt=t=>(st.e1(t)+st.e2(t))/2;
+              dist=Math.min(
+                seg(X(d.a.time),Y(d.a.price),X(st.endT),Y(st.e1(st.endT))),
+                seg(X(d.c.time),Y(d.c.price),X(st.endT),Y(st.e2(st.endT))),
+                seg(X(st.ovStart),Y(midAt(st.ovStart)),X(st.endT),Y(midAt(st.endT))),
+                seg(X(st.ovStart),Y(st.e1(st.ovStart)),X(st.ovStart),Y(st.e2(st.ovStart))),
+                seg(X(st.ovEnd),Y(st.e1(st.ovEnd)),X(st.ovEnd),Y(st.e2(st.ovEnd))));}
           }else if(d.kind==="flatchan"&&d.c){
             const st=flatChanStats(d);
             if(st){let endSlopedT=st.endT,endSlopedP=st.slopedEnd;
@@ -4521,7 +4685,7 @@ chart.subscribeClick(param=>{
       store.set("drawings",state.drawings);closeModal();renderDrawings();
       toast("Text note placed and saved.");};
     setTool("cursor");
-  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"||state.tool==="triangle"||state.tool==="elliott"||state.tool==="hs"||state.tool==="wedge"||state.tool==="abcd"||state.tool==="double"||state.tool==="gann"||state.tool==="xabcd"||state.tool==="ewabc"||state.tool==="flatchan"){
+  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"||state.tool==="triangle"||state.tool==="elliott"||state.tool==="hs"||state.tool==="wedge"||state.tool==="abcd"||state.tool==="double"||state.tool==="gann"||state.tool==="xabcd"||state.tool==="ewabc"||state.tool==="flatchan"||state.tool==="disjoint"){
     const kind=state.tool;
     /* Round 28 defect fix: a half-drawn two-point drawing must not
        complete on a different share with the old share's price point
@@ -4534,6 +4698,10 @@ chart.subscribeClick(param=>{
         ?(window.tbRound43Stats&&(window.tbRound43Stats.stage++,
             window.tbRound43Stats.last="gann:a"),
           "Now click a point the 1x1 ray should pass through — its price change over the bars from the anchor sets the scale; the other eight rays (1x8 to 8x1) follow at fixed ratios · Esc to cancel")
+        :kind==="disjoint"
+        ?(window.tbRound47Stats&&(window.tbRound47Stats.stage++,
+            window.tbRound47Stats.last="disjoint:a"),
+          "Now click the second point on the first boundary (at least 5 bars from the first) · Esc to cancel")
         :kind==="flatchan"
         ?(window.tbRound46Stats&&(window.tbRound46Stats.stage++,
             window.tbRound46Stats.last="flatchan:a"),
@@ -4575,9 +4743,11 @@ chart.subscribeClick(param=>{
         :kind==="ellipse"
         ?"Now click the opposite corner — hold Shift for a perfect circle · Esc to cancel"
         :"Now click the second point · Esc to cancel";}
-    else if((kind==="channel"||kind==="pitchfork"||kind==="fibext"||kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="abcd"||kind==="double"||kind==="xabcd"||kind==="ewabc"||kind==="flatchan")&&!pendingTrend.b){
+    else if((kind==="channel"||kind==="pitchfork"||kind==="fibext"||kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="abcd"||kind==="double"||kind==="xabcd"||kind==="ewabc"||kind==="flatchan"||kind==="disjoint")&&!pendingTrend.b){
       pendingTrend.b={time,price};
-      $("#drawHint").textContent=kind==="flatchan"
+      $("#drawHint").textContent=kind==="disjoint"
+        ?"Now click the first point on the second boundary — it slopes on its own, independent of the first edge · Esc to cancel"
+        :kind==="flatchan"
         ?"Now click where the flat boundary should sit — only this click's price matters (above sloped = flat top, below = flat bottom) · Esc to cancel"
         :kind==="ewabc"
         ?"Now click the end of wave B (the counter-move — B retracing 38.2–78.6% of A is a zigzag, ~90–100% a flat, beyond the start of A an expanded flat) · Esc to cancel"
@@ -4608,10 +4778,13 @@ chart.subscribeClick(param=>{
       if(kind==="xabcd"&&window.tbRound44Stats){window.tbRound44Stats.stage++;window.tbRound44Stats.last="xabcd:a"}
       if(kind==="ewabc"&&window.tbRound45Stats){window.tbRound45Stats.stage++;window.tbRound45Stats.last="ewabc:a"}
       if(kind==="flatchan"&&window.tbRound46Stats){window.tbRound46Stats.stage++;window.tbRound46Stats.last="flatchan:b"}
+      if(kind==="disjoint"&&window.tbRound47Stats){window.tbRound47Stats.stage++;window.tbRound47Stats.last="disjoint:b"}
     }
-    else if((kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="xabcd"||kind==="ewabc")&&!pendingTrend.c){
+    else if((kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="xabcd"||kind==="ewabc"||kind==="disjoint")&&!pendingTrend.c){
       pendingTrend.c={time,price};
-      $("#drawHint").textContent=kind==="ewabc"
+      $("#drawHint").textContent=kind==="disjoint"
+        ?"Now click the second point on the second boundary (at least 5 bars from its first point) — width trend, apex and last-close state build from both edges · Esc to cancel"
+        :kind==="ewabc"
         ?"Now click the end of wave C (same direction as A; C commonly 61.8–100% of A from B end, 161.8% when extended) · Esc to cancel"
         :kind==="xabcd"
         ?"Now click swing point C (it must retrace 38.2–88.6% of AB; D then projects as the PRZ) · Esc to cancel"
@@ -4628,6 +4801,7 @@ chart.subscribeClick(param=>{
       if(kind==="wedge"&&window.tbRound40Stats){window.tbRound40Stats.stage++;window.tbRound40Stats.last="wedge:c"}
       if(kind==="xabcd"&&window.tbRound44Stats){window.tbRound44Stats.stage++;window.tbRound44Stats.last="xabcd:b"}
       if(kind==="ewabc"&&window.tbRound45Stats){window.tbRound45Stats.stage++;window.tbRound45Stats.last="ewabc:b"}
+      if(kind==="disjoint"&&window.tbRound47Stats){window.tbRound47Stats.stage++;window.tbRound47Stats.last="disjoint:c"}
     }
     else if((kind==="elliott"||kind==="hs")&&!pendingTrend.d){
       pendingTrend.d={time,price};
@@ -4643,6 +4817,14 @@ chart.subscribeClick(param=>{
       if(window.tbRound38Stats){window.tbRound38Stats.stage++;window.tbRound38Stats.last="elliott:4"}
     }
     else{
+      if(kind==="disjoint"&&!disjointStats({a:{time:pendingTrend.time,price:pendingTrend.price},
+          b:pendingTrend.b,c:pendingTrend.c,d:{time,price}})){
+        pendingTrend=null;
+        $("#drawHint").textContent="Disjoint channel: two points on the first boundary, then two on the second, each edge at least 5 bars in time order, edges overlapping in time and not already crossed inside the overlap — click the first boundary point again · Esc to cancel";
+        toast("That is not a disjoint channel — each edge needs two points at least 5 bars apart in time order, the edges must overlap in time, and they must not already cross inside the overlapping span. Start again at the first boundary.", "warn");
+        if(window.tbRound47Stats){window.tbRound47Stats.rejected++;window.tbRound47Stats.last="disjoint:bad"}
+        return;
+      }
       if(kind==="flatchan"&&!flatChanStats({a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:{time,price}})){
         pendingTrend=null;
@@ -4801,7 +4983,7 @@ chart.subscribeClick(param=>{
         ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:pendingTrend.c,d:pendingTrend.d,e:pendingTrend.e,
           f:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
-        :(kind==="triangle"||kind==="wedge"||kind==="xabcd"||kind==="ewabc")
+        :(kind==="triangle"||kind==="wedge"||kind==="xabcd"||kind==="ewabc"||kind==="disjoint")
         ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:pendingTrend.c,d:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
         :(kind==="channel"||kind==="pitchfork"||kind==="fibext"||kind==="abcd"||kind==="double"||kind==="flatchan")
@@ -4865,6 +5047,28 @@ chart.subscribeClick(param=>{
               " Invalid if price crosses wave 0 at "+fmt(st.invalidPrice)+
               ". Subjective count — levels only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Elliott impulse saved."})()
+        :kind==="disjoint"?(()=>{const st=disjointStats(d);
+            if(window.tbRound47Stats){window.tbRound47Stats.drawn++;window.tbRound47Stats.last="disjoint:done"}
+            return st?(st.type+" drawn and saved ("+
+              DataAdapter.mode(state.symbol).toLowerCase()+" bars) — edge 1 "+
+              (st.slopePct1>=0?"+":"")+st.slopePct1.toFixed(2)+"%/bar, edge 2 "+
+              (st.slopePct2>=0?"+":"")+st.slopePct2.toFixed(2)+"%/bar. Width "+
+              fmt(st.widthStart)+" → "+fmt(st.widthEnd)+" across the overlap, now "+
+              fmt(st.widthNow)+(st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":"")+
+              "; edge 1 now "+fmt(st.e1Now)+", edge 2 now "+fmt(st.e2Now)+". "+
+              (st.converging?(st.barsToApex>=0
+                  ?"Edges converge — apex ~"+Math.round(st.barsToApex)+" bars away. "
+                  :"Apex passed ~"+Math.abs(Math.round(st.barsToApex))+" bars ago. ")
+                :st.diverging?"Edges diverge — width is growing (megaphone), no apex ahead. "
+                :"Edges are near-parallel — that is a parallel channel shape. ")+
+              (st.flags.length?("Flag: "+st.flags.join(", ")+
+                " — sketch saved, treat with care. "):"Clean shape. ")+
+              (st.stateNow==="inside"?"Last close is inside the channel. "
+                :st.stateNow==="above"?"Last close is above both edges. "
+                :st.stateNow==="below"?"Last close is below both edges. ":"")+
+              "Both edges are hand-fitted — require clean touches on each before trusting it. "+
+              "Levels only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              :"Disjoint channel saved."})()
         :kind==="flatchan"?(()=>{const st=flatChanStats(d);
             if(window.tbRound46Stats){window.tbRound46Stats.drawn++;window.tbRound46Stats.last="flatchan:done"}
             return st?(st.type+" drawn and saved ("+
@@ -9133,7 +9337,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -9337,6 +9541,7 @@ const PALETTE_ACTIONS=[
  ["XABCD harmonic drawing","xabcd harmonic gartley bat butterfly crab prz reversal zone",()=>setTool("xabcd")],
  ["Elliott correction ABC drawing","elliott correction abc zigzag flat expanded wave",()=>setTool("ewabc")],
  ["Flat top / bottom channel drawing","flat top bottom channel horizontal boundary ascending descending triangle",()=>setTool("flatchan")],
+ ["Disjoint channel drawing","disjoint channel megaphone broadening independent edges widening narrowing",()=>setTool("disjoint")],
  ["Drawing list","drawings",()=>openDrawingList()],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
@@ -9491,7 +9696,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday46";
+const TB_VERSION="2026.12.27-sunday47";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12530,7 +12735,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["disjoint","Disjoint channel megaphone","⧉"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"],["fibext","Fib extension (3-point)","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -13954,7 +14159,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday46</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday47</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -14111,7 +14316,7 @@ window.tbKbSel=()=>selSym;
     if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
     if(document.querySelector("#gateBack.open"))return;
     if(e.key==="Escape"&&open){e.stopPropagation();toggle(false);return}
-    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="d"||e.key==="D")){
+    if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="d"||e.key==="D")){ /* round 47: Shift+Alt+D = disjoint channel */
       e.preventDefault();toggle();return}
     if(e.ctrlKey&&e.altKey&&(e.key==="h"||e.key==="H")){
       e.preventDefault();window.tbToggleDrawings();return}
@@ -16046,6 +16251,50 @@ document.addEventListener("keydown",e=>{
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
   if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
   e.preventDefault();setTool("flatchan");
+});
+</script>
+<script>
+/* Round 47 (26 Dec 2026) — researched pattern, clean-room own code:
+   disjoint channel drawing tool (public-web text read
+   26 Dec: Fractal Chart docs — two independently angled
+   boundary lines, four points, fill bounded to the
+   overlapping time span; Crodl channel guide — four
+   clicks, two per edge, edges fully independent, can
+   converge, diverge or cross, for broadening/megaphone
+   formations a parallel channel cannot express;
+   TradingCharts disjoint guide — independent slopes,
+   widening or narrowing, curve-fit warning. Pattern/
+   attribution only, no code copied, no video frame-by-
+   frame). Gap here (grep-confirmed): disjoint absent as a
+   tool; parallel channel (round 31) forces equal slopes,
+   flat top/bottom (round 46) forces one edge horizontal,
+   regression channel (round 35) fits closes — none lets
+   both clicked edges slope freely, completing the channel
+   family. Adopted: disjoint in Lines flyout, static rail,
+   mobile Draw sheet, Ctrl+K palette and Shift+Alt+D (the
+   Alt+D data-window handler gained a Shift guard, Alt+D
+   unchanged) — 4 clicks A, B on the first boundary, C, D
+   on the second (each edge >=5 bars in time order, edges
+   overlapping in time, already-crossed inside the overlap
+   rejected with a hint and stays armed; near-parallel,
+   short overlap, apex-passed/crossed by the latest bar
+   saved and flagged), both edges + dashed midline extended
+   to the latest bar, Edge 1 / Edge 2 / Mid axis labels.
+   Normal drawing: persists, Delete removes, Ctrl+Z
+   undoes, Ctrl+C/V pastes all four points 1% higher, Esc
+   cancels mid-draw, Alt+E eraser distance covers both
+   edges, midline and overlap connectors. Geometry only
+   from clicked points + bars already on the chart
+   (sample/imported/live as labelled) — levels only, no
+   Buy/Sell items, no orders, no invented data. */
+window.tbRound47Stats={tool:"disjoint",drawn:0,rejected:0,stage:0,last:""};
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||!e.shiftKey||e.ctrlKey||e.metaKey)return;
+  if(e.key.toLowerCase()!=="d")return;
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
+  e.preventDefault();setTool("disjoint");
 });
 </script>
 </body>
