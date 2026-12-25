@@ -2749,6 +2749,16 @@ function renderDrawings(){
   }
   if(planLines.length&&priceSeries)planLines.forEach(pl=>{
     priceLines.push(priceSeries.createPriceLine(pl))});
+  /* Round 20: active price alerts for this symbol draw as dashed lines
+     on the chart (TradingView alert marker pattern, own code) so a set
+     level is visible where it was set, not only in the Alert Center. */
+  if(priceSeries)(state.alerts||[]).forEach(a=>{
+    if(a.symbol!==state.symbol||(a.type!=="priceAbove"&&a.type!=="priceBelow"))return;
+    if(!isFinite(a.value)||a.value<=0)return;
+    priceLines.push(priceSeries.createPriceLine({price:a.value,color:"#9d8fd0",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+      title:"Alert "+(a.type==="priceAbove"?"above":"below")}));
+  });
 }
 function setTool(tool){
   state.tool=tool;pendingTrend=null;
@@ -6992,7 +7002,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
@@ -7326,7 +7336,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday19";
+const TB_VERSION="2026.12.27-sunday20";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9261,7 +9271,12 @@ function kxMenu(id,head,items,anchorRight){
   m.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-m.offsetHeight-12))+"px";
   m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-12))+"px";
   m.querySelectorAll("button").forEach((b,i)=>b.addEventListener("click",()=>{m.remove();items[i][1]()}));
+  /* Round 20 defect fix: on touch/mobile emulation the finger-lift click
+     after a long-press/right-click landed outside and closed the menu
+     instantly. Ignore outside clicks for 400ms after opening. */
+  const openedAt=Date.now();
   setTimeout(()=>document.addEventListener("click",function h(e){
+    if(Date.now()-openedAt<400)return;
     if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
   return m;
 }
@@ -10759,12 +10774,66 @@ q("#kxFsBtn").addEventListener("click",()=>{
   const f=q("#fsBtn");if(f&&!chartCol.requestFullscreen)f.click()});
 q("#kxPlanBtn").addEventListener("click",()=>{const l=q('[data-tool="long"]');if(l)l.click()});
 q("#kxAnalyseBtn").addEventListener("click",()=>openTab("analysis",true));
-/* context menu on chart: reset / refresh / copy price / remove indicator / settings */
+/* Round 20 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView + Kite chart right-click "Add alert at <price>" (public-web
+   text: in.tradingview.com alert guides, support.zerodha.com Kite alerts).
+   Gap here: alerts existed only via Alert Center with the price typed by
+   hand — the exact Monday-live typo risk. Better: clicked level pre-fills
+   a confirm modal (direction auto from side of last price, tick-rounded,
+   editable, duplicate-guarded); saving draws the dashed alert line. */
+function tbAlertAtPrice(rawPrice){
+  if(document.querySelector("#gateBack.open"))return;
+  const bars=visible(),last=bars[bars.length-1];
+  if(!last||!isFinite(rawPrice)||rawPrice<=0){toast("No price level there — right-click on the chart area.","warn");return}
+  const tick=v=>Math.max(0.05,Math.round(v/0.05)*0.05);
+  const price=+tick(rawPrice).toFixed(2);
+  const dir=price>=last.close?"priceAbove":"priceBelow";
+  const dist=((price/last.close-1)*100);
+  openModal(`<h2>Add alert · ${esc(state.symbol)}</h2>
+   <p>Level taken from where you right-clicked — no typing needed. It evaluates in this open tab on ${esc(modeLabel())} bars; nothing is ordered.</p>
+   <div class="frow">
+     <div class="field"><label>Alert price ₹</label><input id="ctxAlertPrice" type="number" step="0.05" min="0.05" value="${price.toFixed(2)}"></div>
+     <div class="field"><label>Condition</label><select id="ctxAlertType">
+       <option value="priceAbove" ${dir==="priceAbove"?"selected":""}>Price above</option>
+       <option value="priceBelow" ${dir==="priceBelow"?"selected":""}>Price below</option></select></div>
+   </div>
+   <p style="font-size:12px;color:var(--muted)">${dist>=0?"+":""}${dist.toFixed(2)}% from last ${fmt(last.close)} · direction picked from the side you clicked; change it above if you meant the other side. If the condition is already true it fires straight away.</p>
+   <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="ctxAlertRepeat" type="checkbox"> Repeat (keep alert after it fires)</label>
+   <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
+   <button class="btn primary" id="ctxAlertSave">Create alert</button></div>`);
+  const save=q("#ctxAlertSave");
+  if(save)save.onclick=()=>{
+    const v=+q("#ctxAlertPrice").value,type=q("#ctxAlertType").value;
+    if(!isFinite(v)||v<=0){toast("Enter a valid alert price above zero.","warn");return}
+    const value=+tick(v).toFixed(2);
+    if((state.alerts||[]).some(a=>a.symbol===state.symbol&&a.type===type&&Math.abs(a.value-value)<0.001)){
+      toast("That alert already exists for "+state.symbol+" — no duplicate created.","warn");return}
+    state.alerts.unshift({id:Date.now(),symbol:state.symbol,type,value,
+      repeat:q("#ctxAlertRepeat").checked,lastFiredBar:null});
+    store.set("alerts",state.alerts);closeModal();updateBadges();renderDrawings();
+    toast("Alert set: "+state.symbol+" "+(type==="priceAbove"?"above":"below")+" "+fmt(value)+
+      " ("+modeLabel().toLowerCase()+" bars, this tab). Dashed line drawn on chart.");
+    checkAlerts();renderDrawings();
+  };
+  setTimeout(()=>{const i=q("#ctxAlertPrice");if(i){i.focus();i.select()}},60);
+}
+window.tbAlertAtPrice=tbAlertAtPrice;
+/* context menu on chart: alert at clicked price / reset / refresh / copy price / remove indicator / settings */
 chartWrap.addEventListener("contextmenu",e=>{
-  if(e.target.closest("#kxRail,#kxLegend,.kxFlyout"))return;
+  /* legend sits over the chart and expands on hover — right-click there
+     is still a chart right-click (round 20 mobile defect: menu never
+     opened where the legend covered the point) */
+  if(e.target.closest("#kxRail,.kxFlyout"))return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open"))return;
   e.preventDefault();
   const bars=visible(),last=bars[bars.length-1];
-  kxMenu("kxChartCtx","Chart",[
+  let clickPrice=null;
+  try{const cr=q("#chart").getBoundingClientRect();
+    if(priceSeries)clickPrice=priceSeries.coordinateToPrice(e.clientY-cr.top);}catch(err){}
+  const alertItem=(clickPrice!==null&&isFinite(clickPrice)&&clickPrice>0&&last)
+    ?["Add alert at "+fmt(Math.round(clickPrice/0.05)*0.05)+"…",()=>tbAlertAtPrice(clickPrice)]
+    :["Add alert…",()=>openTab("alerts",true)];
+  kxMenu("kxChartCtx","Chart",[alertItem,
     ["Reset chart view",()=>{try{chart.timeScale().fitContent()}catch(err){}setRange(kxRange)}],
     ["Refresh chart",()=>renderChart(false)],
     ["Copy price "+(last?fmt(last.close):""),()=>{
@@ -11723,7 +11792,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday19</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday20</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
