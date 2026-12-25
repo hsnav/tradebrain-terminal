@@ -6975,6 +6975,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> command palette</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
+    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
   <ul>
@@ -7302,7 +7303,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday";
+const TB_VERSION="2026.12.27-sunday2";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11627,6 +11628,63 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday2</div>
+
+<style>
+/* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
+.wrow.tbKbSel{outline:2px solid #387ed1;outline-offset:-2px}
+body.dark .wrow.tbKbSel{outline-color:#5b9bd5}
+</style>
+<script>
+/* Round-2 flow (25 Dec 2026): Kite marketwatch keyboard pattern —
+   Ctrl+Shift+1..8 switch watchlist (Kite manual), Up/Down + j/k move
+   selection, Enter/C opens chart. Guarded: never while typing, gate
+   open, modal/palette open, or replay running. Own code. */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
+let selSym=null;
+function rows(){return qa("#watch .wrow[data-sym]").filter(r=>r.getBoundingClientRect().height>0)}
+function paint(){
+  qa("#watch .wrow.tbKbSel").forEach(r=>r.classList.remove("tbKbSel"));
+  if(!selSym)return;
+  const r=rows().find(x=>x.dataset.sym===selSym);
+  if(r){r.classList.add("tbKbSel");r.scrollIntoView({block:"nearest"})}
+}
+function move(dir){
+  const rs=rows();if(!rs.length)return false;
+  let i=rs.findIndex(r=>r.dataset.sym===selSym);
+  if(i<0)i=rs.findIndex(r=>r.dataset.sym===(typeof state!=="undefined"&&state.symbol));
+  i=i<0?(dir>0?0:rs.length-1):Math.min(rs.length-1,Math.max(0,i+dir));
+  selSym=rs[i].dataset.sym;paint();return true;
+}
+function blocked(){
+  const a=document.activeElement;
+  if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return true;
+  if(q("#gateBack.open,#modalBack.open,#paletteBack.open,#guideBack.open"))return true;
+  if(typeof state!=="undefined"&&state.replay&&state.replay.on)return true;
+  return false;
+}
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey&&e.shiftKey&&e.key>="1"&&e.key<="8"){
+    if(blocked())return;
+    e.preventDefault();
+    store.set("watchTab","wl"+e.key);renderWatchlist();selSym=null;
+    if(window.innerWidth<=900&&typeof openSheet==="function")openSheet("#watch","watch");
+    toast("Watchlist "+e.key+" · "+wlNames()["wl"+e.key]);return;
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey||blocked())return;
+  const k=e.key.toLowerCase();
+  if(k==="j"||e.key==="ArrowDown"){if(move(1))e.preventDefault()}
+  else if(k==="k"||e.key==="ArrowUp"){if(move(-1))e.preventDefault()}
+  else if((e.key==="Enter"||k==="c")&&selSym){
+    const rs=rows();if(rs.some(r=>r.dataset.sym===selSym)){
+      e.preventDefault();loadSymbol(selSym)}}
+});
+new MutationObserver(()=>{if(selSym)paint()})
+  .observe(document.querySelector("#watch")||document.body,{childList:true,subtree:true});
+window.tbKbSel=()=>selSym;
+})();
+</script>
 </body>
 </html>
