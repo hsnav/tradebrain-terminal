@@ -11379,5 +11379,36 @@ try{if(!store.get("tbPulseSeen",false)){
 }}catch(e){}
 })();
 </script>
+
+<!-- 25 Dec white-box fix: theme-aware controls, no light hover/focus in dark -->
+<style>
+.kxDots{background:transparent!important;border:0;color:#888}
+.kxDots:hover{background:#f0f0f0!important;color:#333}
+.kxDots:active,.kxDots[aria-expanded="true"]{background:#e8e8e8!important;color:#222}
+body.dark .kxDots{color:#9aa3b5;background:transparent!important}
+body.dark .kxDots:hover{background:#2a3040!important;color:#e8ecf4}
+body.dark .kxDots:active,body.dark .kxDots[aria-expanded="true"]{background:#323a4d!important;color:#fff}
+body.dark .kxMenu button:hover,body.dark #avatarMenu button:hover,
+body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSelRow:hover,
+body.dark .kxFlyout button:hover,body.dark .kxRowMenu button:hover,
+body.dark .menu label:hover,body.dark #searchDrop button:hover,
+body.dark .toolsMenuCls button:hover,body.dark .kxDrop button:hover{background:#2a3040!important;color:#e8ecf4}
+body.dark button,body.dark input,body.dark select,body.dark textarea{color-scheme:dark}
+body.dark input,body.dark select,body.dark textarea{background-color:#222735;color:#d6dbe6;border-color:#2a2f3d}
+body.dark select option{background:#222735;color:#d6dbe6}
+body.dark .kxChip{background:#2a3040;color:#9aa3b5}
+body.dark .kxBreadth{background:#2a3040}
+body.dark .kxPill.active,body.dark .kxRailBtn.active,body.dark #kxRangeStrip button.active{background:#33261f;color:#ff8a65}
+body.dark :focus-visible{outline:2px solid #387ed1;outline-offset:1px}
+.kxDots:focus-visible{outline:2px solid #387ed1;outline-offset:-2px}
+body.dark ::-webkit-scrollbar-thumb{background:#3a4152}
+body.dark ::-webkit-scrollbar-track{background:#1c202b}
+</style>
+<script>
+/* TradingView walkthrough pattern: Alt+A opens alerts (create alert flow) */
+document.addEventListener("keydown",e=>{
+  if(e.altKey&&(e.key==="a"||e.key==="A")&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
+    e.preventDefault();if(typeof openTab==="function")openTab("alerts",true)}});
+</script>
 </body>
 </html>
