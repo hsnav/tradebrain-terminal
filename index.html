@@ -3731,8 +3731,11 @@ function tickClock(){
   const now=new Date();
   const ist=new Date(now.toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
   const mins=ist.getHours()*60+ist.getMinutes(),day=ist.getDay();
-  const open=day>=1&&day<=5&&mins>=555&&mins<930;
-  $("#marketState").innerHTML=`<span class="dot ${open?"open":""}"></span>${open?"Market open":"Market closed"}`;
+  const iso=ist.getFullYear()+"-"+String(ist.getMonth()+1).padStart(2,"0")+"-"+String(ist.getDate()).padStart(2,"0");
+  const trading=day>=1&&day<=5&&(typeof isTradingDayStr!=="function"||isTradingDayStr(iso));
+  const open=trading&&mins>=555&&mins<930;
+  const pre=trading&&mins>=540&&mins<555;
+  $("#marketState").innerHTML=`<span class="dot ${open?"open":""}"></span>${open?"Market open":pre?"Pre-open":"Market closed"}`;
   $("#istClock").textContent="IST "+ist.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true});
   if(typeof tickIntradayClock==="function")tickIntradayClock();
 }
@@ -7321,7 +7324,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday10";
+const TB_VERSION="2026.12.27-sunday11";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11121,8 +11124,11 @@ document.addEventListener("keydown",e=>{
   const had=qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").length||
     qa("#avatarMenu.open,#toolsMenu.open,#bottomMoreMenu.open,#indMenu.open,#kxColMenu.open").length;
   closeAllMenus();
-  if(q("#moreSheet.open,#drawSheet.open")){closeSheets();e.stopPropagation()}
-  else if(had)e.stopPropagation();
+  /* round 11: stopImmediatePropagation — stopPropagation alone let the
+     later escBack capture handler run after the menu was removed, so
+     one Esc closed the menu AND went back a page on mobile */
+  if(q("#moreSheet.open,#drawSheet.open")){closeSheets();e.stopImmediatePropagation()}
+  else if(had)e.stopImmediatePropagation();
 },true);
 document.addEventListener("click",e=>{
   if(e.target.closest("#indBtn,#toolsBtn,#bottomMoreBtn,#kxWlFilter,#kxGhSort,#kxGhMenu,#kxScrCols"))
@@ -11617,6 +11623,12 @@ function closeBottomPanel(){
   return true;
 }
 function escBack(){
+  /* round 11: a capture handler in an earlier layer removes menus on
+     Esc, so overlayOpen() then saw nothing and Esc also went back a
+     page (mobile: three-dot menu Esc landed on Dashboard). Close the
+     menu here as the top layer and stop. */
+  const menus=qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop");
+  if(menus.length){menus.forEach(m=>m.remove());return true}
   if(overlayOpen())return false; /* existing handlers close top layer */
   const dw=q("#tbDataWin.open");
   if(dw&&window.tbToggleDataWin){window.tbToggleDataWin();return true}
@@ -11668,7 +11680,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday10</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday11</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12056,6 +12068,76 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     else window.tbToggleInvert();
   },true);
   apply(false);
+})();
+</script>
+
+<script>
+/* ===== Round-11 layer (25 Dec 2026) — NSE market-status chip.
+   Pattern: TradingView market open/closed dot + countdown (public-web
+   text read 25 Dec, session-status indicators); Kite top bar has no
+   status, so adapted better for NSE: Pre-open / Open / Closed /
+   Holiday with next-session time, IST clock in tooltip. Holidays are
+   only the ones recorded in Data > holiday calendar (manual, never
+   invented); weekends always closed. Own code. */
+(function(){
+  "use strict";
+  const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}))}
+  function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+  function holidayName(iso){try{const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);return h?(h.name||"Exchange holiday"):""}catch(e){return ""}}
+  function trading(iso){try{return isTradingDayStr(iso)}catch(e){const d=new Date(iso+"T00:00:00Z").getUTCDay();return d>=1&&d<=5}}
+  function nextOpen(ist){
+    let d=new Date(ist); 
+    for(let i=0;i<14;i++){
+      const iso=isoOf(d);
+      if(trading(iso)&&ist.getTime()<new Date(d.getFullYear(),d.getMonth(),d.getDate(),9,15).getTime())
+        return {day:DAYS[d.getDay()],iso};
+      d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
+    }
+    return null;
+  }
+  function compute(ist){
+    ist=ist||istNow();
+    const mins=ist.getHours()*60+ist.getMinutes(),iso=isoOf(ist),hol=holidayName(iso);
+    const clock="IST "+ist.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:true});
+    const note="Holidays count only when recorded in Data > holiday calendar (manual, never invented).";
+    if(hol)return{state:"holiday",label:"Holiday",col:"#888",
+      tip:clock+" · "+hol+" — market closed today. "+note};
+    if(trading(iso)&&mins>=540&&mins<555)
+      return{state:"preopen",label:"Pre-open",col:"#e0a100",
+        tip:clock+" · Pre-open session, regular market opens 9:15 AM IST. Observe first, no order before trigger."};
+    if(trading(iso)&&mins>=555&&mins<930){
+      const left=930-mins,h=Math.floor(left/60),m=left%60;
+      return{state:"open",label:"Open · 3:30",col:"#089981",
+        tip:clock+" · NSE open, closes 3:30 PM IST ("+(h?h+"h ":"")+m+"m left)."};
+    }
+    const nx=nextOpen(ist);
+    return{state:"closed",label:"Closed"+(nx?" · "+nx.day+" 9:15":""),col:"#df514c",
+      tip:clock+" · Market closed"+(nx?", next session "+nx.day+" "+nx.iso+" 9:15 AM IST":"")+". "+note};
+  }
+  function chip(){
+    let el=document.getElementById("tbMkt");
+    if(!el){
+      el=document.createElement("span");el.id="tbMkt";el.setAttribute("role","status");
+      const hdr=document.querySelector("header"),bell=document.querySelector("#bellBtn");
+      if(hdr&&bell)hdr.insertBefore(el,bell);else document.body.appendChild(el);
+    }
+    const s=compute();
+    el.title=s.tip;el.dataset.state=s.state;
+    el.innerHTML='<i style="background:'+s.col+'"></i><span>'+s.label+"</span>";
+  }
+  const st=document.createElement("style");
+  st.textContent="#tbMkt{position:static;flex:none;background:rgba(255,255,255,.92);"+
+    "display:inline-flex;align-items:center;gap:5px;margin-left:6px;"+
+    "font-size:10px;font-weight:700;letter-spacing:.04em;color:#888;border:1px solid #e6e6e6;"+
+    "border-radius:99px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}"+
+    "#tbMkt i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}"+
+    "body.dark #tbMkt{border-color:#2a2f3d;background:rgba(28,32,43,.92)}"+
+    "@media(max-width:1550px){#tbMkt span{display:none}#tbMkt{padding:3px 6px}}"+
+    "@media(max-width:900px){header{gap:8px!important}header .idxStrip{gap:8px!important;margin-left:0!important}header .srcBadge,header .kxSampleTag{display:none!important}#tbProv{font-size:8px!important;padding:2px 5px!important;letter-spacing:.03em}#tbMkt{margin-left:0;padding:3px 5px}}";
+  document.head.appendChild(st);
+  chip();setInterval(chip,20000);
+  window.tbMarketState=compute;window.__tbMktRefresh=chip;
 })();
 </script>
 </body>
