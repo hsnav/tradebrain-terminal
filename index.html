@@ -6988,7 +6988,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>/</kbd> search symbol · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> timeframes 5m / 15m / 1h / 1D / 1W</li>
     <li><kbd>H</kbd> horizontal line · <kbd>T</kbd> trend line · <kbd>L</kbd> long plan · <kbd>S</kbd> short plan</li>
-    <li><kbd>R</kbd> replay on/off · <kbd>Space</kbd> play/pause in replay · <kbd>→</kbd> step</li>
+    <li><kbd>R</kbd> replay on/off · <kbd>Space</kbd> play/pause in replay, next share on chart · <kbd>Shift+Space</kbd> previous share (watchlist order, wraps) · <kbd>→</kbd> step</li>
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
@@ -7325,7 +7325,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday15";
+const TB_VERSION="2026.12.27-sunday16";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11683,7 +11683,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday15</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday16</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12393,6 +12393,81 @@ body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSearchDrop .kxSdRow:focus{ba
       e.preventDefault();addCurrent();}
   });
   window.tbResetView=resetView;window.tbAddCurrent=addCurrent;window.tbRound15Stats=stats;
+})();
+</script>
+
+<script>
+/* ===== Round-16 layer (25 Dec 2026) — Space / Shift+Space flip
+   chart to next / previous share. Pattern: TradingView watchlist
+   next symbol Space, previous Shift+Space (public-web text read
+   25 Dec: in.tradingview.com/support/shortcuts). Gap here: J/K only
+   moved watchlist selection and Enter opened it, so chart-by-chart
+   morning scan needed mouse/Enter each time. Adapted: flips in the
+   current watchlist's rendered order (visible rows first, deduped,
+   wraps); on mobile the watch sheet is closed while charting, so
+   the rendered list is the fallback order. Guards: never while
+   typing, gate locked, palette/modal/menu/sheet open, replay on
+   (Space stays replay play/pause there), chart not open, or focus
+   on a button/link/control (Space activates those). preventDefault
+   only when a flip actually happens. Own code. */
+(function(){
+  "use strict";
+  const stats={next:0,prev:0,last:""};
+  function order(){
+    const seen=new Set(),out=[];
+    const take=rows=>{rows.forEach(r=>{const sym=r.dataset.sym;
+      if(sym&&!seen.has(sym)){seen.add(sym);out.push(sym)}})};
+    take([...document.querySelectorAll(".wrow[data-sym]")]
+      .filter(r=>r.getBoundingClientRect().height>0));
+    if(out.length<2){seen.clear();out.length=0;
+      take([...document.querySelectorAll("#watch .wrow[data-sym]")])}
+    return out;
+  }
+  function chartOpen(){
+    if(document.body.classList.contains("dashOn")||
+       document.body.classList.contains("kxChartSub"))return false;
+    const w=document.getElementById("chartWrap");
+    if(!w)return false;
+    const r=w.getBoundingClientRect(),cs=getComputedStyle(w);
+    return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden";
+  }
+  function overlayOpen(){
+    if(document.querySelector("#gateBack.open,#paletteBack.open,#modalBack.open,"+
+      "#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+      "#watch.sheetOpen,#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+    if(window.innerWidth<=900&&document.querySelector("#bottom.open"))return true;
+    return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+      .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+        return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+  }
+  function flip(dir){
+    const ord=order();if(ord.length<2)return false;
+    const i=ord.indexOf(state.symbol);
+    const j=i<0?(dir>0?0:ord.length-1):(i+dir+ord.length)%ord.length;
+    const sym=ord[j];
+    loadSymbol(sym);
+    if(dir>0)stats.next++;else stats.prev++;
+    stats.last=sym+" "+(j+1)+"/"+ord.length;
+    toast(sym+" \u00b7 "+(j+1)+"/"+ord.length+" \u2014 Space next, Shift+Space previous");
+    setTimeout(()=>{const r=document.querySelector(".wrow.active[data-sym]");
+      if(r&&r.getBoundingClientRect().height>0)r.scrollIntoView({block:"nearest"})},60);
+    return true;
+  }
+  document.addEventListener("keydown",e=>{
+    if(e.key!==" "&&e.code!=="Space")return;
+    if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
+    const t=e.target;
+    if(t&&t.closest&&t.closest("button,a,input,select,textarea,[contenteditable]"))return;
+    const a=document.activeElement;
+    if(a&&a.closest&&a.closest("button,a,input,select,textarea,[contenteditable]"))return;
+    if(document.querySelector("#gateBack.open")||
+       !document.body.classList.contains("tbUnlocked"))return;
+    if(typeof state==="undefined"||!state.symbol)return;
+    if(state.replay&&state.replay.on)return;
+    if(!chartOpen()||overlayOpen())return;
+    if(flip(e.shiftKey?-1:1))e.preventDefault();
+  });
+  window.tbFlipSymbol=flip;window.tbRound16Stats=stats;
 })();
 </script>
 </body>
