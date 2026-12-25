@@ -7004,7 +7004,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
-    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
+    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share</li>
   </ul>
   <h3>Rules built in</h3>
   <ul>
@@ -7336,7 +7336,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday20";
+const TB_VERSION="2026.12.27-sunday21";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11792,7 +11792,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday20</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday21</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12718,6 +12718,58 @@ body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSearchDrop .kxSdRow:focus{ba
     if(done)e.preventDefault();
   });
   window.tbRound18Stats=stats;
+})();
+</script>
+
+<script>
+/* Round 21 (25 Dec 2026) — researched patterns, clean-room own code:
+   TradingView shortcuts Shift+W change watchlist + Alt+N text note
+   for symbol (in.tradingview.com/support/shortcuts; MIT terminals
+   stonks-cli / stock-terminal keyboard-first watchlist flow noted).
+   Gaps here: watchlists switched only by Ctrl+Shift+1..8 or clicking
+   tabs, and the per-symbol note editor had no keyboard path (its
+   button is hidden on mobile). Adopted better: Shift+W cycles
+   wl1..wl8 with wrap, Alt+Shift+W cycles back, toast names the list;
+   Alt+N opens the existing note & tag editor for the current share.
+   Guards: typing, gate locked, modal/palette/guide/menu open.
+   Organisation only — no Buy/Sell items, no signal claim. */
+(function(){
+"use strict";
+const stats={cycleFwd:0,cycleBack:0,note:0,lastTab:""};
+function blocked(){
+  const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return true;
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,.kxRowMenu,.kxMenu"))return true;
+  return false;
+}
+function cycle(dir){
+  const cur=store.get("watchTab","wl1");
+  let n=parseInt(String(cur).replace("wl",""),10);
+  if(!isFinite(n)||n<1||n>8)n=1;
+  n=((n-1+dir)%8+8)%8+1;
+  const tab="wl"+n;
+  store.set("watchTab",tab);renderWatchlist();
+  if(window.innerWidth<=900&&typeof openSheet==="function")openSheet("#watch","watch");
+  const name=(typeof wlNames==="function"&&wlNames()[tab])||tab;
+  toast("Watchlist "+n+" · "+name+" — Shift+W next");
+  stats[dir>0?"cycleFwd":"cycleBack"]++;stats.lastTab=tab;
+  return tab;
+}
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey)return;
+  const k=(e.key||"").toLowerCase();
+  if(blocked())return;
+  if(e.shiftKey&&k==="w"){
+    e.preventDefault();cycle(e.altKey?-1:1);
+  }else if(e.altKey&&!e.shiftKey&&k==="n"){
+    e.preventDefault();
+    const b=document.querySelector("#kxNoteBtn")||document.querySelector("#noteBtn");
+    if(b){b.click();stats.note++;}
+  }
+});
+window.tbRound21Stats=stats;
 })();
 </script>
 </body>
