@@ -1631,6 +1631,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="brush" aria-label="Brush freehand annotation"><em>Brush</em><span class="tip">Brush freehand — press, drag and release to sketch on the chart (circle a pattern, mark a zone, draw your expected path); the stroke is saved as price/time points, magnet does not snap it (Shift+Alt+B)</span></button>
       <button class="railBtn" data-tool="pitchfork" aria-label="Andrews pitchfork"><em>Fork</em><span class="tip">Andrews pitchfork — 3 swing clicks: A, then B, then C; median + parallel tines (Alt+Y)</span></button>
       <button class="railBtn" data-tool="schiff" aria-label="Schiff pitchfork"><em>Schiff</em><span class="tip">Schiff pitchfork — 3 swing clicks A, B, C; median starts at A's bar, halfway in price to B (flatter than Andrews), through the B–C midpoint, tines through B and C (Shift+Alt+Y)</span></button>
+      <button class="railBtn" data-tool="modschiff" aria-label="Modified Schiff pitchfork"><em>ModSchiff</em><span class="tip">Modified Schiff pitchfork — 3 swing clicks A, B, C; median starts at the midpoint of A–B in time AND price, through the B–C midpoint (parallel to A–C), tines through B and C (Ctrl+Alt+Y)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
       <button class="railBtn" data-tool="fibext" aria-label="Fibonacci extension"><em>FibExt</em><span class="tip">Fibonacci extension — 3 clicks: A start, B end of move, C end of pullback; levels projected from C (Alt+X)</span></button>
       <button class="railBtn" data-tool="ray" aria-label="Ray"><em>Ray</em><span class="tip">Ray — extends right (Alt+J)</span></button>
@@ -1797,7 +1798,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
-  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="schiff">⑂ Schiff pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="disjoint">⧉ Disjoint channel</button><button data-draw="brush">✎ Brush freehand</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
+  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="schiff">⑂ Schiff pitchfork</button><button data-draw="modschiff">⑂ Modified Schiff pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="disjoint">⧉ Disjoint channel</button><button data-draw="brush">✎ Brush freehand</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
   <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
@@ -3687,6 +3688,92 @@ function schiffStats(d){
       ?"last close above the upper tine ("+fmt(hiNow)+"), "+vsMedian
       :"last close below the lower tine ("+fmt(loNow)+"), "+vsMedian};
 }
+/* Round 50: Modified Schiff pitchfork stats — same three
+   swing pivots A, B, C and same B-C midpoint M as Andrews
+   (round 33) and Schiff (round 49), but the median anchor
+   is the midpoint of the A-B segment itself, halfway in
+   TIME and halfway in PRICE: S = ((A.time+B.time)/2,
+   (A.price+B.price)/2). Median runs S through M, tines are
+   parallels through B and C (equal-opposite offsets).
+   Geometry check that comes free: the median is parallel
+   to the A-C line, and the tine through C IS the A-C line
+   extended — stats expose acSlope so the audit verifies
+   slope === acSlope instead of trusting the drawing.
+   Pattern, public-web text read 26 Dec 2026, own code:
+   TradingView modified Schiff support page (median origin
+   exactly halfway between point A and point B on both the
+   price axis and the time axis; three clicks A/B/C);
+   traderinput.com modified Schiff lesson + fork-family
+   cheat sheet (anchor bar (A+B)/2, price (A+B)/2, slope
+   equals slope of A-C, parallel through C is the A-C line,
+   gentler than Schiff for weak/ranging trends). Pattern/
+   attribution only, no code copied, no video
+   frame-by-frame. Gap here (grep-confirmed): no modified
+   Schiff tool — Andrews (Alt+Y) and Schiff (Shift+Alt+Y)
+   existed, the time-shifted variant did not, completing
+   the pitchfork family. Invalid shapes return null and
+   the click flow rejects them: points not in time order,
+   span under 5 bars, legs not alternating. Quality facts
+   saved and flagged, not rejected: C beyond A, median
+   against the first leg, near-flat median, tine below
+   zero. Geometry only from clicked pivots + bars already
+   on the chart (sample/imported/live as labelled);
+   levels only, nothing invented. */
+function modSchiffStats(d){
+  if(!d||!d.a||!d.b||!d.c)return null;
+  if(!(d.a.price>0&&d.b.price>0&&d.c.price>0))return null;
+  if(!(d.a.time<d.b.time&&d.b.time<d.c.time))return null;
+  const bars=state.visibleBars||[],last=bars[bars.length-1];
+  const step=bars.length>2?bars[bars.length-1].time-bars[bars.length-2].time:86400;
+  if(!(step>0))return null;
+  const spanBars=(d.c.time-d.a.time)/step;
+  if(spanBars<5)return null;
+  const leg1=d.b.price-d.a.price,leg2=d.c.price-d.b.price;
+  if(!leg1||!leg2||Math.sign(leg1)===Math.sign(leg2))return null;
+  const rising=leg1>0;
+  const anchor={time:(d.a.time+d.b.time)/2,price:(d.a.price+d.b.price)/2};
+  const mid={time:(d.b.time+d.c.time)/2,price:(d.b.price+d.c.price)/2};
+  const dtm=mid.time-anchor.time;
+  if(!(dtm>0))return null;
+  const slope=(mid.price-anchor.price)/dtm;
+  const acSlope=(d.c.price-d.a.price)/(d.c.time-d.a.time);
+  const classicSlope=(mid.price-d.a.price)/(mid.time-d.a.time);
+  const schiffAnchorPrice=(d.a.price+d.b.price)/2;
+  const schiffSlope=(mid.price-schiffAnchorPrice)/(mid.time-d.a.time);
+  const slopePerBar=slope*step;
+  const slopePct=slopePerBar/anchor.price*100;
+  const flatRatio=classicSlope?slope/classicSlope:null;
+  const schiffRatio=schiffSlope?slope/schiffSlope:null;
+  const at=t=>anchor.price+slope*(t-anchor.time);
+  const offsetB=d.b.price-at(d.b.time);
+  const offsetC=d.c.price-at(d.c.time);
+  const halfWidth=Math.abs(offsetB),width=halfWidth*2;
+  const lastT=last?last.time:d.c.time,lastClose=last?last.close:null;
+  const endT=Math.max(lastT,d.c.time);
+  const medianNow=at(lastT);
+  const tineBNow=medianNow+offsetB,tineCNow=medianNow+offsetC;
+  const loNow=Math.min(tineBNow,tineCNow),hiNow=Math.max(tineBNow,tineCNow);
+  const widthPctNow=medianNow>0?width/medianNow*100:null;
+  const flags=[];
+  if(rising?d.c.price<d.a.price:d.c.price>d.a.price)flags.push("c-beyond-a");
+  if(slope&&Math.sign(slope)!==Math.sign(leg1))flags.push("median-against-leg");
+  if(Math.abs(slopePct)<0.01)flags.push("near-flat-median");
+  if(loNow<=0)flags.push("tine-below-zero");
+  const stateNow=lastClose===null?"":lastClose>hiNow?"above"
+    :lastClose<loNow?"below":"inside";
+  const vsMedian=lastClose===null?"":lastClose>medianNow?"above the median"
+    :lastClose<medianNow?"below the median":"on the median";
+  return{type:"Modified Schiff pitchfork ("+(rising?"rising":"falling")+")",rising,
+    anchor,mid,slope,acSlope,classicSlope,schiffSlope,slopePerBar,slopePct,
+    flatRatio,schiffRatio,at,offsetB,offsetC,halfWidth,width,spanBars,step,
+    lastT,lastClose,endT,medianNow,tineBNow,tineCNow,loNow,hiNow,
+    widthPctNow,flags,stateNow,
+    pos:lastClose===null?"":stateNow==="inside"
+      ?"last close inside the tines, "+vsMedian+" (median now "+fmt(medianNow)+")"
+      :stateNow==="above"
+      ?"last close above the upper tine ("+fmt(hiNow)+"), "+vsMedian
+      :"last close below the lower tine ("+fmt(loNow)+"), "+vsMedian};
+}
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
@@ -4383,6 +4470,66 @@ function renderDrawings(){
         priceLines.push(priceSeries.createPriceLine({price:d.b.price,color:"rgba(157,143,208,.8)",
           lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
           title:(pct>=0?"+":"")+pct.toFixed(1)+"%"}));}
+    }else if(d.kind==="modschiff"&&d.c){
+      /* Round 50: Modified Schiff pitchfork — sky median from
+         the A-B midpoint anchor (halfway in time and price)
+         through the B-C midpoint, parallel tines through B
+         and C, dashed A-B segment so the midpoint anchor is
+         visible, A/B/C markers, short label-only axis titles
+         (round-46 lesson). Autoscale-excluded; below-zero
+         lines clipped just above zero. */
+      const st=modSchiffStats(d);
+      if(st){
+        const mk=(pp,color,w,style)=>{const ss=chart.addLineSeries({color,
+          lineWidth:w,lineStyle:style,priceLineVisible:false,
+          lastValueVisible:false,crosshairMarkerVisible:false,
+          autoscaleInfoProvider:()=>null});
+          ss.setData(pp);trendSeries.push(ss);return ss};
+        const line=(t0,p0,col,w,style)=>{
+          let t2=st.endT,p2=p0+st.slope*(t2-t0);
+          if(!(p2>0)&&st.slope!==0){
+            p2=Math.max(d.a.price*0.01,0.01);
+            t2=t0+(p2-p0)/st.slope;
+            if(!(t2>t0))return;
+          }
+          mk([{time:t0,value:p0},{time:t2,value:p2}],col,w,style)};
+        line(st.anchor.time,st.anchor.price,"rgba(56,189,248,.95)",2);
+        line(d.b.time,d.b.price,"rgba(56,189,248,.7)",1);
+        line(d.c.time,d.c.price,"rgba(56,189,248,.7)",1);
+        mk([{time:d.a.time,value:d.a.price},
+            {time:d.b.time,value:d.b.price}],
+           "rgba(56,189,248,.45)",1,LightweightCharts.LineStyle.Dashed);
+        try{
+          const carrier=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
+            priceLineVisible:false,lastValueVisible:false,
+            crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+          carrier.setData([{time:d.a.time,value:d.a.price},
+            {time:d.b.time,value:d.b.price},
+            {time:d.c.time,value:d.c.price}]);
+          trendSeries.push(carrier);
+          carrier.setMarkers([
+            {time:d.a.time,position:st.rising?"belowBar":"aboveBar",
+             color:"#38bdf8",shape:"circle",text:"A"},
+            {time:d.b.time,position:st.rising?"aboveBar":"belowBar",
+             color:"#38bdf8",shape:"circle",text:"B"},
+            {time:d.c.time,position:st.rising?"belowBar":"aboveBar",
+             color:"#38bdf8",shape:"circle",text:"C"}]);
+        }catch(e){}
+        if(priceSeries){
+          priceLines.push(priceSeries.createPriceLine({
+            price:st.medianNow,color:"rgba(56,189,248,.75)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"ModSchiff med"}));
+          if(st.hiNow>0)priceLines.push(priceSeries.createPriceLine({
+            price:st.hiNow,color:"rgba(56,189,248,.5)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"ModSchiff hi"}));
+          if(st.loNow>0)priceLines.push(priceSeries.createPriceLine({
+            price:st.loNow,color:"rgba(56,189,248,.5)",lineWidth:1,
+            lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+            title:"ModSchiff lo"}));
+        }
+      }
     }else if(d.kind==="schiff"&&d.c){
       /* Round 49: Schiff pitchfork — violet median from the
          shifted anchor S (A's bar, halfway in price to B)
@@ -4575,6 +4722,7 @@ function setTool(tool){
   else if(tool==="brush"){hint.textContent="Brush freehand: press on the chart, drag to sketch (circle a pattern, mark a zone, draw your expected path), release to save — magnet does not snap the stroke · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="schiff"){hint.textContent="Schiff pitchfork: click swing point A (start of the move) — median will start at A's bar, halfway in price to B, so it runs flatter than Andrews · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="modschiff"){hint.textContent="Modified Schiff pitchfork: click swing point A (start of the move) — median will start at the midpoint of A–B in time and price, parallel to A–C · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fibext"){hint.textContent="Fib extension: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="measure"){hint.textContent="Click the start of the move to measure · Esc to cancel";hint.classList.add("open")}
@@ -4688,6 +4836,10 @@ function drawingLabel(sym,d){
   if(d.kind==="channel"&&d.c){const dt=d.b.time-d.a.time,slope=dt?(d.b.price-d.a.price)/dt:0;
     const off=d.c.price-(d.a.price+slope*(d.c.time-d.a.time));
     return `Parallel channel ${fmt(d.a.price)} → ${fmt(d.b.price)} · width ${(Math.abs(off)/d.a.price*100).toFixed(1)}%`}
+  if(d.kind==="modschiff"&&d.c){
+    const st=modSchiffStats(d);
+    if(st)return `${st.type} · anchor ${fmt(st.anchor.price)} (A–B midpoint, time + price) · median ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}%/bar${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% of Andrews slope)":""} · median now ${fmt(st.medianNow)} · tines now ${fmt(st.loNow)} – ${fmt(st.hiNow)} · width ${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"flag: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
+    return `Modified Schiff pitchfork A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)}`}
   if(d.kind==="schiff"&&d.c){
     const st=schiffStats(d);
     if(st)return `${st.type} · anchor ${fmt(st.anchor.price)} (A's bar, halfway to B) · median ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}%/bar${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% of Andrews slope)":""} · median now ${fmt(st.medianNow)} · tines now ${fmt(st.loNow)} – ${fmt(st.hiNow)} · width ${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"flag: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
@@ -4715,7 +4867,7 @@ function openDrawingList(){
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -4806,6 +4958,13 @@ chart.subscribeClick(param=>{
                 seg(X(st.ovStart),Y(midAt(st.ovStart)),X(st.endT),Y(midAt(st.endT))),
                 seg(X(st.ovStart),Y(st.e1(st.ovStart)),X(st.ovStart),Y(st.e2(st.ovStart))),
                 seg(X(st.ovEnd),Y(st.e1(st.ovEnd)),X(st.ovEnd),Y(st.e2(st.ovEnd))));}
+          }else if(d.kind==="modschiff"&&d.c){
+            const st=modSchiffStats(d);
+            if(st){
+              const tine=(t0,p0)=>seg(X(t0),Y(p0),X(st.endT),Y(p0+st.slope*(st.endT-t0)));
+              dist=Math.min(tine(st.anchor.time,st.anchor.price),
+                tine(d.b.time,d.b.price),tine(d.c.time,d.c.price),
+                seg(X(d.a.time),Y(d.a.price),X(d.b.time),Y(d.b.price)));}
           }else if(d.kind==="schiff"&&d.c){
             const st=schiffStats(d);
             if(st){
@@ -4960,7 +5119,7 @@ chart.subscribeClick(param=>{
       store.set("drawings",state.drawings);closeModal();renderDrawings();
       toast("Text note placed and saved.");};
     setTool("cursor");
-  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="schiff"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"||state.tool==="triangle"||state.tool==="elliott"||state.tool==="hs"||state.tool==="wedge"||state.tool==="abcd"||state.tool==="double"||state.tool==="gann"||state.tool==="xabcd"||state.tool==="ewabc"||state.tool==="flatchan"||state.tool==="disjoint"){
+  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="schiff"||state.tool==="modschiff"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"||state.tool==="triangle"||state.tool==="elliott"||state.tool==="hs"||state.tool==="wedge"||state.tool==="abcd"||state.tool==="double"||state.tool==="gann"||state.tool==="xabcd"||state.tool==="ewabc"||state.tool==="flatchan"||state.tool==="disjoint"){
     const kind=state.tool;
     /* Round 28 defect fix: a half-drawn two-point drawing must not
        complete on a different share with the old share's price point
@@ -5003,6 +5162,10 @@ chart.subscribeClick(param=>{
         ?"Now click swing point B (the opposite extreme) · Esc to cancel"
         :kind==="fibext"
         ?"Now click swing point B (end of the move) · Esc to cancel"
+        :kind==="modschiff"
+        ?(window.tbRound50Stats&&(window.tbRound50Stats.stage++,
+            window.tbRound50Stats.last="modschiff:a"),
+          "Now click swing point B (the opposite extreme) — the median anchor will sit at the midpoint of A–B in time and price · Esc to cancel")
         :kind==="schiff"
         ?(window.tbRound49Stats&&(window.tbRound49Stats.stage++,
             window.tbRound49Stats.last="schiff:a"),
@@ -5022,7 +5185,7 @@ chart.subscribeClick(param=>{
         :kind==="ellipse"
         ?"Now click the opposite corner — hold Shift for a perfect circle · Esc to cancel"
         :"Now click the second point · Esc to cancel";}
-    else if((kind==="channel"||kind==="pitchfork"||kind==="schiff"||kind==="fibext"||kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="abcd"||kind==="double"||kind==="xabcd"||kind==="ewabc"||kind==="flatchan"||kind==="disjoint")&&!pendingTrend.b){
+    else if((kind==="channel"||kind==="pitchfork"||kind==="schiff"||kind==="modschiff"||kind==="fibext"||kind==="triangle"||kind==="elliott"||kind==="hs"||kind==="wedge"||kind==="abcd"||kind==="double"||kind==="xabcd"||kind==="ewabc"||kind==="flatchan"||kind==="disjoint")&&!pendingTrend.b){
       pendingTrend.b={time,price};
       $("#drawHint").textContent=kind==="disjoint"
         ?"Now click the first point on the second boundary — it slopes on its own, independent of the first edge · Esc to cancel"
@@ -5046,6 +5209,8 @@ chart.subscribeClick(param=>{
         ?"Now click swing point C (next swing on A's side) · Esc to cancel"
         :kind==="fibext"
         ?"Now click swing point C (end of the pullback) — 61.8 / 100 / 161.8% levels project from C · Esc to cancel"
+        :kind==="modschiff"
+        ?"Now click swing point C (the pullback) — median runs from the A–B midpoint through the B–C midpoint, parallel to A–C, tines through B and C · Esc to cancel"
         :kind==="schiff"
         ?"Now click swing point C (the pullback) — median runs from the shifted anchor through the B–C midpoint, tines parallel through B and C · Esc to cancel"
         :kind==="pitchfork"
@@ -5054,6 +5219,7 @@ chart.subscribeClick(param=>{
       if(kind==="channel"&&window.tbRound31Stats){window.tbRound31Stats.stage++;window.tbRound31Stats.last="channel:base"}
       if(kind==="pitchfork"&&window.tbRound33Stats){window.tbRound33Stats.stage++;window.tbRound33Stats.last="pitchfork:b"}
       if(kind==="schiff"&&window.tbRound49Stats){window.tbRound49Stats.stage++;window.tbRound49Stats.last="schiff:b"}
+      if(kind==="modschiff"&&window.tbRound50Stats){window.tbRound50Stats.stage++;window.tbRound50Stats.last="modschiff:b"}
       if(kind==="fibext"&&window.tbRound34Stats){window.tbRound34Stats.stage++;window.tbRound34Stats.last="fibext:b"}
       if(kind==="abcd"&&window.tbRound41Stats){window.tbRound41Stats.stage++;window.tbRound41Stats.last="abcd:b"}
       if(kind==="double"&&window.tbRound42Stats){window.tbRound42Stats.stage++;window.tbRound42Stats.last="double:b"}
@@ -5099,6 +5265,14 @@ chart.subscribeClick(param=>{
       if(window.tbRound38Stats){window.tbRound38Stats.stage++;window.tbRound38Stats.last="elliott:4"}
     }
     else{
+      if(kind==="modschiff"&&!modSchiffStats({a:{time:pendingTrend.time,price:pendingTrend.price},
+          b:pendingTrend.b,c:{time,price}})){
+        pendingTrend=null;
+        $("#drawHint").textContent="Modified Schiff pitchfork: three alternating swings A, B, C in time order spanning at least 5 bars — B the opposite extreme, C the pullback; the median anchor then sits at the midpoint of A–B in time and price — click swing point A again · Esc to cancel";
+        toast("That is not a Modified Schiff pitchfork — A, B, C must alternate (B opposite extreme, C pullback) in time order over at least 5 bars. Start again at A.","warn");
+        if(window.tbRound50Stats){window.tbRound50Stats.rejected++;window.tbRound50Stats.last="modschiff:bad"}
+        return;
+      }
       if(kind==="schiff"&&!schiffStats({a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:{time,price}})){
         pendingTrend=null;
@@ -5276,7 +5450,7 @@ chart.subscribeClick(param=>{
         :(kind==="triangle"||kind==="wedge"||kind==="xabcd"||kind==="ewabc"||kind==="disjoint")
         ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:pendingTrend.c,d:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
-        :(kind==="channel"||kind==="pitchfork"||kind==="schiff"||kind==="fibext"||kind==="abcd"||kind==="double"||kind==="flatchan")
+        :(kind==="channel"||kind==="pitchfork"||kind==="schiff"||kind==="modschiff"||kind==="fibext"||kind==="abcd"||kind==="double"||kind==="flatchan")
         ?{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
           b:pendingTrend.b,c:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)}
         :{kind,a:{time:pendingTrend.time,price:pendingTrend.price},
@@ -5292,6 +5466,23 @@ chart.subscribeClick(param=>{
         :kind==="pitchfork"?(()=>{const mp=(d.b.price+d.c.price)/2;
             if(window.tbRound33Stats){window.tbRound33Stats.drawn++;window.tbRound33Stats.last="pitchfork:done"}
             return "Andrews pitchfork drawn and saved — median A through B–C midpoint ("+fmt(mp)+"), tines parallel through B and C. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
+        :kind==="modschiff"?(()=>{const st=modSchiffStats(d);
+            if(window.tbRound50Stats){window.tbRound50Stats.drawn++;window.tbRound50Stats.last="modschiff:done"}
+            return st?(st.type+" drawn and saved ("+
+              DataAdapter.mode(state.symbol).toLowerCase()+" bars) — anchor "+
+              fmt(st.anchor.price)+" at the A–B midpoint (halfway in time and price), median "+
+              (st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"%/bar"+
+              (st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+
+                "% of the Andrews slope on the same pivots)":"")+
+              ", median now "+fmt(st.medianNow)+", tines now "+fmt(st.loNow)+
+              " – "+fmt(st.hiNow)+", width "+fmt(st.width)+
+              (st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":"")+". "+
+              (st.flags.length?("Flag: "+st.flags.join(", ")+
+                " — sketch saved, treat with care. "):"Clean shape. ")+
+              (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+". ":"")+
+              "Median runs parallel to A–C and the C tine is that line extended — gentlest fork for a weak trend; require clean touches before trusting it. "+
+              "Levels only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              :"Modified Schiff pitchfork saved."})()
         :kind==="schiff"?(()=>{const st=schiffStats(d);
             if(window.tbRound49Stats){window.tbRound49Stats.drawn++;window.tbRound49Stats.last="schiff:done"}
             return st?(st.type+" drawn and saved ("+
@@ -9644,7 +9835,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts at the midpoint of the A–B segment — halfway in time and halfway in price — and runs through the B–C midpoint, so it is parallel to the A–C line and the tine through C is that line extended; dashed A–B segment shows the anchor, ModSchiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags and whether the last close is inside the tines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -9836,6 +10027,7 @@ const PALETTE_ACTIONS=[
  ["Eraser tool","eraser delete drawing click remove one",()=>setTool("eraser")],
  ["Andrews pitchfork drawing","pitchfork andrews median line tines swing channel",()=>setTool("pitchfork")],
  ["Schiff pitchfork drawing","schiff pitchfork median line shifted origin flatter tines swing channel",()=>setTool("schiff")],
+ ["Modified Schiff pitchfork drawing","modified schiff pitchfork median midpoint anchor time price tines swing channel",()=>setTool("modschiff")],
  ["Fibonacci extension drawing","fib extension projection trend based abc levels target",()=>setTool("fibext")],
  ["Regression channel drawing","regression channel trend least squares sigma bands deviation pearson",()=>setTool("regchan")],
  ["Fixed-range volume profile drawing","fixed range volume profile poc vah val value area frvp anchored",()=>setTool("frvp")],
@@ -9935,8 +10127,8 @@ document.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openPalette()}
   const tag=document.activeElement?.tagName;
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoDrawings():undoDrawings()}
-  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redoDrawings()}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redoDrawings():undoDrawings()}
+  else if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==="y"){e.preventDefault();redoDrawings()}
 });
 
 /* swipe down on a sheet handle closes it (mobile feel) */
@@ -10005,7 +10197,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday49";
+const TB_VERSION="2026.12.27-sunday50";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13044,7 +13236,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["disjoint","Disjoint channel megaphone","⧉"],["brush","Brush freehand sketch","✎"],["pitchfork","Andrews pitchfork","⑂"],["schiff","Schiff pitchfork flatter median","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["disjoint","Disjoint channel megaphone","⧉"],["brush","Brush freehand sketch","✎"],["pitchfork","Andrews pitchfork","⑂"],["schiff","Schiff pitchfork flatter median","⑂"],["modschiff","Modified Schiff pitchfork A–B midpoint anchor","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"],["fibext","Fib extension (3-point)","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -14468,7 +14660,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday49</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday50</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16844,6 +17036,44 @@ document.addEventListener("keydown",e=>{
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
   if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
   e.preventDefault();setTool("schiff");
+});
+</script>
+<script>
+/* Round 50 (26 Dec 2026) — researched pattern, clean-room own code:
+   Modified Schiff pitchfork (public-web text read 26 Dec:
+   TradingView modified Schiff support page — median origin
+   exactly halfway between A and B on both price and time axes,
+   three clicks A/B/C; traderinput.com modified Schiff lesson
+   and fork-family cheat sheet — anchor at the middle of the
+   A-B line, median parallel to A-C, parallel through C is
+   that line, gentler slope for weak/ranging trends. Pattern/
+   attribution only, no code copied, no video frame-by-frame).
+   Gap here (grep-confirmed): no modified Schiff tool —
+   Andrews (Alt+Y) and Schiff (Shift+Alt+Y) existed, the
+   time-shifted variant did not; this completes the family.
+   Adopted: modschiff in Lines flyout, static rail, mobile
+   Draw sheet, Ctrl+K palette and Ctrl+Alt+Y (Alt+Y and
+   Shift+Alt+Y handlers already exclude Ctrl, unchanged) —
+   three alternating swing clicks A/B/C in time order over
+   at least 5 bars or rejected with a hint, sky median +
+   tines to the latest bar, dashed A-B segment, A/B/C
+   markers, ModSchiff med/hi/lo axis labels. Toast/object
+   tree: anchor, median %/bar and % of Andrews slope,
+   tines now, width, quality flags, last close inside/
+   above/below. Normal drawing: persists, Delete, Ctrl+Z/Y,
+   Ctrl+C/V pastes all three points 1% higher, Esc cancels
+   mid-draw, Alt+E eraser covers median, tines and the A-B
+   segment. Geometry only from clicked pivots + bars already
+   on the chart (sample/imported/live as labelled) — levels
+   only, no Buy/Sell items, no orders, no invented data. */
+window.tbRound50Stats={tool:"modschiff",drawn:0,rejected:0,stage:0,last:""};
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||!e.ctrlKey||e.shiftKey||e.metaKey)return;
+  if(e.key.toLowerCase()!=="y")return;
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
+  e.preventDefault();setTool("modschiff");
 });
 </script>
 </body>
