@@ -1622,6 +1622,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="rect" aria-label="Zone rectangle"><em>Zone</em><span class="tip">Zone rectangle (Shift+Alt+R)</span></button>
       <button class="railBtn" data-tool="ellipse" aria-label="Ellipse"><em>Ellipse</em><span class="tip">Ellipse — hold Shift on second click for a circle</span></button>
       <button class="railBtn" data-tool="text" aria-label="Text note"><em>Text</em><span class="tip">Text note</span></button>
+      <button class="railBtn" data-tool="eraser" aria-label="Eraser"><em>Eraser</em><span class="tip">Eraser — click a drawing to remove just that one (Alt+E)</span></button>
       <button class="railBtn" data-tool="measure" aria-label="Measure move">↔<em>Measure</em><span class="tip">Measure % move, bars and R (G or Shift+click chart)</span></button>
       <div class="railSep"></div>
       <button class="railBtn" data-tool="long" aria-label="Long position planner">↗<em>Long</em><span class="tip">Long plan (L)</span></button>
@@ -1779,7 +1780,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
-  <button data-draw="channel">⫽ Parallel channel</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
+  <button data-draw="eraser">⌫ Eraser</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
   <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
@@ -2818,6 +2819,7 @@ function setTool(tool){
   else if(tool==="rect"){hint.textContent="Click one corner of the zone rectangle — hold Shift on the second click for a perfect square zone · Esc to cancel";hint.classList.add("open")}
   else if(tool==="ellipse"){hint.textContent="Click one corner of the ellipse — hold Shift on the second click for a perfect circle · Esc to cancel";hint.classList.add("open")}
   else if(tool==="text"){hint.textContent="Click where the text note should sit · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="eraser"){hint.textContent="Eraser on — click right on a drawing to remove just that one · Esc to stop";hint.classList.add("open")}
   else hint.classList.remove("open");
   if(tool==="long"||tool==="short")openPlanner(tool);
 }
@@ -2910,6 +2912,66 @@ chart.subscribeClick(param=>{
     return;
   }
   const list=state.drawings[state.symbol]||(state.drawings[state.symbol]=[]);
+  if(state.tool==="eraser"){
+    /* Round 32: eraser — nearest drawing within 16px in screen space
+       (segment / border / level distance per kind), stays armed. */
+    const px=param.point.x,py=param.point.y;
+    const X=t=>chart.timeScale().timeToCoordinate(t);
+    const Y=v=>priceSeries.priceToCoordinate(v);
+    const seg=(x1,y1,x2,y2)=>{if([x1,y1,x2,y2].some(v=>v===null||v===undefined))return 1e9;
+      const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;
+      let t=L?((px-x1)*dx+(py-y1)*dy)/L:0;t=Math.max(0,Math.min(1,t));
+      return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))};
+    const pt=(x,y)=>(x===null||y===null)?1e9:Math.hypot(px-x,py-y);
+    let best=-1,bestD=16;
+    list.forEach((d,i)=>{
+      let dist=1e9;
+      try{
+        if(d.kind==="hline"){const y=Y(d.price);dist=y===null?1e9:Math.abs(py-y)}
+        else if(d.kind==="vline"){const x=X(d.a.time);dist=x===null?1e9:Math.abs(px-x)}
+        else if(d.kind==="hray"){const x=X(d.a.time),y=Y(d.a.price);
+          dist=(x===null||y===null)?1e9:(px>=x-4?Math.abs(py-y):pt(x,y))}
+        else if(d.kind==="cross"||d.kind==="text")dist=pt(X(d.a.time),Y(d.a.price));
+        else if(d.a&&d.b){
+          const ax=X(d.a.time),ay=Y(d.a.price),bx=X(d.b.time),by=Y(d.b.price);
+          if(d.kind==="rect"||d.kind==="ellipse"){
+            dist=Math.min(seg(ax,ay,bx,ay),seg(bx,ay,bx,by),seg(bx,by,ax,by),seg(ax,by,ax,ay));
+          }else if(d.kind==="fib"){
+            dist=seg(ax,ay,bx,by);
+            for(const f of[0,0.236,0.382,0.5,0.618,0.786,1]){
+              const y=Y(d.a.price+(d.b.price-d.a.price)*f);
+              if(y!==null)dist=Math.min(dist,seg(Math.min(ax??1e9,bx??1e9),y,Math.max(ax??-1e9,bx??-1e9),y));
+            }
+          }else{
+            dist=seg(ax,ay,bx,by);
+            if(d.kind==="ray"&&ax!==null&&bx!==null&&ay!==null&&by!==null&&bx!==ax){
+              const t=(chartEl.clientWidth-ax)/(bx-ax);
+              if(t>1)dist=Math.min(dist,seg(ax,ay,chartEl.clientWidth,ay+(by-ay)*t));
+            }
+            if(d.kind==="channel"&&d.c){
+              const cx=X(d.c.time),cy=Y(d.c.price);
+              const dt=d.b.time-d.a.time,sl=dt?(d.b.price-d.a.price)/dt:0;
+              const off=d.c.price-(d.a.price+sl*(d.c.time-d.a.time));
+              dist=Math.min(dist,seg(cx,cy,X(d.b.time+(d.c.time-d.a.time)),Y(d.b.price+off)),
+                seg(X(d.a.time),Y(d.a.price+off/2),X(d.b.time),Y(d.b.price+off/2)));
+            }
+          }
+        }
+      }catch(e){}
+      if(dist<bestD){bestD=dist;best=i}
+    });
+    if(best<0){
+      toast("No drawing near that click — eraser stays on, click right on a line · Esc to stop.","warn");
+      if(window.tbRound32Stats){window.tbRound32Stats.missed++;window.tbRound32Stats.last="eraser:miss"}
+      return;
+    }
+    pushDrawHistory();
+    const gone=list.splice(best,1)[0];
+    store.set("drawings",state.drawings);renderDrawings();
+    toast("Erased "+drawingLabel(state.symbol,gone)+" — Ctrl+Z brings it back. Eraser stays on · Esc to stop.");
+    if(window.tbRound32Stats){window.tbRound32Stats.erased++;window.tbRound32Stats.last="eraser:"+gone.kind}
+    return;
+  }
   if(state.tool==="hline"||state.tool==="hray"||state.tool==="vline"||state.tool==="cross"){
     pushDrawHistory();
     if(state.tool==="hline")list.push({kind:"hline",price,mode:DataAdapter.mode(state.symbol)});
@@ -7151,7 +7213,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7340,6 +7402,7 @@ const PALETTE_ACTIONS=[
  ["Measure move","measure",()=>setTool("measure")],
  ["Ellipse drawing","ellipse circle shape",()=>setTool("ellipse")],
  ["Parallel channel drawing","channel parallel trend lines",()=>setTool("channel")],
+ ["Eraser tool","eraser delete drawing click remove one",()=>setTool("eraser")],
  ["Drawing list","drawings",()=>openDrawingList()],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
@@ -7494,7 +7557,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday31";
+const TB_VERSION="2026.12.27-sunday32";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10532,7 +10595,7 @@ renderChart=function(fit){
 };
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
- {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"]]},
+ {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
  {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"]]},
@@ -11956,7 +12019,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday31</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday32</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13496,6 +13559,27 @@ window.tbRound30Stats={tool:"ellipse",shiftCircle:true};
    persists, Delete removes, Ctrl+Z undoes, Ctrl+C/V copy-paste
    shifts all three points. No Buy/Sell items. */
 window.tbRound31Stats={tool:"channel",stage:0,drawn:0,last:""};
+</script>
+<script>
+/* Round 32 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView cursor tools include an Eraser — click a drawing to
+   remove that object (charting-library Shortcuts + in.tradingview.
+   com/support/shortcuts, public-web text read 25 Dec; no video
+   frame-by-frame). Gap here: Delete removed only the LAST drawing
+   and anything older needed the Object tree list. Adopted: eraser
+   in the Cursor flyout, static rail, mobile Draw sheet, Ctrl+K
+   palette and Alt+E — click within 16px of a drawing (segment /
+   border / fib-level distance per kind) removes just that one,
+   stays armed for more, Esc stops, Ctrl+Z undoes. No Buy/Sell. */
+window.tbRound32Stats={tool:"eraser",erased:0,missed:0,last:""};
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.key.toLowerCase()!=="e")return;
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
+  e.preventDefault();setTool("eraser");
+});
 </script>
 </body>
 </html>
