@@ -7324,7 +7324,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday11";
+const TB_VERSION="2026.12.27-sunday12";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11680,7 +11680,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday11</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday12</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12138,6 +12138,74 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   document.head.appendChild(st);
   chip();setInterval(chip,20000);
   window.tbMarketState=compute;window.__tbMktRefresh=chip;
+})();
+</script>
+
+<script>
+/* ===== Round-12 layer (25 Dec 2026) — candle-close countdown chip.
+   Pattern: TradingView candle-countdown indicators (public-web text
+   read 25 Dec: countdown to current candle close, amber in final
+   minute, pauses on closed markets). Adapted for NSE session
+   9:15-15:30 IST, intraday bars anchored at 9:15, daily close
+   15:30, weekly Friday 15:30. Holidays only as recorded in the
+   manual calendar. Own code, no signal claim. */
+(function(){
+  "use strict";
+  const TFMIN={"5m":5,"15m":15,"1h":60};
+  function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}))}
+  function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+  function trading(iso){try{return isTradingDayStr(iso)}catch(e){const d=new Date(iso+"T00:00:00Z").getUTCDay();return d>=1&&d<=5}}
+  function fmt(sec){
+    sec=Math.max(0,Math.round(sec));
+    const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;
+    if(h)return h+"h "+String(m).padStart(2,"0")+"m";
+    return String(m).padStart(2,"0")+":"+String(x).padStart(2,"0");
+  }
+  function compute(ist,tf){
+    ist=ist||istNow();tf=tf||(typeof state!=="undefined"&&state.tf)||"1D";
+    const mins=ist.getHours()*60+ist.getMinutes()+ist.getSeconds()/60;
+    const iso=isoOf(ist);
+    let hol="";try{const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);hol=h?(h.name||"Exchange holiday"):""}catch(e){}
+    if(hol||!trading(iso)||mins<555||mins>=930){
+      const mkt=window.tbMarketState?window.tbMarketState(ist):null;
+      return{tf,open:false,label:tf+" candle · paused",
+        tip:"Market "+(hol?("closed ("+hol+")"):(mkt?mkt.label.toLowerCase():"closed"))+
+          " — candle countdown resumes at the next session. Do not act on an unclosed candle."};
+    }
+    let closeMin;
+    if(TFMIN[tf])closeMin=Math.min(930,555+Math.ceil((mins-555)/TFMIN[tf])*TFMIN[tf]);
+    else if(tf==="1W"){
+      const fri=new Date(ist);fri.setDate(ist.getDate()+(5-ist.getDay()));
+      const sec=(fri-ist)/1000+(930-mins)*60;
+      return{tf,open:true,sec,label:tf+" candle · "+fmt(sec),soon:sec<3600,
+        tip:"Weekly candle closes Friday 3:30 PM IST. Wait for the close before deciding."};
+    }else closeMin=930;
+    const sec=(closeMin-mins)*60;
+    const ch=Math.floor(closeMin/60),cm=closeMin%60;
+    return{tf,open:true,sec,label:tf+" candle · "+fmt(sec),soon:sec<60,
+      tip:tf+" candle closes "+(ch>12?ch-12:ch)+":"+String(cm).padStart(2,"0")+
+        " "+(ch>=12?"PM":"AM")+" IST. Wait for the close before deciding."};
+  }
+  function chip(){
+    const wrap=document.getElementById("chartWrap");if(!wrap)return;
+    let el=document.getElementById("tbCandle");
+    if(!el){el=document.createElement("div");el.id="tbCandle";el.setAttribute("role","status");wrap.appendChild(el)}
+    const c=compute();el.title=c.tip;el.dataset.open=c.open?"1":"0";
+    el.className=c.soon?"soon":"";el.textContent="◷ "+c.label;
+    el.style.display=wrap.offsetParent?"":"none";
+  }
+  const st=document.createElement("style");
+  st.textContent="#tbCandle{position:absolute;bottom:64px;left:52px;z-index:6;"+
+    "background:rgba(255,255,255,.92);color:#555;border:1px solid #e6e6e6;border-radius:99px;"+
+    "padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;"+
+    "box-shadow:0 1px 4px rgba(0,0,0,.06);pointer-events:none}"+
+    "#tbCandle.soon{color:#b26a00;border-color:#e0a100}"+
+    "body.dark #tbCandle{background:rgba(28,32,43,.92);color:#aab;border-color:#2a2f3d}"+
+    "body.dark #tbCandle.soon{color:#e0a100;border-color:#e0a100}"+
+    "@media(max-width:900px){#tbCandle{left:44px;bottom:64px}}";
+  document.head.appendChild(st);
+  chip();setInterval(chip,1000);
+  window.tbCandleCountdown=compute;window.__tbCandleRefresh=chip;
 })();
 </script>
 </body>
