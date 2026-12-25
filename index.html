@@ -1673,7 +1673,7 @@ body.dark .dashVerdict{color:var(--text)}
         <div id="oscTabs">
           <button data-osc="rsi" class="active">RSI 14</button>
           <button data-osc="macd">MACD</button>
-          <button data-osc="stoch">Stochastic</button><button data-osc="adx">ADX</button><button data-osc="atr">ATR</button><button data-osc="obv">OBV</button><button data-osc="cci">CCI</button><button data-osc="williams">Williams %R</button><button data-osc="trend">Trend</button><button data-osc="momentum">Momentum</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Volatility</button><button data-osc="scoreline">Score</button><button id="oscToggle" aria-label="Collapse oscillator pane">▾</button>
+          <button data-osc="stoch">Stochastic</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="mfi">MFI</button><button data-osc="cmf">CMF</button><button data-osc="squeeze">Squeeze</button><button data-osc="adx">ADX</button><button data-osc="atr">ATR</button><button data-osc="obv">OBV</button><button data-osc="cci">CCI</button><button data-osc="williams">Williams %R</button><button data-osc="trend">Trend</button><button data-osc="momentum">Momentum</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Volatility</button><button data-osc="scoreline">Score</button><button id="oscToggle" aria-label="Collapse oscillator pane">▾</button>
         </div>
         <div id="osc"></div>
       </div>
@@ -2027,6 +2027,121 @@ function williamsVals(bars,p=14){
     for(let j=i-p+1;j<=i;j++){h=Math.max(h,bars[j].high);l=Math.min(l,bars[j].low)}
     return h===l?-50:(h-b.close)/(h-l)*-100 });
 }
+
+/* ===== 25 Dec audit additions: standard formulas, own code (clean-room).
+   Patterns checked against TA-Lib (BSD-3) / pandas-ta-classic (MIT) /
+   LazyBear squeeze (MPL-2.0) catalogues — no code copied. ===== */
+function keltnerVals(bars,p=20,mult=2){
+  const closes=bars.map(b=>b.close),mid=emaVals(closes,p),atr=atrVals(bars,10);
+  const up=bars.map((_,i)=>mid[i]!==null&&atr[i]?mid[i]+mult*atr[i]:null);
+  const lo=bars.map((_,i)=>mid[i]!==null&&atr[i]?mid[i]-mult*atr[i]:null);
+  return{mid,up,lo};
+}
+function pivotVals(bars){ /* classic floor pivots from previous bar H/L/C */
+  const P=[],R1=[],S1=[],R2=[],S2=[];
+  bars.forEach((b,i)=>{ if(!i){P.push(null);R1.push(null);S1.push(null);R2.push(null);S2.push(null);return}
+    const h=bars[i-1].high,l=bars[i-1].low,c=bars[i-1].close,pv=(h+l+c)/3;
+    P.push(pv);R1.push(2*pv-l);S1.push(2*pv-h);R2.push(pv+(h-l));S2.push(pv-(h-l)); });
+  return{p:P,r1:R1,s1:S1,r2:R2,s2:S2};
+}
+function avwapVals(bars,lookback=90){ /* anchored at highest-volume bar in lookback */
+  const n=bars.length,start=Math.max(0,n-lookback);let anchor=start;
+  for(let i=start;i<n;i++)if(bars[i].volume>bars[anchor].volume)anchor=i;
+  const vals=new Array(n).fill(null);let pv=0,v=0;
+  for(let i=anchor;i<n;i++){const b=bars[i],tp=(b.high+b.low+b.close)/3;
+    pv+=tp*b.volume;v+=b.volume;vals[i]=v?pv/v:null}
+  return{vals,anchor};
+}
+function mfiVals(bars,p=14){
+  const tp=bars.map(b=>(b.high+b.low+b.close)/3);
+  return bars.map((b,i)=>{ if(i<p)return null;let pos=0,neg=0;
+    for(let j=i-p+1;j<=i;j++){const mf=tp[j]*bars[j].volume;
+      if(tp[j]>tp[j-1])pos+=mf;else if(tp[j]<tp[j-1])neg+=mf}
+    if(!neg)return pos?100:50;const mr=pos/neg;return 100-100/(1+mr) });
+}
+function cmfVals(bars,p=20){
+  return bars.map((b,i)=>{ if(i<p-1)return null;let mfv=0,vol=0;
+    for(let j=i-p+1;j<=i;j++){const x=bars[j],rng=x.high-x.low;
+      const mfm=rng?((x.close-x.low)-(x.high-x.close))/rng:0;
+      mfv+=mfm*x.volume;vol+=x.volume}
+    return vol?mfv/vol:0 });
+}
+function squeezeVals(bars,p=20){ /* BB(20,2) inside KC(20,1.5) = compression */
+  const closes=bars.map(b=>b.close),bb=bollingerVals(closes,p,2);
+  const basis=smaVals(closes,p),atr=atrVals(bars,p);
+  const mom=new Array(bars.length).fill(null),on=new Array(bars.length).fill(false),
+        off=new Array(bars.length).fill(false);
+  const dev=bars.map((b,i)=>{ if(i<p-1||basis[i]===null)return null;
+    let hi=-Infinity,lo=Infinity;
+    for(let j=i-p+1;j<=i;j++){hi=Math.max(hi,bars[j].high);lo=Math.min(lo,bars[j].low)}
+    return b.close-(((hi+lo)/2)+basis[i])/2 });
+  bars.forEach((b,i)=>{ if(bb.up[i]===null||!atr[i]||basis[i]===null)return;
+    const kUp=basis[i]+1.5*atr[i],kLo=basis[i]-1.5*atr[i];
+    on[i]=bb.lo[i]>kLo&&bb.up[i]<kUp; off[i]=bb.lo[i]<kLo&&bb.up[i]>kUp;
+    if(i>=2*p-2){ /* linreg end value of dev over p bars */
+      let sx=0,sy=0,sxy=0,sxx=0;
+      for(let j=0;j<p;j++){const y=dev[i-p+1+j];if(y===null)return;
+        sx+=j;sy+=y;sxy+=j*y;sxx+=j*j}
+      const den=p*sxx-sx*sx;if(!den)return;
+      const slope=(p*sxy-sx*sy)/den,icept=(sy-slope*sx)/p;
+      mom[i]=icept+slope*(p-1); } });
+  return{mom,on,off};
+}
+/* TradeBrain Pulse — own composite. Causal (bar i uses bars <= i only).
+   Trend 30 + Momentum 25 + Volume 20 + Structure 15, volatility gate
+   multiplier (squeeze/wild ATR dampens), clamped -100..+100.
+   Zones: >=40 strong up, 15..40 up, -15..15 neutral, -40..-15 down,
+   <=-40 strong down. Observation only — not a buy/sell signal. */
+function tbPulseVals(bars){
+  const closes=bars.map(b=>b.close),e20=emaVals(closes,20),e50=emaVals(closes,50),
+        e200=emaVals(closes,200),rsi=rsiVals(closes),hist=macdVals(closes).hist,
+        cmf=cmfVals(bars),atr=atrVals(bars),sq=squeezeVals(bars),
+        volAvg=smaVals(bars.map(b=>b.volume),20);
+  const score=[],trendA=[],momA=[],volA=[],structA=[],zone=[];
+  bars.forEach((b,i)=>{
+    if(e50[i]===null||rsi[i]===null||cmf[i]===null||!atr[i]){
+      score.push(null);trendA.push(null);momA.push(null);volA.push(null);
+      structA.push(null);zone.push(null);return}
+    let trend=0;
+    trend+=b.close>e20[i]?9:-9;
+    trend+=e20[i]>e50[i]?9:-9;
+    trend+=(e200[i]!==null?(b.close>e200[i]?6:-6):0);
+    trend+=(i>=5&&e50[i-5]?(e50[i]>e50[i-5]?6:-6):0);
+    trend=Math.max(-30,Math.min(30,trend));
+    let momentum=(rsi[i]-50)/50*15;
+    if(hist[i]!==null)momentum+=Math.max(-10,Math.min(10,hist[i]/b.close*100*4));
+    momentum=Math.max(-25,Math.min(25,momentum));
+    let volume=cmf[i]*45;
+    const rel=volAvg[i]?b.volume/volAvg[i]:1;
+    if(rel>=1.3)volume+=b.close>=b.open?5:-5;
+    volume=Math.max(-20,Math.min(20,volume));
+    let hi=-Infinity,lo=Infinity;
+    for(let j=Math.max(0,i-19);j<=i;j++){hi=Math.max(hi,bars[j].high);lo=Math.min(lo,bars[j].low)}
+    const pos=hi>lo?(b.close-lo)/(hi-lo):0.5;
+    const structure=Math.max(-15,Math.min(15,(pos-0.5)*30));
+    const atrPct=atr[i]/b.close*100;
+    const mult=sq.on[i]?0.85:atrPct>3.5?0.7:1;
+    const total=Math.max(-100,Math.min(100,
+      Math.round((trend+momentum+volume+structure)*mult*10)/10));
+    score.push(total);trendA.push(trend);momA.push(Math.round(momentum*10)/10);
+    volA.push(Math.round(volume*10)/10);structA.push(Math.round(structure*10)/10);
+    zone.push(total>=40?"strong up":total>=15?"up":total<=-40?"strong down":
+      total<=-15?"down":"neutral");
+  });
+  return{score,trend:trendA,momentum:momA,volume:volA,structure:structA,zone,squeezeOn:sq.on};
+}
+function tbPulseReading(bars){
+  const pu=tbPulseVals(bars);let i=pu.score.length-1;
+  while(i>0&&pu.score[i]===null)i--;
+  if(pu.score[i]===null)return"TB Pulse: not enough bars yet.";
+  const sq=squeezeVals(bars);
+  return "TB Pulse "+Math.round(pu.score[i])+" ("+pu.zone[i]+") — trend "+Math.round(pu.trend[i])+
+    "/30, momentum "+Math.round(pu.momentum[i])+"/25, volume "+Math.round(pu.volume[i])+
+    "/20, structure "+Math.round(pu.structure[i])+"/15"+
+    (sq.on[i]?"; squeeze ON — volatility compressed, wait for release direction":
+     sq.off[i]?"; squeeze released — expansion move, direction from momentum":"")+
+    ". Observation, not a signal.";
+}
 function trendStrengthVals(bars){const closes=bars.map(b=>b.close);
   const e9=emaVals(closes,9),e21=emaVals(closes,21),e50=emaVals(closes,50),e200=emaVals(closes,200),adx=adxVals(bars);
   return closes.map((c,i)=>{const pts=[e9[i],e21[i],e50[i],e200[i]];
@@ -2077,6 +2192,7 @@ function indicatorReading(bars){
   if(recent)bits.push(recent.kind==="bullish"
     ?"RSI divergence: price lower low, RSI higher low — selling easing (observation, not a prediction)"
     :"RSI divergence: price higher high, RSI lower high — buying cooling (observation, not a prediction)");
+  bits.push(tbPulseReading(bars));
   return bits.join(" · ")||"Not enough bars yet."}
 function heikinAshi(bars){const out=[];let po=null,pc=null;
   for(const b of bars){const c=(b.open+b.high+b.low+b.close)/4;
@@ -2217,7 +2333,11 @@ const IND_DEFS=[
  ["divergence","RSI divergence marks","#e0b34c"],["volume","Volume","#68766d"],
  ["sma20","SMA 20","#5b8def"],["supertrend","Supertrend (10, 3)","#089981"],
  ["ichimoku","Ichimoku cloud","#7aa7d9"],["psar","Parabolic SAR","#e0a100"],
- ["donchian","Donchian channel (20)","#9d8fd0"]];
+ ["donchian","Donchian channel (20)","#9d8fd0"],
+ ["keltner","Keltner channel (EMA20, 2×ATR)","#089981"],
+ ["pivots","Pivot points (classic)","#e0a100"],
+ ["avwap","Anchored VWAP (volume anchor)","#d98cb3"],
+ ["tbpulse","TB Pulse zones (TradeBrain)","#387ed1"]];
 function toast(msg,kind=""){const box=$("#toasts");
   if([...box.children].some(t=>t.textContent===msg))return;
   while(box.children.length>=2)box.firstChild.remove();
@@ -2336,7 +2456,16 @@ function renderChart(fit=true){
   if(state.indicators.donchian){const dc=donchianVals(bars);
     addLine(dc.up,"rgba(157,143,208,.8)");addLine(dc.mid,"rgba(157,143,208,.4)");
     addLine(dc.lo,"rgba(157,143,208,.8)");}
-  if(priceSeries&&(state.indicators.swingMarks||state.indicators.divergence)){
+  if(state.indicators.keltner){const kc=keltnerVals(bars);
+    addLine(kc.up,"rgba(8,153,129,.65)");addLine(kc.mid,"rgba(8,153,129,.35)");
+    addLine(kc.lo,"rgba(8,153,129,.65)");}
+  if(state.indicators.pivots){const pv=pivotVals(bars),from=Math.max(0,bars.length-90);
+    const seg=v=>v.map((x,i)=>i<from?null:x);
+    addLine(seg(pv.p),"rgba(224,160,0,.85)",1);addLine(seg(pv.r1),"rgba(242,54,69,.55)");
+    addLine(seg(pv.s1),"rgba(8,153,129,.55)");addLine(seg(pv.r2),"rgba(242,54,69,.35)");
+    addLine(seg(pv.s2),"rgba(8,153,129,.35)");}
+  if(state.indicators.avwap){addLine(avwapVals(bars).vals,"#d98cb3",2)}
+  if(priceSeries&&(state.indicators.swingMarks||state.indicators.divergence||state.indicators.tbpulse)){
     const marks=[];
     if(state.indicators.swingMarks){const{highs,lows}=swingPts(bars);
       highs.slice(-8).forEach(([i])=>marks.push({time:bars[i].time,position:"aboveBar",
@@ -2348,6 +2477,13 @@ function renderChart(fit=true){
         position:d.kind==="bullish"?"belowBar":"aboveBar",
         color:"#e0b34c",shape:d.kind==="bullish"?"arrowUp":"arrowDown",
         text:d.kind==="bullish"?"Div ↑":"Div ↓"})})}
+    if(state.indicators.tbpulse){const pu=tbPulseVals(bars);let lastMark=-99;
+      for(let i=1;i<bars.length;i++){if(pu.score[i]===null||pu.score[i-1]===null)continue;
+        if(i-lastMark<10)continue;
+        if(pu.score[i-1]<40&&pu.score[i]>=40){marks.push({time:bars[i].time,
+          position:"belowBar",color:"#387ed1",shape:"arrowUp",text:"Pulse ↑"});lastMark=i}
+        else if(pu.score[i-1]>-40&&pu.score[i]<=-40){marks.push({time:bars[i].time,
+          position:"aboveBar",color:"#df514c",shape:"arrowDown",text:"Pulse ↓"});lastMark=i}}}
     marks.sort((a,b)=>a.time-b.time);
     try{priceSeries.setMarkers(marks)}catch(e){}}
   const ir=$("#indRead");if(ir)ir.textContent=indicatorReading(bars);
@@ -2416,6 +2552,34 @@ function renderOsc(bars){
   }else if(state.osc==="williams"){
     line(williamsVals(bars),"#089981",2);
     [-20,-80].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="mfi"){
+    line(mfiVals(bars),"#e0a100",2);
+    [80,20].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="cmf"){
+    const cv=cmfVals(bars);
+    const hist=oscChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:true});
+    hist.setData(bars.map((b,i)=>cv[i]===null?null:{time:b.time,value:cv[i],
+      color:cv[i]>=0?"rgba(8,153,129,.65)":"rgba(242,54,69,.65)"}).filter(Boolean));
+    oscSeries.push(hist);
+  }else if(state.osc==="squeeze"){
+    const sq=squeezeVals(bars);
+    const hist=oscChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:true});
+    hist.setData(bars.map((b,i)=>sq.mom[i]===null?null:{time:b.time,value:sq.mom[i],
+      color:sq.on[i]?"rgba(150,150,150,.75)":sq.mom[i]>=0?"rgba(8,153,129,.7)":"rgba(242,54,69,.7)"}).filter(Boolean));
+    oscSeries.push(hist);
+  }else if(state.osc==="tbpulse"){
+    const pu=tbPulseVals(bars);
+    const hist=oscChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:true});
+    hist.setData(bars.map((b,i)=>pu.score[i]===null?null:{time:b.time,value:pu.score[i],
+      color:pu.score[i]>=40?"rgba(56,126,209,.85)":pu.score[i]>=15?"rgba(8,153,129,.65)":
+        pu.score[i]<=-40?"rgba(223,81,76,.85)":pu.score[i]<=-15?"rgba(242,54,69,.55)":
+        "rgba(160,160,160,.55)"}).filter(Boolean));
+    oscSeries.push(hist);
+    [40,0,-40].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(120,120,120,.45)",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
       crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
   }else{
@@ -8766,7 +8930,15 @@ body.dark .kxTable td{border-color:var(--kx-line)}
 .kxTable tbody tr:hover{background:#fbfbfb}body.dark .kxTable tbody tr:hover{background:var(--kx-soft)}
 .kxTable td .kxSub{display:block;color:var(--kx-grey);font-size:12.5px;margin-top:2px}
 .kxTable tr.kxTotal td{font-weight:600;border-bottom:0;cursor:default}
-.kxDots{background:none;border:0;color:#888;font-size:17px;cursor:pointer;padding:6px 8px}
+.kxDots{background:none;border:0;color:#888;font-size:17px;cursor:pointer;padding:6px 8px;min-width:36px;min-height:40px;border-radius:3px}
+.kxDots:hover{background:#f5f5f5;color:#444}
+.wrowWrap{display:flex;align-items:stretch}
+.wrowWrap .wrow{flex:1;min-width:0}
+.wrowWrap .kxDots{align-self:center;flex:0 0 36px}
+.kxQWrap{display:flex;align-items:center;border-bottom:1px solid #f5f5f5}
+body.dark .kxQWrap{border-color:var(--kx-line)}
+.kxQWrap .kxQRow{flex:1;border-bottom:0;min-width:0}
+.kxSdDots{color:#888;font-size:17px;padding:4px 8px;margin-left:2px}
 .kxChip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;padding:4px 12px;border-radius:3px;background:#f0f0f0;color:#888}
 .kxChip.open{background:#e8f5e9;color:#2e7d32}
 .kxChip.upcoming{background:#e3f0fb;color:var(--kx-blue)}
@@ -9076,13 +9248,16 @@ renderWatchlist=function(){
        <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
        <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
-       ${userList?`<span class="wlRowBtns"><button data-wl-del="${sym}" title="Remove ${sym}" aria-label="Remove ${sym}">✕</button></span>`:""}
+       <button class="kxDots" data-wl-menu="${sym}" data-wl-tab="${tab}" aria-label="${sym} actions" aria-haspopup="menu">⋮</button>
       </div>`}).join("")
      :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No symbols in this list"}</b>
        Search above and tap + to add a symbol. A watchlist is not a buy signal — score and gates still decide.</div>`}
    </div>`;
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
+  box.querySelectorAll("[data-wl-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();
+    rowMenu(b.dataset.wlMenu,b,{removeTab:userList?b.dataset.wlTab:null})}));
   box.querySelectorAll("[data-wl-del]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const user=wlUserLists();
     user[tab]=(user[tab]||[]).filter(s=>s!==b.dataset.wlDel);
@@ -9194,16 +9369,22 @@ function renderSearchDrop(){
     return`<button class="kxSdRow" data-sd="${s}"><span class="${cls(a.changePct)}">${s}</span>
      <small>${esc(META[s].name)} · NSE</small>
      <span style="margin-left:auto" class="${cls(a.changePct)}">${fmt(a.last.close)}</span>
-     <span class="kxSdAdd" data-sd-add="${s}" title="Add to watchlist">+</span></button>`}).join("")
+     <span class="kxSdAdd" data-sd-add="${s}" title="Add to watchlist" role="button" tabindex="0" aria-label="Add ${s} to watchlist">+</span>
+     <span class="kxSdDots" data-sd-menu="${s}" title="${s} actions" role="button" tabindex="0" aria-label="${s} actions">⋮</span></button>`}).join("")
     :`<div class="kxWlEmpty"><b>No match in tracked universe</b>“${esc(v)}” will not be added and no price will be invented for it. Import its CSV in Data &amp; import first, or pick a tracked symbol.</div>`;
   searchDrop.classList.add("open");
   searchDrop.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",e=>{
-    if(e.target.closest("[data-sd-add]"))return;
+    if(e.target.closest("[data-sd-add],[data-sd-menu]"))return;
     searchDrop.classList.remove("open");searchInp.value="";
     loadSymbol(b.dataset.sd);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
   searchDrop.querySelectorAll("[data-sd-add]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();searchDrop.classList.remove("open");searchInp.value="";
     addToUserList(b.dataset.sdAdd)}));
+  searchDrop.querySelectorAll("[data-sd-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.sdMenu,b)}));
+  searchDrop.querySelectorAll("[data-sd-menu],[data-sd-add]").forEach(b=>
+    b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){
+      e.preventDefault();e.stopPropagation();b.click()}}));
 }
 searchInp.addEventListener("input",renderSearchDrop);
 searchInp.addEventListener("focus",renderSearchDrop);
@@ -9266,17 +9447,17 @@ function renderDashboardKx(){
    <div id="kxDashBar">${barHtml(hold,kxBarMetric)}${barFoot(hold,kxBarMetric,"kxDashMetric")}</div>
    <div class="kxQuiet">
     <h3>Top setups <button data-go="analysis">Open analysis</button></h3>
-    ${setups.length?top.map(r=>`<button class="kxQRow" data-sym-go="${r.sym}">
+    ${setups.length?top.map(r=>`<div class="kxQWrap"><button class="kxQRow" data-sym-go="${r.sym}">
       <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small><span class="kxSetupPlan">Entry ${fmt(r.a.entry)} · Stop ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · RR 1:${r.a.rr.toFixed(1)}</span></span>
-      <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button>`).join("")+
+      <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions" aria-haspopup="menu">⋮</button></div>`).join("")+
       `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing the one gate set (score, trend, RR, regime, size) on ${modeLabel()} bars — same verdict as Analysis. A setup is a plan candidate, not a buy signal.</p>`
      :`<div class="kxVerdict">NO TRADE — no setup passes the gates right now.</div>
        <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade through a failed gate is how capital leaks.</p>`}
     <h3>Market overview <button data-go="desk">Morning Desk</button></h3>
-    <button class="kxQRow" data-sym-go="NIFTY"><span>NIFTY 50 <small>${modeLabel()}</small></span>
-      <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button>
-    <button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
-      <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button>
+    <div class="kxQWrap"><button class="kxQRow" data-sym-go="NIFTY"><span>NIFTY 50 <small>${modeLabel()}</small></span>
+      <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button><button class="kxDots" data-row-menu="NIFTY" aria-label="NIFTY actions" aria-haspopup="menu">⋮</button></div>
+    <div class="kxQWrap"><button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
+      <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
     <div class="kxQRow"><span>Breadth (core 13)</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
     <div class="kxQRow"><span>Average Trade Score</span><b>${avg.toFixed(0)}/100</b></div>
     <h3>IPO — mainboard only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
@@ -9316,6 +9497,8 @@ function bindDashCommon(){
   qa("#dashboard [data-go]").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.go,true)));
   qa("#dashboard [data-go-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.goPage)));
   qa("#dashboard [data-sym-go]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.symGo)));
+  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
+    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
 }
 /* screener */
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
@@ -9479,28 +9662,36 @@ function renderScreener(){
     e.stopPropagation();addToUserList(b.dataset.star);renderScreener()}));
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
     if(e.target.closest("[data-row-menu],[data-star]"))return;loadSymbol(tr.dataset.symGo)}));
-  qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
-    e.stopPropagation();rowMenu(b.dataset.rowMenu,b)}));
+  /* row-menu dots are bound once by bindDashCommon() above — a second
+     binding here toggled the menu shut on the same click (25 Dec audit). */
 }
-function rowMenu(sym,anchor){
+function rowMenu(sym,anchor,opts){
+  opts=opts||{};
+  const existing=q(".kxRowMenu");
+  if(existing&&existing.dataset.forSym===sym&&existing.dataset.forAnchor===String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"")){
+    existing.remove();return}
   qa(".kxRowMenu").forEach(m=>m.remove());
   const m=document.createElement("div");m.className="kxRowMenu open";
-  m.innerHTML=`<div class="kxRmTop">
-     <button data-rm="plan"><span>↗</span>Plan</button>
-     <button data-rm="analyse"><span>+</span>Analyse</button></div>
-    <button data-rm="chart">↗&nbsp; Chart</button>
-    <button data-rm="options">≋&nbsp; Option chain</button>
-    <button data-rm="alert">🔔&nbsp; Create alert</button>
-    <button data-rm="tech">∿&nbsp; Technicals</button>
-    <button data-rm="watch">≣&nbsp; Add to marketwatch</button>
-    <button data-rm="basket">🛒&nbsp; Add to basket (Plans)</button>
-    <button data-rm="fund">◉&nbsp; Fundamentals</button>`;
+  m.setAttribute("role","menu");m.dataset.forSym=sym;
+  m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
+  const items=[["chart","Chart"],["analyse","Analyse"],["plan","Plan"],
+    ["alert","Create alert"],["watch","Add to watchlist"],
+    ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
+  if(opts.removeTab)items.push(["remove","Remove from watchlist"]);
+  m.innerHTML=items.map(([k,l])=>`<button data-rm="${k}" role="menuitem">${l}</button>`).join("");
   document.body.appendChild(m);
   const r=anchor.getBoundingClientRect();
-  m.style.top=Math.min(r.bottom+4,innerHeight-m.offsetHeight-12)+"px";
+  m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.offsetHeight-12))+"px";
   m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-12))+"px";
+  const close=()=>{m.remove();document.removeEventListener("click",h);
+    document.removeEventListener("keydown",kh)};
+  const h=e=>{if(!m.contains(e.target)&&e.target!==anchor&&!anchor.contains(e.target))close()};
+  const kh=e=>{if(e.key==="Escape")close()};
+  setTimeout(()=>{document.addEventListener("click",h);
+    document.addEventListener("keydown",kh)},0);
   m.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{
-    const act=b.dataset.rm;m.remove();
+    const act=b.dataset.rm;close();
+    const sd=q("#kxSearchDrop");if(sd)sd.classList.remove("open");
     if(act==="chart")loadSymbol(sym);
     else if(act==="plan"){loadSymbol(sym);setTimeout(()=>{const l=q('[data-tool="long"]');if(l)l.click()},80)}
     else if(act==="analyse"){loadSymbol(sym);setTimeout(()=>openTab("analysis",true),80)}
@@ -9508,11 +9699,13 @@ function rowMenu(sym,anchor){
     else if(act==="tech"){loadSymbol(sym);setTimeout(()=>chartTab("technicals"),80)}
     else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
     else if(act==="watch")addToUserList(sym);
-    else if(act==="basket")showPage("orders");
     else if(act==="alert"){loadSymbol(sym);setTimeout(()=>openAlertsPanel(),80)}
+    else if(act==="remove"&&opts.removeTab){
+      const user=wlUserLists(),tab=opts.removeTab;
+      user[tab]=(user[tab]||[]).filter(x=>x!==sym);
+      store.set("userWatchlists",user);
+      toast(sym+" removed from "+wlNames()[tab]+".");renderWatchlist()}
   }));
-  setTimeout(()=>document.addEventListener("click",function h(e){
-    if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
 }
 /* holdings */
 let kxHoldQ="",kxHoldFilter="all";
@@ -9940,7 +10133,9 @@ const IND_LABELS={ema20:["EMA 20","#089981"],ema50:["EMA 50","#e0a100"],sma50:["
  swingMarks:["Swing marks","#387ed1"],divergence:["RSI divergence","#e0a100"],volume:["Volume","#999"],
  sma20:["SMA 20","#5b8def"],supertrend:["Supertrend (10, 3)","#089981"],
  ichimoku:["Ichimoku cloud","#7aa7d9"],psar:["Parabolic SAR","#e0a100"],
- donchian:["Donchian channel (20)","#9d8fd0"]};
+ donchian:["Donchian channel (20)","#9d8fd0"],
+ keltner:["Keltner channel","#089981"],pivots:["Pivot points","#e0a100"],
+ avwap:["Anchored VWAP","#d98cb3"],tbpulse:["TB Pulse zones","#387ed1"]};
 let kxHiddenInd=new Set(store.get("kxHiddenInd",[]));
 function renderLegend(bar){
   const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:DataAdapter.getBars(state.symbol,state.tf);
@@ -10136,8 +10331,9 @@ function setRange(r){
 }
 /* indicators catalog */
 const IND_CATS=[["Trend",["ema20","ema50","sma20","sma50","ribbon","supertrend","ichimoku","psar"]],
- ["Momentum",["divergence"]],["Volume",["volume","vwap","vwapBands"]],
- ["Volatility",["bollinger","atrBands","donchian"]],["Our composites",["swingMarks"]]];
+ ["Momentum",["divergence"]],["Volume",["volume","vwap","vwapBands","avwap"]],
+ ["Volatility",["bollinger","atrBands","donchian","keltner"]],
+ ["Levels",["pivots","swingMarks"]],["Our composites",["tbpulse"]]];
 let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
 function openIndicators(){
   const bars=DataAdapter.getBars(state.symbol,"1D");
@@ -10162,7 +10358,9 @@ function openIndicators(){
    ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
    <div class="kxMenuHead">Oscillator pane</div>
-   ${[["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],["adx","ADX 14"],["atr","ATR 14"],
+   ${[["tbpulse","TB Pulse (TradeBrain composite)"],["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],
+      ["mfi","Money Flow Index 14"],["cmf","Chaikin Money Flow 20"],["squeeze","Squeeze momentum"],
+      ["adx","ADX 14"],["atr","ATR 14"],
       ["obv","On-balance volume"],["cci","CCI 20"],["williams","Williams %R"],
       ["trend","Trend strength"],["momentum","Momentum"],["volpress","Volume pressure"],
       ["volatility","Volatility"],["scoreline","Score line"]]
@@ -10192,7 +10390,7 @@ function openIndicators(){
     minimal:{ind:{volume:1},osc:"rsi"},
     full:{ind:{ribbon:1,bollinger:1,atrBands:1,swingMarks:1,volume:1},osc:"scoreline"}};
   const applyTpl=(tpl,name)=>{
-    Object.keys(state.indicators).forEach(k=>state.indicators[k]=!!tpl.ind[k]);
+    Object.keys(IND_LABELS).forEach(k=>state.indicators[k]=!!tpl.ind[k]);
     state.osc=tpl.osc||state.osc;
     store.set("indicators",state.indicators);store.set("osc",state.osc);
     qa("#indList input").forEach(inp=>{if(inp.dataset.ind)inp.checked=!!state.indicators[inp.dataset.ind]});
@@ -10902,6 +11100,8 @@ updateLegend=function(bar){
       psar:psarVals(bars)[i],donchian:(donchianVals(bars).mid||[])[i],
       ichimoku:(ichimokuVals(bars).tenkan||[])[i],
       ribbon:emaVals(closes,21)[i],atrBands:null,swingMarks:null,divergence:null,
+      keltner:(keltnerVals(bars).mid||[])[i],pivots:(pivotVals(bars).p||[])[i],
+      avwap:(avwapVals(bars).vals||[])[i],tbpulse:(tbPulseVals(bars).score||[])[i],
       volume:bar.volume};
     qa("#kxLegend .kxLegRow").forEach(row=>{
       const eye=row.querySelector("[data-leg-eye]");if(!eye)return;
@@ -10910,7 +11110,7 @@ updateLegend=function(bar){
       if(!span){span=document.createElement("span");span.className="kxLegVal";
         row.insertBefore(span,eye)}
       span.textContent=(v===null||v===undefined||!isFinite(v))?"—":
-        k==="volume"?Number(v).toLocaleString("en-IN"):fmt(v);
+        k==="volume"?Number(v).toLocaleString("en-IN"):k==="tbpulse"?Math.round(v):fmt(v);
     });
     const rsi=rsiVals(closes)[i];
     const head=q("#kxLegend .kxLegOhlc");
@@ -11013,6 +11213,170 @@ openTab=function(tab,force){
   if(innerWidth<=900){const w=q("#watch");if(w)w.classList.remove("sheetOpen")}
   addChips(q("#bottomBody"));
 };
+})();
+</script>
+<!-- ===== 25 Dec full-audit fix layer: row spacing, chart sub-tabs,
+     mobile table dots, Kite-style notification bell panel ===== -->
+<style>
+/* watchlist LTP vs three-dot: symbol shrinks, price never overflows into dots */
+.wrow{grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:8px;padding:6px 8px 6px 14px}
+#oscTabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+#oscTabs button{white-space:nowrap;flex:none}
+.wsym{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kxWchg,.kxWpct,.kxWltp{min-width:0;white-space:nowrap}
+.wrowWrap .kxDots{flex:0 0 30px;padding:6px 2px}
+/* header indices never clip mid-number */
+header .idxStrip{overflow:visible;flex:none}
+header{gap:8px}
+#kiteNav button{padding:8px 7px;font-size:13px}
+.kxIdx{font-size:12px}
+header .idxStrip{gap:10px}
+/* chart sub-tabs: no blank chart-sized gap, no floating range strip */
+body.kxChartSub #kxChartFlex,body.kxChartSub #kxRangeStrip,
+body.kxChartSub #oscWrap,body.kxChartSub #ohlc{display:none!important}
+body.kxChartSub .kxChartPage{flex:1;min-height:0}
+/* mobile: table action dots stay reachable (sticky last column) */
+@media(max-width:900px){
+  .kxTable td:last-child,.kxTable th:last-child{position:sticky;right:0;
+    background:var(--kx-bg,#fff);box-shadow:-6px 0 8px -6px rgba(0,0,0,.18);z-index:2}
+  body.dark .kxTable td:last-child,body.dark .kxTable th:last-child{background:#1c202b}
+  /* bell visible on mobile too */
+  #bellBtn{display:grid!important;place-items:center;width:38px;height:38px;flex:none}
+  header .idxStrip{gap:7px}
+  .wrow{padding:8px 2px 8px 14px}
+  #kxPlanBtn,#kxAnalyseBtn{background:none}
+}
+/* ---- notification bell panel (Kite-style clean dropdown) ---- */
+.tbBellPanel{position:fixed;top:60px;right:14px;width:min(384px,calc(100vw - 16px));
+  max-height:min(640px,calc(100vh - 76px));display:flex;flex-direction:column;
+  background:#fff;color:#444;border:1px solid #e6e6e6;border-radius:6px;
+  box-shadow:0 12px 40px rgba(0,0,0,.18);z-index:260;overflow:hidden}
+body.dark .tbBellPanel{background:#1c202b;color:#d5dae6;border-color:#2a2f3d}
+.tbBellHead{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;
+  border-bottom:1px solid #f0f0f0}
+body.dark .tbBellHead{border-color:#2a2f3d}
+.tbBellHead h3{margin:0;font-size:16px;font-weight:600;color:#333;flex:1}
+body.dark .tbBellHead h3{color:#e8ecf4}
+.tbBellUnread{background:#ff5722;color:#fff;font-size:11px;font-weight:700;
+  border-radius:999px;padding:2px 8px}
+.tbBellHead button{background:none;border:0;color:#387ed1;font-size:13px;
+  cursor:pointer;padding:6px 4px;min-height:36px}
+.tbBellHead .tbBellClose{color:#999;font-size:16px;padding:6px 8px}
+.tbBellList{overflow-y:auto;flex:1}
+.tbBellItem{display:flex;gap:10px;padding:13px 16px;border-bottom:1px solid #f7f7f7}
+body.dark .tbBellItem{border-color:#232836}
+.tbBellItem.unread{background:#fdf6f2}
+body.dark .tbBellItem.unread{background:#26202a}
+.tbBellDot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:#bbb}
+.tbBellItem.critical .tbBellDot{background:#df514c}
+.tbBellItem.warn .tbBellDot{background:#ff5722}
+.tbBellItem.info .tbBellDot{background:#387ed1}
+.tbBellBody{flex:1;min-width:0}
+.tbBellTitle{font-size:13.5px;font-weight:600;color:#333;line-height:1.45}
+body.dark .tbBellTitle{color:#e8ecf4}
+.tbBellText{font-size:12.5px;color:#888;line-height:1.55;margin-top:2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tbBellMeta{font-size:11px;color:#bbb;margin-top:4px}
+.tbBellActs{display:flex;gap:14px;margin-top:7px}
+.tbBellActs button{background:none;border:0;color:#387ed1;font-size:12.5px;
+  cursor:pointer;padding:4px 0;min-height:32px}
+.tbBellEmpty{padding:40px 24px;text-align:center;color:#999;font-size:13.5px;line-height:1.7}
+.tbBellEmpty b{display:block;color:#444;font-size:15px;font-weight:600;margin-bottom:4px}
+body.dark .tbBellEmpty b{color:#e8ecf4}
+.tbBellFoot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #f0f0f0}
+body.dark .tbBellFoot{border-color:#2a2f3d}
+.tbBellFoot button{flex:1;border:1px solid #e0e0e0;background:none;border-radius:4px;
+  color:#387ed1;font-size:13px;padding:9px 6px;cursor:pointer;min-height:40px}
+body.dark .tbBellFoot button{border-color:#2a2f3d}
+.tbBellFoot button:hover{border-color:#387ed1}
+@media(max-width:900px){
+  .tbBellPanel{top:56px;right:8px;left:8px;width:auto;
+    max-height:calc(100vh - 128px)}
+}
+</style>
+<script>
+/* Bell = clean notification panel (not the full Alert Center page).
+   Reuses the same inbox store: ack/snooze/read stay in sync everywhere. */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s);
+function relTime(at){const d=Date.now()-at;
+  if(d<60000)return"just now";
+  if(d<3600000)return Math.floor(d/60000)+"m ago";
+  if(d<86400000)return Math.floor(d/3600000)+"h ago";
+  return new Date(at).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}
+function closeBell(){const p=q("#tbBellPanel");if(p)p.remove();
+  document.removeEventListener("click",outside,true);
+  document.removeEventListener("keydown",escKey,true)}
+function outside(e){const p=q("#tbBellPanel");
+  if(p&&!p.contains(e.target)&&!e.target.closest("#bellBtn"))closeBell()}
+function escKey(e){if(e.key==="Escape"){closeBell();e.stopPropagation()}}
+function paint(){
+  const panel=q("#tbBellPanel");if(!panel)return;
+  const items=(typeof inboxItems==="function"?inboxItems():[])
+    .filter(it=>typeof inboxActive!=="function"||inboxActive(it));
+  const unread=items.filter(it=>!it.read).length;
+  panel.innerHTML=
+   '<div class="tbBellHead"><h3>Notifications</h3>'+
+   (unread?'<span class="tbBellUnread">'+unread+' new</span>':'')+
+   (unread?'<button id="tbBellReadAll">Mark all read</button>':'')+
+   '<button class="tbBellClose" id="tbBellClose" aria-label="Close notifications">✕</button></div>'+
+   '<div class="tbBellList">'+
+   (items.length?items.slice(0,30).map(it=>
+     '<div class="tbBellItem '+esc(it.severity||"info")+(it.read?"":" unread")+'">'+
+     '<span class="tbBellDot"></span><div class="tbBellBody">'+
+     '<div class="tbBellTitle">'+esc(it.title)+'</div>'+
+     (it.body?'<div class="tbBellText">'+esc(it.body)+'</div>':'')+
+     '<div class="tbBellMeta">'+esc((typeof INBOX_KINDS!=="undefined"&&INBOX_KINDS[it.kind])||it.kind||"Alert")+
+       (it.symbol?' · '+esc(it.symbol):'')+' · '+relTime(it.at)+
+       ' · '+esc(String(it.source||"labelled").toLowerCase())+' data</div>'+
+     '<div class="tbBellActs">'+
+       '<button data-bell-ack="'+esc(it.id)+'">Acknowledge</button>'+
+       '<button data-bell-snooze="'+esc(it.id)+'">Snooze 30m</button>'+
+       (it.symbol?'<button data-bell-chart="'+esc(it.symbol)+'">Chart</button>':'')+
+     '</div></div></div>').join("")
+    :'<div class="tbBellEmpty"><b>No notifications</b>'+
+     'Setup triggers, stop/target hits and IPO closings will appear here. '+
+     'Nothing is sent anywhere — alerts live in this browser.</div>')+
+   '</div>'+
+   '<div class="tbBellFoot"><button id="tbBellCenter">Alert Center</button>'+
+   '<button id="tbBellCreate">Create price alert</button></div>';
+  q("#tbBellClose").onclick=closeBell;
+  const ra=q("#tbBellReadAll");
+  if(ra)ra.onclick=()=>{const list=inboxItems();
+    list.forEach(it=>{if(inboxActive(it))it.read=true});
+    saveInbox(list);updateBadges();paint()};
+  const mutate=(id,fn)=>{const list=inboxItems();const it=list.find(x=>x.id===id);
+    if(!it)return;fn(it);saveInbox(list);updateBadges();paint()};
+  panel.querySelectorAll("[data-bell-ack]").forEach(b=>b.onclick=()=>
+    mutate(b.dataset.bellAck,it=>{it.acked=true;it.read=true}));
+  panel.querySelectorAll("[data-bell-snooze]").forEach(b=>b.onclick=()=>
+    mutate(b.dataset.bellSnooze,it=>{it.snoozeUntil=Date.now()+30*60000;it.read=true}));
+  panel.querySelectorAll("[data-bell-chart]").forEach(b=>b.onclick=()=>{
+    closeBell();loadSymbol(b.dataset.bellChart)});
+  q("#tbBellCenter").onclick=()=>{closeBell();openTab("alerts",true)};
+  q("#tbBellCreate").onclick=()=>{closeBell();openTab("alerts",true)};
+}
+function toggleBell(){
+  if(q("#tbBellPanel")){closeBell();return}
+  if(typeof generateInbox==="function")try{generateInbox()}catch(e){}
+  const panel=document.createElement("div");
+  panel.className="tbBellPanel";panel.id="tbBellPanel";
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Notifications");
+  document.body.appendChild(panel);paint();
+  setTimeout(()=>{document.addEventListener("click",outside,true);
+    document.addEventListener("keydown",escKey,true)},0);
+}
+const bell=q("#bellBtn");
+if(bell)bell.addEventListener("click",e=>{
+  e.preventDefault();e.stopImmediatePropagation();toggleBell()},true);
+window.tbBellPanel=toggleBell;
+/* TB Pulse on by default once (existing saved settings predate it) */
+try{if(!store.get("tbPulseSeen",false)){
+  state.indicators.tbpulse=true;store.set("indicators",state.indicators);
+  store.set("tbPulseSeen",true);
+  if(typeof renderChart==="function")setTimeout(()=>renderChart(false),300);
+}}catch(e){}
 })();
 </script>
 </body>
