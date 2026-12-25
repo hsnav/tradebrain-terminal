@@ -6993,6 +6993,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
+    <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7325,7 +7326,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday17";
+const TB_VERSION="2026.12.27-sunday18";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11683,7 +11684,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday17</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday18</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12525,6 +12526,90 @@ body.dark .kxSearchDrop .kxSdRow:hover,body.dark .kxSearchDrop .kxSdRow:focus{ba
     else if(e.shiftKey&&k==="r"){e.preventDefault();arm("rect","zone rectangle")}
   });
   window.tbRound17Stats=stats;
+})();
+</script>
+<script>
+/* Round 18 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView chart keyboard navigation (public-web text read 25 Dec:
+   tradingview.com/charting-library-docs Shortcuts — move chart 1 bar
+   Left/Right, move further Ctrl+Left/Right, zoom Ctrl+Up/Down;
+   in.tradingview.com/support/shortcuts — first/last bar
+   Alt+Shift+Left/Right). Gap here: arrows only stepped replay, so
+   scanning history meant mouse-dragging the chart. Now, with a chart
+   open: Left/Right pan 1 bar, Ctrl+Left/Right pan 10 bars,
+   Alt+Shift+Left/Right jump to first/latest bars, Ctrl+Up/Down zoom
+   (right edge anchored, span clamped 12..all bars). Guards: typing,
+   gate locked, any overlay/menu/sheet open, replay running (arrows
+   stay replay step there), chart not open. Holding a key repeats.
+   No Buy/Sell items; view only, no data touched. */
+(function(){
+  const stats={pan:0,panFar:0,first:0,last:0,zoomIn:0,zoomOut:0,lastAction:""};
+  function chartOpen(){
+    const w=document.getElementById("chartWrap");
+    if(!w)return false;
+    const r=w.getBoundingClientRect(),cs=getComputedStyle(w);
+    return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden";
+  }
+  function overlayOpen(){
+    if(document.querySelector("#gateBack.open,#paletteBack.open,#modalBack.open,"+
+      "#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+      "#watch.sheetOpen,#sheetBack.open,#searchDrop.open,#kxSearchDrop.open,#tbGoTo.open"))return true;
+    return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+      .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+        return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+  }
+  function range(){
+    try{return chart.timeScale().getVisibleLogicalRange()}catch(e){return null}
+  }
+  function barsN(){return (typeof state!=="undefined"&&state.visibleBars&&state.visibleBars.length)||0}
+  function apply(from,to){
+    try{chart.timeScale().setVisibleLogicalRange({from:from,to:to});return true}catch(e){return false}
+  }
+  function pan(delta,far){
+    const r=range(),n=barsN();if(!r||!n)return false;
+    const span=r.to-r.from;
+    let from=r.from+delta;
+    from=Math.max(-(span-10),Math.min(from,n+3-span));
+    if(Math.abs(from-r.from)<0.001)return false;
+    if(!apply(from,from+span))return false;
+    stats[far?"panFar":"pan"]++;stats.lastAction=(far?"panFar":"pan")+delta;return true;
+  }
+  function jump(which){
+    const r=range(),n=barsN();if(!r||!n)return false;
+    const span=r.to-r.from;
+    const from=which==="first"?0:n+3-span;
+    if(!apply(from,from+span))return false;
+    stats[which]++;stats.lastAction=which;return true;
+  }
+  function zoom(factor){
+    const r=range(),n=barsN();if(!r||!n)return false;
+    const span=r.to-r.from;
+    const next=Math.max(12,Math.min(n+3,span*factor));
+    if(Math.abs(next-span)<0.01)return false;
+    if(!apply(r.to-next,r.to))return false;
+    stats[factor<1?"zoomIn":"zoomOut"]++;stats.lastAction=factor<1?"zoomIn":"zoomOut";return true;
+  }
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight"&&e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
+    if(e.metaKey)return;
+    const a=document.activeElement;
+    if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
+    if(document.querySelector("#gateBack.open")||
+       !document.body.classList.contains("tbUnlocked"))return;
+    if(typeof state!=="undefined"&&state.replay&&state.replay.on)return;
+    if(overlayOpen()||!chartOpen())return;
+    let done=false;
+    if(e.altKey&&e.shiftKey&&!e.ctrlKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight"))
+      done=jump(e.key==="ArrowLeft"?"first":"last");
+    else if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowLeft")done=pan(-10,true);
+    else if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowRight")done=pan(10,true);
+    else if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowUp")done=zoom(0.8);
+    else if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowDown")done=zoom(1.25);
+    else if(!e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowLeft")done=pan(-1,false);
+    else if(!e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="ArrowRight")done=pan(1,false);
+    if(done)e.preventDefault();
+  });
+  window.tbRound18Stats=stats;
 })();
 </script>
 </body>
