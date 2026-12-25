@@ -156,10 +156,12 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:50px;flex:
 @media (max-width:900px){.filterBar .field{min-width:calc(50% - 8px);flex:1}
  .filterBar .rbtn{min-height:40px}#rpScrub{flex-basis:100%;order:5}}
 select.rbtn{appearance:none}
-#drawHint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;display:none;
+#drawHint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:30;display:none;
   background:var(--panel3);border:1px solid rgba(45,212,191,.4);color:var(--text);font-size:12px;
-  padding:7px 14px;border-radius:999px;box-shadow:var(--shadow)}
+  padding:7px 14px;border-radius:999px;box-shadow:var(--shadow);max-width:calc(100% - 24px);
+  text-align:center;white-space:normal}
 #drawHint.open{display:block}
+@media (max-width:900px){#drawHint{top:auto;bottom:48px}}
 /* planner overlay */
 #planner{position:absolute;top:14px;right:14px;width:272px;z-index:20;background:rgba(22,28,25,.96);
   border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;display:none}
@@ -1618,7 +1620,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="cross" aria-label="Cross line"><em>Cross</em><span class="tip">Cross line — price + date (Alt+C)</span></button>
       <button class="railBtn" data-tool="rect" aria-label="Zone rectangle"><em>Zone</em><span class="tip">Zone rectangle (Shift+Alt+R)</span></button>
       <button class="railBtn" data-tool="text" aria-label="Text note"><em>Text</em><span class="tip">Text note</span></button>
-      <button class="railBtn" data-tool="measure" aria-label="Measure move">↔<em>Measure</em><span class="tip">Measure % move, bars and R (G)</span></button>
+      <button class="railBtn" data-tool="measure" aria-label="Measure move">↔<em>Measure</em><span class="tip">Measure % move, bars and R (G or Shift+click chart)</span></button>
       <div class="railSep"></div>
       <button class="railBtn" data-tool="long" aria-label="Long position planner">↗<em>Long</em><span class="tip">Long plan (L)</span></button>
       <button class="railBtn" data-tool="short" aria-label="Short position planner">↘<em>Short</em><span class="tip">Short plan (S)</span></button>
@@ -2857,6 +2859,14 @@ chart.subscribeClick(param=>{
   const time=chart.timeScale().coordinateToTime(param.point.x);
   if(price===null||time===null)return;
   price=snapPrice(time,price);
+  /* Round 25: Shift+click on chart starts a measure from that point
+     (TradingView measure pattern) — flag set by capture mousedown. */
+  if(state.tool==="cursor"&&window.tbShiftMeasureAt&&Date.now()-window.tbShiftMeasureAt<900){
+    window.tbShiftMeasureAt=0;setTool("measure");pendingTrend={time,price};
+    const hh=$("#drawHint");hh.textContent="Measuring — now click the second point · Esc to cancel";hh.classList.add("open");
+    if(window.tbRound25Stats){window.tbRound25Stats.start++;window.tbRound25Stats.last="shift-measure"}
+    return;
+  }
   const list=state.drawings[state.symbol]||(state.drawings[state.symbol]=[]);
   if(state.tool==="hline"||state.tool==="vline"||state.tool==="cross"){
     pushDrawHistory();
@@ -7011,7 +7021,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>R</kbd> replay on/off · <kbd>Space</kbd> play/pause in replay, next share on chart · <kbd>Shift+Space</kbd> previous share (watchlist order, wraps) · <kbd>→</kbd> step</li>
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
-    <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
+    <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
@@ -7353,7 +7363,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday24";
+const TB_VERSION="2026.12.27-sunday25";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11810,7 +11820,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday24</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday25</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13021,6 +13031,44 @@ document.addEventListener("keydown",e=>{
 window.tbRound24Stats=stats;
 window.tbArmCross=armCross;
 window.tbRemoveLastDrawing=removeLast;
+})();
+</script>
+<script>
+/* Round 25 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView measure tool = Hold Shift + Click on chart
+   (in.tradingview.com/support/shortcuts and charting-library-docs
+   Shortcuts, public-web text read 25 Dec; no video frame-by-frame).
+   Gap here: measuring a move meant arming the Measure tool first
+   (G / rail), so a quick "kitna % gira yahan se wahan" broke flow.
+   Adopted better: Shift+click anywhere on the chart canvas starts
+   the measure at that exact point (magnet snap honoured), the next
+   plain click completes it with the same % / bars / R toast and the
+   same saved drawing as the G tool. Plain clicks are untouched;
+   Shift+click while another tool is armed does nothing extra.
+   Guards: gate locked, overlay/menu/sheet open, replay running,
+   non-canvas targets (legend, rail, buttons). No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={start:0,blocked:0,last:""};
+function blocked(){
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,"+
+     "#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+     "#watch.sheetOpen,#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+  return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+    .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+      return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+}
+document.addEventListener("mousedown",e=>{
+  if(!e.shiftKey||e.button!==0)return;
+  const w=document.getElementById("chartWrap");
+  if(!w||!w.contains(e.target)||e.target.tagName!=="CANVAS")return;
+  if(blocked()||typeof state==="undefined"||(state.replay&&state.replay.on)||
+     (state.tool&&state.tool!=="cursor")){stats.blocked++;stats.last="blocked";return}
+  window.tbShiftMeasureAt=Date.now();stats.last="armed";
+},true);
+window.tbRound25Stats=stats;
 })();
 </script>
 </body>
