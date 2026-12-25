@@ -2391,7 +2391,7 @@ const IND_DEFS=[
  ["tbpulse","TB Pulse zones (TradeBrain)","#387ed1"]];
 function toast(msg,kind=""){const box=$("#toasts");
   if([...box.children].some(t=>t.textContent===msg))return;
-  while(box.children.length>=2)box.firstChild.remove();
+  while(box.children.length>=3)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
 function openModal(html){$("#modalBox").innerHTML='<button class="modalCloseX" onclick="closeModal()" aria-label="Close dialog">✕ Close</button>'+html;$("#modalBack").classList.add("open")}
@@ -6975,7 +6975,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> command palette</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
-    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
+    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
   <ul>
@@ -7303,7 +7303,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday4";
+const TB_VERSION="2026.12.27-sunday5";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9098,7 +9098,8 @@ body.kxChartSub #chartWrap,body.kxChartSub #ohlc{display:none!important}
  .kxWchg,.kxWarrow{display:none}
  .kxWltp{font-size:15px;min-width:0}
  .kxWpct{grid-column:2;font-size:12px;min-width:0}
- .kxTabs,.kxChartTabs{padding:0 16px;gap:24px;overflow-x:auto}
+ .kxTabs,.kxChartTabs{padding:0 16px;gap:18px;overflow-x:auto;scrollbar-width:none;max-width:100vw;box-sizing:border-box}
+ .kxTabs button,.kxChartTabs button{font-size:13px;flex:none}
  .kxPage{padding:22px 16px 40px}
  .kxHi{font-size:23px;margin-bottom:26px}
  .kxMarginGrid{grid-template-columns:1fr;gap:38px}
@@ -11643,7 +11644,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday4</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday5</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -11690,7 +11691,8 @@ document.addEventListener("keydown",e=>{
   }
   if(e.ctrlKey||e.metaKey||e.altKey||blocked())return;
   const k=e.key.toLowerCase();
-  if(k==="j"||e.key==="ArrowDown"){if(move(1))e.preventDefault()}
+  if(e.key==="Home"||e.key==="End"){const rs=rows();if(rs.length){selSym=rs[e.key==="Home"?0:rs.length-1].dataset.sym;paint();e.preventDefault()}}
+  else if(k==="j"||e.key==="ArrowDown"){if(move(1))e.preventDefault()}
   else if(k==="k"||e.key==="ArrowUp"){if(move(-1))e.preventDefault()}
   else if((e.key==="Enter"||k==="c")&&selSym){
     const rs=rows();if(rs.some(r=>r.dataset.sym===selSym)){
