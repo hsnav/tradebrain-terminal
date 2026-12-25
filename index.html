@@ -7321,7 +7321,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday7";
+const TB_VERSION="2026.12.27-sunday8";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9758,7 +9758,7 @@ function rowMenu(sym,anchor,opts){
   const m=document.createElement("div");m.className="kxRowMenu open";
   m.setAttribute("role","menu");m.dataset.forSym=sym;
   m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
-  const items=[["chart","Chart"],["analyse","Analyse"],["plan","Plan"],
+  const items=[["chart","Chart"],["depth","Market depth"],["analyse","Analyse"],["plan","Plan"],
     ["alert","Create alert"],["watch","Add to watchlist"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
@@ -9779,6 +9779,7 @@ function rowMenu(sym,anchor,opts){
     const act=b.dataset.rm;close();
     const sd=q("#kxSearchDrop");if(sd)sd.classList.remove("open");
     if(act==="chart")loadSymbol(sym);
+    else if(act==="depth"&&window.tbOpenDepth)window.tbOpenDepth(sym);
     else if(act==="plan"){loadSymbol(sym);setTimeout(()=>{const l=q('[data-tool="long"]');if(l)l.click()},80)}
     else if(act==="analyse"){loadSymbol(sym);setTimeout(()=>openTab("analysis",true),80)}
     else if(act==="options"){loadSymbol(sym);setTimeout(()=>chartTab("options"),80)}
@@ -11663,7 +11664,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday7</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday8</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -11826,6 +11827,76 @@ window.tbKbSel=()=>selSym;
       e.preventDefault();window.tbToggleDrawings();return}
   },true);
   render();
+})();
+</script>
+
+<style>
+/* Round-8 market depth (Kite D pattern): theme-aware, never white in dark */
+#tbDepth{position:fixed;top:64px;right:14px;width:300px;max-width:calc(100vw - 24px);z-index:140;background:var(--kx-bg,#fff);color:var(--kx-text,#222);border:1px solid var(--kx-line,#e6e6e6);border-radius:6px;box-shadow:0 12px 36px rgba(0,0,0,.18);padding:14px 16px;display:none;font-size:13px}
+#tbDepth.open{display:block}
+#tbDepth h3{margin:0 24px 2px 0;font-size:15px}
+#tbDepth .tbDepthSub{color:var(--kx-grey,#888);font-size:11.5px;margin-bottom:10px}
+#tbDepth .tbDepthGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px}
+#tbDepth .tbDepthGrid b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#tbDepth .tbDepthGrid span{color:var(--kx-grey,#888)}
+#tbDepth .tbDepthRange{height:6px;border-radius:3px;background:var(--kx-soft,#eee);margin:12px 0 4px;position:relative}
+#tbDepth .tbDepthDot{position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;background:#387ed1;transform:translateX(-50%)}
+#tbDepth .tbDepthNote{margin-top:10px;padding:9px 10px;border-radius:4px;background:var(--kx-soft,#f5f5f5);color:var(--kx-grey,#777);font-size:12px;line-height:1.45}
+#tbDepthClose{position:absolute;top:8px;right:10px;background:none;border:0;color:inherit;font-size:16px;cursor:pointer;padding:4px}
+@media(max-width:900px){#tbDepth{top:auto;bottom:84px;right:12px;left:12px;width:auto}}
+</style>
+<script>
+/* Round-8 (25 Dec 2026): Kite market-depth pattern (User Manual: D key,
+   OHLC / avg price / volume in depth window). Bid-ask rows are NOT
+   invented on sample data — panel says live depth comes with the API.
+   Own code; values from the same bars the chart uses. */
+(function(){
+  const panel=document.createElement("div");panel.id="tbDepth";
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Market depth");
+  document.body.appendChild(panel);
+  const num=n=>Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  function close(){panel.classList.remove("open")}
+  window.tbOpenDepth=function(sym){
+    sym=sym||(document.querySelector(".wrow.active")||{}).dataset?.sym;if(!sym)return;
+    let bars=[];try{bars=sampleBars(sym,"1D")}catch(e){}
+    if(!bars.length){toast("No bars for "+sym+" yet.");return}
+    const last=bars[bars.length-1],prev=bars[bars.length-2]||last;
+    let intra=[];try{intra=sampleBars(sym,"15m").slice(-25)}catch(e){}
+    let pv=0,vv=0;intra.forEach(b=>{const tp=(b.high+b.low+b.close)/3;pv+=tp*(b.volume||0);vv+=b.volume||0});
+    const avg=vv?pv/vv:last.close;
+    const chg=last.close-prev.close,pct=prev.close?chg/prev.close*100:0;
+    const pos=last.high>last.low?Math.max(0,Math.min(100,(last.close-last.low)/(last.high-last.low)*100)):50;
+    const badge=(document.querySelector("#dataBadge")||{}).textContent||"SAMPLE";
+    panel.innerHTML=`<button id="tbDepthClose" aria-label="Close market depth">✕</button>
+     <h3>${sym} <span style="color:${chg>=0?"#2e9e5b":"#d64545"}">${num(last.close)} (${chg>=0?"+":""}${pct.toFixed(2)}%)</span></h3>
+     <div class="tbDepthSub">Market depth · ${badge.trim()}</div>
+     <div class="tbDepthGrid">
+      <span>Open</span><b>${num(last.open)}</b><span>High</span><b>${num(last.high)}</b>
+      <span>Low</span><b>${num(last.low)}</b><span>Prev. close</span><b>${num(prev.close)}</b>
+      <span>Avg. price</span><b>${num(avg)}</b>
+      <span>Volume</span><b>${Math.round(last.volume||0).toLocaleString("en-IN")}</b>
+     </div>
+     <div class="tbDepthRange"><div class="tbDepthDot" style="left:${pos}%"></div></div>
+     <div style="display:flex;justify-content:space-between;color:var(--kx-grey,#888);font-size:11px"><span>Day low</span><span>Day high</span></div>
+     <div class="tbDepthNote">Best 5 bids &amp; offers need the live feed — they will appear here once the Kite Connect API is connected (Monday). Nothing is invented on sample data.</div>`;
+    panel.classList.add("open");
+    panel.querySelector("#tbDepthClose").addEventListener("click",close);
+  };
+  document.addEventListener("keydown",e=>{
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#gateBack.open"))return;
+    if(e.key==="Escape"&&panel.classList.contains("open")){
+      e.preventDefault();e.stopPropagation();close();return}
+    if((e.key==="d"||e.key==="D")&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+      const sel=document.querySelector(".wrow.tbKbSel")||document.querySelector(".wrow.active")||document.querySelector(".wrow");
+      const sym=sel?sel.dataset.sym:null;
+      if(sym){e.preventDefault();window.tbOpenDepth(sym)}}
+  },true);
+  document.addEventListener("click",e=>{
+    if(panel.classList.contains("open")&&!panel.contains(e.target)&&
+       !e.target.closest("[data-rm='depth'],#themeBtn"))close();
+  });
 })();
 </script>
 </body>
