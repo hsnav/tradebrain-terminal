@@ -6992,7 +6992,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern)</li>
   </ul>
   <h3>Rules built in</h3>
@@ -7162,6 +7162,7 @@ const PALETTE_ACTIONS=[
  ["Workspace restore","restore",()=>openTab("data")],
  ["Toggle Replay","replay",()=>$("#replayBtn").click()],
  ["Export chart PNG","png",()=>exportChartPng()],
+ ["Copy chart image","copy png snapshot",()=>{if(window.tbCopyChartPng)window.tbCopyChartPng()}],
  ["Help and shortcuts","help",()=>$("#helpBtn").click()],
  ["Score breakdown","score",()=>openScoreBreakdown()],
  ["Paper journal and risk guard","journal",()=>openTab("paper")],
@@ -7324,7 +7325,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday13";
+const TB_VERSION="2026.12.27-sunday14";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10683,7 +10684,8 @@ q("#kxSaveBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxSaveMenu","Save",[
     ["Save layout…",()=>openLayouts()],
     ["Saved layouts",()=>openLayouts()],
-    ["Export chart PNG",()=>exportChartPng()]],e.currentTarget)});
+    ["Export chart PNG",()=>exportChartPng()],
+    ["Copy chart image (Alt+S)",()=>{if(window.tbCopyChartPng)window.tbCopyChartPng()}]],e.currentTarget)});
 q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxGearMenu","Chart settings",[
     ["Indicators & presets",()=>openIndicators()],
@@ -11680,7 +11682,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday13</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday14</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12257,6 +12259,81 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   });
   scan();
   window.tbFlashStats=stats;window.__tbFlashScan=scan;
+})();
+</script>
+
+<script>
+/* ===== Round-14 layer (25 Dec 2026) — copy chart image (Alt+S).
+   Pattern: TradingView Alt+S snapshot / Copy image (public-web text
+   read 25 Dec: in.tradingview.com/support/shortcuts, charting-library
+   Shortcuts). Gap here: chart PNG could only download, so journaling
+   or pasting into Telegram needed a file round-trip. Adapted: same
+   annotated image as PNG export (symbol, timeframe, score, SAMPLE /
+   LIVE badge burned in, so a pasted sample chart can never pass as
+   live), copied as image/png to the clipboard; if the browser blocks
+   clipboard images (permissions / insecure context), falls back to
+   downloading the PNG and says so. Own code. */
+(function(){
+  "use strict";
+  const stats={copied:0,fallback:0,failed:0,last:""};
+  function buildCanvas(){
+    const shot=chart.takeScreenshot();
+    const a=analyse(visible()),mode=DataAdapter.mode(state.symbol);
+    const headH=54,footH=34,out=document.createElement("canvas");
+    out.width=shot.width;out.height=shot.height+headH+footH;
+    const ctx=out.getContext("2d");
+    ctx.fillStyle="#0e1210";ctx.fillRect(0,0,out.width,out.height);
+    ctx.fillStyle="#e9edea";ctx.font="700 19px Inter,system-ui,sans-serif";
+    ctx.fillText(state.symbol+" · "+state.tf+" · ₹"+fmt(a.last.close),16,26);
+    ctx.font="600 12px Inter,system-ui,sans-serif";ctx.fillStyle="#9daba2";
+    const note=noteOf(state.symbol);
+    ctx.fillText("Trade Score "+a.score+"/100 · RSI "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
+      +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · REPLAY (future hidden)":""),16,45);
+    ctx.fillStyle=mode==="SAMPLE"?"#e0b34c":"#2dd4bf";ctx.font="800 13px Inter,system-ui,sans-serif";
+    const badge=mode+" DATA";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
+    ctx.drawImage(shot,0,headH);
+    ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
+    ctx.fillText("TradeBrain Terminal · "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})
+      +" IST · "+mode.toLowerCase()+" bars, not live prices · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
+      16,headH+shot.height+21);
+    return out;
+  }
+  async function copyChart(){
+    try{
+      const wrap=document.getElementById("chartWrap");
+      if(!wrap||!wrap.offsetParent||typeof chart==="undefined"){
+        toast("Open a chart first, then Alt+S copies its image.","warn");
+        stats.failed++;stats.last="no-chart";return "no-chart";}
+      const blob=await new Promise(res=>buildCanvas().toBlob(res,"image/png"));
+      if(!blob)throw new Error("no blob");
+      stats.last=state.symbol+" "+state.tf+" "+blob.size+"b";
+      if(navigator.clipboard&&window.ClipboardItem){
+        try{
+          await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+          stats.copied++;
+          toast("Chart image copied · "+state.symbol+" "+state.tf+" — paste it into your journal or Telegram.");
+          return "copied";
+        }catch(e){/* fall through to download */}
+      }
+      const link=document.createElement("a");
+      link.href=URL.createObjectURL(blob);
+      link.download="tradebrain-"+state.symbol+"-"+state.tf+".png";link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+      stats.fallback++;
+      toast("Clipboard image blocked here — chart PNG downloaded instead.","warn");
+      return "fallback-download";
+    }catch(e){
+      stats.failed++;stats.last="error";
+      toast("Chart copy is not available here.","warn");return "error";}
+  }
+  document.addEventListener("keydown",e=>{
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    if(document.querySelector("#gateBack.open"))return;
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="s"||e.key==="S")){
+      e.preventDefault();copyChart();}
+  });
+  window.tbCopyChartPng=copyChart;window.tbCopyStats=stats;
 })();
 </script>
 </body>
