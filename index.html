@@ -7022,7 +7022,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7363,7 +7363,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday25";
+const TB_VERSION="2026.12.27-sunday26";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11820,7 +11820,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday25</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday26</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13069,6 +13069,127 @@ document.addEventListener("mousedown",e=>{
   window.tbShiftMeasureAt=Date.now();stats.last="armed";
 },true);
 window.tbRound25Stats=stats;
+})();
+</script>
+<script>
+/* Round 26 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView copy/paste object Ctrl+C / Ctrl+V (in.tradingview.com/
+   support/shortcuts and charting-library-docs Shortcuts, public-web
+   text read 25 Dec; no video frame-by-frame). Gap here: a parallel
+   level / second zone meant redrawing from scratch — no duplicate
+   path at all. Adopted better: Ctrl+C copies the most recent drawing
+   on the current chart (same "last placed" model as Delete, round
+   24); Ctrl+V pastes a duplicate shifted up 1% in price (tick
+   rounded; vline/cross shift 5 bars in time instead), each extra
+   paste steps further so copies never stack invisibly. Native text
+   copy/paste is never hijacked: a text selection, typing, gate
+   locked, overlay/menu/sheet open, replay running, a tool armed or
+   no chart open all leave Ctrl+C/V to the browser. Paste is
+   same-symbol only (prices from another share would land off-scale)
+   and says so. Ctrl+Z undoes a paste. No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={copy:0,paste:0,blocked:0,escBlur:0,last:""};
+let clip=null; /* {symbol, drawing, pastes} */
+function chartOpen(){
+  if(document.body.classList.contains("dashOn")||
+     document.body.classList.contains("kxChartSub"))return false;
+  const w=document.getElementById("chartWrap");
+  if(!w)return false;
+  const r=w.getBoundingClientRect(),cs=getComputedStyle(w);
+  return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden";
+}
+function blocked(){
+  const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return true;
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,"+
+     "#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+     "#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+  /* sheetOpen can stick after a mobile->desktop resize; on desktop
+     the watchlist is a sidebar, not an overlay (round-26 audit) */
+  if(innerWidth<=900&&document.querySelector("#watch.sheetOpen"))return true;
+  return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+    .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+      return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+}
+function ready(){
+  return !blocked()&&chartOpen()&&typeof state!=="undefined"&&
+    !(state.replay&&state.replay.on)&&(!state.tool||state.tool==="cursor");
+}
+function tick(p){return Math.round(p/0.05)*0.05}
+function copyLast(){
+  if(!ready())return false;
+  const sel=window.getSelection&&String(window.getSelection()||"");
+  if(sel)return false; /* user is copying text — leave it native */
+  const list=state.drawings[state.symbol]||[];
+  if(!list.length)return false; /* nothing to copy — native */
+  clip={symbol:state.symbol,
+        drawing:JSON.parse(JSON.stringify(list[list.length-1])),pastes:0};
+  stats.copy++;stats.last="copied:"+clip.drawing.kind;
+  toast("Copied "+drawingLabel(state.symbol,clip.drawing)+
+        " — Ctrl+V pastes a duplicate 1% higher.");
+  return true;
+}
+function barStep(){
+  const bars=state.visibleBars||[];
+  if(bars.length>2){
+    const d=bars[bars.length-1].time-bars[bars.length-2].time;
+    if(d>0)return d;
+  }
+  return 86400;
+}
+function pasteClip(){
+  if(!clip||!ready())return false;
+  if(clip.symbol!==state.symbol){
+    stats.blocked++;stats.last="wrong-symbol";
+    toast("That drawing was copied on "+clip.symbol+
+          " — open its chart to paste (prices would land off-scale here).","warn");
+    return true;
+  }
+  clip.pastes++;
+  const d=JSON.parse(JSON.stringify(clip.drawing));
+  const f=1+0.01*clip.pastes;
+  if(d.kind==="vline"||d.kind==="cross"){
+    if(d.a)d.a.time+=barStep()*5*clip.pastes;
+  }else{
+    if(typeof d.price==="number")d.price=tick(d.price*f);
+    if(d.a&&typeof d.a.price==="number")d.a.price=tick(d.a.price*f);
+    if(d.b&&typeof d.b.price==="number")d.b.price=tick(d.b.price*f);
+  }
+  d.mode=DataAdapter.mode(state.symbol);
+  pushDrawHistory();
+  (state.drawings[state.symbol]=state.drawings[state.symbol]||[]).push(d);
+  store.set("drawings",state.drawings);
+  renderDrawings();
+  stats.paste++;stats.last="pasted:"+d.kind;
+  toast("Pasted "+drawingLabel(state.symbol,d)+" — Ctrl+Z undoes, Delete removes it.");
+  return true;
+}
+/* Error-hunt defect (round 26): Esc while typing in the watchlist
+   search (no dropdown/modal open) navigated away from the chart to
+   the Dashboard. Esc in a plain input now only leaves the input;
+   dropdown/modal/palette/gate Esc keeps its existing layer order.
+   Window-capture so it runs before the document-capture escBack. */
+window.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  const a=document.activeElement;
+  if(!a||!(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,"+
+     "#guideBack.open,#planner.open,#kxSearchDrop.open,#searchDrop.open"))return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();a.blur();stats.escBlur++;
+},true);
+document.addEventListener("keydown",e=>{
+  if(e.repeat||e.altKey||e.shiftKey)return;
+  if(!(e.ctrlKey||e.metaKey))return;
+  const k=(e.key||"").toLowerCase();
+  if(k==="c"){if(copyLast())e.preventDefault()}
+  else if(k==="v"){if(pasteClip())e.preventDefault()}
+});
+window.tbRound26Stats=stats;
+window.tbCopyLastDrawing=copyLast;
+window.tbPasteDrawing=pasteClip;
 })();
 </script>
 </body>
