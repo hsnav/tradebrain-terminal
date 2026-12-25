@@ -7004,7 +7004,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Ctrl+Z</kbd> undo drawing</li>
     <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
-    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered)</li>
+    <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
   <h3>Rules built in</h3>
   <ul>
@@ -7184,6 +7184,7 @@ const PALETTE_ACTIONS=[
  ["Split chart on/off","split",()=>setSplit(!state.split.on)],
  ["Show getting-started guide","guide",()=>showGuide(0)],
  ["Note and tag for current symbol","note",()=>openNoteEditor()],
+ ["Add current share to a watchlist…","watchlist add choose list",()=>{if(window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser()}],
  ["Position heat and trailing stops","heat",()=>openTab("paper")],
  ["Weekly review","weekly",()=>openTab("report")],
  ["Saved layouts","layouts",()=>openLayouts()],
@@ -7234,11 +7235,15 @@ function exportChartPng(){
 }
 function renderPalette(){
   const q=$("#paletteInput").value.trim().toUpperCase();
+  /* Round 23 defect fix: multi-word palette queries ("watchlist
+     choose") matched nothing because the whole phrase had to be a
+     substring. Match every word against label+keywords instead. */
+  const tokens=q.split(/\s+/).filter(Boolean);
   const syms=Object.entries(META).map(([s,m])=>[s,m.name])
-    .filter(([s,n])=>q&&(s.includes(q)||n.toUpperCase().includes(q)))
+    .filter(([s,n])=>q&&tokens.every(t=>s.includes(t)||n.toUpperCase().includes(t)))
     .map(([s,n])=>({label:s,hint:n+" · "+DataAdapter.mode(s),run:()=>loadSymbol(s)}));
   const acts=PALETTE_ACTIONS
-    .filter(([label,kw])=>!q||label.toUpperCase().includes(q)||(kw||"").toUpperCase().includes(q))
+    .filter(([label,kw])=>!q||tokens.every(t=>(label+" "+(kw||"")).toUpperCase().includes(t)))
     .map(([label,,run])=>({label,hint:"Action",run}));
   const recents=q?[]:(store.get("recents",[])||[]).filter(s=>META[s])
     .map(s=>({label:s,hint:"Recently viewed · "+META[s].name,run:()=>loadSymbol(s)}));
@@ -7336,7 +7341,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday22";
+const TB_VERSION="2026.12.27-sunday23";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -9810,7 +9815,7 @@ function rowMenu(sym,anchor,opts){
   m.setAttribute("role","menu");m.dataset.forSym=sym;
   m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
   const items=[["chart","Chart"],["depth","Market depth"],["analyse","Analyse"],["plan","Plan"],
-    ["alert","Create alert"],["watch","Add to watchlist"],
+    ["alert","Create alert"],["watch","Add to watchlist"],["watchPick","Add to watchlist…"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
     items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
@@ -9845,6 +9850,7 @@ function rowMenu(sym,anchor,opts){
     else if(act==="tech"){loadSymbol(sym);setTimeout(()=>chartTab("technicals"),80)}
     else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
     else if(act==="watch")addToUserList(sym);
+    else if(act==="watchPick"&&window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser(sym);
     else if(act==="alert"){loadSymbol(sym);setTimeout(()=>openAlertsPanel(),80)}
     else if(act==="pin"&&opts.pinTab){
       const all=store.get("pinnedSymbols",{}),tab=opts.pinTab,cur=all[tab]||[];
@@ -11792,7 +11798,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday22</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday23</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -12829,6 +12835,104 @@ document.addEventListener("keydown",e=>{
   if(toggleFlag())e.preventDefault();
 });
 window.tbRound22Stats=stats;window.tbToggleFlag=toggleFlag;
+})();
+</script>
+<style>
+/* Round-23 watchlist chooser rows (theme-aware, no white box in dark) */
+.tbWlPick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+ background:transparent;color:inherit;border:1px solid var(--kx-line);
+ border-radius:6px;padding:11px 12px;margin:8px 0;cursor:pointer;font:inherit}
+.tbWlPick:hover{border-color:#387ed1}
+.tbWlPick:focus-visible{outline:2px solid #387ed1;outline-offset:2px}
+.tbWlPick .tbWlCheck{flex:none;width:20px;height:20px;border-radius:4px;
+ border:1.5px solid var(--kx-line);display:grid;place-items:center;
+ font-size:13px;font-weight:700;color:#fff;background:transparent}
+.tbWlPick[aria-pressed="true"]{border-color:#387ed1}
+.tbWlPick[aria-pressed="true"] .tbWlCheck{background:#387ed1;border-color:#387ed1}
+.tbWlPick .tbWlPickName{font-weight:600}
+.tbWlPick .tbWlPickCount{margin-left:auto;opacity:.65;font-size:12px;white-space:nowrap}
+</style>
+<script>
+/* Round 23 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView shortcuts Ctrl+Alt+W "Add symbol to watchlist…"
+   (in.tradingview.com/support/shortcuts, public-web text read
+   25 Dec; Kite new Marketwatch custom lists noted at
+   support.zerodha.com). Gap here: Alt+W / three-dot quick-add only
+   ever dropped the share into the current own list (or Watchlist 5
+   from a ranked list) — there was no way to choose Watchlist 6/7/8
+   without switching tabs first, and no single place to see which
+   own lists already hold a share. Adopted better: Ctrl+Alt+W (also
+   three-dot "Add to watchlist…" and Ctrl+K palette) opens a chooser
+   for Watchlists 5-8 with tick rows — tick adds, untick removes,
+   counts shown, stays open for multi-list adds. Lists 1-4 are
+   ranked automatically and honestly labelled not editable here.
+   Presence is organisation only, never a buy signal. Guards:
+   typing, gate locked, modal/palette/guide/menu open. No Buy/Sell. */
+(function(){
+"use strict";
+const stats={open:0,add:0,remove:0,lastSym:"",lastTab:""};
+const OWN=["wl5","wl6","wl7","wl8"];
+function blocked(){
+  const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return true;
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,.kxRowMenu,.kxMenu"))return true;
+  return false;
+}
+function targetSym(){
+  const sel=(typeof window.tbKbSel==="function")?window.tbKbSel():null;
+  if(sel&&document.querySelector('[data-sym="'+sel+'"]'))return sel;
+  return (typeof state!=="undefined"&&state.symbol)||sel||"";
+}
+function openChooser(sym){
+  sym=String(sym||targetSym()||"").trim().toUpperCase();
+  if(!sym||typeof knownSymbol!=="function"||!knownSymbol(sym)){
+    toast((sym||"That symbol")+" is not in the tracked universe — not added, and no price invented for it. Import its CSV in Data & import first.","warn");
+    return false;
+  }
+  stats.open++;stats.lastSym=sym;
+  function render(focusTab){
+    const user=wlUserLists(),names=wlNames();
+    openModal(`<h2>Add ${esc(sym)} to a watchlist</h2>
+     <p>Tick your own lists (5–8) — tick adds, untick removes. Lists 1–4 are ranked automatically, so they are not editable here. Presence is organisation only, not a buy signal.</p>
+     ${OWN.map(tab=>{const list=user[tab]||[],on=list.includes(sym);
+       return`<button class="tbWlPick" data-wl-pick="${tab}" aria-pressed="${on}"
+         aria-label="${on?"Remove":"Add"} ${esc(sym)} ${on?"from":"to"} Watchlist ${tab.slice(2)} ${esc(names[tab])}">
+         <span class="tbWlCheck">${on?"✓":""}</span>
+         <span class="tbWlPickName">Watchlist ${tab.slice(2)} · ${esc(names[tab])}</span>
+         <span class="tbWlPickCount">${list.length} / 250${on?" · added":""}</span></button>`}).join("")}
+     <div class="btnRow"><button class="btn primary" onclick="closeModal()">Done</button></div>`);
+    document.querySelectorAll("[data-wl-pick]").forEach(b=>
+      b.addEventListener("click",()=>toggle(b.dataset.wlPick)));
+    const f=document.querySelector('[data-wl-pick="'+(focusTab||"wl5")+'"]');
+    if(f)f.focus();
+  }
+  function toggle(tab){
+    const user=wlUserLists();
+    const list=Array.isArray(user[tab])?user[tab]:[];
+    const on=list.includes(sym);
+    if(!on&&list.length>=250){
+      toast("Watchlist "+tab.slice(2)+" is full (250) — remove a symbol first.","warn");return;
+    }
+    user[tab]=on?list.filter(x=>x!==sym):[...list,sym];
+    store.set("userWatchlists",user);
+    stats[on?"remove":"add"]++;stats.lastTab=tab;
+    toast(sym+(on?" removed from ":" added to ")+"Watchlist "+tab.slice(2)+
+      " ("+wlNames()[tab]+")"+(on?".":" — presence is not a buy signal."));
+    if(typeof renderWatchlist==="function")renderWatchlist();
+    render(tab);
+  }
+  render();
+  return true;
+}
+document.addEventListener("keydown",e=>{
+  if(!e.ctrlKey||!e.altKey||e.metaKey||e.shiftKey)return;
+  if((e.key||"").toLowerCase()!=="w")return;
+  if(blocked())return;
+  if(openChooser())e.preventDefault();
+});
+window.tbRound23Stats=stats;window.tbAddToWatchlistChooser=openChooser;
 })();
 </script>
 </body>
