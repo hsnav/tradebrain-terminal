@@ -2786,7 +2786,7 @@ function setTool(tool){
   else if(tool==="hray"){hint.textContent="Click the swing point — horizontal ray extends right from there only · Esc to cancel";hint.classList.add("open")}
   else if(tool==="vline"){hint.textContent="Click on the chart to place a vertical line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="cross"){hint.textContent="Click on the chart to place a cross line (price + date) · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="rect"){hint.textContent="Click one corner of the zone rectangle · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="rect"){hint.textContent="Click one corner of the zone rectangle — hold Shift on the second click for a perfect square zone · Esc to cancel";hint.classList.add("open")}
   else if(tool==="text"){hint.textContent="Click where the text note should sit · Esc to cancel";hint.classList.add("open")}
   else hint.classList.remove("open");
   if(tool==="long"||tool==="short")openPlanner(tool);
@@ -2915,6 +2915,8 @@ chart.subscribeClick(param=>{
     if(!pendingTrend){pendingTrend={time,price,sym:state.symbol};
       $("#drawHint").textContent=(kind==="trend"||kind==="ray")
         ?"Now click the second point — hold Shift to snap horizontal / 45° · Esc to cancel"
+        :kind==="rect"
+        ?"Now click the opposite corner — hold Shift for a perfect square zone · Esc to cancel"
         :"Now click the second point · Esc to cancel";}
     else{pushDrawHistory();
       let bTime=time,bPrice=price,snapped=false;
@@ -2948,6 +2950,30 @@ chart.subscribeClick(param=>{
           }
         }catch(e){}
       }
+      /* Round 29: TradingView Rectangle + Shift draws a perfect
+         square (screen-space equal width/height, side = larger drag
+         dimension so the zone still covers the intended extent). */
+      let squared=false;
+      if(kind==="rect"&&window.tbSquareZoneAt&&
+         Date.now()-window.tbSquareZoneAt<900){
+        window.tbSquareZoneAt=0;
+        try{
+          const ax=chart.timeScale().timeToCoordinate(pendingTrend.time);
+          const ay=priceSeries.priceToCoordinate(pendingTrend.price);
+          if(ax!==null&&ay!==null){
+            const dx=param.point.x-ax,dy=param.point.y-ay;
+            const side=Math.max(Math.abs(dx),Math.abs(dy));
+            if(side>4){
+              const sx=ax+(dx<0?-side:side),sy=ay+(dy<0?-side:side);
+              const t2=chart.timeScale().coordinateToTime(sx);
+              const p2=priceSeries.coordinateToPrice(sy);
+              if(t2!==null&&p2!==null){bTime=t2;bPrice=p2;squared=true;
+                if(window.tbRound29Stats){window.tbRound29Stats.square++;
+                  window.tbRound29Stats.last="rect:square"}}
+            }
+          }
+        }catch(e){}
+      }
       const d={kind,a:{time:pendingTrend.time,price:pendingTrend.price},
         b:{time:bTime,price:bPrice},mode:DataAdapter.mode(state.symbol)};
       list.push(d);store.set("drawings",state.drawings);pendingTrend=null;
@@ -2956,7 +2982,7 @@ chart.subscribeClick(param=>{
         toast(`Measured ${fmt(d.a.price)} → ${fmt(d.b.price)} · ${m.pct>=0?"+":""}${m.pct.toFixed(2)}%${m.bars!==null?" · "+m.bars+" bars":""}${m.r!==null?" · "+m.r.toFixed(2)+"R vs 1.5×ATR stop":""} (${DataAdapter.mode(state.symbol).toLowerCase()} bars).`)}
       else toast(kind==="fib"?"Fibonacci retracement drawn and saved."
         :kind==="ray"?"Ray drawn and saved — extends to the right edge."
-        :kind==="rect"?"Zone rectangle drawn and saved."
+        :kind==="rect"?"Zone rectangle drawn and saved"+(squared?" — Shift-squared, equal width and height.":".")
         :(kind==="trend"?"Trend line":"Ray")+" drawn and saved"+
           (snapped?" — Shift-snapped horizontal / 45°.":"."));
       setTool("cursor");}
@@ -7074,7 +7100,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45°</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7415,7 +7441,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday28";
+const TB_VERSION="2026.12.27-sunday29";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11877,7 +11903,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday28</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday29</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13345,6 +13371,47 @@ document.addEventListener("mousedown",e=>{
   window.tbShiftSnapAt=Date.now();stats.last="armed:"+state.tool;
 },true);
 window.tbRound28Stats=stats;
+})();
+</script>
+<script>
+/* Round 29 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView Rectangle + Shift draws a perfect square (charting-
+   library Shortcuts + in.tradingview.com/support/shortcuts, public-
+   web text read 25 Dec; no video frame-by-frame). Gap here: the
+   zone rectangle second click always took the raw corner, so a
+   square zone (equal screen width/height, handy for equal-move /
+   time-price boxes) meant eyeballing both axes. Adopted better:
+   hold Shift on the second click and the corner snaps to a perfect
+   square in screen space, side = the larger drag dimension so the
+   zone still covers what was dragged. Plain second clicks are
+   untouched; Shift+click with no half-drawn zone still starts a
+   measure (round 25), and trend/ray Shift-snap (round 28) is
+   unchanged. Guards: gate locked, overlay/menu/sheet open, replay
+   running, non-canvas targets. No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={square:0,blocked:0,last:""};
+function blocked(){
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return true;
+  if(document.querySelector("#modalBack.open,#paletteBack.open,#guideBack.open,"+
+     "#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+     "#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+  if(innerWidth<=900&&document.querySelector("#watch.sheetOpen"))return true;
+  return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+    .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+      return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+}
+document.addEventListener("mousedown",e=>{
+  if(!e.shiftKey||e.button!==0)return;
+  const w=document.getElementById("chartWrap");
+  if(!w||!w.contains(e.target)||e.target.tagName!=="CANVAS")return;
+  if(typeof state==="undefined"||state.tool!=="rect"||
+     typeof pendingTrend==="undefined"||!pendingTrend)return;
+  if(blocked()||(state.replay&&state.replay.on)){stats.blocked++;stats.last="blocked";return}
+  window.tbSquareZoneAt=Date.now();stats.last="armed:rect";
+},true);
+window.tbRound29Stats=stats;
 })();
 </script>
 </body>
