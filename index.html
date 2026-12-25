@@ -11410,5 +11410,120 @@ document.addEventListener("keydown",e=>{
   if(e.altKey&&(e.key==="a"||e.key==="A")&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
     e.preventDefault();if(typeof openTab==="function")openTab("alerts",true)}});
 </script>
+<script>
+/* Esc / back navigation stack (25 Dec): top layer closes first
+   (menu/modal/sheet/panel/replay), then chart -> previous page,
+   page -> dashboard. Mobile/browser back follows the same stack. */
+(function(){
+"use strict";
+const q=s=>document.querySelector(s),qa=s=>[...document.querySelectorAll(s)];
+const stack=[];let navigating=false,histArmed=false;
+const PAGE_OF={"Dashboard":"dashboard","Orders":"orders","Holdings":"holdings",
+  "Positions":"positions","IPO & Bids":"ipo","Funds":"funds"};
+function currentLoc(){
+  if(!document.body.classList.contains("dashOn"))
+    return{kind:"chart",symbol:state.symbol};
+  const nav=q("#kiteNav button.active");
+  let page=PAGE_OF[nav?nav.textContent.trim():"Dashboard"]||"dashboard";
+  const tab=q("#dashboard .kxTabs button.active,#dashboard .kxTab.active");
+  if(page==="dashboard"&&tab&&/screener/i.test(tab.textContent))page="screener";
+  return{kind:"page",page};
+}
+function sameLoc(a,b){return a&&b&&a.kind===b.kind&&a.page===b.page&&a.symbol===b.symbol}
+function pushLoc(loc){
+  if(navigating||!loc)return;
+  if(sameLoc(stack[stack.length-1],loc))return;
+  stack.push(loc);if(stack.length>30)stack.shift();
+  armHistory();
+}
+function armHistory(){
+  if(histArmed)return;histArmed=true;
+  try{history.pushState({tbNav:1},"")}catch(e){}
+}
+function goLoc(loc){
+  navigating=true;
+  try{
+    if(loc.kind==="watch"){
+      showPage("dashboard");
+      if(innerWidth<=900){closeSheets();q("#watch").classList.add("sheetOpen");
+        qa("#mobileNav button").forEach((b,i)=>b.classList.toggle("active",i===0))}
+    }else if(loc.kind==="page")showPage(loc.page);
+    else if(loc.kind==="chart")loadSymbol(loc.symbol);
+  }finally{navigating=false}
+}
+function goBack(){
+  const cur=currentLoc();
+  while(stack.length&&sameLoc(stack[stack.length-1],cur))stack.pop();
+  const prev=stack.pop();
+  if(prev){goLoc(prev);return true}
+  if(cur.kind==="chart"){goLoc(innerWidth<=900?{kind:"watch"}:{kind:"page",page:"dashboard"});return true}
+  if(cur.kind==="page"&&cur.page!=="dashboard"){goLoc({kind:"page",page:"dashboard"});return true}
+  return false;
+}
+/* record where user came from */
+const _showPage=window.showPage;
+if(_showPage)window.showPage=function(page){
+  const cur=currentLoc();
+  if(!(cur.kind==="page"&&cur.page===page))pushLoc(cur);
+  return _showPage(page);
+};
+const _loadSymbol=window.loadSymbol||loadSymbol;
+loadSymbol=function(sym,tf){
+  const cur=currentLoc();
+  if(cur.kind==="page")
+    pushLoc(innerWidth<=900&&q("#watch.sheetOpen")?{kind:"watch"}:cur);
+  return _loadSymbol(sym,tf);
+};
+window.tbGoBack=goBack;window.tbNavStack=stack;
+function overlayOpen(){
+  return q("#gateBack.open")||document.body.classList.contains("focusMode")||
+    q("#tbBellPanel")||q(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop")||
+    q("#paletteBack.open,#guideBack.open,#modalBack.open,#planner.open")||
+    q("#indMenu.open,#avatarMenu.open,#toolsMenu.open,#bottomMoreMenu.open,#kxColMenu.open")||
+    q("#searchDrop.open,#kxSearchDrop.open")||
+    q("#drawSheet.open,#moreSheet.open");
+}
+function closeBottomPanel(){
+  const bottom=q("#bottom");
+  if(!bottom||!bottom.classList.contains("open"))return false;
+  bottom.classList.remove("open");document.body.classList.remove("panelOpen");
+  qa(".btab").forEach(b=>b.classList.remove("active"));
+  const c=q("#collapseBtn");if(c)c.textContent="▴";
+  if(typeof activeTab!=="undefined")try{activeTab=null}catch(e){}
+  q("#sheetBack")&&q("#sheetBack").classList.remove("open");
+  return true;
+}
+function escBack(){
+  if(overlayOpen())return false; /* existing handlers close top layer */
+  const det=q("#kxDetails.open");
+  if(det){det.classList.remove("open");return true}
+  if(closeBottomPanel())return true;
+  if(state.replay&&state.replay.on){q("#replayBtn").click();return true}
+  if(document.body.classList.contains("kxChartSub")){
+    const t=qa("button").find(b=>b.textContent.trim()==="Chart"&&b.closest(".kxTabs,.kxChartTabs,#chartTabs"));
+    if(t){t.click();return true}
+    document.body.classList.remove("kxChartSub");return true;
+  }
+  if(state.tool&&state.tool!=="cursor"&&typeof setTool==="function"){setTool("cursor");return true}
+  if(innerWidth<=900&&q("#watch.sheetOpen")&&
+     document.body.classList.contains("dashOn")){
+    /* watchlist-first home: Esc closes sheet to dashboard behind it */
+    q("#watch").classList.remove("sheetOpen");
+    q("#sheetBack")&&q("#sheetBack").classList.remove("open");
+    return true;
+  }
+  return goBack();
+}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  if(escBack()){e.preventDefault();e.stopPropagation()}
+},true);
+window.addEventListener("popstate",()=>{
+  if(document.body.classList.contains("focusMode"))return; /* focus handler */
+  if(escBack()){histArmed=false;armHistory()}
+  else histArmed=false;
+});
+})();
+</script>
 </body>
 </html>
