@@ -1775,7 +1775,7 @@ body.dark .dashVerdict{color:var(--text)}
 </div>
 <div id="sheetBack"></div>
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
-  <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button>
+  <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
   <button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
@@ -2710,11 +2710,17 @@ function renderDrawings(){
         priceLines.push(priceSeries.createPriceLine({price:d.b.price,color:"rgba(157,143,208,.8)",
           lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
           title:(pct>=0?"+":"")+pct.toFixed(1)+"%"}));}
-    }else if(d.kind==="ray"||d.kind==="rect"||d.kind==="vline"||d.kind==="text"||d.kind==="cross"){
+    }else if(d.kind==="ray"||d.kind==="hray"||d.kind==="rect"||d.kind==="vline"||d.kind==="text"||d.kind==="cross"){
       const mk=(pts,color,w=2)=>{const s=chart.addLineSeries({color,lineWidth:w,
         priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
         s.setData(pts);trendSeries.push(s);return s};
-      if(d.kind==="ray"){const bars=state.visibleBars,last=bars[bars.length-1];
+      if(d.kind==="hray"){const bars=state.visibleBars,last=bars[bars.length-1];
+        const step=bars.length>2?bars[bars.length-1].time-bars[bars.length-2].time:86400;
+        const endT=last?Math.max(last.time,d.a.time+step):d.a.time+86400;
+        mk([{time:d.a.time,value:d.a.price},{time:endT,value:d.a.price}],"#e0b34c");
+        if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:d.a.price,color:"#e0b34c",
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"HR"}));}
+      else if(d.kind==="ray"){const bars=state.visibleBars,last=bars[bars.length-1];
         const dt=d.b.time-d.a.time,dp=d.b.price-d.a.price;
         const endT=last?Math.max(last.time,d.b.time):d.b.time;
         const endP=dt?d.a.price+dp*(endT-d.a.time)/dt:d.b.price;
@@ -2777,6 +2783,7 @@ function setTool(tool){
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="measure"){hint.textContent="Click the start of the move to measure · Esc to cancel";hint.classList.add("open")}
   else if(tool==="ray"){hint.textContent="Click the first point of the ray — it extends to the right edge · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="hray"){hint.textContent="Click the swing point — horizontal ray extends right from there only · Esc to cancel";hint.classList.add("open")}
   else if(tool==="vline"){hint.textContent="Click on the chart to place a vertical line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="cross"){hint.textContent="Click on the chart to place a cross line (price + date) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="rect"){hint.textContent="Click one corner of the zone rectangle · Esc to cancel";hint.classList.add("open")}
@@ -2817,6 +2824,7 @@ function drawingLabel(sym,d){
   if(d.kind==="hline")return `H-line @ ${fmt(d.price)}`;
   if(d.kind==="fib")return `Fibonacci ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
   if(d.kind==="trend")return `Trend ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
+  if(d.kind==="hray")return `Horizontal ray @ ${fmt(d.a.price)}`;
   if(d.kind==="ray")return `Ray ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
   if(d.kind==="cross")return `Cross @ ${fmt(d.a.price)} · ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
   if(d.kind==="vline")return `V-line @ ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
@@ -2841,7 +2849,7 @@ function openDrawingList(){
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, V-line, Cross, Zone, Text, Fibonacci or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Text, Fibonacci or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -2868,13 +2876,15 @@ chart.subscribeClick(param=>{
     return;
   }
   const list=state.drawings[state.symbol]||(state.drawings[state.symbol]=[]);
-  if(state.tool==="hline"||state.tool==="vline"||state.tool==="cross"){
+  if(state.tool==="hline"||state.tool==="hray"||state.tool==="vline"||state.tool==="cross"){
     pushDrawHistory();
     if(state.tool==="hline")list.push({kind:"hline",price,mode:DataAdapter.mode(state.symbol)});
     else list.push({kind:state.tool,a:{time,price},mode:DataAdapter.mode(state.symbol)});
     store.set("drawings",state.drawings);
     renderDrawings();toast(state.tool==="hline"
       ?`Horizontal line at ${fmt(price)} (${DataAdapter.mode(state.symbol).toLowerCase()} price).`
+      :state.tool==="hray"
+      ?`Horizontal ray at ${fmt(price)} (${DataAdapter.mode(state.symbol).toLowerCase()} price) — extends right from your point, Delete removes it, Ctrl+Z undoes.`
       :state.tool==="cross"
       ?`Cross line at ${fmt(price)} (${DataAdapter.mode(state.symbol).toLowerCase()} price) — Delete removes the last drawing, Ctrl+Z undoes.`
       :"Vertical line placed and saved.");
@@ -7022,7 +7032,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7363,7 +7373,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday26";
+const TB_VERSION="2026.12.27-sunday27";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10397,7 +10407,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["ray","Ray","↗"],["hline","Horizontal line","─"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -11669,7 +11679,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   const k=e.key.toLowerCase();
   if(e.altKey&&k==="a"){e.preventDefault();if(typeof openTab==="function")openTab("alerts",true)}
-  else if(e.altKey&&k==="h"){e.preventDefault();setTool("hline")}
+  else if(e.altKey&&!e.shiftKey&&k==="h"){e.preventDefault();setTool("hline")} /* round 27: Shift+Alt+H = horizontal ray */
   else if(e.altKey&&k==="t"){e.preventDefault();setTool("trend")}
   else if(e.altKey&&k==="f"){e.preventDefault();setTool("fib")}
   else if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&k==="e"&&typeof openIndicators==="function"){
@@ -11820,7 +11830,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday26</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday27</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13190,6 +13200,60 @@ document.addEventListener("keydown",e=>{
 window.tbRound26Stats=stats;
 window.tbCopyLastDrawing=copyLast;
 window.tbPasteDrawing=pasteClip;
+})();
+</script>
+<script>
+/* Round 27 (25 Dec 2026) — researched pattern, clean-room own code:
+   TradingView horizontal ray (in.tradingview.com/support/shortcuts:
+   "Horizontal ray Alt+J"; public-web text read 25 Dec, no video
+   frame-by-frame). Gap here: Alt+J arms a two-point trend ray and
+   Alt+H a full-width line — a level anchored at a swing point that
+   extends right only (support/resistance from where it formed, not
+   across history before it) did not exist. Adopted better:
+   Shift+Alt+H arms it (Alt+J keeps its established trend-ray meaning
+   here, so no muscle memory breaks), one click places it with magnet
+   snap, axis label HR, Lines flyout entry too. It is a normal
+   drawing: persists, Delete removes, Ctrl+Z undoes, Ctrl+C/V copies
+   it 1% higher, object tree lists it. Guards: typing, gate locked,
+   overlay/menu/sheet open; no chart open = honest toast, never arms
+   behind the dashboard. No Buy/Sell items. */
+(function(){
+"use strict";
+const stats={arm:0,blocked:0,last:""};
+function chartOpen(){
+  if(document.body.classList.contains("dashOn")||
+     document.body.classList.contains("kxChartSub"))return false;
+  const w=document.getElementById("chartWrap");
+  if(!w)return false;
+  const r=w.getBoundingClientRect(),cs=getComputedStyle(w);
+  return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden";
+}
+function overlayOpen(){
+  if(document.querySelector("#gateBack.open,#paletteBack.open,#modalBack.open,"+
+     "#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open,"+
+     "#sheetBack.open,#searchDrop.open,#kxSearchDrop.open"))return true;
+  if(innerWidth<=900&&document.querySelector("#watch.sheetOpen"))return true;
+  return [...document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop,#tbBellPanel")]
+    .some(m=>{const r=m.getBoundingClientRect(),cs=getComputedStyle(m);
+      return r.width>0&&r.height>0&&cs.display!=="none"&&cs.visibility!=="hidden"});
+}
+function armHray(){
+  if(!chartOpen()){stats.blocked++;stats.last="no-chart";
+    toast("Open a chart first, then the horizontal ray tool arms.","warn");return "no-chart"}
+  setTool("hray");stats.arm++;stats.last="hray";return "hray";
+}
+document.addEventListener("keydown",e=>{
+  if(e.repeat||!e.altKey||!e.shiftKey||e.ctrlKey||e.metaKey)return;
+  if((e.key||"").toLowerCase()!=="h")return;
+  const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
+  if(document.querySelector("#gateBack.open")||
+     !document.body.classList.contains("tbUnlocked"))return;
+  if(overlayOpen()){stats.blocked++;stats.last="overlay";return}
+  e.preventDefault();armHray();
+});
+window.tbRound27Stats=stats;
+window.tbArmHray=armHray;
 })();
 </script>
 </body>
