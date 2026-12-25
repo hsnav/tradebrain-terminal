@@ -1616,6 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
       <button class="railBtn" data-tool="regchan" aria-label="Regression channel"><em>RegCh</em><span class="tip">Regression channel — 2 clicks pick the bar range; least-squares line + ±1σ/±2σ bands fit the closes (Alt+B)</span></button>
+      <button class="railBtn" data-tool="frvp" aria-label="Fixed-range volume profile"><em>FRVP</em><span class="tip">Fixed-range volume profile — 2 clicks pick the bar range; POC + 70% value area (VAH/VAL) from traded volume (Alt+U)</span></button>
       <button class="railBtn" data-tool="pitchfork" aria-label="Andrews pitchfork"><em>Fork</em><span class="tip">Andrews pitchfork — 3 swing clicks: A, then B, then C; median + parallel tines (Alt+Y)</span></button>
       <button class="railBtn" data-tool="fib" aria-label="Fibonacci retracement">≋<em>Fib</em><span class="tip">Fibonacci retracement</span></button>
       <button class="railBtn" data-tool="fibext" aria-label="Fibonacci extension"><em>FibExt</em><span class="tip">Fibonacci extension — 3 clicks: A start, B end of move, C end of pullback; levels projected from C (Alt+X)</span></button>
@@ -1783,7 +1784,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
   <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
-  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
+  <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
   <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
@@ -2721,6 +2722,51 @@ function regChanStats(d){
     z:sigma?(bars[lastI].close-at(lastX))/sigma:0,
     midEnd:at(n-1),midLast:at(lastX)};
 }
+/* Round 36: fixed-range volume profile stats — the two clicks pick
+   bars (not prices); the range high-low is split into 24 equal price
+   rows and each bar's volume is spread across the rows its high-low
+   span overlaps, in proportion to the overlap (approximation from
+   bar data, stated in the toast — not tick data). POC = busiest
+   row; value area grows from POC to the heavier adjacent row until
+   it holds >=70% of total volume; VAH/VAL = its top/bottom edges.
+   Computed only from bars already on the chart (sample / imported /
+   live as labelled); nothing invented. */
+function frvpStats(d){
+  const bars=state.visibleBars||[];
+  if(!d||!d.a||!d.b||bars.length<10)return null;
+  const t0=Math.min(d.a.time,d.b.time),t1=Math.max(d.a.time,d.b.time);
+  let i0=-1,i1=-1;
+  bars.forEach((b,i)=>{if(b.time>=t0&&b.time<=t1){if(i0<0)i0=i;i1=i}});
+  if(i0<0||i1-i0+1<10)return null;
+  const seg=bars.slice(i0,i1+1),n=seg.length;
+  const lo=Math.min(...seg.map(b=>b.low)),hi=Math.max(...seg.map(b=>b.high));
+  if(!(hi>lo))return null;
+  const N=24,rowH=(hi-lo)/N,rows=new Array(N).fill(0);
+  for(const b of seg){
+    const v=b.volume||0;if(!(v>0))continue;
+    if(!(b.high>b.low)){rows[Math.min(N-1,Math.max(0,Math.floor((b.close-lo)/rowH)))]+=v;continue}
+    for(let r=0;r<N;r++){
+      const rLo=lo+r*rowH,rHi=rLo+rowH;
+      const ov=Math.min(b.high,rHi)-Math.max(b.low,rLo);
+      if(ov>0)rows[r]+=v*ov/(b.high-b.low);
+    }
+  }
+  const total=rows.reduce((a,v)=>a+v,0);
+  if(!(total>0))return null;
+  const max=Math.max(...rows),poc=rows.indexOf(max);
+  let vaLo=poc,vaHi=poc,acc=rows[poc];
+  while(acc<total*0.7&&(vaLo>0||vaHi<N-1)){
+    const up=vaHi<N-1?rows[vaHi+1]:-1,dn=vaLo>0?rows[vaLo-1]:-1;
+    if(up>=dn){vaHi++;acc+=rows[vaHi]}else{vaLo--;acc+=rows[vaLo]}
+  }
+  const pocPrice=lo+(poc+0.5)*rowH,vah=lo+(vaHi+1)*rowH,val=lo+vaLo*rowH;
+  const last=bars[bars.length-1];
+  return{n,i0,i1,t0:bars[i0].time,t1:bars[i1].time,lo,hi,N,rowH,rows,total,
+    max,poc,vaLo,vaHi,vaShare:acc/total*100,pocPrice,vah,val,
+    lastTime:last.time,lastClose:last.close,
+    pocDistPct:pocPrice?(last.close/pocPrice-1)*100:0,
+    pos:last.close>vah?"above value area":last.close<val?"below value area":"inside value area"};
+}
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
@@ -2755,6 +2801,39 @@ function renderDrawings(){
               {time:st.lastTime,value:st.at(st.lastX)+k*st.sigma}],
              col,w,LightweightCharts.LineStyle.Dashed,Math.abs(k)!==1);
         });
+      }
+    }else if(d.kind==="frvp"){
+      /* Round 36: fixed-range volume profile (pattern: TradingView
+         Fixed Range Volume Profile — profile between two chosen
+         bars, POC + 70% value area projected right; own maths
+         code). Histogram rows drawn from the range start, length
+         proportional to row volume (bar-quantised); POC solid gold
+         and VAH/VAL dashed teal extend to the latest bar with axis
+         labels. Value-area rows teal, others muted blue-grey. */
+      const st=frvpStats(d);
+      if(st){
+        const bars=state.visibleBars;
+        const mk=(pts,color,w,style,label)=>{
+          const ss=chart.addLineSeries({color,lineWidth:w,lineStyle:style,
+            priceLineVisible:false,lastValueVisible:!!label,
+            crosshairMarkerVisible:false});
+          ss.setData(pts);trendSeries.push(ss)};
+        for(let r=0;r<st.N;r++){
+          if(!(st.rows[r]>0))continue;
+          const frac=st.rows[r]/st.max;
+          const endI=Math.min(st.i1,st.i0+Math.max(1,Math.round(frac*(st.n-1))));
+          const y=st.lo+(r+0.5)*st.rowH;
+          const col=r===st.poc?"rgba(224,179,76,.95)"
+            :(r>=st.vaLo&&r<=st.vaHi)?"rgba(45,212,191,.55)":"rgba(122,167,217,.35)";
+          mk([{time:st.t0,value:y},{time:bars[endI].time,value:y}],
+             col,r===st.poc?3:2,undefined,false);
+        }
+        mk([{time:st.t0,value:st.pocPrice},{time:st.lastTime,value:st.pocPrice}],
+           "rgba(224,179,76,.95)",2,undefined,true);
+        mk([{time:st.t0,value:st.vah},{time:st.lastTime,value:st.vah}],
+           "rgba(45,212,191,.9)",1,LightweightCharts.LineStyle.Dashed,true);
+        mk([{time:st.t0,value:st.val},{time:st.lastTime,value:st.val}],
+           "rgba(45,212,191,.9)",1,LightweightCharts.LineStyle.Dashed,true);
       }
     }else if(d.kind==="fibext"&&d.c){
       /* Round 34: trend-based Fibonacci extension — three points
@@ -2918,6 +2997,7 @@ function setTool(tool){
   else if(tool==="trend"){hint.textContent="Click the first point of the trend line — hold Shift on the second click to snap horizontal / 45° · Esc to cancel";hint.classList.add("open")}
   else if(tool==="channel"){hint.textContent="Click the first point of the channel base line · Esc to cancel";hint.classList.add("open")}
   else if(tool==="regchan"){hint.textContent="Regression channel: click the first bar of the stretch to fit (at least 5 bars) · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="frvp"){hint.textContent="Fixed-range volume profile: click the first bar of the range (at least 10 bars) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the swing start for Fibonacci retracement · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fibext"){hint.textContent="Fib extension: click swing point A (start of the move) · Esc to cancel";hint.classList.add("open")}
@@ -2968,6 +3048,10 @@ function drawingLabel(sym,d){
     const st=sym===state.symbol?regChanStats(d):null;
     if(st)return `Regression channel · ${st.n} bars · slope ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}%/bar · R ${st.pearson.toFixed(2)} · last ${st.z>=0?"+":""}${st.z.toFixed(1)}σ`;
     return `Regression channel · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
+  if(d.kind==="frvp"){
+    const st=sym===state.symbol?frvpStats(d):null;
+    if(st)return `Fixed-range volume profile · ${st.n} bars · POC ${fmt(st.pocPrice)} · VAH ${fmt(st.vah)} · VAL ${fmt(st.val)} · last ${st.pos} (${st.pocDistPct>=0?"+":""}${st.pocDistPct.toFixed(1)}% vs POC)`;
+    return `Fixed-range volume profile · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
   if(d.kind==="fibext"&&d.c){const lv=r=>fmt(d.c.price+r*(d.b.price-d.a.price));
     return `Fib extension A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · 100% ${lv(1)} · 161.8% ${lv(1.618)}`}
   if(d.kind==="fib")return `Fibonacci ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
@@ -3003,7 +3087,7 @@ function openDrawingList(){
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -3066,6 +3150,10 @@ chart.subscribeClick(param=>{
             if(st)for(const k of[-2,-1,0,1,2]){
               dist=Math.min(dist,seg(X(st.t0),Y(st.at(0)+k*st.sigma),
                 X(st.lastTime),Y(st.at(st.lastX)+k*st.sigma)));}
+          }else if(d.kind==="frvp"){
+            const st=frvpStats(d);
+            if(st)for(const yv of[st.pocPrice,st.vah,st.val]){
+              dist=Math.min(dist,seg(X(st.t0),Y(yv),X(st.lastTime),Y(yv)));}
           }else if(d.kind==="fib"){
             dist=seg(ax,ay,bx,by);
             for(const f of[0,0.236,0.382,0.5,0.618,0.786,1]){
@@ -3138,7 +3226,7 @@ chart.subscribeClick(param=>{
       store.set("drawings",state.drawings);closeModal();renderDrawings();
       toast("Text note placed and saved.");};
     setTool("cursor");
-  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"){
+  }else if(state.tool==="trend"||state.tool==="fib"||state.tool==="measure"||state.tool==="ray"||state.tool==="rect"||state.tool==="ellipse"||state.tool==="channel"||state.tool==="pitchfork"||state.tool==="fibext"||state.tool==="regchan"||state.tool==="frvp"){
     const kind=state.tool;
     /* Round 28 defect fix: a half-drawn two-point drawing must not
        complete on a different share with the old share's price point
@@ -3151,6 +3239,8 @@ chart.subscribeClick(param=>{
         ?"Now click swing point B (end of the move) · Esc to cancel"
         :kind==="pitchfork"
         ?"Now click swing point B (the opposite extreme) · Esc to cancel"
+        :kind==="frvp"
+        ?"Now click the last bar of the range — POC + 70% value area (VAH/VAL) build from the volume between · Esc to cancel"
         :kind==="regchan"
         ?"Now click the last bar of the stretch — least-squares line + ±1σ/±2σ bands fit the closes between · Esc to cancel"
         :kind==="channel"
@@ -3179,6 +3269,13 @@ chart.subscribeClick(param=>{
         $("#drawHint").textContent="Regression channel: range too small — click the first bar of a stretch of at least 5 bars · Esc to cancel";
         toast("Regression channel needs at least 5 bars in the range — pick a wider stretch.","warn");
         if(window.tbRound35Stats){window.tbRound35Stats.rejected++;window.tbRound35Stats.last="regchan:small"}
+        return;
+      }
+      if(kind==="frvp"&&!frvpStats({a:{time:pendingTrend.time,price:pendingTrend.price},b:{time,price}})){
+        pendingTrend=null;
+        $("#drawHint").textContent="Fixed-range volume profile: range too small or no volume — click the first bar of a stretch of at least 10 bars · Esc to cancel";
+        toast("Fixed-range volume profile needs at least 10 bars with volume in the range — pick a wider stretch.","warn");
+        if(window.tbRound36Stats){window.tbRound36Stats.rejected++;window.tbRound36Stats.last="frvp:small"}
         return;
       }
       pushDrawHistory();
@@ -3263,6 +3360,15 @@ chart.subscribeClick(param=>{
               ", σ "+fmt(st.sigma)+", last close "+(st.z>=0?"+":"")+st.z.toFixed(1)+
               "σ from midline. Bands ±1σ/±2σ, dashed = extension to latest bar. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Regression channel saved."})()
+        :kind==="frvp"?(()=>{const st=frvpStats(d);
+            if(window.tbRound36Stats){window.tbRound36Stats.drawn++;window.tbRound36Stats.last="frvp:done"}
+            return st?("Fixed-range volume profile on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
+              " bars — POC "+fmt(st.pocPrice)+", value area "+fmt(st.val)+"–"+fmt(st.vah)+
+              " ("+st.vaShare.toFixed(0)+"% of range volume), last close "+st.pos+
+              " ("+(st.pocDistPct>=0?"+":"")+st.pocDistPct.toFixed(1)+"% vs POC). "+
+              "Volume spread across each bar's high–low — approximation, not tick data. "+
+              "Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              :"Fixed-range volume profile saved."})()
         :kind==="channel"?(()=>{const dt=d.b.time-d.a.time,sl=dt?(d.b.price-d.a.price)/dt:0;
             const off=d.c.price-(d.a.price+sl*(d.c.time-d.a.time));
             if(window.tbRound31Stats){window.tbRound31Stats.drawn++;window.tbRound31Stats.last="channel:done"}
@@ -7384,7 +7490,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -7577,6 +7683,7 @@ const PALETTE_ACTIONS=[
  ["Andrews pitchfork drawing","pitchfork andrews median line tines swing channel",()=>setTool("pitchfork")],
  ["Fibonacci extension drawing","fib extension projection trend based abc levels target",()=>setTool("fibext")],
  ["Regression channel drawing","regression channel trend least squares sigma bands deviation pearson",()=>setTool("regchan")],
+ ["Fixed-range volume profile drawing","fixed range volume profile poc vah val value area frvp anchored",()=>setTool("frvp")],
  ["Drawing list","drawings",()=>openDrawingList()],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
@@ -7731,7 +7838,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday35";
+const TB_VERSION="2026.12.27-sunday36";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -10770,7 +10877,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["pitchfork","Andrews pitchfork","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fib retracement","≋"],["fibext","Fib extension (3-point)","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -12193,7 +12300,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday35</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday36</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -13502,7 +13609,7 @@ function copyLast(){
         drawing:JSON.parse(JSON.stringify(list[list.length-1])),pastes:0};
   stats.copy++;stats.last="copied:"+clip.drawing.kind;
   toast("Copied "+drawingLabel(state.symbol,clip.drawing)+
-        (["regchan","vline","cross"].includes(clip.drawing.kind)
+        (["regchan","frvp","vline","cross"].includes(clip.drawing.kind)
           ?" — Ctrl+V pastes a duplicate shifted 5 bars later."
           :" — Ctrl+V pastes a duplicate 1% higher."));
   return true;
@@ -13526,7 +13633,7 @@ function pasteClip(){
   clip.pastes++;
   const d=JSON.parse(JSON.stringify(clip.drawing));
   const f=1+0.01*clip.pastes;
-  if(d.kind==="regchan"){
+  if(d.kind==="regchan"||d.kind==="frvp"){
     /* round 35: clicks pick bars, not prices — paste shifts the
        fitted range 5 bars later instead of lifting prices */
     if(d.a)d.a.time+=barStep()*5*clip.pastes;
@@ -13841,6 +13948,36 @@ document.addEventListener("keydown",e=>{
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
   if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
   e.preventDefault();setTool("regchan");
+});
+</script>
+<script>
+/* Round 36 (25 Dec 2026) — researched pattern, clean-room own code:
+   fixed-range volume profile drawing tool (public-web text read
+   25 Dec: TradingView Fixed Range Volume Profile descriptions +
+   indicatorhq.com volume-profile guide; no video frame-by-frame,
+   no code copied). Profile between two chosen bars; price rows,
+   POC = busiest row, 70% value area grown from POC to the heavier
+   adjacent row, VAH/VAL projected right. Gap here: the existing
+   volume profile only follows visible bars (typical-price bins,
+   no VAH/VAL levels) — nothing anchored to a chosen swing/range.
+   Adopted: frvp in Lines flyout, static rail, mobile Draw sheet,
+   Ctrl+K palette and Alt+U — histogram rows + POC/VAH/VAL lines to
+   the latest bar, axis labels, last-close position vs value area
+   in toast + object tree, <10-bar / no-volume range rejected with
+   a hint. Normal drawing: persists, Delete removes, Ctrl+Z
+   undoes, Ctrl+C/V shifts the range 5 bars later, Alt+E eraser
+   distance covers POC/VAH/VAL. Built only from bars already on
+   the chart (sample/imported/live as labelled), volume spread
+   across each bar high-low stated as approximation — no Buy/Sell
+   items, no orders, no invented data. */
+window.tbRound36Stats={tool:"frvp",drawn:0,rejected:0,last:""};
+document.addEventListener("keydown",e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.key.toLowerCase()!=="u")return;
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
+  if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,.kxRowMenu,.kxMenu,.kxFlyout,.kxDrop"))return;
+  e.preventDefault();setTool("frvp");
 });
 </script>
 </body>
