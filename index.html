@@ -7168,7 +7168,7 @@ function openScoreBreakdown(){
     <p>${META[state.symbol].name} · ${META[state.symbol].sector} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · RSI ${a.rsi.toFixed(0)} · computed on ${DataAdapter.mode(state.symbol).toLowerCase()} daily bars. Not a promise.</p>
     ${Object.keys(max).map(k=>`<div class="partRow"><span>${labels[k]}</span><span class="partBar"><i style="width:${a.parts[k]/max[k]*100}%"></i></span><span class="num"><b>${a.parts[k]}</b>/${max[k]}</span></div>`).join("")}
     <p><b>Verdict:</b> ${unifiedGate(state.symbol,a).pass?(unifiedGate(state.symbol,a).netRR<1.8-1e-9?"ALMOST READY — passes the checks before charges, but "+netShortText(unifiedGate(state.symbol,a).netRR)+".":"READY — passes every check, charges included."):"NO TRADE — "+esc(unifiedGate(state.symbol,a).failed.join("; "))+"."}</p>
-    <p>Buy near ${fmt(a.entry)} · Exit if wrong ${fmt(a.stop)} · Target ${fmt(a.target)} · Gain vs risk 1:${unifiedGate(state.symbol,a).netRR.toFixed(2)} after charges (${DataAdapter.mode(state.symbol).toLowerCase()} prices).</p>
+    <p>Buy near ₹${fmt(a.entry)} · Exit if wrong ₹${fmt(a.stop)} · Target ₹${fmt(a.target)} · Gain vs risk 1:${unifiedGate(state.symbol,a).netRR.toFixed(2)} after charges (${DataAdapter.mode(state.symbol).toLowerCase()} prices).</p>
     <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button>
     <button class="btn primary" id="sbPlan">Open buy planner</button></div>`);
   $("#sbPlan").onclick=()=>{closeModal();openPlanner("long",{entry:a.entry,stop:a.stop,target:a.target})};
@@ -7779,7 +7779,7 @@ function renderDesk(){
        ${setups.length?setups.slice(0,5).map(({sym,a:sa})=>`
          <div class="deskRow" data-desk-sym="${sym}" role="button" tabindex="0">
            <span><b>${sym}</b> <span class="tagchip hot">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways"}[sa.tags[0]]||sa.tags[0]||"")}</span><br>
-           <small>Buy near ${fmt(sa.entry)} · Exit if wrong ${fmt(sa.stop)} · Target ${fmt(sa.target)} · Gain after charges is ${unifiedGate(sym,sa).netRR.toFixed(2)} times the risk${unifiedGate(sym,sa).netRR<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size</span>':""}</small></span>
+           <small>Buy near ₹${fmt(sa.entry)} · Exit if wrong ₹${fmt(sa.stop)} · Target ₹${fmt(sa.target)} · Gain after charges is ${unifiedGate(sym,sa).netRR.toFixed(2)} times the risk${unifiedGate(sym,sa).netRR<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size</span>':""}</small></span>
            <span class="deskScore">${sa.score}</span>
            <button class="rbtn" data-desk-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>
          </div>`).join("")
@@ -8044,9 +8044,9 @@ function setupCard(s,src){
      <span class="verdict ${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
      <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
-     <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
-     <div><span>Exit if wrong</span><b class="down">${fmt(s.stop)}</b></div>
-     <div><span>Target</span><b class="up">${fmt(s.target)}</b></div>
+     <div><span>Buy near</span><b>₹${fmt(s.entry)}</b></div>
+     <div><span>Exit if wrong</span><b class="down">₹${fmt(s.stop)}</b></div>
+     <div><span>Target</span><b class="up">₹${fmt(s.target)}</b></div>
      <div><span>Gain vs risk after charges</span><b>1:${s.net_rr.toFixed(2)} · ${s.qty} share${s.qty===1?"":"s"}</b></div>
    </div>
    <p>${esc(s.reason)}</p>
@@ -8382,7 +8382,7 @@ function lcRiskStripHtml(rd,src){
    <span>Risk on one trade <b>₹${fmt(rd.risk_per_trade,0)}</b></span>
    <span>Open trades <b>${rd.open} of 2</b> · places free <b>${rd.slots_free}</b></span>
    <span>Money at risk now <b>₹${fmt(rd.heat,0)}</b> (${rd.heat_pct.toFixed(1)}%)</span>
-   <span>Today profit/loss <b class="${rd.day_pnl>=0?"up":"down"}">₹${fmt(rd.day_pnl,0)}</b> / limit −₹${fmt(rd.day_limit,0)}</span>
+   <span>Today profit/loss <b class="${rd.day_pnl>0?"up":rd.day_pnl<0?"down":""}">₹${fmt(rd.day_pnl,0)}</b> · daily loss limit ₹${fmt(rd.day_limit,0)}</span>
    ${rd.size_multiplier<1?`<span class="warn">Half size this week (safety rule)</span>`:""}
    ${rd.reasons.length?`<span class="warn">${rd.reasons.map(esc).join(" · ")}</span>`:""}
    <span class="srcBadge">${esc(src)}</span></div>`;
@@ -8846,7 +8846,7 @@ function renderScanner(){
      <button class="rbtn" id="scanCsv">Save to file</button>
      <button class="rbtn" id="scanRefresh">Re-run</button>
    </div>
-   <div class="filterBar" aria-label="Scanner filters">
+   <div class="filterBar" aria-label="Find shares filters">
      <div class="field"><label>Lowest score</label><input id="sfScore" type="number" min="0" max="100" step="5" value="${scanFilter.score}"></div>
      <div class="field"><label>Speed meter (RSI) from</label><input id="sfRsiMin" type="number" min="0" max="100" value="${scanFilter.rsiMin}"></div>
      <div class="field"><label>Speed meter (RSI) to</label><input id="sfRsiMax" type="number" min="0" max="100" value="${scanFilter.rsiMax}"></div>
@@ -8867,8 +8867,8 @@ function renderScanner(){
    </div>
    ${rows.length?"":`<div class="empty"><b>No share matches</b>Remove a filter — or accept no trade today. Forcing a trade that failed a check is how money leaks.</div>`}
    <div class="tableScroll scanTable"><table><thead><tr>
-     <th>Share</th><th>Score</th><th>What it looks like</th><th>Speed (RSI)</th><th>Buy near (${DataAdapter.mode(state.symbol).toLowerCase()})</th>
-     <th>Exit if wrong</th><th>Target</th><th>Gain vs risk after charges</th><th style="min-width:170px">Ready?</th><th></th>
+     <th>Share</th><th>Score</th><th>What it looks like</th><th>Speed (RSI)</th><th>Buy near ₹ (${DataAdapter.mode(state.symbol).toLowerCase()})</th>
+     <th>Exit if wrong ₹</th><th>Target ₹</th><th>Gain vs risk after charges</th><th style="min-width:170px">Ready?</th><th></th>
    </tr></thead><tbody>
    ${rows.map(({sym,a,g})=>`<tr class="clickable" data-sym="${sym}">
      <td><b>${sym}</b>${tagChip(sym)}${META[sym].flag?' <span class="tagchip watch">Watch only</span>':""}</td>
@@ -8887,9 +8887,9 @@ function renderScanner(){
          <span class="scanScore">${a.score}<span class="muted" style="font-size:11px">/100</span></span></div>
        <div class="scanSetup">${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · RSI ${a.rsi.toFixed(0)} · ${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):"Passed every check, charges included"):esc(g.failed.join("; "))}</div>
        <div class="scanGrid">
-         <span><span class="k">Buy near*</span><span class="v">${fmt(a.entry)}</span></span>
-         <span><span class="k">Exit if wrong</span><span class="v down">${fmt(a.stop)}</span></span>
-         <span><span class="k">Target</span><span class="v up">${fmt(a.target)}</span></span>
+         <span><span class="k">Buy near*</span><span class="v">₹${fmt(a.entry)}</span></span>
+         <span><span class="k">Exit if wrong</span><span class="v down">₹${fmt(a.stop)}</span></span>
+         <span><span class="k">Target</span><span class="v up">₹${fmt(a.target)}</span></span>
          <span><span class="k">Gain vs risk after charges</span><span class="v">1:${g.netRR.toFixed(2)}${g.netRR<1.8-1e-9?' <span class="warn">below 1.8</span>':""}</span></span>
        </div>
        <button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>
@@ -9185,8 +9185,8 @@ function renderBacktest(){
           ${UNIVERSE.map(([s])=>`<option value="${s}" ${s===bt.symbol?"selected":""}>${s} · ${DataAdapter.mode(s).toLowerCase()}</option>`).join("")}
         </select></div>
         <div class="field"><label>Rule to test</label><select id="btStrat">
-          <option value="ema" ${bt.strategy==="ema"?"selected":""}>Average lines cross (EMA)</option>
-          <option value="rsi" ${bt.strategy==="rsi"?"selected":""}>Speed meter bounce (RSI)</option></select></div>
+          <option value="ema" ${bt.strategy==="ema"?"selected":""}>Average cross (EMA)</option>
+          <option value="rsi" ${bt.strategy==="rsi"?"selected":""}>Speed bounce (RSI)</option></select></div>
         <div class="field"><label>Short average (days)</label><input id="btEmaFast" type="number" min="2" max="100" value="${bt.emaFast}"></div>
         <div class="field"><label>Long average (days)</label><input id="btEmaSlow" type="number" min="3" max="200" value="${bt.emaSlow}"></div>
         <div class="field"><label>Speed meter days (RSI)</label><input id="btRsiP" type="number" min="2" max="50" value="${bt.rsiPeriod}"></div>
@@ -10258,7 +10258,7 @@ function renderOptions(){
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
         <div class="stat"><div class="k">Moves with NIFTY</div><div class="v">${delta.toFixed(2)}</div></div>
-        <div class="stat"><div class="k">Daily time cost</div><div class="v ${theta>0?"up":theta<0?"down":""}">${theta>0?"+₹":theta<0?"−₹":"₹"}${Math.abs(theta).toFixed(2)}</div></div>
+        <div class="stat"><div class="k">Daily time cost</div><div class="v ${theta>0?"up":theta<0?"down":""}">${theta>0?"+₹":"₹"}${Math.abs(theta).toFixed(2)}</div></div>
         <div class="stat"><div class="k">If expected movement rises 1%</div><div class="v">₹${vega.toFixed(2)}</div></div>
       </div>
       <canvas class="plot" id="opPayoff"></canvas>
@@ -11531,7 +11531,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday102";
+const TB_VERSION="2026.12.27-sunday103";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11679,7 +11679,7 @@ function intradaySetups(ctx){
     const failText=[
       phase.id==="closed"?"market is closed right now":"this time of day does not allow new practice entries",
       "buy level not reached yet on these prices",
-      "gain vs risk after same-day charges is 1:"+netRR.toFixed(2)+", below the 1:1.8 rule",
+      "gain vs risk after same-day charges is 1:"+netRR.toFixed(2)+", below our 1.8 rule",
       "not even 1 share fits the "+state.riskPct+"% risk limit on ₹"+fmt(state.capital,0),
       "share is watch-only at your size",
       "a big company event is too close",
@@ -12161,9 +12161,9 @@ function renderIntraday(){
          <span class="verdict ${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"Almost ready":"Ready"):"No trade"}</span>
          <span class="srcBadge">${esc(String(ctx.source).toLowerCase())} prices</span></h3>
        <div class="lv">
-         <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
-         <div><span>Exit if wrong</span><b class="down">${fmt(s.stop)}</b></div>
-         <div><span>Target</span><b class="up">${fmt(s.target)}</b></div>
+         <div><span>Buy near</span><b>₹${fmt(s.entry)}</b></div>
+         <div><span>Exit if wrong</span><b class="down">₹${fmt(s.stop)}</b></div>
+         <div><span>Target</span><b class="up">₹${fmt(s.target)}</b></div>
          <div><span>Gain vs risk after charges</span><b>1:${s.netRR.toFixed(2)} · ${s.qty} shares</b></div>
        </div>
        <p>${esc(s.why)}</p>
@@ -12667,11 +12667,12 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   "Almost ready" is amber now, never green — it is not ready yet,
-   charges eat the gain. Big money numbers carry the rupee sign
-   everywhere, and a zero profit no longer shows green. The chart
-   Analyse button is no longer cut at the right edge. Sample
-   prices stay labelled. No orders are placed here.</p>
+   The panel Close button is no longer faded at the right edge.
+   Analysis now says "daily loss limit" in plain words and a zero
+   profit is not green. Prices carry the rupee sign on Find
+   shares, Analysis, Morning check, Technicals and My plans.
+   "Almost ready" still means not ready — charges eat the gain.
+   Sample prices stay labelled. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13967,7 +13968,7 @@ function bindDashCommon(){
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
   minScore:0,sector:"",verdict:"",sort:"score",pills:new Set(),scan:""};
 const SCR_SCANS=[["","All searches"],["breakout","Near 1-year high"],["volume","Trading much more than usual"],
-  ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed checks before charges"]];
+  ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed checks before charges — gain after charges may be below our 1.8 rule"]];
 function scanMatch(sym,a,scan){
   if(!scan)return true;
   const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
@@ -14274,8 +14275,8 @@ function renderOrders(){
     <button class="kxLink" id="kxOrdersDesk">All my plans</button></span></div>
    <p class="kxNote" style="margin:0 0 8px">These are your plans and practice trades — nothing is sent to a broker. A real order is always placed by you in Kite, after checking the live price.</p>
    <div class="kxTableWrap"><table class="kxTable kxOrdersTable"><thead><tr>
-     <th>Share</th><th>Kind</th><th class="num">Buy near</th><th class="num">Exit if wrong</th>
-     <th class="num">Target</th><th class="num">Shares</th><th>Status</th><th>Made on</th><th></th></tr></thead><tbody>
+     <th>Share</th><th>Kind</th><th class="num">Buy near ₹</th><th class="num">Exit if wrong ₹</th>
+     <th class="num">Target ₹</th><th class="num">Shares</th><th>Status</th><th>Made on</th><th></th></tr></thead><tbody>
    ${paper.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">practice · ${sideWords(p.side)} · ${modeWords()}</span></td>
      <td>Practice</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
      <td class="num">${fmt(p.target)}</td><td class="num">${p.qty||0}</td>
@@ -16241,7 +16242,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday102</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday103</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20755,6 +20756,10 @@ body.panelOpen #bottomTabs .btab{display:block!important;flex:none}
 #collapseBtn{border-left:1px solid var(--kx-line,#e6e6e6)!important;
   box-shadow:-22px 0 18px -12px var(--kx-bg,#fff)!important}
 body.dark #collapseBtn{border-left-color:#2a2f3d!important;box-shadow:-22px 0 18px -12px #141824!important}
+/* Round 103: the tab-strip fade mask also faded the sticky Close button at the right edge */
+#bottomTabs{mask-image:none;-webkit-mask-image:none}
+/* Round 103: Find shares filter area was a grey dabba; plain hairline now */
+.filterBar{background:none!important;border:0!important;border-bottom:1px solid var(--kx-line,#eee)!important;border-radius:0!important;padding:4px 0 12px!important}
 .setupCard .lv b{white-space:nowrap}
 .kxIpoTable td:nth-child(2){white-space:nowrap}
 
