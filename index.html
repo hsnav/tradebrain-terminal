@@ -1682,7 +1682,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Presets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Momentum</button><button data-preset="full">Full</button></div><h4>Overlays</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (normalised %)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare symbol" style="width:100%"></select></label><h4>Chart context</h4><label><input type="checkbox" id="levelToggle"> Auto support / resistance<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Volume profile (visible bars)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>EMA fast<input id="setEmaFast" type="number" min="2" max="100"></label><label>EMA slow<input id="setEmaSlow" type="number" min="3" max="200"></label><label>RSI period<input id="setRsi" type="number" min="2" max="50"></label><label>Supertrend period<input id="setStPeriod" type="number" min="2" max="50"></label><label>Supertrend multiplier<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI period<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings persist. Trade Score always uses EMA 20/50 + RSI 14 so scores stay comparable.</div></div>
+          <div class="menu" id="indMenu"><h4>Presets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Momentum</button><button data-preset="full">Full</button></div><h4>Overlays</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (normalised %)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare symbol" style="width:100%"></select></label><h4>Chart context</h4><label><input type="checkbox" id="levelToggle"> Auto support / resistance<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Volume profile (visible bars)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>EMA fast<input id="setEmaFast" type="number" min="2" max="100"></label><label>EMA slow<input id="setEmaSlow" type="number" min="3" max="200"></label><label>RSI period<input id="setRsi" type="number" min="2" max="50"></label><label>Supertrend period<input id="setStPeriod" type="number" min="2" max="50"></label><label>Supertrend multiplier<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI period<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings persist. Trade Score always uses EMA 20/50 + RSI 14 so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved layouts — symbol, timeframe, indicators, split">▦ Layouts</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this symbol">✎ Note</button>
@@ -2463,6 +2463,21 @@ const state={
   dataSource:store.get("dataSource","sample"), backendUrl:store.get("backendUrl","http://127.0.0.1:8765"),
   bars:[], visibleBars:[]
 };
+/* Round 71: sanitize indicator settings — a corrupt/partial saved
+   object (string, missing key, out of range) must never NaN a line. */
+(function(){
+  const d={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
+  const raw=(state.indSettings&&typeof state.indSettings==="object")?state.indSettings:{};
+  const num=(v,lo,hi,def)=>{const n=Number(v);return isFinite(n)&&n>0?Math.min(hi,Math.max(lo,n)):def};
+  state.indSettings={
+    emaFast:Math.round(num(raw.emaFast,2,100,d.emaFast)),
+    emaSlow:Math.round(num(raw.emaSlow,3,200,d.emaSlow)),
+    rsi:Math.round(num(raw.rsi,2,50,d.rsi)),
+    stPeriod:Math.round(num(raw.stPeriod,2,50,d.stPeriod)),
+    stMult:num(raw.stMult,1,8,d.stMult),
+    cciPeriod:Math.round(num(raw.cciPeriod,2,60,d.cciPeriod))};
+  window.tbRound71Stats={resets:0};
+})();
 const IND_DEFS=[
  ["ema20","EMA 20","#2dd4bf"],["ema50","EMA 50","#e0b34c"],["sma50","SMA 50","#7aa7d9"],
  ["bollinger","Bollinger Bands (20, 2)","#9d8fd0"],["vwap","VWAP (intraday)","#d98cb3"],
@@ -10913,7 +10928,10 @@ function syncIndSettings(){
   if($("#setCci"))$("#setCci").value=state.indSettings.cciPeriod||20;
   const rsiBtn=document.querySelector('#oscTabs [data-osc="rsi"]');
   if(rsiBtn)rsiBtn.textContent="RSI "+state.indSettings.rsi;
-  const labels={ema20:"EMA "+state.indSettings.emaFast,ema50:"EMA "+state.indSettings.emaSlow};
+  const cciBtn=document.querySelector('#oscTabs [data-osc="cci"]');
+  if(cciBtn)cciBtn.textContent="CCI "+(state.indSettings.cciPeriod||20);
+  const labels={ema20:"EMA "+state.indSettings.emaFast,ema50:"EMA "+state.indSettings.emaSlow,
+    supertrend:"Supertrend ("+(state.indSettings.stPeriod||10)+", "+(state.indSettings.stMult||3)+")"};
   $$("#indList label").forEach(l=>{const inp=l.querySelector("input");
     if(inp&&labels[inp.dataset.ind])l.childNodes[1].textContent=" "+labels[inp.dataset.ind]+" ";});
 }
@@ -10923,6 +10941,11 @@ function syncIndSettings(){
     store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
     toast("Indicator settings saved.");});});
 syncIndSettings();
+{const rb=$("#resetIndSettings");if(rb)rb.addEventListener("click",()=>{
+  state.indSettings={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
+  store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
+  if(window.tbRound71Stats)window.tbRound71Stats.resets++;
+  toast("Indicator settings reset — EMA 20/50, RSI 14, Supertrend (10, 3), CCI 20.");});}
 {const el=$("#setStMult");if(el)el.addEventListener("change",e=>{
   state.indSettings.stMult=Math.min(8,Math.max(1,+e.target.value||3));
   store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
@@ -10953,7 +10976,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday70";
+const TB_VERSION="2026.12.27-sunday71";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13947,7 +13970,11 @@ function renderLegend(bar){
   q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${tfTxt} · NSE</span>
     <span class="kxModeDot" title="${modeLabel()} bars">${modeLabel()}</span> ${ohlc}`;
   const indRows=Object.keys(IND_LABELS).filter(k=>state.indicators[k]).map(k=>{
-    const [label,col]=IND_LABELS[k],hidden=kxHiddenInd.has(k);
+    let [label,col]=IND_LABELS[k];const hidden=kxHiddenInd.has(k);
+    /* Round 71: legend name must match the line actually drawn */
+    if(k==="ema20")label="EMA "+state.indSettings.emaFast;
+    else if(k==="ema50")label="EMA "+state.indSettings.emaSlow;
+    else if(k==="supertrend")label="Supertrend ("+(state.indSettings.stPeriod||10)+", "+(state.indSettings.stMult||3)+")";
     return`<div class="kxLegRow ${hidden?"hidden":""}"><span class="kxLegDot" style="background:${col}"></span>
      <span>${label}</span>
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
@@ -14993,11 +15020,11 @@ updateLegend=function(bar){
     const i=bars.findIndex(b=>b.time===bar.time);if(i<0)return;
     const closes=bars.map(b=>b.close);
     const vals={
-      ema20:emaVals(closes,20)[i],ema50:emaVals(closes,50)[i],
+      ema20:emaVals(closes,state.indSettings.emaFast)[i],ema50:emaVals(closes,state.indSettings.emaSlow)[i],
       sma20:smaVals(closes,20)[i],sma50:smaVals(closes,50)[i],
       bollinger:(bollingerVals(closes).mid||[])[i],
       vwap:vwapVals(bars)[i],vwapBands:vwapVals(bars)[i],
-      supertrend:(supertrendVals(bars).line||[])[i],
+      supertrend:(supertrendVals(bars,state.indSettings.stPeriod||10,state.indSettings.stMult||3).line||[])[i],
       psar:psarVals(bars)[i],donchian:(donchianVals(bars).mid||[])[i],
       ichimoku:(ichimokuVals(bars).tenkan||[])[i],
       ribbon:emaVals(closes,21)[i],atrBands:null,swingMarks:null,divergence:null,
@@ -15014,13 +15041,13 @@ updateLegend=function(bar){
       span.textContent=(v===null||v===undefined||!isFinite(v))?"—":
         k==="volume"?Number(v).toLocaleString("en-IN"):k==="tbpulse"?Math.round(v):fmt(v);
     });
-    const rsi=rsiVals(closes)[i];
+    const rsi=rsiVals(closes,state.indSettings.rsi)[i];
     const head=q("#kxLegend .kxLegOhlc");
     if(head&&rsi!==null&&rsi!==undefined&&!head.querySelector(".tbRsi")){
       const sp=document.createElement("span");sp.className="tbRsi";
-      sp.textContent=" · RSI "+rsi.toFixed(0);head.appendChild(sp);
+      sp.textContent=" · RSI "+state.indSettings.rsi+" "+rsi.toFixed(0);head.appendChild(sp);
     }else if(head&&head.querySelector(".tbRsi")&&rsi!=null){
-      head.querySelector(".tbRsi").textContent=" · RSI "+rsi.toFixed(0);
+      head.querySelector(".tbRsi").textContent=" · RSI "+state.indSettings.rsi+" "+rsi.toFixed(0);
     }
   }catch(e){}
 };
@@ -15467,7 +15494,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday70</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday71</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -15557,10 +15584,10 @@ window.tbKbSel=()=>selSym;
   let cacheKey="",cache=null,curTime=null;
   const f2=v=>v===null||v===undefined||!isFinite(v)?"—":fmt(v);
   function indicators(bars){
-    const key=state.symbol+"|"+state.tf+"|"+bars.length+"|"+(bars.length?bars[bars.length-1].time:0);
+    const key=state.symbol+"|"+state.tf+"|"+bars.length+"|"+(bars.length?bars[bars.length-1].time:0)+"|"+JSON.stringify(state.indSettings);
     if(key===cacheKey&&cache)return cache;
     const closes=bars.map(b=>b.close);
-    cache={ema20:emaVals(closes,20),ema50:emaVals(closes,50),rsi:rsiVals(closes),
+    cache={ema20:emaVals(closes,state.indSettings.emaFast),ema50:emaVals(closes,state.indSettings.emaSlow),rsi:rsiVals(closes,state.indSettings.rsi),
       atr:atrVals(bars),pulse:tbPulseVals(bars)};
     cacheKey=key;return cache;
   }
@@ -15588,8 +15615,8 @@ window.tbKbSel=()=>selSym;
       row("Bar change","<span class='"+(chg>=0?"up":"down")+"'>"+(chg>=0?"+":"")+chg.toFixed(2)+"%</span>")+
       row("Range",range.toFixed(2)+"%")+
       row("Volume",b.volume?Math.round(b.volume).toLocaleString("en-IN"):"—")+
-      row("EMA 20 / 50",f2(ind.ema20[i])+" / "+f2(ind.ema50[i]))+
-      row("RSI 14",ind.rsi[i]===null?"—":ind.rsi[i].toFixed(1))+
+      row("EMA "+state.indSettings.emaFast+" / "+state.indSettings.emaSlow,f2(ind.ema20[i])+" / "+f2(ind.ema50[i]))+
+      row("RSI "+state.indSettings.rsi,ind.rsi[i]===null?"—":ind.rsi[i].toFixed(1))+
       row("ATR 14",f2(ind.atr[i]))+
       row("TB Pulse",pu===null?"—":Math.round(pu)+" ("+zone+")")+
       "</table><div class='dwNote'>Move the crosshair to read any bar exactly. Alt+D toggles, Esc closes.</div>";
