@@ -1616,7 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
 
   <div id="workspace">
     <nav id="rail" aria-label="Drawing tools">
-      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — drag any drawing to move it (Shift = straight up/down or left/right); locked drawings refuse</span></button>
+      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — click a drawing to select it, drag its round ends to reshape, drag the line to move it (Shift = straight); Delete removes the selected drawing</span></button>
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
@@ -5297,7 +5297,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, drag any drawing with the Cursor tool to move it — Shift keeps the move straight, Esc cancels mid-drag, Ctrl+Z undoes the move. Locked drawings cannot be moved.</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Locked drawings cannot be moved or reshaped.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
@@ -10762,7 +10762,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday61";
+const TB_VERSION="2026.12.27-sunday62";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15263,7 +15263,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday61</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday62</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18399,6 +18399,389 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
       wrap.style.cursor="";endDrag(false);
     }
   },true);
+})();
+</script>
+
+<style>
+/* Round 62: selected-drawing bar + reshape handles */
+#tbSelBar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:42;
+ display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;
+ max-width:calc(100% - 16px);padding:6px 8px;border-radius:12px;
+ background:rgba(255,255,255,.97);border:1px solid #d6dae1;
+ box-shadow:0 6px 22px rgba(20,24,33,.18);font-size:12px;color:#1c202b}
+#tbSelBar.open{display:flex}
+body.dark #tbSelBar{background:rgba(28,32,43,.97);border-color:#3a4152;color:#e8ebf1}
+#tbSelBar .tbSelLbl{font-weight:600;white-space:nowrap}
+#tbSelBar .tbSelHint{color:#5f6b7a;white-space:nowrap}
+body.dark #tbSelBar .tbSelHint{color:#a7b0bf}
+#tbSelBar button{min-height:32px;padding:5px 10px;border-radius:8px;cursor:pointer;
+ border:1px solid #d6dae1;background:transparent;color:inherit;font-size:12px}
+body.dark #tbSelBar button{border-color:#3a4152}
+#tbSelBar button:hover{border-color:#2962ff;color:#2962ff}
+#tbSelBar button.tbSelDel:hover{border-color:#d32f2f;color:#d32f2f}
+.tbSelHandle{position:absolute;z-index:41;width:14px;height:14px;border-radius:50%;
+ background:#fff;border:2px solid #2962ff;box-shadow:0 1px 5px rgba(20,24,33,.35);
+ transform:translate(-50%,-50%);pointer-events:none;display:none}
+@media(max-width:900px){
+ #tbSelBar{top:6px;font-size:12px}
+ #tbSelBar button{min-height:38px;padding:7px 11px}
+ #tbSelBar .tbSelHint{display:none}
+ .tbSelHandle{width:18px;height:18px}
+}
+</style>
+<script>
+/* Round 62 (26 Dec 2026) — researched pattern, clean-room own code:
+   TradingView / NinjaTrader Web drawing selection (public-web text
+   read 26 Dec: support.thndr.app Drawing tools — click a drawing to
+   select it, selected drawings display anchor points/handles, drag
+   the drawing or anchor points to change position or shape, Delete
+   removes the selected drawing; support.ninjatrader.com Drawing
+   Tools — drag anchor points to reposition, lock prevents moving;
+   deepentropy/lightweight-charts-drawing MIT — selection, anchors,
+   hit tests; pattern only, no code copied, no video frame-by-frame).
+   Error-hunt naya angle = select + reshape: probe62 proved (1) a
+   plain click on a trend line gave NO selection, handles or feedback,
+   (2) dragging endpoint B moved BOTH ends (whole-drawing move from
+   round 61) so one wrong end could not be fixed without delete +
+   redraw, (3) clicking the trend line then pressing Delete deleted
+   the H-line instead (last drawing) — the drawing you are looking
+   at was not the one removed. Same complaint family as Vansh's
+   missing visible Undo: lagi hui line sudhar hi nahi sakti thi.
+   Adopted: click selects (round handles + labelled bar with
+   Hide / Lock / Clone / Delete / Close, desktop + mobile), dragging
+   a round end reshapes only that end (Shift axis-locks, Esc cancels
+   restoring the original, one undo step, persists, locked refuses
+   with honest toast, hidden not selectable), Delete/Backspace
+   removes the SELECTED drawing, Esc deselects before chart-back,
+   empty-chart click deselects. */
+(function(){
+  const wrap=document.getElementById("chartWrap");if(!wrap)return;
+  const stats={selected:0,reshaped:0,cancelled:0,deletedSelected:0,
+    lockedRefused:0,barActions:0,last:""};
+  window.tbRound62Stats=stats;
+  window.tbSelectedDrawing=null;
+  let sel=null,reshape=null,pendingEmpty=null,rafPending=false;
+
+  const bar=document.createElement("div");
+  bar.id="tbSelBar";bar.setAttribute("role","toolbar");
+  bar.setAttribute("aria-label","Selected drawing actions");
+  bar.innerHTML='<span class="tbSelLbl"></span>'
+    +'<span class="tbSelHint">drag round ends to reshape · drag line to move</span>'
+    +'<button type="button" data-sel-act="hide">Hide</button>'
+    +'<button type="button" data-sel-act="lock">Lock</button>'
+    +'<button type="button" data-sel-act="clone">Clone</button>'
+    +'<button type="button" class="tbSelDel" data-sel-act="delete">Delete</button>'
+    +'<button type="button" data-sel-act="close" aria-label="Deselect drawing">✕</button>';
+  wrap.appendChild(bar);
+  const handles=[];
+  for(let i=0;i<8;i++){const h=document.createElement("div");
+    h.className="tbSelHandle";wrap.appendChild(h);handles.push(h)}
+
+  function blockedNow(){
+    if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open"))return true;
+    if(typeof state!=="undefined"&&state.replay&&state.replay.on)return true;
+    return false;
+  }
+  function list(){return (state.drawings&&state.drawings[state.symbol])||[]}
+  function selDrawing(){
+    if(!sel||sel.sym!==state.symbol)return null;
+    const d=list()[sel.index];
+    if(!d||d.hidden)return null;
+    return d;
+  }
+  function keyPts(d){
+    return ["a","b","c","d","e","f"]
+      .filter(k=>d[k]&&typeof d[k].time==="number"&&typeof d[k].price==="number")
+      .map(k=>({key:k,pt:d[k]}));
+  }
+  function allPts(d){
+    if(Array.isArray(d.pts)&&d.pts.length)return d.pts;
+    return keyPts(d).map(q=>q.pt);
+  }
+  function hitDist(d,px,py){
+    const X=t=>chart.timeScale().timeToCoordinate(t);
+    const Y=v=>priceSeries.priceToCoordinate(v);
+    const seg=(x1,y1,x2,y2)=>{if([x1,y1,x2,y2].some(v=>v===null||v===undefined))return 1e9;
+      const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;
+      let t=L?((px-x1)*dx+(py-y1)*dy)/L:0;t=Math.max(0,Math.min(1,t));
+      return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))};
+    try{
+      if(d.kind==="hline"){const y=Y(d.price);return y===null?1e9:Math.abs(py-y)}
+      if(d.kind==="vline"&&d.a){const x=X(d.a.time);return x===null?1e9:Math.abs(px-x)}
+      if(d.kind==="hray"&&d.a){const x=X(d.a.time),y=Y(d.a.price);
+        if(x===null||y===null)return 1e9;
+        return px>=x-4?Math.abs(py-y):Math.hypot(px-x,py-y)}
+      const pts=allPts(d);if(!pts.length)return 1e9;
+      const xy=pts.map(q=>[X(q.time),Y(q.price)]);
+      if(xy.some(q=>q[0]===null||q[1]===null)){
+        let best=1e9;xy.forEach(q=>{if(q[0]!==null&&q[1]!==null)
+          best=Math.min(best,Math.hypot(px-q[0],py-q[1]))});return best;
+      }
+      if(d.kind==="rect"||d.kind==="ellipse"){
+        const[ax,ay]=xy[0],[bx,by]=xy[1]||xy[0];
+        return Math.min(seg(ax,ay,bx,ay),seg(bx,ay,bx,by),seg(bx,by,ax,by),seg(ax,by,ax,ay));
+      }
+      if(xy.length===1)return Math.hypot(px-xy[0][0],py-xy[0][1]);
+      let best=1e9;
+      for(let i=1;i<xy.length;i++)
+        best=Math.min(best,seg(xy[i-1][0],xy[i-1][1],xy[i][0],xy[i][1]));
+      return best;
+    }catch(e){return 1e9}
+  }
+  function nearestBody(px,py,radius){
+    let best=-1,bestD=radius;
+    list().forEach((d,i)=>{if(d.hidden)return;
+      const dist=hitDist(d,px,py);
+      if(dist<bestD){bestD=dist;best=i}});
+    return best;
+  }
+  function nearestEnd(px,py,radius){
+    let best=null,bestD=radius;
+    list().forEach((d,i)=>{if(d.hidden)return;
+      keyPts(d).forEach(q=>{
+        const x=chart.timeScale().timeToCoordinate(q.pt.time);
+        const y=priceSeries.priceToCoordinate(q.pt.price);
+        if(x===null||y===null)return;
+        const dist=Math.hypot(px-x,py-y);
+        if(dist<bestD){bestD=dist;best={index:i,key:q.key,kind:d.kind,locked:!!d.locked}}
+      })});
+    return best;
+  }
+  function paintSel(){
+    const d=selDrawing();
+    if(!d){bar.classList.remove("open");
+      handles.forEach(h=>h.style.display="none");
+      window.tbSelectedDrawing=null;return}
+    window.tbSelectedDrawing={sym:sel.sym,index:sel.index,kind:d.kind};
+    let label=d.kind;
+    try{label=drawingLabel(sel.sym,d)}catch(e){}
+    bar.querySelector(".tbSelLbl").textContent=
+      label+(d.locked?" (locked)":"")+" selected";
+    bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
+    bar.classList.add("open");
+    const pts=keyPts(d).map(q=>q.pt);
+    handles.forEach((h,i)=>{
+      const q=pts[i];
+      if(!q){h.style.display="none";return}
+      const x=chart.timeScale().timeToCoordinate(q.time);
+      const y=priceSeries.priceToCoordinate(q.price);
+      if(x===null||y===null){h.style.display="none";return}
+      h.style.display="block";h.style.left=x+"px";h.style.top=y+"px";
+    });
+  }
+  function select(index,announce){
+    const d=list()[index];if(!d)return;
+    const changed=!sel||sel.sym!==state.symbol||sel.index!==index;
+    sel={sym:state.symbol,index};
+    if(changed){stats.selected++;stats.last="select:"+d.kind}
+    paintSel();
+    if(announce&&changed)
+      toast("Drawing selected — drag a round end to reshape it, drag the line to move it, Delete removes this one.");
+  }
+  function deselect(){sel=null;paintSel()}
+  function localXY(e){const r=wrap.getBoundingClientRect();
+    return{x:e.clientX-r.left,y:e.clientY-r.top}}
+  function barSeconds(){
+    const bars=state.visibleBars||state.bars||[];
+    for(let i=1;i<bars.length;i++){const dt=bars[i].time-bars[i-1].time;
+      if(dt>0)return dt}
+    return 86400;
+  }
+  function snapTime(t){
+    const bars=(state.bars&&state.bars.length)?state.bars:(state.visibleBars||[]);
+    if(!bars.length||t===null)return t;
+    let best=bars[0].time,bestD=Math.abs(bars[0].time-t);
+    for(const b of bars){const dd=Math.abs(b.time-t);
+      if(dd<bestD){bestD=dd;best=b.time}}
+    return best;
+  }
+  function restoreChartInput(){
+    try{chart.applyOptions({handleScroll:true,handleScale:true})}catch(e){}
+  }
+  function endReshape(commit){
+    if(!reshape)return;
+    const r=reshape;reshape=null;restoreChartInput();
+    wrap.style.cursor="";
+    const lst=state.drawings[r.sym]||[];
+    if(!commit){
+      if(lst[r.index])lst[r.index]=JSON.parse(JSON.stringify(r.orig));
+      renderDrawings();paintSel();
+      if(r.moved){stats.cancelled++;stats.last="reshape:cancel";
+        toast("Reshape cancelled — end back where it was.")}
+      return;
+    }
+    if(!r.moved){renderDrawings();paintSel();return}
+    drawUndo.push(r.snapshot);if(drawUndo.length>40)drawUndo.shift();
+    drawRedo.length=0;
+    store.set("drawings",state.drawings);renderDrawings();paintSel();
+    stats.reshaped++;stats.last="reshape:"+r.kind+":"+r.key;
+    toast("End moved — only that end changed. Ctrl+Z (or Undo) puts it back.");
+  }
+
+  /* window capture: must run before the chartWrap capture handlers
+     (round-61 whole-drawing move) so an endpoint grab reshapes
+     instead of dragging the whole drawing. */
+  window.addEventListener("pointerdown",e=>{
+    if(reshape)return;
+    if(typeof state==="undefined"||state.tool!=="cursor")return;
+    if(e.isPrimary===false)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(!wrap.contains(e.target))return;
+    if(e.target.closest&&e.target.closest("button,#kxRail,.kxFlyout,.kxMenu,.kxRowMenu,#tbDataWin,#tbSelBar"))return;
+    if(blockedNow())return;
+    if(!window.tbUnlocked&&document.querySelector("#gateBack.open"))return;
+    const p=localXY(e);
+    const endRadius=e.pointerType==="touch"?24:15;
+    const end=nearestEnd(p.x,p.y,endRadius);
+    if(end){
+      select(end.index,false);
+      if(end.locked){
+        stats.lockedRefused++;stats.last="reshape:locked";
+        toast("That drawing is locked — its ends will not move. Unlock it in the bar above or the List (☰) first.","warn");
+        e.preventDefault();e.stopPropagation();
+        return;
+      }
+      const d=list()[end.index];
+      reshape={sym:state.symbol,index:end.index,key:end.key,kind:end.kind,
+        id:e.pointerId,orig:JSON.parse(JSON.stringify(d)),
+        snapshot:JSON.stringify(state.drawings),
+        startX:e.clientX,startY:e.clientY,moved:false};
+      window.tbShiftMeasureAt=0;
+      try{chart.applyOptions({handleScroll:false,handleScale:false})}catch(err){}
+      try{wrap.setPointerCapture(e.pointerId)}catch(err){}
+      wrap.style.cursor="grabbing";
+      e.preventDefault();e.stopPropagation();
+      return;
+    }
+    const bodyRadius=e.pointerType==="touch"?22:16;
+    const idx=nearestBody(p.x,p.y,bodyRadius);
+    if(idx>=0){select(idx,true);pendingEmpty=null}
+    else pendingEmpty={x:e.clientX,y:e.clientY,id:e.pointerId};
+  },true);
+
+  window.addEventListener("pointermove",e=>{
+    if(!reshape||e.pointerId!==reshape.id)return;
+    let dx=e.clientX-reshape.startX,dy=e.clientY-reshape.startY;
+    if(!reshape.moved&&Math.hypot(dx,dy)<3)return;
+    reshape.moved=true;
+    window.tbShiftMeasureAt=0;
+    e.preventDefault();e.stopPropagation();
+    if(e.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0}
+    const p=localXY(e);
+    const lst=state.drawings[reshape.sym]||[];
+    const d=lst[reshape.index];if(!d)return;
+    const origPt=reshape.orig[reshape.key];if(!origPt)return;
+    let price=priceSeries.coordinateToPrice(p.y);
+    if(dy===0&&e.shiftKey)price=origPt.price;
+    let time=chart.timeScale().coordinateToTime(p.x);
+    if(dx===0&&e.shiftKey)time=origPt.time;
+    if(price===null||price<=0)price=origPt.price;
+    time=(time===null)?origPt.time:snapTime(time);
+    /* keep multi-point patterns in time order */
+    const keys=keyPts(reshape.orig).map(q=>q.key);
+    const pos=keys.indexOf(reshape.key),bs=barSeconds();
+    if(pos>0){const prev=reshape.orig[keys[pos-1]];
+      if(prev&&time<=prev.time)time=prev.time+bs}
+    if(pos>=0&&pos<keys.length-1){const next=reshape.orig[keys[pos+1]];
+      if(next&&time>=next.time)time=next.time-bs}
+    let snapped=price;
+    try{snapped=snapPrice(time,price)}catch(err){}
+    d[reshape.key]={time,price:Math.round(snapped*20)/20};
+    if(!rafPending){rafPending=true;
+      requestAnimationFrame(()=>{rafPending=false;renderDrawings();paintSel()})}
+  },true);
+
+  window.addEventListener("pointerup",e=>{
+    if(reshape&&e.pointerId===reshape.id){
+      if(reshape.moved){e.preventDefault();e.stopPropagation()}
+      endReshape(true);return;
+    }
+    if(pendingEmpty&&e.pointerId===pendingEmpty.id){
+      const small=Math.hypot(e.clientX-pendingEmpty.x,e.clientY-pendingEmpty.y)<5;
+      pendingEmpty=null;
+      if(small&&sel&&wrap.contains(e.target)&&
+         !(e.target.closest&&e.target.closest("button,#kxRail,#tbSelBar")))
+        deselect();
+    }
+  },true);
+  window.addEventListener("pointercancel",e=>{
+    if(reshape&&e.pointerId===reshape.id)endReshape(false);
+    if(pendingEmpty&&e.pointerId===pendingEmpty.id)pendingEmpty=null;
+  },true);
+
+  bar.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-sel-act]");if(!btn)return;
+    const act=btn.dataset.selAct;
+    const d=selDrawing();
+    if(act==="close"){deselect();stats.barActions++;stats.last="bar:close";return}
+    if(!d){deselect();return}
+    stats.barActions++;stats.last="bar:"+act;
+    if(act==="delete"){
+      if(d.locked){stats.lockedRefused++;
+        toast("That drawing is locked — Unlock it first, then Delete.","warn");return}
+      pushDrawHistory();
+      const gone=list().splice(sel.index,1)[0];
+      store.set("drawings",state.drawings);renderDrawings();deselect();
+      stats.deletedSelected++;
+      toast("Selected drawing deleted ("+(gone?gone.kind:"")+ ") — Ctrl+Z brings it back.");
+    }else if(act==="hide"){
+      pushDrawHistory();d.hidden=true;
+      store.set("drawings",state.drawings);renderDrawings();deselect();
+      toast("Drawing hidden — Show in the List (☰) brings it back.");
+    }else if(act==="lock"){
+      pushDrawHistory();d.locked=!d.locked;
+      store.set("drawings",state.drawings);renderDrawings();paintSel();
+      toast(d.locked?"Drawing locked — it will not move or reshape until you Unlock."
+                    :"Drawing unlocked — drag its ends to reshape.");
+    }else if(act==="clone"){
+      pushDrawHistory();
+      const copy=JSON.parse(JSON.stringify(d));
+      (function walk(o){if(!o||typeof o!=="object")return;
+        if(typeof o.price==="number")o.price=Math.round(o.price*1.01*20)/20;
+        Object.values(o).forEach(walk)})(copy);
+      copy.hidden=false;copy.locked=false;
+      list().push(copy);
+      store.set("drawings",state.drawings);renderDrawings();
+      select(list().length-1,false);
+      toast("Drawing cloned (+1% up so the copy is visible) — Ctrl+Z to undo.");
+    }
+  });
+
+  /* Delete removes the SELECTED drawing; Esc cancels reshape first,
+     then deselects — both before chart-back / delete-last handlers. */
+  window.addEventListener("keydown",e=>{
+    const t=e.target;
+    const typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||
+      t.tagName==="SELECT"||t.isContentEditable);
+    if(e.key==="Escape"&&reshape){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      endReshape(false);return;
+    }
+    if(typing||blockedNow())return;
+    if(e.key==="Escape"&&sel&&selDrawing()){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      deselect();stats.last="esc:deselect";return;
+    }
+    if((e.key==="Delete"||e.key==="Backspace")&&
+       !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){
+      const d=selDrawing();
+      if(!d||state.tool!=="cursor")return;
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      if(d.locked){stats.lockedRefused++;stats.last="delete:locked";
+        toast("That drawing is locked — Unlock it in the bar above first, then Delete.","warn");
+        return}
+      pushDrawHistory();
+      const gone=list().splice(sel.index,1)[0];
+      store.set("drawings",state.drawings);renderDrawings();deselect();
+      stats.deletedSelected++;stats.last="delete:selected:"+(gone?gone.kind:"");
+      toast("Selected drawing deleted ("+(gone?gone.kind:"")+") — Ctrl+Z brings it back.");
+    }
+  },true);
+
+  /* keep handles glued through pan/zoom/undo/symbol change */
+  try{chart.timeScale().subscribeVisibleLogicalRangeChange(()=>paintSel())}catch(e){}
+  window.addEventListener("resize",()=>paintSel());
+  setInterval(()=>{if(sel)paintSel()},600);
 })();
 </script>
 </body>
