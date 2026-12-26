@@ -1806,7 +1806,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div id="sheetBack"></div>
 <div class="sheet" id="drawSheet"><button class="sheetClose" data-close-sheet aria-label="Close drawing tools">✕ Close</button><h3>Drawing tools</h3><div class="sheetGrid">
   <button data-draw="cursor">⌖ Cursor</button><button data-draw="hline">─ Horizontal line</button><button data-draw="hray">⇥ Horizontal ray</button>
-  <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo</button><button data-draw="redo">↪ Redo</button><button data-draw="dellast">⌫ Delete last drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="long">↗ Long plan</button>
+  <button data-draw="trend">╱ Trend line</button><button data-draw="fib">≋ Fibonacci</button><button data-draw="fibext">≋ Fib extension</button><button data-draw="measure">↔ Measure move</button><button data-draw="magnet">⊙ Magnet snap</button><button data-draw="undo">↩ Undo</button><button data-draw="redo">↪ Redo</button><button data-draw="dellast">⌫ Delete last drawing</button><button data-draw="list">☰ Drawing list</button><button data-draw="stay" id="tbStayDrawBtn" aria-pressed="false">📌 Stay in drawing mode: OFF</button><button data-draw="long">↗ Long plan</button>
   <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="schiff">⑂ Schiff pitchfork</button><button data-draw="modschiff">⑂ Modified Schiff pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="disjoint">⧉ Disjoint channel</button><button data-draw="brush">✎ Brush freehand</button><button data-draw="highlighter">🖍 Highlighter</button><button data-draw="arrow">➤ Arrow</button><button data-draw="callout">💬 Callout</button><button data-draw="flagmark">⚑ Flag mark</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
@@ -10546,7 +10546,9 @@ $$("#mobileNav button").forEach(b=>b.addEventListener("click",()=>{
   else if(n==="scanner"){closeSheets();openTab("scanner");$("#sheetBack").classList.add("open");b.classList.add("active")}
 }));
 $$("#drawSheet [data-draw]").forEach(b=>b.addEventListener("click",()=>{
-  const t=b.dataset.draw;closeSheets();
+  const t=b.dataset.draw;
+  if(t==="stay"){if(window.tbToggleStayDraw)tbToggleStayDraw();return}
+  closeSheets();
   if(t==="clear")$("#clearDraw").click();
   else if(t==="magnet")$("#magnetBtn").click();
   else if(t==="undo")undoDrawings();
@@ -10827,7 +10829,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday65";
+const TB_VERSION="2026.12.27-sunday66";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13904,6 +13906,7 @@ function renderRail(){
       ${g.tools.length>1?`<button class="kxRailCaret" data-rail-fly="${g.id}" aria-label="More ${g.label} tools">›</button>`:""}</span>`}).join("")+
    `<span class="kxRailSep"></span>
     <button class="kxRailBtn ${state.magnet?"active":""}" id="kxRailMagnet" title="Magnet — snap to OHLC" aria-label="Magnet snap">⊙</button>
+    <button class="kxRailBtn kxRailAct ${window.tbStayDraw?"active":""}" id="kxRailStay" title="Stay in drawing mode — tool stays armed after each drawing" aria-label="Stay in drawing mode" aria-pressed="${window.tbStayDraw?"true":"false"}"><span>📌</span><em>Stay</em></button>
     <button class="kxRailBtn kxRailAct" id="kxRailUndo" data-tb-act="undo" title="Undo last drawing change (Ctrl+Z)" aria-label="Undo drawing"><span>↩</span><em>Undo</em></button>
     <button class="kxRailBtn kxRailAct" id="kxRailRedo" data-tb-act="redo" title="Redo drawing change (Ctrl+Y)" aria-label="Redo drawing"><span>↪</span><em>Redo</em></button>
     <button class="kxRailBtn kxRailAct" id="kxRailDel" data-tb-act="del" title="Delete the last drawing on this chart (Delete key)" aria-label="Delete last drawing"><span>⌫</span><em>Delete</em></button>
@@ -13916,6 +13919,7 @@ function renderRail(){
   rail.querySelectorAll("[data-rail-group]").forEach(b=>b.addEventListener("contextmenu",e=>{
     e.preventDefault();railFlyout(b.dataset.railGroup,b)}));
   q("#kxRailMagnet").onclick=()=>{const mb=q("#magnetBtn");if(mb)mb.click();renderRail()};
+  q("#kxRailStay").onclick=()=>{if(window.tbToggleStayDraw)tbToggleStayDraw();renderRail()};
   q("#kxRailUndo").onclick=()=>{undoDrawings();if(window.tbSyncDrawBtns)tbSyncDrawBtns()};
   q("#kxRailRedo").onclick=()=>{redoDrawings();if(window.tbSyncDrawBtns)tbSyncDrawBtns()};
   q("#kxRailDel").onclick=()=>{if(window.tbDeleteLastDrawing)tbDeleteLastDrawing()};
@@ -15339,7 +15343,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday65</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday66</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18966,8 +18970,12 @@ body.dark #tbSelBar button{border-color:#3a4152}
       lastCount=c;
     }catch(e){}
   },250);
+  function syncStayBtn(){var b=document.getElementById('tbStayDrawBtn');
+    if(b){b.textContent='\u{1F4CC} Stay in drawing mode: '+(window.tbStayDraw?'ON':'OFF');
+      b.setAttribute('aria-pressed',window.tbStayDraw?'true':'false')}}
+  syncStayBtn();
   window.tbToggleStayDraw=function(){
-    window.tbStayDraw=!window.tbStayDraw;
+    window.tbStayDraw=!window.tbStayDraw;syncStayBtn();
     try{localStorage.setItem('tb2.stayDraw',window.tbStayDraw?'1':'0')}catch(e){}
     toast(window.tbStayDraw
       ?'Stay in drawing mode ON — tool stays armed after each drawing. Esc cancels. Text/plan tools still open their panel.'
