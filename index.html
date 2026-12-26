@@ -7313,7 +7313,9 @@ function renderDesk(){
     const t=$("#levelToggle");if(t)t.checked=state.showLevels;renderDrawings();renderDesk();
     toast(state.showLevels?"Auto support/resistance shown on chart.":"Auto support/resistance hidden.")};
   $$("#bottomBody [data-corr]").forEach(c=>c.addEventListener("click",()=>{
-    const[a,b,v]=c.dataset.corr.split("|");if(a===b||!v)return;
+    const[a,b,v]=c.dataset.corr.split("|");
+    if(a===b){toast(a+" with itself is always 1.00 — pick a different pair.");return}
+    if(!v){toast(a+" + "+b+": not enough overlapping bars for a correlation.","warn");return}
     const n=+v;
     toast(`${a} + ${b}: correlation ${v} — ${n>=0.8?"very alike, treat as one bet":n>=0.5?"move together often":n>=0.2?"weak link":"largely independent on these bars"}.`);}));
   $("#deskScanner").onclick=()=>openTab("scanner");
@@ -7548,7 +7550,7 @@ function paintAnalysis(p){
    <div class="deskHead"><div><h3>Analysis desk · Muse's decision pack</h3>
     <p>${esc(p.honesty)}</p></div>
     <div class="deskActions">
-      <button class="rbtn" id="anFetch">Fetch backend pack</button>
+      <button class="rbtn" id="anFetch" title="Needs the TradeBrain backend running on your LOQ (start.bat)">Fetch backend pack · LOQ</button>
       <button class="rbtn" id="anCopyJson">Copy pack JSON</button>
       <button class="rbtn" id="anCopyMd">Copy morning brief v2</button>
       <button class="rbtn" id="anPrint">Print brief</button>
@@ -8013,7 +8015,7 @@ function renderPlans(){
       <button class="rbtn" data-ev-del="${i}">Delete</button></div>`).join("")
      :`<p class="muted">No events recorded — event risk is unknown for every symbol.</p>`}
    </div>`;
-  $("#lcRefresh").onclick=renderPlans;
+  $("#lcRefresh").onclick=()=>{renderPlans();toast("Plan marks refreshed on current bars.")};
   $("#evAdd").onclick=()=>{
     const sym=($("#evSym").value||"").trim().toUpperCase();
     const date=$("#evDate").value;
@@ -8197,7 +8199,7 @@ function paintUniverse(rep){
     trigger passing every gate, net RR ≥ 1:1.8. Top gainer today ≠ buy today.</p></div>
     <div class="deskActions">
       <button class="rbtn" id="uniRotate">Run rotation now</button>
-      <button class="rbtn" id="uniBackend">Backend rotation</button>
+      <button class="rbtn" id="uniBackend" title="Needs the TradeBrain backend running on your LOQ (start.bat)">Backend rotation · LOQ</button>
     </div></div>
    <div class="regimeBanner"><div><div class="rl">Active Best · ${rep.active.length}</div>
      <p>${esc(rep.source)} · last rotation ${st.lastRotation?new Date(st.lastRotation).toLocaleString("en-IN"):"now"}</p></div>
@@ -8393,7 +8395,7 @@ function renderScanner(){
     verdict:$("#sfVerdict").value};renderScanner()};
   ["sfScore","sfRsiMin","sfRsiMax","sfRs","sfSector","sfTag","sfVerdict"].forEach(id=>
     $("#"+id).addEventListener("change",readFilter));
-  $("#sfClear").onclick=()=>{scanFilter={score:0,rsiMin:0,rsiMax:100,rs:0,sector:"",tag:"",verdict:""};renderScanner()};
+  $("#sfClear").onclick=()=>{scanFilter={score:0,rsiMin:0,rsiMax:100,rs:0,sector:"",tag:"",verdict:""};renderScanner();toast("Scanner filters cleared — full tracked list shown.")};
   $("#sfSave").onclick=()=>{
     if(!scanFilterActive(scanFilter)){toast("Set at least one filter first, then save it as a screen.","warn");return}
     if(state.screens.length>=12){toast("12 saved screens is the cap — delete one first.","warn");return}
@@ -9468,7 +9470,8 @@ function renderAlerts(){
     toast(e.target.checked?"Browser notifications on for alerts in this open tab.":"Browser notifications off.")};
   $("#alTest").onclick=()=>{alertBeep();
     if(state.alertPrefs.notify&&"Notification"in window&&Notification.permission==="granted")
-      new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample/imported/replay bars."});
+      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample/imported/replay bars."});
+       toast("Beep + browser notification sent — check your notification tray.")}
     else toast("Beep played. Turn on browser notification above to test that too.")};
   $$("#bottomBody [data-del-alert]").forEach(b=>b.addEventListener("click",()=>{
     state.alerts=state.alerts.filter(a=>a.id!==+b.dataset.delAlert);
@@ -9644,7 +9647,7 @@ function renderOptions(){
     for(let s=S*0.94;s<=S*1.06;s+=S*0.002)pts.push({value:payoffAt(s)});
     drawPlot($("#opPayoff"),pts,"#e0b34c");
   };
-  $("#opCalc").onclick=calc;
+  $("#opCalc").onclick=()=>{calc();toast("Options sim recalculated — Greeks, scenario table and payoff updated. Sim only, no order.")};
   ["opSide","opSpot","opStrike","opWidth","opDays","opIv","opLot","opLots"]
     .forEach(id=>$("#"+id).addEventListener("change",calc));
   $("#opIvRange").addEventListener("input",e=>{$("#opIv").value=e.target.value;calc()});
@@ -9786,7 +9789,7 @@ function renderData(){
       <div class="field"><label>Backend address</label><input id="backendUrlInput" value="${state.backendUrl}" aria-label="Backend address"></div>
       <div class="btnRow">
         <button class="btn primary" id="liveConnectBtn">${state.dataSource==="live"?"Reconnect live":"Connect live backend"}</button>
-        <button class="btn" id="liveLoginBtn">Zerodha login</button>
+        <button class="btn" id="liveLoginBtn" title="Needs the TradeBrain backend running on your LOQ">Zerodha login · LOQ backend</button>
       </div>
       <div class="btnRow">
         <button class="btn" id="liveSampleBtn">Back to sample</button>
@@ -9867,7 +9870,8 @@ function renderData(){
   $("#liveConnectBtn").onclick=()=>{state.backendUrl=$("#backendUrlInput").value.trim()||state.backendUrl;
     store.set("backendUrl",state.backendUrl);setDataSource("live");
     setTimeout(()=>{if(activeTab==="data")renderData()},1800)};
-  $("#liveLoginBtn").onclick=()=>window.open(backendBase()+"/auth/kite/login","_blank");
+  $("#liveLoginBtn").onclick=()=>{toast("Opening Zerodha login via your LOQ backend — if the tab refuses to connect, start the backend on the LOQ first (start.bat).","warn");
+    window.open(backendBase()+"/auth/kite/login","_blank")};
   $("#liveSampleBtn").onclick=()=>{setDataSource("sample");renderData()};
   $("#liveLogoutBtn").onclick=async()=>{try{await backendFetch("/auth/kite/logout",{method:"POST"})}
     catch(e){} liveStatus=null;setDataSource("sample",false);
@@ -10697,7 +10701,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday55";
+const TB_VERSION="2026.12.27-sunday56";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11634,7 +11638,8 @@ function renderAlerts(){
     toast(e.target.checked?"Browser notifications on for alerts in this open tab.":"Browser notifications off.")};
   $("#alTest").onclick=()=>{alertBeep();
     if(state.alertPrefs.notify&&"Notification"in window&&Notification.permission==="granted")
-      new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample/imported/replay bars."});
+      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample/imported/replay bars."});
+       toast("Beep + browser notification sent — check your notification tray.")}
     else toast("Beep played. Turn on browser notification above to test that too.")};
   $$("#bottomBody [data-del-alert]").forEach(b=>b.addEventListener("click",()=>{
     state.alerts=state.alerts.filter(a=>a.id!==+b.dataset.delAlert);
@@ -12215,7 +12220,7 @@ header .idxStrip{display:flex;gap:10px;margin:0;align-items:baseline;white-space
 .kxIdx b{font-weight:600}.kxIdx .kxChg{color:var(--kx-grey)}
 .kxSampleTag{font-size:10px;color:#c4c4c4;letter-spacing:.04em}
 .kxCentre{display:flex;align-items:center;gap:12px;margin-left:auto}
-.kxMark{width:26px;height:18px;background:var(--kx-orange);clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,26% 50%);flex:none;cursor:pointer;border:0;padding:0}
+.kxMark{width:34px;height:26px;background:var(--kx-orange);clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,26% 50%);flex:none;cursor:pointer;border:0;padding:0}
 .kxDefault{display:flex;align-items:center;justify-content:space-between;gap:24px;width:178px;height:38px;padding:0 12px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:3px;font-size:13px;color:var(--kx-text);cursor:pointer}
 body.dark .kxDefault{border-color:var(--kx-line)}
 .kxDefault span:last-child{color:var(--kx-grey);font-size:11px}
@@ -12273,14 +12278,15 @@ body.dark .kxSearch{border-color:var(--kx-line)}
 .kxSearchDrop .kxSdRow small{color:var(--kx-grey)}
 .kxSearchDrop .kxSdAdd{margin-left:auto;color:var(--kx-blue);font-size:16px;padding:2px 6px}
 .kxWlLine{order:2;display:flex;justify-content:space-between;align-items:center;padding:14px 2px 12px;flex:none}
-.kxWlName{background:none;border:0;padding:0;font-size:13px;color:#888;cursor:pointer}
+.kxWlName{background:none;border:0;padding:6px 4px;min-height:28px;font-size:13px;color:#888;cursor:pointer}
 .kxWlName:hover,.kxWlName.open{color:var(--kx-orange)}
-.kxNewGroup{background:none;border:0;padding:0;font-size:13px;color:var(--kx-blue);cursor:pointer}
+.kxNewGroup{background:none;border:0;padding:6px 4px;min-height:28px;font-size:13px;color:var(--kx-blue);cursor:pointer}
 .kxGroupBox{order:3;border:1px solid var(--kx-line);border-radius:3px;overflow-y:auto;flex:1;min-height:0;background:var(--kx-bg)}
 .kxGroupHead{display:flex;justify-content:space-between;align-items:center;background:var(--kx-soft);padding:9px 16px;font-size:13px;color:var(--kx-text);border-bottom:1px solid var(--kx-line);position:sticky;top:0;z-index:2}
 .kxGroupHead small{color:var(--kx-grey)}
 .kxGroupHead .kxGhIcons{display:flex;gap:4px}
-.kxGroupHead .kxGhIcons button{background:none;border:0;color:#bbb;cursor:pointer;padding:3px 5px;font-size:13px}
+.kxGroupHead .kxGhIcons button{background:none;border:0;color:#bbb;cursor:pointer;padding:6px 8px;min-width:30px;min-height:30px;font-size:14px}
+#kxWlPlus{min-width:30px;min-height:30px;cursor:pointer}
 #watchList{order:3;overflow:visible;flex:none}
 .wrowWrap{border-bottom:1px solid #f2f2f2;position:relative}
 body.dark .wrowWrap{border-color:var(--kx-line)}
@@ -12341,7 +12347,7 @@ body.dark .wrowWrap{border-color:var(--kx-line)}
 .kxSideRow{display:flex;gap:14px;font-size:13.5px}
 .kxSideRow span{color:var(--kx-grey);min-width:104px}
 .kxSideRow b{font-weight:400;color:var(--kx-text);font-variant-numeric:tabular-nums}
-.kxStmt{background:none;border:0;padding:0;color:var(--kx-blue);font-size:13.5px;cursor:pointer;text-align:left}
+.kxStmt{background:none;border:0;padding:6px 2px;min-height:30px;color:var(--kx-blue);font-size:13.5px;cursor:pointer;text-align:left}
 .kxStmt i{font-style:normal;color:var(--kx-blue);margin-right:6px}
 .kxSectionTitle{font-size:17px;font-weight:400;color:var(--kx-text);margin:58px 0 24px}
 .kxHoldFlex{display:flex;gap:34px;align-items:flex-start}
@@ -12495,7 +12501,7 @@ body.kxChartSub #chartWrap,body.kxChartSub #ohlc{display:none!important}
  .kxCentre,.kxDefault,.kxGridBtn,#kiteNav,.kxCartBtn{display:none!important}
  header .idxStrip{gap:8px}
  .kxIdx{font-size:12px}.kxIdx .kxChg{display:none}
- .kxMark{width:22px;height:15px}
+ .kxMark{width:30px;height:22px}
  #workspace{grid-template-columns:minmax(0,1fr)!important}
  #chartCol,#dashboard{grid-column:1}
  #watch{position:fixed;inset:54px 0 56px 0;z-index:80;transform:none;display:none;padding:14px 14px 0;border-right:0}
@@ -13137,10 +13143,14 @@ function renderScreener(){
     kxScr.cols=Object.keys(SCR_COLS).filter(c=>cur.has(c));renderScreener();
     q("#kxColMenu").classList.add("open")}));
   qa("#dashboard [data-preset]").forEach(b=>b.addEventListener("click",()=>{
-    kxScr.preset=b.dataset.preset;kxScr.cols=null;renderScreener()}));
+    kxScr.preset=b.dataset.preset;kxScr.cols=null;renderScreener();
+    toast(b.textContent.trim()+" columns shown.")}));
   qa("#dashboard [data-pill]").forEach(b=>b.addEventListener("click",()=>{
-    kxScr.pills.has(b.dataset.pill)?kxScr.pills.delete(b.dataset.pill):kxScr.pills.add(b.dataset.pill);
-    rerender()}));
+    const on=!kxScr.pills.has(b.dataset.pill);
+    on?kxScr.pills.add(b.dataset.pill):kxScr.pills.delete(b.dataset.pill);
+    rerender();
+    const foot=q("#dashboard .kxTableFoot span");
+    toast(b.textContent.trim()+" filter "+(on?"on":"off")+(foot?" — "+foot.textContent.trim()+".":"."))}));
   q("#kxScrMinScore").onchange=e=>{kxScr.minScore=+e.target.value||0;rerender()};
   q("#kxScrSector").onchange=e=>{kxScr.sector=e.target.value;rerender()};
   q("#kxScrVerdict").onchange=e=>{kxScr.verdict=e.target.value;rerender()};
@@ -13158,7 +13168,9 @@ function renderScreener(){
   q("#kxScrNext").onclick=()=>go(kxScr.page+1);q("#kxScrLast").onclick=()=>go(pages);
   q("#kxScrPageInp").onchange=e=>go(+e.target.value||1);
   qa("#dashboard [data-scan]").forEach(b=>b.addEventListener("click",()=>{
-    kxScr.scan=b.dataset.scan;rerender()}));
+    kxScr.scan=b.dataset.scan;rerender();
+    const foot=q("#dashboard .kxTableFoot span");
+    toast(b.textContent.trim()+" scan"+(foot?" — "+foot.textContent.trim()+".":"."))}));
   qa("#dashboard [data-star]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();addToUserList(b.dataset.star);renderScreener()}));
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
@@ -13485,6 +13497,9 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("#kiteNav button");
   if(!b)return;
   const label=b.dataset.kxnav||b.textContent.trim();
+  const cur={Dashboard:"dashboard",Orders:"orders",Holdings:"holdings",Positions:"positions","IPO & Bids":"ipo",Funds:"funds"}[label];
+  if(cur&&kxPage===cur&&document.body.classList.contains("dashOn")){
+    dash.scrollTop=0;toast("You are already on "+label+".");return}
   if(label==="Dashboard")return; /* legacy capture handler renders, observer re-renders exact */
   e.stopPropagation();e.preventDefault();
   showPage({"Orders":"orders","Holdings":"holdings","Positions":"positions",
@@ -14295,7 +14310,7 @@ body.dark .kxRailBtn{color:var(--kx-grey)}
 body.dark .kxRailBtn:hover{background:var(--kx-soft)}
 .kxRailBtn.active{background:#fdf3ef;color:var(--kx-orange)}
 body.dark .kxRailBtn.active{background:var(--kx-soft)}
-.kxRailCaret{position:absolute;right:-3px;bottom:2px;background:none;border:0;color:#bbb;font-size:11px;cursor:pointer;padding:2px}
+.kxRailCaret{position:absolute;right:-6px;bottom:0;background:none;border:0;color:#bbb;font-size:13px;cursor:pointer;padding:6px 7px;min-width:24px;min-height:24px}
 .kxRailSep{width:24px;height:1px;background:var(--kx-line);margin:8px 0}
 .kxRailAct{height:auto;min-height:40px;padding:3px 0 4px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15}
 .kxRailAct span{font-size:15px}
@@ -15184,7 +15199,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday55</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday56</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
