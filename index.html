@@ -7092,21 +7092,21 @@ function updateDataBadge(){
   if(state.dataSource==="live"&&!liveStatus){
     badge.textContent="Laptop off";badge.classList.add("off");
     $("#statusData").textContent="Laptop program not reachable — showing sample prices, labelled. Start start-tradebrain.bat on the laptop, then tap Laptop off.";
-    $("#watchHint").textContent="Backend off: these are sample prices, not live. Start the local backend to go live.";
+    $("#watchHint").textContent="Laptop off: these are sample prices, not live. Start the laptop program to go live.";
   }else if(state.dataSource==="live"&&liveStatus&&liveStatus.login_needed){
     badge.textContent="Login needed";badge.classList.add("off");
     $("#statusData").textContent="Laptop program running, Zerodha login needed — showing sample prices, labelled. Tap Login needed.";
-    $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha via the backend.";
+    $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha on the laptop.";
   }else{
     badge.textContent=mode==="IMPORTED"?"MIXED DATA":mode+" DATA";
     $("#statusData").textContent=
-      mode==="LIVE"?"LIVE · Kite Connect via local backend · "+freshnessText():
-      mode==="MOCK"?"MOCK · backend mock feed — pipeline test only, not real prices":
+      mode==="LIVE"?"Live prices · Kite Connect via laptop · "+freshnessText():
+      mode==="MOCK"?"Test prices · laptop test feed — not real prices":
       mode==="IMPORTED"?`MIXED · ${state.symbol} IMPORTED (${imported[state.symbol].range}) · indices + other symbols still SAMPLE`:
       "SAMPLE · not live";
     $("#watchHint").textContent=
-      mode==="LIVE"?"Live prices via your Kite Connect backend. Trade Score rules: tap \u201cformula\u201d.":
-      mode==="MOCK"?"MOCK feed from the local backend — proves the pipeline, prices are not real.":
+      mode==="LIVE"?"Live prices via Kite Connect on your laptop.":
+      mode==="MOCK"?"Test feed from the laptop — prices are not real.":
       mode==="IMPORTED"?"Only "+state.symbol+" shows your CSV. Indices and every other symbol stay sample.":
       "Sample prices. Trade Score is computed by stated rules on those bars — tap \u201cformula\u201d to see them.";
   }
@@ -7300,7 +7300,7 @@ function renderWatchlist(){
       <span class="wleft"><span class="wsym">${sym}${tagChip(sym)}${noteOf(sym).text?' <span class="noteDot" title="Has a note">✎</span>':""}
         <span class="tagchip ${wlTier(sym,tab)==="ACTIVE BEST"?"hot":""}">${wlTier(sym,tab)}</span>
         ${META[sym].flag?`<span class="tagchip watch">${META[sym].flag}</span>`:""}</span>
-      <span class="wmeta"><span class="tagchip ${a.setup?"hot":a.tags[0]==="WEAK TREND"||a.tags[0]==="OVERBOUGHT"?"weak":""}">${a.tags[0]}</span>
+      <span class="wmeta"><span class="tagchip ${a.setup?"hot":a.tags[0]==="WEAK TREND"||a.tags[0]==="OVERBOUGHT"?"weak":""}">${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near breakout","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0])}</span>
         ${sparkSvg(sym,a)}
         <span class="scoreNum"><b>${a.score}</b></span></span></span>
       <span class="wright"><span class="wpx">${fmt(a.last.close)}</span>
@@ -7765,10 +7765,10 @@ function renderDesk(){
      <div class="card deskCard"><h3>Best shares today</h3>
        ${setups.length?setups.slice(0,5).map(({sym,a:sa})=>`
          <div class="deskRow" data-desk-sym="${sym}" role="button" tabindex="0">
-           <span><b>${sym}</b> <span class="tagchip hot">${sa.tags[0]}</span><br>
+           <span><b>${sym}</b> <span class="tagchip hot">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways"}[sa.tags[0]]||sa.tags[0]||"")}</span><br>
            <small>Buy near ${fmt(sa.entry)} · Exit if wrong ${fmt(sa.stop)} · Target ${fmt(sa.target)} · Gain after charges is ${unifiedGate(sym,sa).netRR.toFixed(2)} times the risk${unifiedGate(sym,sa).netRR<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size</span>':""}</small></span>
            <span class="deskScore">${sa.score}</span>
-           <button class="rbtn" data-desk-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Paper trade</button>
+           <button class="rbtn" data-desk-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>
          </div>`).join("")
        :`<div class="empty"><b>No share is ready today</b>Not trading is a proper decision. The highest scores are still in Find shares, with the failed check named.</div>
          ${rows.slice(0,3).map(({sym,a:sa})=>`<div class="deskRow" data-desk-sym="${sym}" role="button" tabindex="0">
@@ -7811,7 +7811,7 @@ function renderDesk(){
     const sym=b.dataset.deskPaper,sa=analyseSymbol(sym),g=unifiedGate(sym,sa);
     if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
      if(warn)toast(warn+". Paper practice only.","warn")}
     openPaper({symbol:sym,side:"long",entry:sa.entry,stop:sa.stop,target:sa.target,qty:g.qty});
@@ -7846,7 +7846,7 @@ function localAnalysisPack(){
       entry_zone:[a.entry*0.998,a.entry*1.004],stop:a.stop,target:a.target,
       gross_rr:a.rr,net_rr:netRR,qty,capital_needed:qty*a.entry,
       risk_amount:qty*(a.entry-a.stop),
-      reason:`Why: ${a.tags.join(", ").toLowerCase()}, RSI ${a.rsi.toFixed(0)} (${DataAdapter.mode(sym).toLowerCase()} prices). Laptop analysis checks five more setup types.`,
+      reason:`Why: ${a.tags.map(t=>({"UPTREND":"price going up","WEAK TREND":"price direction weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near a breakout","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[t]||t.toLowerCase())).join(", ")}; speed meter (RSI) ${a.rsi.toFixed(0)} (${DataAdapter.mode(sym).toLowerCase()} prices). Laptop analysis checks five more setup types.`,
       invalidation:`a daily close below ₹${fmt(a.stop)} cancels this plan.`,
       event_risk:lcEventRisk(sym).detail,
       failed_gates:failed,verdict:failed.length?"WATCH":"SETUP",
@@ -7938,7 +7938,8 @@ function briefMarkdown(p){
   L.push("","## 6. IPO — mainboard only");
   const closing=p.ipo?.closing_today||[];
   if(closing.length)closing.forEach(i=>{L.push(
-    `- **CLOSING TODAY: ${i.name}** — verdict ${i.verdict} · UPI mandate deadline ${i.mandate_deadline||"5:00 PM IST"}${i.sample?" · Sample prices entry":""}`);
+    i.sample?`- Sample IPO entry closing today: ${i.name} — not a real IPO, do not apply.`:
+    `- **CLOSING TODAY: ${i.name}** — our view ${i.verdict} · approve UPI by ${i.mandate_deadline||"5:00 PM IST"}`);
     (i.reasons||[]).forEach(r=>L.push("  - "+r));});
   else L.push("- No mainboard IPO closing today on record.");
   if(p.ipo?.capital_blocked)L.push(`- Capital blocked in applied IPOs: ₹${fmt(p.ipo.capital_blocked,0)}`);
@@ -8026,24 +8027,24 @@ async function fetchBackendPack(){
 function setupCard(s,src){
   return`<div class="card deskCard setupCard" data-an-sym="${s.symbol}" role="button" tabindex="0"
     aria-label="Open ${s.symbol} chart with plan levels">
-   <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${s.engine}</span>
-     <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict}</span>
+   <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"base breakout","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"breakout"}[s.engine]||s.engine)}</span>
+     <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
      <span class="srcBadge">${esc(src)}</span>
      <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
-     <div><span>Entry</span><b>${fmt(s.entry)}</b></div>
-     <div><span>Stop</span><b class="down">${fmt(s.stop)}</b></div>
+     <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
+     <div><span>Exit if wrong</span><b class="down">${fmt(s.stop)}</b></div>
      <div><span>Target</span><b class="up">${fmt(s.target)}</b></div>
-     <div><span>Reward:risk</span><b>1:${s.net_rr.toFixed(2)} · Qty ${s.qty}</b></div>
+     <div><span>Gain vs risk after charges</span><b>1:${s.net_rr.toFixed(2)} · ${s.qty} share${s.qty===1?"":"s"}</b></div>
    </div>
    <p>${esc(s.reason)}</p>
    <p><b>Plan fails if:</b> ${esc(s.invalidation)}<br>
-   <span class="muted">Capital ₹${fmt(s.capital_needed,0)} · Risk ₹${fmt(s.risk_amount,0)} · News/results check: ${esc(s.event_risk||"unknown")}</span>
+   <span class="muted">Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)} · News/results check: ${esc(s.event_risk||"unknown")}</span>
    ${(s.failed_gates||[]).length?`<br><span class="warn">Checks not passed: ${s.failed_gates.join(", ")}</span>`:""}
    ${s.verdict==="SETUP"&&s.net_rr<1.8-1e-9?`<br><span class="warn">Almost ready only: it passes the checks before charges, but ${netShortText(s.net_rr)}. Bigger size or a better price would be needed — do not treat this as ready yet.</span>`:""}
    ${s.also_firing?`<br><span class="muted">Also matches: ${s.also_firing.join(", ")}</span>`:""}</p>
    <div class="btnRow">
-     <button class="rbtn" data-an-paper="${s.symbol}" ${s.qty<1||META[s.symbol]?.flag==="WATCH ONLY"?"disabled":""}>Paper trade</button>
+     <button class="rbtn" data-an-paper="${s.symbol}" ${s.qty<1||META[s.symbol]?.flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>
      <button class="rbtn" data-an-copy="${s.symbol}">Copy plan</button>
      <button class="rbtn" data-an-call="${s.symbol}">Trade summary</button>
      <button class="rbtn" data-an-chart="${s.symbol}">See on chart</button>
@@ -8059,16 +8060,16 @@ function paintAnalysis(p){
    <div class="deskHead"><div><h3>Analysis — today's setups</h3>
     <p>${esc(p.honesty)}</p></div>
     <div class="deskActions">
-      <button class="rbtn" id="anFetch" title="Needs TradeBrain running on your laptop (start.bat)">Load laptop analysis</button>
+      <button class="rbtn" id="anFetch" title="Needs TradeBrain running on your laptop (start-tradebrain.bat)">Load laptop analysis</button>
       <button class="rbtn" id="anCopyJson">Copy analysis data</button>
       <button class="rbtn" id="anCopyMd">Copy morning brief</button>
       <button class="rbtn" id="anPrint">Print</button>
     </div></div>
    <div class="regimeBanner ${def?"def":""}">
-     <div><div class="rl">${esc(p.regime.label.replaceAll("_"," "))}</div>
+     <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
      <span class="srcBadge">${esc(src)}</span>
-     <span class="muted" style="font-size:12px">Market breadth: ${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
+     <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
        ${esc(p.regime.advancers)} rising today · indexes supporting buys: ${esc(p.regime.index_points)} ·
        trade slots left ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?"setup":"no"}">${p.verdict==="SETUPS_AVAILABLE"?"Setups found":"No trade today"}</span>
@@ -8096,15 +8097,15 @@ function paintAnalysis(p){
     <tbody>${p.watchlist.map(w=>w.last_close===undefined?
       `<tr><td><b>${w.symbol}</b></td><td colspan="7" class="muted">not enough price history</td><td>${w.quality?.grade||"C"}</td></tr>`:
       `<tr class="clickable" data-an-row="${w.symbol}"><td><b>${w.symbol}</b>${w.watch_only?' <span class="tagchip watch">Watch only</span>':""}
-       <div style="font-size:10px;color:var(--faint)">${esc(w.sector||"")} · ${esc(w.best_engine||"no engine")}</div></td>
+       <div style="font-size:10px;color:var(--faint)">${esc(w.sector||"")} · ${esc({"UPTREND":"price going up","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"base breakout","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"breakout"}[w.best_engine]||w.best_engine||"no pattern yet")}</div></td>
        <td>${fmt(w.last_close)}</td><td class="${w.change_pct>=0?"up":"down"}">${w.change_pct>=0?"+":""}${w.change_pct.toFixed(2)}</td>
        <td>${Math.round(w.rsi14||0)}</td><td>${w.rs20===null||w.rs20===undefined?"—":(w.rs20>=0?"+":"")+w.rs20.toFixed(1)}</td>
        <td>${w.confluence?["15m","1h","1D"].map(tf=>w.confluence[tf]?.direction||"—").join(" / ")+(w.confluence.aligned?" ✓":""):"local"}</td>
        <td>${w.score===null||w.score===undefined?"—":`<button class="scoreBtn" data-an-score="${w.symbol}">${w.score}</button>`}</td>
-       <td><span class="verdict ${w.verdict==="SETUP"?"setup":"no"}">${w.verdict}</span></td>
+       <td><span class="verdict ${w.verdict==="SETUP"?"setup":"no"}">${w.verdict==="SETUP"?"Ready":w.verdict==="WATCH"?"Watch only":"No trade"}</span></td>
        <td>${esc(w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">stale</span>':""}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="deskNote">Tap a score for its breakdown, tap a setup card for the chart with entry/stop/target drawn.
+    <p class="deskNote">Tap a score for its breakdown, tap a share card for the chart with buy/exit/target drawn.
     Outside research still needed before any call: ${(p.outside_research_still_needed||[]).map(esc).join("; ")}.</p></div>`;
   const findSetup=sym=>all.find(s=>s.symbol===sym);
   const copy=async(text,msg)=>{try{await navigator.clipboard.writeText(text);toast(msg)}
@@ -8114,9 +8115,9 @@ function paintAnalysis(p){
   $("#anPrint").onclick=()=>{const pa=$("#printArea");
     pa.innerHTML=`<h1>TradeBrain morning brief</h1><p class="printMeta">${esc(p.honesty)}</p><pre>${esc(packMarkdown(p))}</pre>`;
     window.print()};
-  $("#anFetch").onclick=async()=>{toast("Fetching backend analysis pack…");
+  $("#anFetch").onclick=async()=>{toast("Loading laptop analysis…");
     try{paintAnalysis(await fetchBackendPack());toast("Backend pack loaded — source badge shows mock/live.")}
-    catch(e){toast("Backend not reachable — start backend/start.bat, then retry. Local pack stays.","warn")}};
+    catch(e){toast("Laptop program not reachable — start start-tradebrain.bat, then retry. This screen stays.","warn")}};
   $$("#bottomBody [data-an-score]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const sym=b.dataset.anScore;
     const s=findSetup(sym),w=p.watchlist.find(x=>x.symbol===sym);
@@ -8144,7 +8145,7 @@ function paintAnalysis(p){
     const g=unifiedGate(s.symbol);
     if(!g.pass){toast("Paper blocked — "+s.symbol+" fails: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
      if(warn)toast(warn+". Paper practice only.","warn")}
     openPaper({symbol:s.symbol,side:"long",entry:s.entry,stop:s.stop,
@@ -8164,8 +8165,8 @@ function paintAnalysis(p){
 }
 async function renderAnalysis(){
   if(state.dataSource==="live"){
-    $("#bottomBody").innerHTML=`<div class="empty"><b>Loading backend analysis pack…</b>
-      Regime, five setup engines, gates and freshness from the local backend.</div>`;
+    $("#bottomBody").innerHTML=`<div class="empty"><b>Loading laptop analysis…</b>
+      Market mood, setup types, checks and price freshness from your laptop.</div>`;
     try{const p=await fetchBackendPack();if(activeTab==="analysis")paintAnalysis(p);return}
     catch(e){toast("Backend pack failed — showing local pack, labelled.","warn")}
   }
@@ -8396,7 +8397,7 @@ function lcPlanCard(p){
      <b class="${p.realised_pnl>=0?"up":"down"}">₹${fmt(p.realised_pnl,0)} net · ${(p.r_result||0).toFixed(2)}R</b>
      · tag ${esc(p.mistake_tag||"Clean")} · planned entry ₹${fmt(p.entry)} vs fill ₹${fmt(p.fill_price||p.entry)}</p>`:""}
    ${m.instruction?`<p class="warn"><b>${m.instruction.action}:</b> ${esc(m.instruction.text)}</p>`:""}
-   <p class="muted">Valid till ${p.valid_till} · net RR 1:${Number(p.net_rr).toFixed(2)} · score ${p.score}/100 · regime ${esc(p.regime)}<br>
+   <p class="muted">Valid till ${p.valid_till} · gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} · score ${p.score}/100 · market mood ${esc({"NEUTRAL":"mixed","DEFENSIVE":"careful","NO_TRADE_BIAS":"no-trade"}[p.regime]||p.regime)}<br>
    Event risk: ${esc(p.event_risk)}</p>
    <div class="btnRow">
      ${p.state==="IDEA"?`<button class="rbtn" data-lc="approve">Approve (you yes)</button>
@@ -8488,13 +8489,13 @@ function renderPlans(){
     const m=lcMark(p);if(m.price===null)return s;
     return s+(m.price*(1+g/100)-(p.fill_price||p.entry))*p.qty},0);
   $("#bottomBody").innerHTML=`
-   <div class="deskHead"><div><h3>Plans · trade lifecycle</h3>
+   <div class="deskHead"><div><h3>My plans</h3>
     <p>Idea → you approval → active position → managed exit → review.
     Approval records your manual yes only; orders are placed by you in Kite.</p></div>
     <div class="deskActions"><button class="rbtn" id="lcRefresh">Refresh marks</button></div></div>
    ${lcRiskStripHtml(rd,src)}
    <div class="card deskCard" style="margin-bottom:12px"><h3>Weekly review <span class="srcBadge">${esc(src)}</span></h3>
-    <p>${wr.exited} exited in 7 days · win rate ${wr.win_rate===null?"—":wr.win_rate.toFixed(0)+"%"}
+    <p>${wr.exited} exited in 7 days · trades that won ${wr.win_rate===null?"—":wr.win_rate.toFixed(0)+"%"}
      · net <b class="${wr.total_pnl>=0?"up":"down"}">₹${fmt(wr.total_pnl,0)}</b> · ${wr.total_r.toFixed(2)}R
      ${wr.costliest?`· costliest habit <b>${esc(wr.costliest.tag)}</b> (₹${fmt(wr.costliest.pnl,0)})`:""}
      <br>Gap stress on open plans: −2% gap = <b>₹${fmt(gapLoss(-2),0)}</b> · −5% gap = <b>₹${fmt(gapLoss(-5),0)}</b>
@@ -8507,7 +8508,7 @@ function renderPlans(){
       Open Analysis, tap <b>Call card</b> on a gated setup, save it as an IDEA.
       Nothing here can place an order.</div>`}
    <div class="card deskCard"><h3>Event calendar · manual / research-fed, never invented</h3>
-    <p class="muted" style="font-size:12px">Results or board meeting within 2 sessions = blackout gate on new entries.
+    <p class="muted" style="font-size:12px">Results or a board meeting within 2 trading days = no new buying around it.
     No entry on calendar = event risk stays “unknown”, never assumed clear.</p>
     <div class="frow">
       <div class="field"><label>Symbol</label><input id="evSym" maxlength="20" placeholder="RELIANCE"></div>
@@ -8533,7 +8534,7 @@ function renderPlans(){
     const evs=lcEvents();evs.push({symbol:sym,type:$("#evType").value,date,
       note:$("#evNote").value.trim()});store.set("events",evs);
     lcSync("/api/lifecycle/event",{event:evs[evs.length-1]});
-    toast(sym+" event added — blackout gate will read it.");renderPlans()};
+    toast(sym+" event added — new buying will be blocked near it.");renderPlans()};
   $$("#bottomBody [data-ev-del]").forEach(b=>b.addEventListener("click",()=>{
     const evs=lcEvents();evs.splice(+b.dataset.evDel,1);store.set("events",evs);
     renderPlans()}));
@@ -8551,7 +8552,7 @@ function renderPlans(){
           {price:p.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"SL"},
           {price:p.target1,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"T1"}];
         renderDrawings();if(window.innerWidth<=900)closeSheets()}
-        else toast("No local bars for "+p.symbol+" yet — add it via Universe/backend.","warn");
+        else toast("No prices for "+p.symbol+" yet — add it from All shares.","warn");
         return}
       if(act==="activate-paper"||act==="activate-real"){
         const mode=act.endsWith("real")?"real":"paper";
@@ -8709,7 +8710,7 @@ function paintUniverse(rep){
     Today’s top riser is not automatically a buy.</p></div>
     <div class="deskActions">
       <button class="rbtn" id="uniRotate">Rank shares again</button>
-      <button class="rbtn" id="uniBackend" title="Needs the TradeBrain backend running on your LOQ (start.bat)">Rank on laptop · LOQ</button>
+      <button class="rbtn" id="uniBackend" title="Needs TradeBrain running on your laptop (start-tradebrain.bat)">Rank on laptop</button>
     </div></div>
    <div class="regimeBanner"><div><div class="rl">Best shares · ${rep.active.length}</div>
      <p>${esc(rep.source)} · last rotation ${st.lastRotation?new Date(st.lastRotation).toLocaleString("en-IN"):"now"}</p></div>
@@ -8757,7 +8758,7 @@ function paintUniverse(rep){
      </div>
    </div>`;
   $("#uniRotate").onclick=()=>{paintUniverse(localRotation());toast("Rotation done on labelled local bars.")};
-  $("#uniBackend").onclick=async()=>{toast("Running backend rotation…");
+  $("#uniBackend").onclick=async()=>{toast("Ranking shares on the laptop…");
     try{const r=await fetch(state.backendUrl+"/api/universe/rotate",{method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({capital:state.capital})});
       if(!r.ok)throw new Error(r.status);const rep2=await r.json();
@@ -8889,7 +8890,7 @@ function renderScanner(){
     const sym=b.dataset.paper,a=analyseSymbol(sym),g=unifiedGate(sym,a);
     if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"net RR after delivery charges 1:"+g.netRR.toFixed(2)+" — charges bite at this size":null]
+      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
      if(warn)toast(warn+". Paper practice only.","warn")}
     openPaper({symbol:sym,side:"long",entry:a.entry,stop:a.stop,target:a.target,qty:g.qty})}));
@@ -11508,7 +11509,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday89";
+const TB_VERSION="2026.12.27-sunday92";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11622,7 +11623,7 @@ function intradayContext(sym){
       ?"Backend intraday unavailable ("+intraBackend.err+") — local labelled bars shown instead."
       :"Backend intraday not fetched yet — local labelled bars shown.";
   }else{
-    ctx.backendNote="Sample mode — backend not probed. Switch to Live backend for /api/intraday.";
+    ctx.backendNote="Sample prices — laptop program not checked. Connect live prices for the laptop same-day view.";
   }
   return ctx;
 }
@@ -11642,15 +11643,15 @@ function intradaySetups(ctx){
     const chS=equityCharges(entry,stop,Math.max(qty,1),"intraday").total;
     const netRR=((target-entry)*Math.max(qty,1)-chT)/Math.max(risk*Math.max(qty,1)+chS,1e-9);
     const gates=[
-      ["Phase allows new paper entries ("+phase.label+")",phase.allow],
-      ["Setup triggered on labelled bars",stateLabel==="triggered"],
-      ["Net RR after intraday charges ≥ 1:1.8 (now 1:"+netRR.toFixed(2)+")",netRR>=1.8],
-      ["Quantity ≥ 1 at "+state.riskPct+"% risk on ₹"+fmt(state.capital,0),qty>=1],
-      ["Not watch-only",META[ctx.sym]?.flag!=="WATCH ONLY"],
-      ["No event blackout",ev.status!=="blackout"],
-      ["Daily paper intraday cap ("+counter.count+"/"+INTRADAY_MAX_PAPER+" used)",
+      ["This time of day allows new practice entries ("+phase.label+")",phase.allow],
+      ["Setup has actually triggered on labelled prices",stateLabel==="triggered"],
+      ["Gain vs risk after same-day charges at least 1:1.8 (now 1:"+netRR.toFixed(2)+")",netRR>=1.8],
+      ["At least 1 share fits "+state.riskPct+"% risk on ₹"+fmt(state.capital,0),qty>=1],
+      ["Share is tradable at your size",META[ctx.sym]?.flag!=="WATCH ONLY"],
+      ["No big event too close",ev.status!=="blackout"],
+      ["Daily same-day practice limit ("+counter.count+"/"+INTRADAY_MAX_PAPER+" used)",
         counter.count<INTRADAY_MAX_PAPER],
-      ["Square-off by "+INTRADAY_SQUARE_OFF+" IST still ahead",
+      ["Closes by itself at "+INTRADAY_SQUARE_OFF+" IST, still ahead",
         phase.id!=="squareoff"&&phase.id!=="closed"],
     ];
     const failed=gates.filter(g=>!g[1]).map(g=>g[0]);
@@ -11715,7 +11716,7 @@ async function fetchIntradayBackend(sym,force=false){
 function openIntradayPaper(setupId){
   const s=intraLastSetups.find(x=>x.id===setupId);
   if(!s)return;
-  if(s.verdict!=="SETUP"){toast("NO TRADE — gates failed: "+s.reasons.join("; "),"warn");return}
+  if(s.verdict!=="SETUP"){toast("No trade — checks failed: "+s.reasons.join("; "),"warn");return}
   const counter=intradayCounter();
   if(counter.count>=INTRADAY_MAX_PAPER){
     toast("Daily cap hit: "+INTRADAY_MAX_PAPER+" intraday PAPER trades already today. No more intraday entries.","warn");return}
@@ -11939,7 +11940,7 @@ async function fetchMorningBackend(snapshot,force=false){
 }
 function morningBackendNote(snapshot){
   if(state.dataSource!=="live")
-    return "Sample/imported mode — local scan from labelled bars; backend not probed.";
+    return "Sample/imported prices — scan from labelled prices on this screen; laptop not checked.";
   if(morningBackend.snapshot===snapshot&&morningBackend.data)
     return "Backend /api/morning-scan "+snapshot+" · "+
       String(morningBackend.data.source||"backend").toUpperCase()+
@@ -11979,25 +11980,23 @@ function morningScanHtml(){
   return`<div class="card" style="margin-bottom:12px" id="morningScan">
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
      <h3 style="margin:0">Morning running shares</h3>
-     <span class="paperBadge">PAPER ONLY</span><span class="srcBadge">${esc(source)} BARS</span>
+     <span class="paperBadge">Practice only</span><span class="srcBadge">${esc(source)} prices</span>
      <span class="hspacer"></span>
      <div class="seg" role="group" aria-label="Morning snapshot time">
        ${MORNING_SNAPSHOTS.map(s=>`<button data-morning-snap="${s}"
          aria-pressed="${s===snapshot}" class="${s===snapshot?"active":""}">${s==="09:15"?"9:15":s==="09:30"?"9:30":"10:00"}</button>`).join("")}
      </div>
      <button class="rbtn" id="morningRefresh" ${state.dataSource==="live"?"":"disabled"}>
-       ${state.dataSource==="live"?"Refresh backend scan":"Backend scan needs Live mode"}</button>
+       ${state.dataSource==="live"?"Refresh from laptop":"Laptop scan needs live prices"}</button>
    </div>
-   <p style="margin-top:8px">Universe + your watchlists ranked by <b style="color:var(--text)">Running Score</b>,
-   not raw day % — momentum, relative volume, VWAP and opening-range position, distance from the day high,
-   minus trap penalties. Snapshot ${snapshot} IST of the last labelled session${backendRows?" (backend rows)":""}.
-   Local relative volume compares volume so far with prior sessions to the same time; backend rows carry
-   relative volume vs the 20-day average.</p>
+   <p style="margin-top:8px">Shares ranked by <b style="color:var(--text)">running score</b>,
+   not just today's % — strength, trading volume vs usual, price vs today's average, first-15-minutes range,
+   distance from the day high, minus trap warnings. Snapshot ${snapshot} IST of the last labelled session${backendRows?" (from laptop)":""}.</p>
    <p id="morningBackendNote">${esc(morningBackendNote(snapshot))}</p>
    <div class="tableScroll"><table class="msTable"><thead><tr>
-     <th>#</th><th>Symbol</th><th>Running score</th><th>Day %</th><th>Gap %</th>
-     <th>Rel vol</th><th>VWAP position</th><th>OR position</th><th>Sector</th>
-     <th>From day high</th><th>RSI / extension</th><th>Liquidity</th><th>Verdict · trigger plan</th>
+     <th>#</th><th>Share</th><th>Running score</th><th>Today %</th><th>Gap %</th>
+     <th>Volume vs usual</th><th>Vs today's average</th><th>First-15-min range</th><th>Business type</th>
+     <th>From day high</th><th>Speed (RSI)</th><th>Easy to trade?</th><th>Our view · plan</th>
    </tr></thead><tbody>
    ${rows.map((r,i)=>`<tr class="${r.trapFlags.length?"trapRow":""}">
      <td>${i+1}</td>
@@ -12008,22 +12007,22 @@ function morningScanHtml(){
      <td class="${r.gapPct>=0?"up":"down"}">${r.gapPct>=0?"+":""}${r.gapPct.toFixed(2)}%</td>
      <td>${r.relVolume.toFixed(2)}×</td>
      <td>${r.backend?esc(r.vwapLabel):(r.vsVwapPct>=0?"Above ":"Below ")+Math.abs(r.vsVwapPct).toFixed(2)+"%"}</td>
-     <td>${esc(r.orPosition)}</td><td>${esc(r.sector)}</td>
+     <td>${esc({"Above OR":"Above range","Below OR":"Below range","Inside OR":"Inside range"}[r.orPosition]||r.orPosition)}</td><td>${esc(r.sector)}</td>
      <td>-${r.distHighPct.toFixed(2)}%</td>
      <td>${r.rsi?r.rsi.toFixed(0):"—"}${r.extension&&r.extension!=="—"?" · "+esc(r.extension):""}</td>
-     <td>${r.liquidityOk?'<span class="up">PASS</span>':'<span class="down">FAIL</span>'}</td>
-     <td><span class="verdict ${r.verdict==="CANDIDATE"?"setup":"no"}">${esc(r.verdict)}</span>
-       ${i<5&&r.plan?`<div class="msPlan">${esc(r.plan.type)} · entry ₹${fmt(r.plan.entry)} ·
-         stop ₹${fmt(r.plan.stop)} · target ₹${fmt(r.plan.target)} ·
-         net RR 1:${r.plan.netRR.toFixed(2)}${r.plan.qty?" · qty "+r.plan.qty:""}</div>`
-        :i<5?`<div class="msPlan">No trigger plan — gates not met.</div>`:""}</td>
+     <td>${r.liquidityOk?'<span class="up">Yes</span>':'<span class="down">No</span>'}</td>
+     <td><span class="verdict ${r.verdict==="CANDIDATE"?"setup":"no"}">${esc({"CANDIDATE":"Candidate","WATCH":"Watch only","NO TRADE":"No trade"}[r.verdict]||r.verdict)}</span>
+       ${i<5&&r.plan?`<div class="msPlan">${esc(r.plan.type)} · buy near ₹${fmt(r.plan.entry)} ·
+         exit if wrong ₹${fmt(r.plan.stop)} · target ₹${fmt(r.plan.target)} ·
+         gain vs risk after charges 1:${r.plan.netRR.toFixed(2)}${r.plan.qty?" · "+r.plan.qty+" shares":""}</div>`
+        :i<5?`<div class="msPlan">No plan yet — checks not met.</div>`:""}</td>
    </tr>`).join("")||`<tr><td colspan="13">No morning rows — no labelled intraday bars yet.</td></tr>`}
    </tbody></table></div>
-   <h3 style="margin-top:14px">Timeline · 9:15 → 9:30 → 10:00 (local labelled bars)</h3>
+   <h3 style="margin-top:14px">How the morning moved · 9:15 → 9:30 → 10:00 (labelled prices)</h3>
    <div class="loqGrid">
-     ${tlList("Sustained",scan.sustained,"Nothing sustained a running score into 10:00.")}
-     ${tlList("Faded",scan.faded,"Nothing faded hard between 9:30 and 10:00.")}
-     ${tlList("Risers",scan.risers,"No late risers between 9:30 and 10:00.")}
+     ${tlList("Stayed strong",scan.sustained,"Nothing stayed strong into 10:00.")}
+     ${tlList("Faded away",scan.faded,"Nothing faded hard between 9:30 and 10:00.")}
+     ${tlList("Rose late",scan.risers,"No late risers between 9:30 and 10:00.")}
    </div>
    <div class="loqItem" style="margin-top:4px">
      <div class="lh"><span class="lt">First-session checklist · ${esc(checklist.date)} IST</span>
@@ -12071,32 +12070,32 @@ function renderIntraday(){
     .map(r=>r.replace(/\s*\([^)]*\)\s*$/,"").replace(/\(now [^)]*\)/,"").trim()))];
   $("#bottomBody").innerHTML=`
    <div class="deskHead"><div><h3>Same-day practice · ${esc(sym)}</h3>
-    <p>Session phases, opening range, VWAP and gated long setups from labelled intraday bars
+    <p>Today's phases, first-15-minutes range, average price today (VWAP) and checked buy setups from labelled same-day prices
     (${esc(ctx.sessionDay||"last session")}). Follows the chart symbol — change symbol above to re-run the desk.</p></div>
-    <span class="paperBadge">INTRADAY · PAPER ONLY</span>
-    <span class="srcBadge">${esc(ctx.source)} BARS</span></div>
+    <span class="paperBadge">Same-day · practice only</span>
+    <span class="srcBadge">${esc(ctx.source)} prices</span></div>
    <div class="phaseBanner ${phase.allow?"":"noNew"}">
      <div><div class="clock" id="intraClock">${parts.clock} IST</div>
-       <div class="muted" style="font-size:11px">Session clock · Asia/Kolkata</div></div>
+       <div class="muted" style="font-size:11px">India time</div></div>
      <div style="flex:1;min-width:220px"><div class="pl" id="intraPhase">${esc(phase.label)}</div>
        <p id="intraGuide">${esc(phase.guide)}</p>
-       <p><b>Paper only:</b> real intraday trading needs the owner's explicit approval — it is not
-       approved by opening this tab, and no order can be placed from here.</p></div>
-     <span class="verdict ${phase.allow?"setup":"no"}">${phase.allow?"PAPER ENTRIES ALLOWED":"NO NEW ENTRIES"}</span>
+       <p><b>Practice only:</b> real same-day trading needs your clear yes first — opening this tab
+       is not that yes, and no order can be placed from here.</p></div>
+     <span class="verdict ${phase.allow?"setup":"no"}">${phase.allow?"Practice entries allowed":"No new entries now"}</span>
    </div>
    ${phaseStripHtml(parts,phase)}
-   ${passing.length?"":`<div class="noTradeBanner" role="status"><b>NO TRADE</b> — no intraday paper setup
-     passes every gate right now. Failing gates: ${esc(allReasons.join(" · ")||"setup not triggered")}.
-     Waiting is a position.</div>`}
+   ${passing.length?"":`<div class="noTradeBanner" role="status"><b>No trade today</b> — no same-day practice setup
+     passes every check right now. Checks failing: ${esc(allReasons.join(" · ")||"setup not triggered yet")}.
+     Waiting is also a decision.</div>`}
    ${morningScanHtml()}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px">
-     <div class="card"><h3>${esc(sym)} session context</h3>
+     <div class="card"><h3>${esc(sym)} today so far</h3>
        <div class="statGrid">
          <div class="stat"><div class="k">Last (${esc(ctx.source)})</div><div class="v">₹${fmt(ctx.last)}</div></div>
          <div class="stat"><div class="k">Vs prev close</div><div class="v ${ctx.changePct>=0?"up":"down"}">${ctx.changePct>=0?"+":""}${ctx.changePct.toFixed(2)}%</div></div>
-         <div class="stat"><div class="k">Opening range (15m)</div><div class="v" style="font-size:13px">₹${fmt(ctx.orLow)}–₹${fmt(ctx.orHigh)}</div></div>
-         <div class="stat"><div class="k">VWAP</div><div class="v" style="font-size:13px">₹${fmt(ctx.vwap)}</div></div>
-         <div class="stat"><div class="k">Position vs VWAP</div><div class="v ${ctx.vsVwapPct>=0?"up":"down"}" style="font-size:13px">${ctx.vsVwapPct>=0?"Above":"Below"} ${Math.abs(ctx.vsVwapPct).toFixed(2)}%</div></div>
+         <div class="stat"><div class="k">First 15 minutes range</div><div class="v" style="font-size:13px">₹${fmt(ctx.orLow)}–₹${fmt(ctx.orHigh)}</div></div>
+         <div class="stat"><div class="k">Average price today (VWAP)</div><div class="v" style="font-size:13px">₹${fmt(ctx.vwap)}</div></div>
+         <div class="stat"><div class="k">Price vs today's average</div><div class="v ${ctx.vsVwapPct>=0?"up":"down"}" style="font-size:13px">${ctx.vsVwapPct>=0?"Above":"Below"} ${Math.abs(ctx.vsVwapPct).toFixed(2)}%</div></div>
          <div class="stat"><div class="k">Day high / low</div><div class="v" style="font-size:13px">₹${fmt(ctx.dayHigh)} / ₹${fmt(ctx.dayLow)}</div></div>
          <div class="stat"><div class="k">Distance to day high</div><div class="v" style="font-size:13px">${ctx.distHighPct.toFixed(2)}%</div></div>
          <div class="stat"><div class="k">Distance above day low</div><div class="v" style="font-size:13px">${ctx.distLowPct.toFixed(2)}%</div></div>
@@ -12104,43 +12103,43 @@ function renderIntraday(){
        <p>${esc(ctx.note)}</p>
        <p id="intraBackendNote">${esc(ctx.backendNote)}</p>
        <div class="btnRow"><button class="btn" id="intraRefresh" ${state.dataSource==="live"?"":"disabled"}>
-         ${state.dataSource==="live"?"Refresh backend intraday":"Backend refresh needs Live mode"}</button>
+         ${state.dataSource==="live"?"Refresh from laptop":"Laptop refresh needs live prices"}</button>
        <button class="btn" id="intraChart15">Open 15m chart</button></div>
      </div>
-     <div class="card"><h3>Daily guard · paper intraday</h3>
+     <div class="card"><h3>Daily limit · same-day practice</h3>
        <div class="posDots" aria-label="${counter.count} of ${INTRADAY_MAX_PAPER} intraday paper trades used today">
          <i class="${counter.count>=1?"on":""}"></i><i class="${counter.count>=2?"on":""}"></i></div>
-       <p><b style="color:var(--text)">${counter.count}/${INTRADAY_MAX_PAPER}</b> intraday PAPER trades used today
-       (${esc(counter.date)} IST, persisted). Cap is hard — a third entry is blocked even if a setup triggers.</p>
-       <p>Time stop: square off every intraday paper position by <b style="color:var(--text)">${INTRADAY_SQUARE_OFF} IST</b>.
-       Risk per paper trade uses your ${state.riskPct}% setting on ₹${fmt(state.capital,0)}; net RR includes indicative intraday charges.</p>
+       <p><b style="color:var(--text)">${counter.count}/${INTRADAY_MAX_PAPER}</b> same-day practice trades used today.
+       The limit is hard — a third entry is blocked even if a setup looks ready.</p>
+       <p>Every same-day practice trade closes by itself at <b style="color:var(--text)">${INTRADAY_SQUARE_OFF} IST</b>.
+       Risk per practice trade uses your ${state.riskPct}% setting on ₹${fmt(state.capital,0)}; gain vs risk includes same-day charges.</p>
        ${openIntra.length?openIntra.map(p=>`<p><b style="color:var(--text)">${esc(p.symbol)}</b>
          ${p.qty} × ₹${fmt(p.entry)} · stop ₹${fmt(p.stop)} · target ₹${fmt(p.target)} ·
-         <span class="tagchip watch">INTRADAY PAPER</span> square-off ${esc(p.squareOff||INTRADAY_SQUARE_OFF)} IST
-         <button class="rbtn" data-intra-close="${p.id}" style="margin-left:6px">Square off paper</button></p>`).join("")
-        :`<p>No open intraday paper positions.</p>`}
+         <span class="tagchip watch">Same-day practice</span> closes ${esc(p.squareOff||INTRADAY_SQUARE_OFF)} IST
+         <button class="rbtn" data-intra-close="${p.id}" style="margin-left:6px">Close practice trade</button></p>`).join("")
+        :`<p>No open same-day practice trades.</p>`}
      </div>
    </div>
    <div class="anGrid">${setups.map(s=>`
      <div class="card deskCard setupCard" style="cursor:default">
        <h3>${esc(s.engine)} <span class="tagchip ${s.state==="triggered"?"hot":"watch"}">${esc(s.state.toUpperCase())}</span>
-         <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict}</span>
+         <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"Almost ready":"Ready"):"No trade"}</span>
          <span class="srcBadge">${esc(ctx.source)}</span></h3>
        <div class="lv">
-         <div><span>Entry</span><b>${fmt(s.entry)}</b></div>
-         <div><span>Stop</span><b class="down">${fmt(s.stop)}</b></div>
+         <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
+         <div><span>Exit if wrong</span><b class="down">${fmt(s.stop)}</b></div>
          <div><span>Target</span><b class="up">${fmt(s.target)}</b></div>
-         <div><span>Net RR · Qty</span><b>1:${s.netRR.toFixed(2)} · ${s.qty}</b></div>
+         <div><span>Gain vs risk after charges</span><b>1:${s.netRR.toFixed(2)} · ${s.qty} shares</b></div>
        </div>
        <p>${esc(s.why)}</p>
-       <p>Risk ₹${fmt(s.riskAmt,0)} · est. intraday charges to target ₹${fmt(s.charges,0)} ·
-         gross RR 1:${s.grossRR.toFixed(2)} · time stop ${INTRADAY_SQUARE_OFF} IST square-off.</p>
+       <p>Most you can lose ₹${fmt(s.riskAmt,0)} · charges to target about ₹${fmt(s.charges,0)} ·
+         gain vs risk before charges 1:${s.grossRR.toFixed(2)} · practice trade closes by itself at ${INTRADAY_SQUARE_OFF} IST.</p>
        <ul class="gateList">${s.gates.map(g=>
          `<li><span class="${g[1]?"pass":"fail"}">${g[1]?"✓ PASS":"✕ FAIL"}</span> ${esc(g[0])}</li>`).join("")}</ul>
        <div class="btnRow">
          <button class="btn primary" data-intra-paper="${s.id}" ${s.verdict==="SETUP"?"":"disabled"}
            aria-label="Open intraday paper trade for ${esc(s.engine)}">
-           ${s.verdict==="SETUP"?"Open intraday PAPER trade":"NO TRADE — gates failed"}</button>
+           ${s.verdict==="SETUP"?"Open same-day practice trade":"No trade — checks failed"}</button>
        </div>
      </div>`).join("")}
    </div>
@@ -12272,26 +12271,27 @@ function generateInbox(){
     const v=ipoVerdict(i);
     inboxPush({kind:"ipo",severity:d===0?"critical":"warn",read:!!i.sample,
       title:"IPO "+(d===0?"closing today":"closing tomorrow")+": "+i.name,
-      body:"Verdict "+v.verdict+(i.sample?" · Sample prices entry":"")+
-        ". UPI mandate deadline 5:00 PM IST on the closing day. Mainboard only.",
+      body:i.sample?"Sample entry — not a real IPO, do not apply. This is only to show how the alert looks.":
+        "Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")+
+        ". If you apply, approve the UPI request in your bank app before 5:00 PM IST on the closing day. Big companies only.",
       dedupeKey:"ipo|"+i.id+"|"+d+"|"+today});
   });
   lcEvents().forEach(e=>{
     const risk=lcEventRisk(e.symbol);
     if(risk.status==="blackout"&&risk.next_event&&risk.next_event.date===e.date)
       inboxPush({kind:"event",severity:"critical",symbol:e.symbol,
-        title:e.symbol+" event blackout — "+String(e.type).replaceAll("_"," ")+" "+e.date,
-        body:"No new entry without a logged override. "+risk.detail+".",
+        title:e.symbol+" has a big event near — "+String(e.type).replaceAll("_"," ")+" "+e.date,
+        body:"No new buying around this event unless you note a clear reason first. "+risk.detail+".",
         dedupeKey:"event|"+e.symbol+"|"+e.date+"|"+today});
   });
   if(state.dataSource==="live"&&!liveStatus)inboxPush({kind:"data",severity:"critical",
-    title:"Live backend down — SAMPLE bars shown, labelled",
-    body:"Start backend/start.bat on this computer, then reconnect from the Data tab. Nothing here is a live price right now.",
+    title:"Laptop program is off — sample prices shown, labelled",
+    body:"Start start-tradebrain.bat on the laptop, then reconnect from Data & backup. Nothing here is a live price right now.",
     dedupeKey:"data|backend-down|"+today});
   else if(state.dataSource==="live"&&liveStatus&&liveStatus.market_open&&
     liveLastTick&&now-liveLastTick>20000)inboxPush({kind:"data",severity:"warn",
-    title:"Live feed stale — last tick "+Math.round((now-liveLastTick)/1000)+"s ago",
-    body:"Treat prices as stale until ticks resume. Check the backend and Zerodha login.",
+    title:"Live prices have stopped — last price "+Math.round((now-liveLastTick)/1000)+"s ago",
+    body:"Treat prices as old until they start moving again. Check the laptop program and Zerodha login.",
     dedupeKey:"data|stale|"+today+"|"+Math.floor(now/1800000)});
   else if(imported[state.symbol]){
     const q=dataQuality(imported[state.symbol].bars);
@@ -12631,11 +12631,9 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> Monday-ready pack — the laptop
-   folder now carries this exact version, the setup steps were rewritten in plain
-   words, and the top label says Sample prices / Login needed / Live in plain
-   words instead of code words. Gain after charges is still shown on every
-   screen. No orders are placed here.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> same-day and
+   plans screens now speak plain words, gain after charges is shown on every
+   screen, and sample prices are labelled everywhere. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13041,8 +13039,8 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
         </div>
         <div class="dashCard wide"><h3>IPO — mainboard only <button data-dash="ipo">Bids</button></h3>
           ${ipos.length?`<div class="dashRows" style="border-top:0;margin-top:0">${ipos.map(i=>`
-            <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (sample)":""} · closes ${i.close}${i.close===today?" · <b>closing today, mandate by 5:00 PM IST</b>":""}</span>
-            <b>${ipoVerdict(i).verdict}</b></div>`).join("")}</div>`
+            <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (sample — not a real IPO)":(" · closes "+i.close+(i.close===today?" · <b>closing today, approve UPI by 5:00 PM IST</b>":""))}</span>
+            <b>${i.sample?"Sample: ":""}${ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")}</div>`
           :`<p class="dashNote" style="margin:0">No mainboard IPO on record. Add researched IPOs in Bids — SME IPOs are excluded.</p>`}
         </div>
       </div>`;
@@ -13835,6 +13833,8 @@ function renderDashboardKx(){
   const invested=hold.reduce((t,r)=>t+r.invested,0),cur=hold.reduce((t,r)=>t+r.cur,0);
   const pnl=hold.reduce((t,r)=>t+r.pnl,0),pnlPct=invested?pnl/invested*100:0;
   const today=istToday();
+  if(!(state.ipos||[]).length&&!store.get("ipoSeeded",false)){
+    state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
   const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
@@ -13874,8 +13874,8 @@ function renderDashboardKx(){
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
-      <small>last day to apply ${esc(i.close)}${i.close===today?" · closing today, apply before 5:00 PM":""}${i.sample?" · sample entry":""}</small></span>
-      <b>${ipoVerdict(i).verdict}</b></div>`).join("")
+      <small>${i.sample?"sample entry — not a real IPO":("last day to apply "+esc(i.close)+(i.close===today?" · closing today, apply before 5:00 PM":""))}</small></span>
+      <b>${i.sample?"Sample: ":""}${ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
      :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company (SME) IPOs are never taken.</p>`}
    </div>`);
   bindDashCommon();
@@ -16187,7 +16187,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday89</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday92</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20504,6 +20504,22 @@ body.dark .mcBar .track{background:rgba(255,255,255,.14)!important}
 body.dark .kxPlanAnalyse{background:#161a23}
 #tbVersionMark{bottom:8px!important;right:8px;opacity:.8;font-size:9px!important;padding:1px 6px!important}
 @media(max-width:900px){#tbVersionMark{bottom:64px!important}}
+
+/* round90: serious-fix sweep */
+table.kxIpoTable{min-width:0}
+.kxIpoTable th,.kxIpoTable td{white-space:normal}
+.scanCard{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:13px 2px}
+@media(max-width:900px){
+  /* version marker sits bottom-right; keep watchlist numbers and range strip clear of it */
+  .wlTabs{justify-content:flex-start!important;padding-right:8px!important}
+  .wlTab{min-width:24px!important;padding:0 2px!important}
+  #tbVersionMark{opacity:.75;font-size:8px!important;bottom:100px!important}
+}
+
+/* round92: same-day de-box, plain screens */
+.phaseStrip{background:var(--kx-soft,#f5f5f5)!important;border-color:var(--kx-line,#e6e6e6)!important}
+body.dark .phaseStrip{background:#1c202b!important}
+.phaseBanner,.noTradeBanner{background:none!important;border:0!important;border-top:1px solid var(--kx-line,#e6e6e6)!important;border-bottom:1px solid var(--kx-line,#e6e6e6)!important;border-radius:0!important}
 </style>
 </body>
 </html>
