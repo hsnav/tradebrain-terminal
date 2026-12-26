@@ -6565,32 +6565,32 @@ function openPlanner(side,prefill){
   const stop=prefill?.stop??(side==="long"?entry-1.5*a.atr:entry+1.5*a.atr);
   const target=prefill?.target??(side==="long"?entry+2.7*a.atr:entry-2.7*a.atr);
   const el=$("#planner");
-  el.innerHTML=`<h3>${side==="long"?"↗ Long":"↘ Short"} plan · ${state.symbol}</h3>
-    <div class="sub">${DataAdapter.mode(state.symbol)} price · draft only, no order is placed.</div>
-    <div class="tplRow"><span class="muted" style="font-size:11px">Template</span>
-      <select id="plTpl" aria-label="Plan template">
-        <option value="custom">Custom levels</option>
-        <option value="pullback">Swing pullback (EMA 20)</option>
-        <option value="breakout">${side==="long"?"Breakout (above R1)":"Breakdown (below S1)"}</option>
+  el.innerHTML=`<h3>${side==="long"?"↗ Buy plan":"↘ Sell-short plan"} · ${state.symbol}</h3>
+    <div class="sub">${({SAMPLE:"Sample",IMPORTED:"Imported",LIVE:"Live",MOCK:"Test",STALE:"Old"})[DataAdapter.mode(state.symbol)]||"Sample"} prices · only a plan — no order will be placed. ${side==="long"?"You gain if the price rises.":"You gain if the price falls."}</div>
+    <div class="tplRow"><span class="muted" style="font-size:11px">Levels</span>
+      <select id="plTpl" aria-label="Ready-made levels">
+        <option value="custom">My own prices</option>
+        <option value="pullback">${side==="long"?"Buy near the average price":"Sell near the average price"}</option>
+        <option value="breakout">${side==="long"?"Buy above resistance":"Sell below support"}</option>
       </select></div>
     <div class="tplNote" id="plTplNote"></div>
     <div class="frow">
-      <div class="field"><label>Entry</label><input id="plEntry" type="number" step="0.05" value="${entry.toFixed(2)}"></div>
-      <div class="field"><label>Stop loss</label><input id="plStop" type="number" step="0.05" value="${stop.toFixed(2)}"></div>
-      <div class="field"><label>Target</label><input id="plTarget" type="number" step="0.05" value="${target.toFixed(2)}"></div>
-      <div class="field"><label>Capital ₹</label><input id="plCap" type="number" step="500" value="${state.capital}"></div>
-      <div class="field"><label>Risk %</label><input id="plRisk" type="number" step="0.25" value="${state.riskPct}"></div>
+      <div class="field"><label>${side==="long"?"Buy at ₹":"Sell at ₹"}</label><input id="plEntry" type="number" step="0.05" value="${entry.toFixed(2)}"></div>
+      <div class="field"><label>Exit if wrong ₹</label><input id="plStop" type="number" step="0.05" value="${stop.toFixed(2)}"></div>
+      <div class="field"><label>Target ₹</label><input id="plTarget" type="number" step="0.05" value="${target.toFixed(2)}"></div>
+      <div class="field"><label>Money you have ₹</label><input id="plCap" type="number" step="500" value="${state.capital}"></div>
+      <div class="field"><label>Risk per trade %</label><input id="plRisk" type="number" step="0.25" value="${state.riskPct}"></div>
     </div>
     <div class="atrRow" role="group" aria-label="ATR stop distance">
-      <span class="muted" style="font-size:11px;align-self:center">Stop by volatility:</span>
-      <button class="rbtn" data-atr="1">1× ATR</button><button class="rbtn" data-atr="1.5">1.5× ATR</button><button class="rbtn" data-atr="2">2× ATR</button>
+      <span class="muted" style="font-size:11px;align-self:center">Exit distance:</span>
+      <button class="rbtn" data-atr="1">Tight</button><button class="rbtn" data-atr="1.5">Normal</button><button class="rbtn" data-atr="2">Wide</button>
     </div>
     <div class="planOut" id="plOut"></div><div class="checkList" id="plCheck"></div>
     <div class="btnRow">
       <button class="btn" id="plClose">Close</button>
-      <button class="btn" id="plPaper">Send to paper</button>
+      <button class="btn" id="plPaper">Practice trade</button>
       <button class="btn" id="plCopy">Copy plan</button>
-      <button class="btn primary" id="plDraw">Draw on chart</button>
+      <button class="btn primary" id="plDraw">Show on chart</button>
     </div>`;
   el.classList.add("open");
   const read=()=>({entry:+$("#plEntry").value,stop:+$("#plStop").value,target:+$("#plTarget").value,
@@ -6599,29 +6599,29 @@ function openPlanner(side,prefill){
     /* Round 65: junk inputs must never print nonsense money maths.
        Typing is not rewritten mid-keystroke; maths uses corrected
        values and the correction is named on screen. */
-    if(!(v.entry>0)){warns.push("Entry must be above ₹0 — maths uses last close ₹"+fmt(last.close)+" until you fix it.");v.entry=last.close}
-    if(!(v.stop>0)){warns.push("Stop must be above ₹0.");v.stop=v.entry}
-    if(!(v.target>0)){warns.push("Target must be above ₹0.");v.target=v.entry}
-    if(!(v.capital>0)){warns.push("Capital must be above ₹0 — maths uses your saved ₹"+fmt(state.capital,0)+" until you fix it.");v.capital=state.capital}
+    if(!(v.entry>0)){warns.push("Buy price must be above ₹0 — using the last price ₹"+fmt(last.close)+" until you fix it.");v.entry=last.close}
+    if(!(v.stop>0)){warns.push("Exit price must be above ₹0.");v.stop=v.entry}
+    if(!(v.target>0)){warns.push("Target price must be above ₹0.");v.target=v.entry}
+    if(!(v.capital>0)){warns.push("Money must be above ₹0 — using your saved ₹"+fmt(state.capital,0)+" until you fix it.");v.capital=state.capital}
     if(!(v.riskPct>0)||v.riskPct>5){const c=Math.min(5,Math.max(0.1,v.riskPct||0.1));
-      warns.push("Risk % kept between 0.1 and 5 — maths uses "+c+"%.");v.riskPct=c}
+      warns.push("Risk per trade kept between 0.1% and 5% — using "+c+"%.");v.riskPct=c}
     const m=planMaths(side,v.entry,v.stop,v.target,v.capital,v.riskPct);
     $("#plOut").innerHTML=(warns.length?'<span class="warn">'+warns.join(" ")+'</span><br>':"")+
-      `RR <b>1 : ${m.rr.toFixed(2)}</b> ${m.rr>=1.8-1e-9?'<span class="ok">✓ passes 1.8 gate</span>':'<span class="warn">✗ below 1.8 gate — no trade</span>'}<br>`+
-      (m.qty>=1?`Quantity <b>${m.qty}</b>${m.minShare?` <span class="warn">(minimum 1 share — risk ₹${fmt(m.maxLoss,0)} = ${m.riskPctActual.toFixed(2)}% of capital, above your ${v.riskPct}% per-trade risk but within the ${state.dayRiskPct}% day limit)</span>`:""} · Max loss <b>₹${fmt(m.maxLoss,0)}</b> · Capital needed <b>₹${fmt(m.capitalNeeded,0)}</b>`
-        :`<span class="warn">Quantity <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} capital and ₹${fmt(m.riskPerShare,0)} stop risk, outside your ₹${fmt(v.capital,0)} capital / ₹${fmt(m.dayRiskAmt,0)} day-risk limit. No paper trade at this size.</span>`)+
-      `<br><span class="muted">ATR(14) ₹${fmt(a.atr)} (${(a.atr/v.entry*100).toFixed(2)}% of price · ${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"high"} volatility) — stop is ${(Math.abs(v.entry-v.stop)/a.atr).toFixed(2)}× ATR away. Fixed risk ₹ means a wider stop automatically buys fewer shares.</span>`+
-      (m.valid?"":'<br><span class="warn">Stop/target are on the wrong side of entry.</span>')+
-      (m.capitalNeeded>v.capital?'<br><span class="warn">Capital needed exceeds your capital.</span>':"");
+      `Reward vs risk <b>1 : ${m.rr.toFixed(2)}</b> — for every ₹1 you risk, ₹${m.rr.toFixed(2)} possible gain. ${m.rr>=1.8-1e-9?'<span class="ok">✓ enough (needs 1.80 or more)</span>':'<span class="warn">✗ too low — needs 1.80 or more, skip this trade</span>'}<br>`+
+      (m.qty>=1?`Shares you can buy <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
+        :`<span class="warn">Shares you can buy <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} and risks ₹${fmt(m.riskPerShare,0)}, which does not fit your ₹${fmt(v.capital,0)} or your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.</span>`)+
+      `<br><span class="muted">This share usually moves about ₹${fmt(a.atr)} a day (${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"big"} daily movement). Your exit price is ${(Math.abs(v.entry-v.stop)/a.atr).toFixed(1)} days of movement away. A wider exit distance means fewer shares, so your risk stays the same.</span>`+
+      (m.valid?"":'<br><span class="warn">Exit and target prices are on the wrong side of your buy price.</span>')+
+      (m.capitalNeeded>v.capital?'<br><span class="warn">Money needed is more than the money you have.</span>':"");
     const an=analyse(visible()),openN=state.paper.filter(x=>x.status==="open").length;
     const checks=[
-      [m.rr>=1.8-1e-9&&m.valid,`RR 1:${m.rr.toFixed(2)} passes the 1.8 gate`],
-      [an.score>=65,`Trade Score ${an.score}/100 at or above 65`],
-      [an.parts.trend>=18,`Trend ${an.parts.trend}/30 at or above 18`],
-      [openN<2,`Paper positions ${openN}/2 — room for one more`],
-      [META[state.symbol].flag!=="WATCH ONLY",META[state.symbol].flag==="WATCH ONLY"?"Watch-only at your capital":"Not watch-only"],
-      [m.capitalNeeded<=v.capital&&m.qty>=1,m.qty>=1?`Capital needed ₹${fmt(m.capitalNeeded,0)} within ₹${fmt(v.capital,0)}${m.minShare?" · minimum 1 share, risk "+m.riskPctActual.toFixed(2)+"%":""}`:`Cannot size 1 share within ₹${fmt(v.capital,0)} capital / day-risk limit`]];
-    $("#plCheck").innerHTML=`<div style="font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--faint)">PRE-TRADE CHECKLIST · ${DataAdapter.mode(state.symbol)} DATA</div>`+
+      [m.rr>=1.8-1e-9&&m.valid,`Reward vs risk 1:${m.rr.toFixed(2)} — needs 1.80 or more`],
+      [an.score>=65,`Overall score ${an.score}/100 — needs 65 or more`],
+      [an.parts.trend>=18,`Trend strength ${an.parts.trend}/30 — needs 18 or more`],
+      [openN<2,`Practice trades ${openN} of 2 used`],
+      [META[state.symbol].flag!=="WATCH ONLY",META[state.symbol].flag==="WATCH ONLY"?"Too costly for your money — watch only, do not plan a trade":"This share fits your money"],
+      [m.capitalNeeded<=v.capital&&m.qty>=1,m.qty>=1?`Money needed ₹${fmt(m.capitalNeeded,0)} fits your ₹${fmt(v.capital,0)}`:`Even 1 share does not fit your ₹${fmt(v.capital,0)} or one-day risk limit`]];
+    $("#plCheck").innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--faint)">Before you trade — checks (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices)</div>`+
       checks.map(([ok,label])=>`<div class="checkItem ${ok?"pass":"fail"}"><span class="ck">${ok?"✓":"✕"}</span>${label}</div>`).join("");
     return{v,m,checks}};
   $("#plTpl").addEventListener("change",e=>{
@@ -6630,42 +6630,42 @@ function openPlanner(side,prefill){
     const lv=swingLevels(bars);
     let en=null,note="";
     if(t==="pullback"){en=ema20;
-      note=dir>0?(en<last.close?`Wait for price to pull back to EMA 20 (${fmt(en)}). Entry is a limit idea, not a market buy.`:`Price is already at/below EMA 20 — check trend gate before planning.`)
-                 :(en>last.close?`Wait for price to bounce to EMA 20 (${fmt(en)}) before shorting.`:`Price is already at/above EMA 20 — check trend gate before planning.`)}
+      note=dir>0?(en<last.close?`Wait for the price to fall near its average price, ₹${fmt(en)}, then buy there. Do not buy at today's price.`:`The price is already near or below its average price — check the trend check below first.`)
+                 :(en>last.close?`Wait for the price to rise near its average price, ₹${fmt(en)}, before selling short.`:`The price is already near or above its average price — check the trend check below first.`)}
     else if(t==="breakout"){const lvl=dir>0?(lv.resistance[0]?.price):(lv.support[0]?.price);
       if(lvl){en=lvl+dir*0.25*a.atr;
-        note=`Trigger only if price closes beyond ${dir>0?"R1":"S1"} (${fmt(lvl)}) — entry sits 0.25×ATR past it to avoid the first spike.`}
-      else note="No clean swing level found on these bars — template unavailable, use custom levels."}
+        note=`Buy only if the price closes ${dir>0?"above resistance":"below support"} at ₹${fmt(lvl)}. Your buy price sits a little past it, so the first quick spike does not trap you.`}
+      else note="No clear support or resistance level on this chart — type your own prices instead."}
     if(en){$("#plEntry").value=en.toFixed(2);
       $("#plStop").value=(en-dir*1.5*a.atr).toFixed(2);
       $("#plTarget").value=(en+dir*2.7*a.atr).toFixed(2);
-      toast("Template levels set — checklist still decides.")}
+      toast("Prices filled in — the checks below still decide.")}
     $("#plTplNote").textContent=note;update()});
   el.querySelectorAll("input").forEach(i=>i.addEventListener("input",update));
   el.querySelectorAll("[data-atr]").forEach(b=>b.onclick=()=>{const k=+b.dataset.atr,entry=+$ ("#plEntry").value;
     const dir=side==="long"?1:-1;
     $("#plStop").value=(entry-dir*k*a.atr).toFixed(2);
     $("#plTarget").value=(entry+dir*k*a.atr*1.8).toFixed(2);update();
-    toast(`Stop set to ${k}× ATR, target keeps RR 1:1.8.`)});update();
+    toast(`Exit distance set (${k===1?"tight":k===1.5?"normal":"wide"}) — target moved so reward vs risk stays 1:1.8.`)});update();
   $("#plClose").onclick=()=>{el.classList.remove("open");setTool("cursor")};
   $("#plDraw").onclick=()=>{const{v}=update();
     planLines=[
       {price:v.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Entry"},
-      {price:v.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"SL"},
+      {price:v.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Exit"},
       {price:v.target,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Target"}];
-    renderDrawings();toast("Plan lines drawn: entry, stop, target.")};
+    renderDrawings();toast("Plan lines shown on the chart: buy, exit, target.")};
   $("#plCopy").onclick=async()=>{const{v,m}=update();
-    const text=`${state.symbol} ${side.toUpperCase()} plan (${DataAdapter.mode(state.symbol)} price, draft only)\nEntry ${fmt(v.entry)} · Stop ${fmt(v.stop)} · Target ${fmt(v.target)}\nRR 1:${m.rr.toFixed(2)} · Qty ${m.qty} · Max loss ₹${fmt(m.maxLoss,0)} · Capital needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check live price in Kite first.`;
+    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nReward vs risk 1:${m.rr.toFixed(2)} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
     try{await navigator.clipboard.writeText(text);toast("Trade plan copied.")}
     catch(e){toast("Copy is not available here.","warn")}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
     const hardFail=!checks[0][0]||!checks[3][0]||!checks[4][0]||!checks[5][0];
-    if(hardFail){const why=[!checks[0][0]?"RR/side":null,!checks[3][0]?"both paper slots full":null,
-      !checks[4][0]?"watch-only":null,!checks[5][0]?"cannot size 1 share within capital/day-risk":null]
+    if(hardFail){const why=[!checks[0][0]?"reward vs risk too low or prices on the wrong side":null,!checks[3][0]?"both practice trades already used":null,
+      !checks[4][0]?"too costly for your money":null,!checks[5][0]?"even 1 share does not fit your money":null]
       .filter(Boolean).join(", ");
-      toast("Paper blocked — "+why+".","warn");return}
-    if(m.minShare)toast("Minimum 1 share: risk ₹"+fmt(m.maxLoss,0)+" ("+m.riskPctActual.toFixed(2)+"% of capital) — above per-trade risk, within day limit.","warn");
-    if(!checks[1][0]||!checks[2][0])toast("Score/trend gate is weak — paper only, treat as practice.","warn");
+      toast("Practice trade stopped — "+why+".","warn");return}
+    if(m.minShare)toast("1 share risks ₹"+fmt(m.maxLoss,0)+" ("+m.riskPctActual.toFixed(2)+"% of your money) — more than your per-trade risk, inside your one-day limit.","warn");
+    if(!checks[1][0]||!checks[2][0])toast("Score or trend is weak — practice only, do not use real money.","warn");
     openPaper({symbol:state.symbol,side,entry:v.entry,stop:v.stop,target:v.target,qty:Math.max(m.qty,1)})};
 }
 
@@ -11459,7 +11459,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday79";
+const TB_VERSION="2026.12.27-sunday80";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12571,10 +12571,10 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download journal + plans export</button>
        <button class="btn" data-loq="reset">Safe reset…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> a cleaner first look for a new
-   user — plain "Sample data" labels instead of jargon, sector and morning-scan rows without
-   boxes, and empty screens that say the next step in plain words. No orders; real intraday
-   still needs your explicit approval.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the Plan window now speaks
+   plain words — buy price, exit price, target, shares you can buy, most you can lose — with
+   no RR/ATR/gate jargon and no boxes inside it. No orders; real intraday still needs your
+   explicit approval.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -16119,7 +16119,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday79</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday80</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18954,7 +18954,8 @@ if(wrap){
     window.tbRound55Stats.last="tool-cancelled";syncCancel();});
   wrap.appendChild(cancel);
   var syncCancel=function(){
-    const armed=typeof state!=="undefined"&&state.tool&&state.tool!=="cursor";
+    const plannerOpen=document.querySelector("#planner.open");
+    const armed=typeof state!=="undefined"&&state.tool&&state.tool!=="cursor"&&!plannerOpen;
     cancel.style.display=armed?"inline-flex":"none";
     if(armed)cancel.textContent="✕ Cancel "+state.tool+" tool";
   };
@@ -20322,6 +20323,25 @@ body.dark #bottomBody .riskStrip{border-color:#2a2f3d}
   #kxRangeStrip{padding-left:44px;padding-right:6px}
   #kxRangeStrip button{padding:6px 7px;font-size:12px}
 }
+</style>
+<style>
+/* Round 80: Plan window plain + de-boxed (probe80: green box, blue
+   checklist circles, pill buttons, actions below the fold). */
+#planner .planOut,#planner .checkList{background:none!important;border:0!important;
+  border-radius:0!important;box-shadow:none!important;padding:10px 2px 2px;
+  border-top:1px solid var(--kx-line,#e6e6e6)!important}
+body.dark #planner .planOut,body.dark #planner .checkList{border-top-color:#2a2f3d!important}
+#planner .checkItem .ck{background:none!important;border:0!important;width:auto;height:auto;
+  font-size:13px;font-weight:700}
+#planner .checkItem.pass .ck{color:#0a8a5f}
+#planner .checkItem.fail .ck{color:#d84a3a}
+#planner .atrRow .rbtn{background:none;border:0;border-radius:0;box-shadow:none;
+  color:#387ed1;font-weight:600;padding:6px 10px 6px 0;min-height:38px}
+#planner .atrRow .rbtn:hover{text-decoration:underline;transform:none}
+#planner .btnRow{position:sticky;bottom:0;background:var(--kx-bg,#fff);
+  padding:10px 0 4px;border-top:1px solid var(--kx-line,#e6e6e6);margin-top:10px}
+body.dark #planner .btnRow{background:#1c202b;border-top-color:#2a2f3d}
+@media(max-width:900px){body:has(#planner.open) #tbVersionMark{display:none}}
 </style>
 </body>
 </html>
