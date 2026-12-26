@@ -11581,7 +11581,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday115";
+const TB_VERSION="2026.12.27-sunday116";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12717,13 +12717,12 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The plan box now shows Buy plan and Sell-short plan
-   side by side, so sell-short is no longer hidden
-   behind a keyboard key, and every sell-short line
-   says sell, not buy. Chart tool names use plain
-   words too — Search a share, Buy plan, Fibonacci
-   levels, Quick search — and the remove menu says
-   exactly what it removes.</p>
+   The data window and go-to-date box now use plain
+   words — Average days, Speed meter, Daily movement,
+   candles not bars — and opening them closes any menu
+   left open, so panels never stack. The watchlist
+   selector shows the list name (Best risers) instead
+   of a bare number.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13694,7 +13693,7 @@ renderWatchlist=function(){
   const syms=[...new Set(lists[tab]||[])];syms.forEach(s=>wlRegister(s));
   const num=tab.slice(2);
   const nameBtn=q("#kxWlName");
-  nameBtn.innerHTML=`Watchlist ${num} (${syms.length} / 250) <span style="font-size:10px">▾</span>`;
+  nameBtn.innerHTML=`${esc(names[tab])} (${syms.length} / 250) <span style="font-size:10px">▾</span>`;
   nameBtn.title=names[tab]+" — click to switch lists";
   nameBtn.classList.toggle("open",kxSelectorOpen);
   /* bottom numbered tabs 1-7 + layers/+ (8th via selector) */
@@ -14862,6 +14861,7 @@ function openTfDropdown(anchor){
   m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,r.left-40)+"px";
   bindTfRows(m);
   const inp=m.querySelector("#kxTfSearch");inp.focus();
+  inp.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();m.remove()}});
   inp.addEventListener("input",()=>{
     const v=inp.value.trim().toLowerCase();
     m.querySelectorAll(".kxTfRow").forEach(row=>{
@@ -16311,7 +16311,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday115</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday116</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16418,7 +16418,7 @@ window.tbKbSel=()=>selSym;
     panel.classList.toggle("open",open);
     if(!open)return;
     const bars=state.visibleBars||[];
-    if(!bars.length){panel.innerHTML="<h4>Data window</h4><div class='dwSub'>No bars loaded.</div>";return}
+    if(!bars.length){panel.innerHTML="<h4>Data window</h4><div class='dwSub'>No candles loaded.</div>";return}
     let i=bars.length-1;
     if(curTime!==null){const j=bars.findIndex(b=>b.time===curTime);if(j>=0)i=j}
     const b=bars[i],ind=indicators(bars);
@@ -16432,21 +16432,22 @@ window.tbKbSel=()=>selSym;
     const row=(k,v)=>"<tr><td>"+k+"</td><td>"+v+"</td></tr>";
     panel.innerHTML="<h4><span>"+state.symbol+" · "+state.tf+"</span>"+
       "<button class='dwClose' aria-label='Close data window'>✕</button></h4>"+
-      "<div class='dwSub'>"+when+(i===bars.length-1?" · latest bar":" · crosshair bar")+" · "+((document.querySelector("#dataBadge")||{}).textContent||"SAMPLE").trim()+"</div>"+
+      "<div class='dwSub'>"+when+(i===bars.length-1?" · latest candle":" · candle at your pointer")+" · "+((document.querySelector("#dataBadge")||{}).textContent||"SAMPLE").trim()+"</div>"+
       "<table>"+
       row("Open",f2(b.open))+row("High",f2(b.high))+row("Low",f2(b.low))+row("Close",f2(b.close))+
-      row("Bar change","<span class='"+(chg>=0?"up":"down")+"'>"+(chg>=0?"+":"")+chg.toFixed(2)+"%</span>")+
+      row("Candle change","<span class='"+(chg>=0?"up":"down")+"'>"+(chg>=0?"+":"")+chg.toFixed(2)+"%</span>")+
       row("Range",range.toFixed(2)+"%")+
       row("Volume",b.volume?Math.round(b.volume).toLocaleString("en-IN"):"—")+
-      row("EMA "+state.indSettings.emaFast+" / "+state.indSettings.emaSlow,f2(ind.ema20[i])+" / "+f2(ind.ema50[i]))+
-      row("RSI "+state.indSettings.rsi,ind.rsi[i]===null?"—":ind.rsi[i].toFixed(1))+
-      row("ATR 14",f2(ind.atr[i]))+
-      row("TB Pulse",pu===null?"—":Math.round(pu)+" ("+zone+")")+
-      "</table><div class='dwNote'>Move the crosshair to read any bar exactly. Alt+D toggles, Esc closes.</div>";
+      row("Average "+state.indSettings.emaFast+" / "+state.indSettings.emaSlow+" days","₹"+f2(ind.ema20[i])+" / ₹"+f2(ind.ema50[i]))+
+      row("Speed meter (RSI "+state.indSettings.rsi+")",ind.rsi[i]===null?"—":ind.rsi[i].toFixed(1))+
+      row("Daily movement (ATR)","₹"+f2(ind.atr[i]))+
+      row("TradeBrain Pulse",pu===null?"—":Math.round(pu)+" ("+zone+")")+
+      "</table><div class='dwNote'>Move your pointer over the chart to read any candle exactly. Alt+D opens or closes this, Esc closes.</div>";
     panel.querySelector(".dwClose").addEventListener("click",()=>toggle(false));
   }
   function toggle(force){
     open=typeof force==="boolean"?force:!open;
+    if(open)document.querySelectorAll(".kxDrop,.kxMenu,.kxFlyout").forEach(m=>m.remove());
     try{localStorage.setItem("tb2.dataWin",open?"1":"0")}catch(e){}
     render();
   }
@@ -16471,7 +16472,8 @@ window.tbKbSel=()=>selSym;
   };
   document.addEventListener("keydown",e=>{
     const tag=document.activeElement&&document.activeElement.tagName;
-    if(/INPUT|TEXTAREA|SELECT/.test(tag||""))return;
+    /* round116: timeframe menu search autofocus must not trap Alt+D */
+    if(/INPUT|TEXTAREA|SELECT/.test(tag||"")&&document.activeElement.id!=="kxTfSearch")return;
     if(document.querySelector("#gateBack.open"))return;
     if(e.key==="Escape"&&open){e.stopPropagation();toggle(false);return}
     if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="d"||e.key==="D")){ /* round 47: Shift+Alt+D = disjoint channel */
@@ -16609,12 +16611,13 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
        chart panel over a page with no chart on it */
     if(!bs.length||document.body.classList.contains("dashOn")||document.body.classList.contains("kxChartSub")){
       toast("Open a share chart first, then Alt+G jumps to a date.","warn");return}
+    document.querySelectorAll(".kxDrop,.kxMenu,.kxFlyout").forEach(m=>m.remove());
     const first=bs[0],last=bs[bs.length-1];
     panel.innerHTML='<button id="tbGoToClose" aria-label="Close go to date">✕</button>'+
-     '<h3>Go to date</h3><div class="gtSub">'+state.symbol+' · '+state.tf+' · bars '+nice(first.time)+' – '+nice(last.time)+'</div>'+
+     '<h3>Go to date</h3><div class="gtSub">'+state.symbol+' · '+state.tf+' · candles '+nice(first.time)+' – '+nice(last.time)+'</div>'+
      '<input type="date" id="tbGoToDate" min="'+dstr(first.time)+'" max="'+dstr(last.time)+'" value="'+dstr(last.time)+'">'+
-     '<div class="gtRow"><button class="gtGo" id="tbGoToGo">Go</button><button id="tbGoToLatest">Latest bars</button></div>'+
-     '<div class="gtMsg">Pick a date — the chart centres on the nearest bar on or before it.</div>';
+     '<div class="gtRow"><button class="gtGo" id="tbGoToGo">Go</button><button id="tbGoToLatest">Latest candles</button></div>'+
+     '<div class="gtMsg">Pick a date — the chart centres on the nearest candle on or before it.</div>';
     panel.classList.add("open");
     panel.querySelector("#tbGoToClose").addEventListener("click",close);
     const inp=panel.querySelector("#tbGoToDate");
@@ -16623,8 +16626,8 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
       const target=Date.parse(inp.value+"T23:59:59Z")/1000;
       const bs2=bars();let idx=-1;
       for(let i=0;i<bs2.length;i++){if(bs2[i].time<=target)idx=i;else break}
-      if(idx<0)jump(0,"Before the first loaded bar — showing the earliest.");
-      else if(target>bs2[bs2.length-1].time+86400)jump(bs2.length-1,"After the last loaded bar — showing the latest.");
+      if(idx<0)jump(0,"Before the first loaded candle — showing the earliest.");
+      else if(target>bs2[bs2.length-1].time+86400)jump(bs2.length-1,"After the last loaded candle — showing the latest.");
       else jump(idx,"");
     }
     panel.querySelector("#tbGoToGo").addEventListener("click",go);
@@ -16640,7 +16643,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="g"||e.key==="G")){ /* round 43: Shift+Alt+G = Gann fan */
       const tag=document.activeElement&&document.activeElement.tagName;
       if(/TEXTAREA|SELECT/.test(tag||""))return;
-      if(tag==="INPUT"&&document.activeElement.id!=="tbGoToDate")return;
+      if(tag==="INPUT"&&document.activeElement.id!=="tbGoToDate"&&document.activeElement.id!=="kxTfSearch")return;
       e.preventDefault();
       if(panel.classList.contains("open"))close();else window.tbOpenGoTo();
     }
@@ -17709,7 +17712,7 @@ window.addEventListener("keydown",e=>{
   const a=document.activeElement;
   if(!a||!(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;
   if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,"+
-     "#guideBack.open,#planner.open,#kxSearchDrop.open,#searchDrop.open,#tbGoTo.open,.kxSelector"))return;
+     "#guideBack.open,#planner.open,#kxSearchDrop.open,#searchDrop.open,#tbGoTo.open,.kxSelector,.kxDrop"))return; /* round116: timeframe/layout dropdown search — Esc must close the menu, not only blur */
   /* round 99: .kxSelector was missing — Esc in the list-picker search only
      blurred it and the picker stayed open over every page. */
   /* round 43 defect fix: #tbGoTo.open was missing above, so Esc in
