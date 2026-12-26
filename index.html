@@ -642,8 +642,10 @@ body.comfort .wsym,body.comfort .wpx{font-size:13.5px}
 #planner::-webkit-scrollbar{display:none}
 #planner .btnRow{display:grid;grid-template-columns:1fr 1fr}
 #planner .btn{min-height:42px}
-.guardBar,.posDots i{background:#2a342e}
-.posDots i{border-color:#3a463f}
+.guardBar,.posDots i{background:#e8e8e8}
+.posDots i{border-color:#d8d8d8}
+body.dark .guardBar,body.dark .posDots i{background:#2a342e}
+body.dark .posDots i{border-color:#3a463f}
 @media (max-width:900px){
   #confluence{gap:5px}
   #confluence .clbl{display:none}
@@ -7587,7 +7589,7 @@ function tickClock(){
   const open=trading&&mins>=555&&mins<930;
   const pre=trading&&mins>=540&&mins<555;
   $("#marketState").innerHTML=`<span class="dot ${open?"open":""}"></span>${open?"Market open":pre?"Pre-open":"Market closed"}`;
-  $("#istClock").textContent="IST "+ist.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true});
+  $("#istClock").textContent="IST "+ist.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true}).toUpperCase();
   if(typeof tickIntradayClock==="function")tickIntradayClock();
 }
 setInterval(tickClock,1000);tickClock();
@@ -7875,7 +7877,7 @@ function localAnalysisPack(){
       (mode==="sample"?"Sample prices only test the maths — do not trade from this screen.":
        "Verify live price in Kite before any order; Muse places no orders."),
     capital:state.capital,risk_pct:state.riskPct,
-    regime:{label,permits,breadth_above_ema50:above+"/13",advancers:adv+"/13",
+    regime:{label,permits,breadth_above_ema50:above+" of 13",advancers:adv+" of 13",
       index_points:idxPts+" of 2",volatility:"see ATR% per symbol"},
     verdict:passing.length?"SETUPS_AVAILABLE":"NO_TRADE",
     setups_passing_gates:passing,
@@ -7920,7 +7922,7 @@ function briefMarkdown(p){
    `Generated ${p.generated_at_ist} · source: **${p.source}**`,`> ${p.honesty}`,"",
    "## 1. Market mood",
    `**${p.regime.label}** — ${p.regime.permits}`,
-   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · big indices supporting ${p.regime.index_points} · daily movement ${p.regime.volatility}.`,
+   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · NIFTY and SENSEX supporting ${p.regime.index_points}.`,
    "","[RESEARCH: world market news / GIFT Nifty / overnight US-Asia — Muse fills from outside research]",
    "[RESEARCH: FII/DII flows yesterday — Muse fills, never auto-invented]",""];
   const rd=p.lifecycle?.risk_desk;
@@ -8081,7 +8083,7 @@ function paintAnalysis(p){
      <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
      <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
-       ${esc(p.regime.advancers)} rising today · big indices supporting: ${esc(p.regime.index_points)} ·
+       ${esc(p.regime.advancers)} rising today · NIFTY and SENSEX supporting: ${esc(p.regime.index_points)} ·
        practice trade places left ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"setup":"almost"):"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
    </div>
@@ -9185,8 +9187,8 @@ function renderBacktest(){
           ${UNIVERSE.map(([s])=>`<option value="${s}" ${s===bt.symbol?"selected":""}>${s} · ${DataAdapter.mode(s).toLowerCase()}</option>`).join("")}
         </select></div>
         <div class="field"><label>Rule to test</label><select id="btStrat">
-          <option value="ema" ${bt.strategy==="ema"?"selected":""}>Average cross (EMA)</option>
-          <option value="rsi" ${bt.strategy==="rsi"?"selected":""}>Speed bounce (RSI)</option></select></div>
+          <option value="ema" ${bt.strategy==="ema"?"selected":""}>Average cross</option>
+          <option value="rsi" ${bt.strategy==="rsi"?"selected":""}>Speed bounce</option></select></div>
         <div class="field"><label>Short average (days)</label><input id="btEmaFast" type="number" min="2" max="100" value="${bt.emaFast}"></div>
         <div class="field"><label>Long average (days)</label><input id="btEmaSlow" type="number" min="3" max="200" value="${bt.emaSlow}"></div>
         <div class="field"><label>Speed meter days (RSI)</label><input id="btRsiP" type="number" min="2" max="50" value="${bt.rsiPeriod}"></div>
@@ -9413,7 +9415,7 @@ function renderPaper(full){
          <div class="stat"><div class="k">Finished trades</div><div class="v">${closed.length}</div></div>
          <div class="stat"><div class="k">Trades that won</div><div class="v">${closed.length?Math.round(wins.length/closed.length*100)+"%":"—"}</div></div>
          <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>0?"up":expectancy<0?"down":""}">${expectancy>0?"+":""}₹${fmt(expectancy,0)}</div></div>
-         <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>=0?"up":"down"}">₹${fmt(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0),0)}</div></div>
+         <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>0?"up":closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)<0?"down":""}">₹${fmt(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0),0)}</div></div>
        </div>
        <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record (CSV)</button></div>
        <p style="margin-top:8px">Practice record only — sample/imported prices, no real trades or charges.</p>
@@ -11531,7 +11533,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday103";
+const TB_VERSION="2026.12.27-sunday104";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11542,7 +11544,7 @@ function istParts(now=new Date()){
   const mins=ist.getHours()*60+ist.getMinutes();
   const date=ist.getFullYear()+"-"+String(ist.getMonth()+1).padStart(2,"0")+"-"+String(ist.getDate()).padStart(2,"0");
   return{ist,mins,day:ist.getDay(),date,
-    clock:ist.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})};
+    clock:ist.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true}).toUpperCase()};
 }
 const INTRADAY_PHASES=[
  {id:"preopen",label:"Pre-open plan",from:540,to:555,allow:false,
@@ -11783,8 +11785,8 @@ function phaseStripHtml(parts,phase){
     const w=((p.to-p.from)/span*100).toFixed(2);
     const cls=p.id===phase.id?"now":parts.mins>=p.to?"done":"";
     const t=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
-    const short={"preopen":"Before open","observe":"Watch only","prime":"Main time",
-      "slow":"Slow time","second":"Second chance","squareoff":"Close all"}[p.id]||p.label;
+    const short={"preopen":"Before open","observe":"Watch only","prime":"Main window",
+      "slow":"Slow window","second":"Second window","squareoff":"Close all"}[p.id]||p.label;
     const narrow=(p.to-p.from)<=30?" narrow":"";
     return`<div class="phaseSeg ${cls}${narrow}" style="flex:0 0 ${w}%" title="${esc(p.label)} ${t(p.from)}–${t(p.to)} IST">
       <span>${esc(short)}</span><b>${t(p.from)}–${t(p.to)}</b></div>`;
@@ -12210,8 +12212,8 @@ function tickIntradayClock(){
 
 /* ---- Alert Center: unified inbox over existing terminal state ---- */
 let inboxFilter="all",inboxSyncNote="",inboxPackCache=null,inboxPackAt=0;
-const INBOX_KINDS={setup:"Share looks ready",trigger:"Price alert",stoploss:"Exit / target",
-  ipo:"IPO closing",event:"Result-day warning",data:"Prices getting old",regime:"Market mood"};
+const INBOX_KINDS={setup:"Almost-ready share",trigger:"Price alert",stoploss:"Exit / target",
+  ipo:"IPO closing",event:"Result-day warning",data:"Sample prices",regime:"Market mood"};
 function inboxItems(){const v=store.get("alertInbox",[]);return Array.isArray(v)?v:[]}
 function saveInbox(items){store.set("alertInbox",items.slice(0,200))}
 function inboxActive(it,now=Date.now()){
@@ -12667,12 +12669,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The panel Close button is no longer faded at the right edge.
-   Analysis now says "daily loss limit" in plain words and a zero
-   profit is not green. Prices carry the rupee sign on Find
-   shares, Analysis, Morning check, Technicals and My plans.
-   "Almost ready" still means not ready — charges eat the gain.
-   Sample prices stay labelled. No orders are placed here.</p>
+   Alerts now say "Almost-ready share" everywhere, never "looks
+   ready", and the sample-prices note no longer claims prices are
+   getting old. The Practice book trade-place bars are light in
+   the light theme and a zero total is not green. The screener
+   Price column carries the rupee sign and positive changes show
+   a + sign. "Almost ready" still means not ready — charges eat
+   the gain. Sample prices stay labelled. No orders are placed
+   here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13982,7 +13986,7 @@ function scanMatch(sym,a,scan){
     return e50[i]&&e200[i]&&e50[i]>e200[i]&&(e50[i-5]||0)<=(e200[i-5]||Infinity)}
   return true;
 }
-const SCR_COLS={instrument:"Share",price:"Price",change:"Change %",mcap:"Company size (₹ Cr)",
+const SCR_COLS={instrument:"Share",price:"Price (₹)",change:"Change %",mcap:"Company size (₹ Cr)",
  pe:"Price vs earnings",sector:"Business type",score:"Our score",rsi:"Speed (RSI)",trend:"Direction",rs:"Vs NIFTY, 20 days",verdict:"Decision"};
 const SCR_PRESETS={overview:["instrument","price","change","sector","rsi","rs","score"],
  performance:["instrument","price","change","rs","rsi","score"],
@@ -14022,7 +14026,7 @@ function renderScreener(){
     switch(c){
      case "instrument":return`<td title="${esc(META[r.sym].name)}">${r.sym}</td>`;
      case "price":return`<td class="num">${fmt(a.last.close)}</td>`;
-     case "change":return`<td class="num ${cls(a.changePct)}">${a.changePct>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</td>`;
+     case "change":return`<td class="num ${cls(a.changePct)}">${a.changePct>=0?"+":"−"}${Math.abs(a.changePct).toFixed(2)}%</td>`;
      case "mcap":case "pe":return`<td class="num" style="color:#bbb">—</td>`;
      case "sector":return`<td>${esc(META[r.sym].sector)}</td>`;
      case "score":return`<td class="num"><b>${a.score}</b></td>`;
@@ -14602,7 +14606,7 @@ function chartTab(tab){
     const lv=swingLevels(bars);
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Technicals</h2>
      <p class="kxNote" style="margin:0 0 18px">${esc(indicatorReading(bars))}</p>
-     ${[["Our score",a.score+" out of 100 · direction "+a.parts.trend+" of 30 · speed "+a.parts.momentum+" of 25"],
+     ${[["Our score",a.score+" out of 100 · trend strength "+a.parts.trend+" of 30 · speed "+a.parts.momentum+" of 25"],
         ["Price vs 20-day average","₹"+fmt(a.last.close)+" vs ₹"+fmt(e20||0)],
         ["Price vs 50-day average","₹"+fmt(a.last.close)+" vs ₹"+fmt(e50||0)],
         ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle"],
@@ -16242,7 +16246,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday103</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday104</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16769,7 +16773,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     "#tbCandle.soon{color:#b26a00;border-color:#e0a100}"+
     "body.dark #tbCandle{color:#9aa3b2}"+
     "body.dark #tbCandle.soon{color:#e0a100;border-color:#e0a100}"+
-    "@media(max-width:900px){#tbCandle{left:44px;bottom:64px}}";
+    "@media(max-width:900px){#tbCandle{left:56px;bottom:64px}}";
   document.head.appendChild(st);
   chip();setInterval(chip,1000);
   window.tbCandleCountdown=compute;window.__tbCandleRefresh=chip;
