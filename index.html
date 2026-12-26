@@ -2478,6 +2478,65 @@ const state={
     cciPeriod:Math.round(num(raw.cciPeriod,2,60,d.cciPeriod))};
   window.tbRound71Stats={resets:0};
 })();
+/* Round 74 (26 Dec 2026) — alert management integrity. Research
+   (public-web text, pattern only, own code, no video frame-by-frame):
+   TradingView Alert manager and Kite Alerts both let you edit an
+   alert's condition/value, pause/disable it without deleting, and
+   delete it, with a visible status (TradingView/Kotak Neo alert
+   guides; Zerodha support, Kite alerts). No alert-triggered orders
+   here — alerts only notify, as before. Probe74 proved: junk values
+   (empty, -100, volume x-2, within 999%) fired instantly and the
+   one-shot was consumed; impossible values (RSI above 999, score
+   above 999) sat silently dead forever; identical alerts duplicated;
+   two alerts sharing an id were both removed by one Delete; corrupt
+   saved alerts ("x", [null], {"a":1}) crashed chart load itself in
+   renderDrawings and the Alerts tab; a corrupt alertLog crashed the
+   tab; an unknown-symbol alert crashed checkAlerts; and there was
+   no Pause or Edit — a wrong level meant delete and recreate.
+   Fix: sanitize alerts/log/prefs at load (valid entries among corrupt
+   ones survive, ids made unique, paused/repeat/drawCross identity
+   preserved); create/edit validate value ranges per type, refuse a
+   condition that is already met on the latest bar (it would fire
+   instantly and eat the one-shot) and refuse exact duplicates;
+   every row gets visible Pause/Resume + Edit + Delete; paused and
+   unknown-symbol alerts never fire and say so; checkAlerts guards
+   each alert so one bad entry cannot break the rest. */
+(function(){
+  const TYPES=["priceAbove","priceBelow","rsiAbove","rsiBelow","scoreAbove",
+    "emaCrossUp","emaCrossDown","volumeSpike","nearResistance","nearSupport","drawCross"];
+  const okVal=(t,v)=>isFinite(v)&&(
+    (t==="priceAbove"||t==="priceBelow")?v>0:
+    (t==="rsiAbove"||t==="rsiBelow"||t==="scoreAbove")?(v>=0&&v<=100):
+    t==="volumeSpike"?(v>0&&v<=20):
+    (t==="nearResistance"||t==="nearSupport")?(v>=0&&v<=50):true);
+  const raw=Array.isArray(state.alerts)?state.alerts:[];
+  const seen=new Set();let dropped=0,nextId=Date.now();
+  state.alerts=raw.filter(a=>{
+    if(!a||typeof a!=="object"||typeof a.symbol!=="string"||!a.symbol.trim()
+       ||!TYPES.includes(a.type)){dropped++;return false}
+    if(a.type!=="drawCross"&&a.type!=="emaCrossUp"&&a.type!=="emaCrossDown"
+       &&!okVal(a.type,Number(a.value))){dropped++;return false}
+    return true;
+  }).map(a=>{
+    let id=Number(a.id);
+    if(!isFinite(id)||seen.has(id)){do{id=nextId++}while(seen.has(id))}
+    seen.add(id);
+    const out={id,symbol:a.symbol.trim().slice(0,24),type:a.type,
+      value:(a.type==="emaCrossUp"||a.type==="emaCrossDown"||a.type==="drawCross")
+        ?0:Number(a.value),
+      repeat:!!a.repeat,paused:!!a.paused,
+      lastFiredBar:isFinite(Number(a.lastFiredBar))&&a.lastFiredBar!==null
+        ?Number(a.lastFiredBar):null};
+    if(a.type==="drawCross"){out.did=a.did;
+      out.armedAfter=isFinite(Number(a.armedAfter))?Number(a.armedAfter):null}
+    return out;
+  });
+  state.alertLog=Array.isArray(state.alertLog)
+    ?state.alertLog.filter(x=>typeof x==="string").slice(0,30):[];
+  const pr=(state.alertPrefs&&typeof state.alertPrefs==="object")?state.alertPrefs:{};
+  state.alertPrefs={sound:!!pr.sound,notify:!!pr.notify};
+  window.tbRound74Stats={dropped,kept:state.alerts.length};
+})();
 const IND_DEFS=[
  ["ema20","EMA 20","#2dd4bf"],["ema50","EMA 50","#e0b34c"],["sma50","SMA 50","#7aa7d9"],
  ["bollinger","Bollinger Bands (20, 2)","#9d8fd0"],["vwap","VWAP (intraday)","#d98cb3"],
@@ -5223,8 +5282,8 @@ function renderDrawings(){
   /* Round 20: active price alerts for this symbol draw as dashed lines
      on the chart (TradingView alert marker pattern, own code) so a set
      level is visible where it was set, not only in the Alert Center. */
-  if(priceSeries)(state.alerts||[]).forEach(a=>{
-    if(a.symbol!==state.symbol||(a.type!=="priceAbove"&&a.type!=="priceBelow"))return;
+  if(priceSeries)(Array.isArray(state.alerts)?state.alerts:[]).forEach(a=>{
+    if(!a||a.paused||a.symbol!==state.symbol||(a.type!=="priceAbove"&&a.type!=="priceBelow"))return;
     if(!isFinite(a.value)||a.value<=0)return;
     priceLines.push(priceSeries.createPriceLine({price:a.value,color:"#9d8fd0",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
@@ -9762,6 +9821,29 @@ function drawAlertLevel(a,t){
   const d=list.find(x=>x&&a.did&&x.did===a.did);
   return d?tbLineLevelAt(d,t):null;
 }
+let editingAlertId=null;
+function alertValueError(type,value){
+  if(type==="emaCrossUp"||type==="emaCrossDown"||type==="drawCross")return null;
+  if(!isFinite(value))return "Enter a number for the alert value.";
+  if((type==="priceAbove"||type==="priceBelow")&&value<=0)
+    return "Price level must be above zero.";
+  if((type==="rsiAbove"||type==="rsiBelow")&&(value<0||value>100))
+    return "RSI runs 0–100 — pick a level inside that range, or this alert can never fire.";
+  if(type==="scoreAbove"&&(value<0||value>100))
+    return "Trade Score runs 0–100 — pick a level inside that range, or this alert can never fire.";
+  if(type==="volumeSpike"&&(value<=0||value>20))
+    return "Volume multiple must be above 0 and at most 20× the average.";
+  if((type==="nearResistance"||type==="nearSupport")&&(value<0||value>50))
+    return "Within-% must be between 0 and 50.";
+  return null;
+}
+function alertAlreadyMet(a){
+  try{
+    if(!knownSymbol(a.symbol))return false;
+    const bars=a.symbol===state.symbol?visible():DataAdapter.getBars(a.symbol,"1D");
+    return bars&&bars.length>1?alertHit(a,bars):false;
+  }catch(e){return false}
+}
 function alertCondText(a){
   if(a.type==="drawCross"){
     let lvl=null;
@@ -9769,10 +9851,12 @@ function alertCondText(a){
       lvl=drawAlertLevel(a,bars[bars.length-1].time)}catch(e){}
     return "Crosses drawn line"+(lvl===null
       ?" (drawing deleted — paused, delete this alert)"
-      :" · line now "+fmt(lvl));
+      :" · line now "+fmt(lvl))+(a.paused?" · paused":"");
   }
   return (ALERT_LABELS[a.type]||a.type)
-    +(["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value));
+    +(["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value))
+    +(knownSymbol(a.symbol)?"":" (symbol not in terminal — paused, delete this alert)")
+    +(a.paused?" · paused":"");
 }
 function alertHit(a,bars){
   const an=analyse(bars),price=bars[bars.length-1].close,closes=bars.map(b=>b.close);
@@ -9847,9 +9931,32 @@ function renderAlerts(){
   $("#alType").onchange=e=>{$("#alValue").value=defaults[e.target.value].toFixed(2);
     $("#alValue").disabled=["emaCrossUp","emaCrossDown"].includes(e.target.value)};
   $("#alCreate").onclick=()=>{
-    state.alerts.unshift({id:Date.now(),symbol:state.symbol,type:$("#alType").value,value:+$("#alValue").value,repeat:$("#alRepeat").checked,lastFiredBar:null});
+    const type=$("#alType").value;
+    const editing=editingAlertId!==null
+      ?state.alerts.find(a=>a.id===editingAlertId):null;
+    const symbol=editing?editing.symbol:state.symbol;
+    const value=(type==="emaCrossUp"||type==="emaCrossDown")?0:($("#alValue").value.trim()===""?NaN:+$("#alValue").value);
+    const repeat=$("#alRepeat").checked;
+    const err=alertValueError(type,value);
+    if(err){toast(err,"warn");return}
+    const dup=state.alerts.some(a=>a!==editing&&a.symbol===symbol
+      &&a.type===type&&a.value===value&&!!a.repeat===repeat);
+    if(dup){toast("That exact alert already exists for "+symbol+" — edit or delete it instead of duplicating.","warn");return}
+    const candidate={id:editing?editing.id:0,symbol,type,value,repeat,paused:false,lastFiredBar:null};
+    if(!(editing&&editing.paused)&&alertAlreadyMet(candidate)){
+      toast("That condition is already true on the latest bar — it would fire instantly. Pick a level price has not reached yet.","warn");return}
+    if(editing){
+      editing.type=type;editing.value=value;editing.repeat=repeat;
+      editing.lastFiredBar=null;editingAlertId=null;
+      store.set("alerts",state.alerts);updateBadges();renderAlerts();
+      toast("Alert updated for "+symbol+": "+alertCondText(editing)+".");
+      if(!editing.paused)checkAlerts();
+      return;
+    }
+    let id=Date.now();while(state.alerts.some(a=>a.id===id))id++;
+    state.alerts.unshift({id,symbol,type,value,repeat,paused:false,lastFiredBar:null});
     store.set("alerts",state.alerts);updateBadges();renderAlerts();checkAlerts();
-    toast("Alert created for "+state.symbol+".")};
+    toast("Alert created for "+symbol+".")};
   $("#alSound").onchange=e=>{state.alertPrefs.sound=e.target.checked;
     store.set("alertPrefs",state.alertPrefs);if(e.target.checked)alertBeep()};
   $("#alNotify").onchange=async e=>{
@@ -9880,10 +9987,13 @@ function alertBeep(){try{alertAudio=alertAudio||new(window.AudioContext||window.
     o.connect(g).connect(alertAudio.destination);o.start(t+i*0.14);o.stop(t+i*0.14+0.24)});
 }catch(e){}}
 function checkAlerts(){
-  if(!state.alerts.length)return;
+  if(!Array.isArray(state.alerts)||!state.alerts.length)return;
   const keep=[];
   for(const a of state.alerts){
+   try{
+    if(!a||a.paused||!knownSymbol(a.symbol)){keep.push(a);continue}
     const bars=a.symbol===state.symbol?visible():DataAdapter.getBars(a.symbol,"1D");
+    if(!bars||bars.length<2){keep.push(a);continue}
     const an=analyse(bars),price=bars[bars.length-1].close;
     const barTime=bars[bars.length-1].time;
     const hit=alertHit(a,bars)&&a.lastFiredBar!==barTime;
@@ -9898,6 +10008,7 @@ function checkAlerts(){
         try{new Notification("TradeBrain alert",{body:msg})}catch(e){}}
       if(a.repeat){a.lastFiredBar=barTime;keep.push(a)}}
     else keep.push(a);
+   }catch(e){keep.push(a)}
   }
   if(keep.length!==state.alerts.length||state.alerts.some(a=>a.repeat)){state.alerts=keep;
     store.set("alerts",state.alerts);store.set("alertLog",state.alertLog.slice(0,30));
@@ -11113,7 +11224,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday73";
+const TB_VERSION="2026.12.27-sunday74";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12023,7 +12134,9 @@ function renderAlerts(){
     <div class="card"><h3>Active price alerts &amp; log</h3>
       ${state.alerts.length?`<div class="tableScroll"><table><thead><tr><th>Symbol</th><th>Condition</th><th></th></tr></thead><tbody>
         ${state.alerts.map(a=>`<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</td>
-          <td><button class="rbtn" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></td></tr>`).join("")}
+          <td style="white-space:normal"><button class="rbtn" style="min-height:38px" data-pause-alert="${a.id}" aria-label="${a.paused?"Resume":"Pause"} alert for ${esc(a.symbol)}">${a.paused?"Resume":"Pause"}</button>
+          <button class="rbtn" style="min-height:38px" data-edit-alert="${a.id}" aria-label="Edit alert for ${esc(a.symbol)}">Edit</button>
+          <button class="rbtn" style="min-height:38px" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No active price alerts</b>Create one, then step Replay to watch it trigger into the inbox.</div>`}
       ${state.alertLog.length?`<h3 style="margin-top:14px">Triggered</h3><ul style="margin:0;padding-left:16px;color:var(--muted);font-size:12px;line-height:1.7">
         ${state.alertLog.slice(0,8).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}
@@ -12034,9 +12147,32 @@ function renderAlerts(){
   $("#alType").onchange=e=>{$("#alValue").value=defaults[e.target.value].toFixed(2);
     $("#alValue").disabled=["emaCrossUp","emaCrossDown"].includes(e.target.value)};
   $("#alCreate").onclick=()=>{
-    state.alerts.unshift({id:Date.now(),symbol:state.symbol,type:$("#alType").value,value:+$("#alValue").value,repeat:$("#alRepeat").checked,lastFiredBar:null});
+    const type=$("#alType").value;
+    const editing=editingAlertId!==null
+      ?state.alerts.find(a=>a.id===editingAlertId):null;
+    const symbol=editing?editing.symbol:state.symbol;
+    const value=(type==="emaCrossUp"||type==="emaCrossDown")?0:($("#alValue").value.trim()===""?NaN:+$("#alValue").value);
+    const repeat=$("#alRepeat").checked;
+    const err=alertValueError(type,value);
+    if(err){toast(err,"warn");return}
+    const dup=state.alerts.some(a=>a!==editing&&a.symbol===symbol
+      &&a.type===type&&a.value===value&&!!a.repeat===repeat);
+    if(dup){toast("That exact alert already exists for "+symbol+" — edit or delete it instead of duplicating.","warn");return}
+    const candidate={id:editing?editing.id:0,symbol,type,value,repeat,paused:false,lastFiredBar:null};
+    if(!(editing&&editing.paused)&&alertAlreadyMet(candidate)){
+      toast("That condition is already true on the latest bar — it would fire instantly. Pick a level price has not reached yet.","warn");return}
+    if(editing){
+      editing.type=type;editing.value=value;editing.repeat=repeat;
+      editing.lastFiredBar=null;editingAlertId=null;
+      store.set("alerts",state.alerts);updateBadges();renderAlerts();
+      toast("Alert updated for "+symbol+": "+alertCondText(editing)+".");
+      if(!editing.paused)checkAlerts();
+      return;
+    }
+    let id=Date.now();while(state.alerts.some(a=>a.id===id))id++;
+    state.alerts.unshift({id,symbol,type,value,repeat,paused:false,lastFiredBar:null});
     store.set("alerts",state.alerts);updateBadges();renderAlerts();checkAlerts();
-    toast("Alert created for "+state.symbol+".")};
+    toast("Alert created for "+symbol+".")};
   $("#alSound").onchange=e=>{state.alertPrefs.sound=e.target.checked;
     store.set("alertPrefs",state.alertPrefs);if(e.target.checked)alertBeep()};
   $("#alNotify").onchange=async e=>{
@@ -12054,8 +12190,38 @@ function renderAlerts(){
        toast("Beep + browser notification sent — check your notification tray.")}
     else toast("Beep played. Turn on browser notification above to test that too.")};
   $$("#bottomBody [data-del-alert]").forEach(b=>b.addEventListener("click",()=>{
+    if(editingAlertId===+b.dataset.delAlert)editingAlertId=null;
     state.alerts=state.alerts.filter(a=>a.id!==+b.dataset.delAlert);
-    store.set("alerts",state.alerts);renderAlerts()}));
+    store.set("alerts",state.alerts);renderAlerts();
+    toast("Alert deleted.")}));
+  $$("#bottomBody [data-pause-alert]").forEach(b=>b.addEventListener("click",()=>{
+    const a=state.alerts.find(x=>x.id===+b.dataset.pauseAlert);if(!a)return;
+    if(a.paused&&alertAlreadyMet({...a,paused:false})){
+      toast("That condition is already true on the latest bar — edit the level first, then resume, or it fires instantly.","warn");return}
+    a.paused=!a.paused;store.set("alerts",state.alerts);renderAlerts();
+    toast(a.paused?"Alert paused for "+a.symbol+" — it stays saved and will not fire."
+      :"Alert resumed for "+a.symbol+".");
+    if(!a.paused)checkAlerts()}));
+  $$("#bottomBody [data-edit-alert]").forEach(b=>b.addEventListener("click",()=>{
+    const a=state.alerts.find(x=>x.id===+b.dataset.editAlert);if(!a)return;
+    if(a.type==="drawCross"){
+      toast("Line alerts follow their drawing — move the line to change the level, or Pause/Delete here.","warn");return}
+    editingAlertId=a.id;
+    $("#alType").value=a.type;$("#alValue").value=a.value;
+    $("#alValue").disabled=["emaCrossUp","emaCrossDown"].includes(a.type);
+    $("#alRepeat").checked=!!a.repeat;
+    $("#alCreate").textContent="Save alert changes · "+a.symbol;
+    let cancel=$("#alEditCancel");
+    if(!cancel){cancel=document.createElement("button");
+      cancel.id="alEditCancel";cancel.className="btn";
+      cancel.style.cssText="width:100%;margin-top:6px;min-height:38px";
+      cancel.textContent="Cancel edit";
+      $("#alCreate").after(cancel);
+      cancel.onclick=()=>{editingAlertId=null;renderAlerts();
+        toast("Edit cancelled — alert unchanged.")}}
+    cancel.style.display="";
+    $("#alValue").focus();
+    toast("Editing "+a.symbol+" alert — change type/value, then Save alert changes.")}));
   $("#inboxFilter").onchange=e=>{inboxFilter=e.target.value;renderAlerts()};
   const ra=$("#inboxReadAll");
   if(ra)ra.onclick=()=>{const items=inboxItems();
@@ -15692,7 +15858,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday73</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday74</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
