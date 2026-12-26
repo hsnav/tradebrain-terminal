@@ -9182,7 +9182,7 @@ function renderBacktest(){
         <div class="field"><label>Test what</label><select id="btMode">
           <option value="single" ${bt.mode!=="portfolio"?"selected":""}>One share</option>
           <option value="portfolio" ${bt.mode==="portfolio"?"selected":""}>Best shares together (max 2 at a time)</option></select></div>
-        <div class="field"><label>Risk on one trade % (best-shares test)</label><input id="btRisk" type="number" min="0.25" max="5" step="0.25" value="${bt.riskPct||1}"></div>
+        <div class="field"><label>Risk on one trade %</label><input id="btRisk" type="number" min="0.25" max="5" step="0.25" value="${bt.riskPct||1}"></div>
         <div class="field"><label>Share</label><select id="btSymbol">
           ${UNIVERSE.map(([s])=>`<option value="${s}" ${s===bt.symbol?"selected":""}>${s} · ${DataAdapter.mode(s).toLowerCase()}</option>`).join("")}
         </select></div>
@@ -9197,7 +9197,7 @@ function renderBacktest(){
             <input id="btRsiLow" type="number" min="5" max="60" value="${bt.rsiLow}" aria-label="Speed meter buy level">
             <input id="btRsiHigh" type="number" min="40" max="95" value="${bt.rsiHigh}" aria-label="Speed meter sell level">
           </div></div>
-        <div class="field"><label>Money to test with ₹</label><input id="btCap" type="number" value="${state.capital}" step="500"></div>
+        <div class="field"><label>Money to test with (₹)</label><input id="btCap" type="number" value="${state.capital}" step="500"></div>
         <div class="field"><label>Money used per trade %</label><input id="btAlloc" type="number" min="5" max="100" value="${bt.allocPct}"></div>
         <div class="field"><label>Exit if wrong % (0 = off)</label><input id="btStop" type="number" min="0" max="50" step="0.5" value="${bt.stopPct}"></div>
         <div class="field"><label>Profit target % (0 = off)</label><input id="btTarget" type="number" min="0" max="100" step="0.5" value="${bt.targetPct}"></div>
@@ -9307,14 +9307,14 @@ function renderBacktest(){
       <h3 style="margin:14px 0 6px">First half vs second half</h3>
       <div class="tableScroll"><table class="wfTable"><thead><tr><th>Half</th><th>Days</th><th>Gain or loss</th><th>Trades</th><th>Trades that won</th><th>Worst fall</th></tr></thead><tbody>
         <tr><td>First half<br><small class="muted">${dstr(bars[0].time)} → ${dstr(bars[mid-1].time)}</small></td><td>${mid}</td>
-          <td class="${Math.abs(h1.ret)<0.05?"":h1.ret>0?"up":"down"}">${Math.abs(h1.ret)<0.05?"0.0":(h1.ret>0?"+":"")+h1.ret.toFixed(1)}%</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${h1.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.round(h1.ret*10)===0?"":h1.ret>0?"up":"down"}">${Math.round(h1.ret*10)===0?"0.0":(h1.ret>0?"+":"")+h1.ret.toFixed(1)}%</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${h1.maxDD.toFixed(1)}%</td></tr>
         <tr><td>Second half<br><small class="muted">${dstr(bars[mid].time)} → ${dstr(bars[bars.length-1].time)}</small></td><td>${bars.length-mid}</td>
-          <td class="${Math.abs(h2.ret)<0.05?"":h2.ret>0?"up":"down"}">${Math.abs(h2.ret)<0.05?"0.0":(h2.ret>0?"+":"")+h2.ret.toFixed(1)}%</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${h2.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.round(h2.ret*10)===0?"":h2.ret>0?"up":"down"}">${Math.round(h2.ret*10)===0?"0.0":(h2.ret>0?"+":"")+h2.ret.toFixed(1)}%</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${h2.maxDD.toFixed(1)}%</td></tr>
       </tbody></table></div>
       <p style="margin-top:7px">Each half starts again from the same money. If the second half does badly, the full-period result was luck — not proof the rule works.</p>
       <h3 style="margin:14px 0 6px">Month by month</h3>
       ${r.monthly.length?`<div class="monthGrid">${r.monthly.map(m=>`
-        <div class="monthCell ${Math.abs(m.ret)<0.05?"":m.ret>0?"pos":"neg"}"><span>${m.month}</span><b>${Math.abs(m.ret)<0.05?"0.0":(m.ret>0?"+":"")+m.ret.toFixed(1)}%</b></div>`).join("")}</div>`
+        <div class="monthCell ${Math.round(m.ret*10)===0?"":m.ret>0?"pos":"neg"}"><span>${m.month}</span><b>${Math.round(m.ret*10)===0?"0.0":(m.ret>0?"+":"")+m.ret.toFixed(1)}%</b></div>`).join("")}</div>`
       :`<div class="empty"><b>No monthly result</b>This run produced nothing to show month by month.</div>`}
       <p style="margin-top:9px">How this test works: buy only, decision at day’s close, buy at next day’s open, charges as listed, exit levels checked honestly against each day’s high–low. Prices used: ${DataAdapter.mode(sym).toLowerCase()}. Old days never guarantee future profit.</p>
       ${mcHtml(r.trades.map(t=>t.pnl),capital,sym+" trades")}
@@ -10185,7 +10185,7 @@ function renderOptions(){
           <input id="opIvRange" type="range" min="5" max="40" step="0.5" value="12" aria-label="Expected movement slider" style="width:100%;margin-top:6px"></div>
         <div class="field"><label>Check value after (days)</label>
           <input id="opAhead" type="range" min="0" max="10" step="1" value="2" aria-label="Scenario days from now" style="width:100%">
-          <small class="muted" id="opAheadLbl">Value in 2 days vs today vs last day</small></div>
+          <small class="muted" id="opAheadLbl">Worth in 2 days, compared with today and the last day</small></div>
         <div class="field"><label>Shares in one lot</label><input id="opLot" type="number" value="25"></div>
         <div class="field"><label>How many lots</label><input id="opLots" type="number" value="1" min="1"></div>
       </div>
@@ -10292,7 +10292,7 @@ function renderOptions(){
   $("#opIvRange").addEventListener("input",e=>{$("#opIv").value=e.target.value;calc()});
   $("#opIv").addEventListener("input",e=>{$("#opIvRange").value=clamp(+e.target.value||12,5,40)});
   $("#opAhead").addEventListener("input",e=>{
-    $("#opAheadLbl").textContent="Value in "+e.target.value+" days vs today vs last day";calc()});
+    $("#opAheadLbl").textContent="Worth in "+e.target.value+" days, compared with today and the last day";calc()});
   calc();
 }
 /* ---- data panel + CSV import ---- */
@@ -10437,7 +10437,7 @@ function renderData(){
       <p style="margin-top:10px">Your Kite keys stay only in a file on your laptop — never in this page, never in chat. The laptop program only reads prices; it cannot place orders. Setup steps are in the <code>SETUP-API.md</code> guide in the laptop pack.</p>
     </div>
     <div class="card"><h3>Where prices come from — the honest picture</h3>
-      <p><b style="color:var(--amber)">Sample prices</b> — made-up practice prices ending today, near realistic levels. For learning, replay and planning.</p>
+      <p><b style="color:var(--amber)">Sample prices</b> — made-up practice prices ending today, near realistic levels. For learning and practice and planning.</p>
       <p><b style="color:var(--accent)">Imported prices</b> — real past prices from a CSV file you download yourself and bring here. This is the free route to real data.</p>
       <p><b style="color:var(--up)">Live prices</b> — real Kite Connect prices through your laptop program (₹500/month plan, your keys, daily login). <b style="color:var(--amber)">Test mode</b> — the same connection with fake prices until your keys exist, always labelled. Nothing is taken from free delayed websites.</p>
     </div>
@@ -10454,7 +10454,7 @@ function renderData(){
       </div>
       <div id="importStatus"></div>${bulkReportHtml()}
       <p style="margin-top:10px">How to get history free: download it yourself from
-      inside your own broker/exchange account (historical/chart-data download),
+      inside your own broker/exchange account (past-price download),
       save as CSV, drop it here. Nothing is uploaded anywhere — files are read on
       this computer; when the laptop program is running, a copy is also saved there.</p>
     </div>
@@ -10764,15 +10764,15 @@ function handleShotFile(file){
 function holidaysHtml(){
   const list=store.get("holidays",[]);
   const today=istToday();
-  return`<div class="card"><h3>Exchange holiday calendar — manual only</h3>
-   <p>Empty by default: session maths skips weekends and treats holidays as
-   <b>unknown</b>, never invented. Add holidays from the exchange calendar
-   you verify yourself; expiry, time-stop and blackout maths will use them.
-   Next session from today: <b>${nextSessionStr(today)}</b>.</p>
+  return`<div class="card"><h3>Market holidays — add them yourself</h3>
+   <p>Empty by default: only weekends are skipped, and holidays are treated
+   as <b>unknown</b>, never invented. Add market holidays from the exchange
+   calendar you check yourself; the market-open chip and day counting will
+   use them. Next market day from today: <b>${nextSessionStr(today)}</b>.</p>
    ${list.length?`<div class="tableScroll"><table><thead><tr><th>Date</th><th>Name</th><th></th></tr></thead>
      <tbody>${list.map(h=>`<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td>
        <td><button class="rbtn" data-hol-del="${esc(h.date)}">Remove</button></td></tr>`).join("")}</tbody></table></div>`
-     :`<div class="empty"><b>No holidays recorded</b>Weekends only until you add verified dates.</div>`}
+     :`<div class="empty"><b>No holidays added yet</b>Only weekends are skipped until you add market holidays yourself.</div>`}
    <div class="field"><label>Holiday date</label><input id="holDate" type="date"></div>
    <div class="field"><label>Name</label><input id="holName" placeholder="e.g. Diwali — Laxmi Pujan"></div>
    <div class="btnRow"><button class="btn primary" id="holAdd">Add holiday</button></div>
@@ -10787,7 +10787,7 @@ function wireHolidays(){
     list.sort((a,b)=>a.date<b.date?-1:1);store.set("holidays",list);
     backendFetch("/api/holidays",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({date,name})}).catch(()=>null);
-    toast("Holiday saved — session maths updated.");renderData()};
+    toast("Holiday saved — market days updated.");renderData()};
   $$("#bottomBody [data-hol-del]").forEach(b=>b.addEventListener("click",()=>{
     store.set("holidays",store.get("holidays",[]).filter(h=>h.date!==b.dataset.holDel));
     backendFetch("/api/holidays/delete",{method:"POST",
@@ -11533,7 +11533,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday104";
+const TB_VERSION="2026.12.27-sunday105";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12669,14 +12669,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Alerts now say "Almost-ready share" everywhere, never "looks
-   ready", and the sample-prices note no longer claims prices are
-   getting old. The Practice book trade-place bars are light in
-   the light theme and a zero total is not green. The screener
-   Price column carries the rupee sign and positive changes show
-   a + sign. "Almost ready" still means not ready — charges eat
-   the gain. Sample prices stay labelled. No orders are placed
-   here.</p>
+   On a very small phone the VB button no longer gets cut at the
+   right edge. A month that ended almost exactly flat now reads
+   0.0%, never a red -0.0%. The market-holidays card and this
+   page use plain words throughout. The small version label at
+   the bottom hides while a panel is open, so it never covers
+   your numbers. "Almost ready" still means not ready — charges
+   eat the gain. Sample prices stay labelled. No orders are
+   placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -16246,7 +16246,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday104</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday105</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20772,6 +20772,19 @@ body.dark #collapseBtn{border-left-color:#2a2f3d!important;box-shadow:-22px 0 18
   .sheet{transform:translateY(calc(100% + 72px))!important;visibility:hidden}
   .sheet.open{transform:none!important;visibility:visible}
 }
+</style>
+<style>
+/* Round 105 serious fix (27 Dec 2026): probe105 screenshots READ —
+   320px phone cut the VB avatar at the right edge; version marker
+   sat over bottom-panel table values (options +924, luck-check). */
+@media(max-width:380px){
+  header{gap:6px!important;padding-left:8px!important;padding-right:8px!important}
+  #tbProv{font-size:8px!important;padding:2px 2px!important;gap:3px!important}
+  #avatarBtn{flex:none!important}
+  #bellBtn{flex:none!important}
+  #idxStrip{font-size:11px!important;gap:6px!important}
+}
+body:has(#bottom.open) #tbVersionMark{opacity:0}
 </style>
 </body>
 </html>
