@@ -6567,7 +6567,7 @@ function openPlanner(side,prefill){
   const stop=prefill?.stop??(side==="long"?entry-1.5*a.atr:entry+1.5*a.atr);
   const target=prefill?.target??(side==="long"?entry+2.7*a.atr:entry-2.7*a.atr);
   const el=$("#planner");
-  el.innerHTML=`<h3>${side==="long"?"↗ Buy plan":"↘ Sell-sell-short plan"} · ${state.symbol}</h3>
+  el.innerHTML=`<h3>${side==="long"?"↗ Buy plan":"↘ Sell-short plan"} · ${state.symbol}</h3>
     <div class="sub">${({SAMPLE:"Sample",IMPORTED:"Imported",LIVE:"Live",MOCK:"Test",STALE:"Old"})[DataAdapter.mode(state.symbol)]||"Sample"} prices · only a plan — no order will be placed. ${side==="long"?"You gain if the price rises.":"You gain if the price falls."}</div>
     <div class="tplRow"><span class="muted" style="font-size:11px">Levels</span>
       <select id="plTpl" aria-label="Ready-made levels">
@@ -6946,9 +6946,11 @@ const GUIDE=[
  ["Start the day with the Morning check","The Dashboard shows the morning check and the best shares today. Open Morning check for the full picture — if no share looks ready it says No trade today and tells you why. That is a proper answer, not an error."],
  ["Plan first, practice second","Analyse explains why a share looks ready. Plan fixes your buy price, exit-if-wrong price and target before any money moves. Orders keeps your plans and practice trades. At most 2 practice trades run at once, with a daily loss limit, so practice stays honest."],
  ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Import your own CSV later to switch a share from SAMPLE to IMPORTED data."]];
-let guideStep=0;
+let guideStep=0,tbGuideOpener=null;
 function showGuide(step=0){
   if(document.querySelector("#gateBack.open"))return;
+  if(step===0){const ae=document.activeElement;
+    tbGuideOpener=(ae&&ae!==document.body&&!$("#guideBack").contains(ae))?ae:null}
   guideStep=step;
   $("#guideKicker").textContent=`Getting started · ${step+1} of ${GUIDE.length}`;
   $("#guideTitle").textContent=GUIDE[step][0];
@@ -6959,7 +6961,11 @@ function showGuide(step=0){
   $("#guideBack").classList.add("open");
   $("#guideNext").focus();
 }
-function endGuide(){store.set("seenGuide",true);$("#guideBack").classList.remove("open")}
+function endGuide(){store.set("seenGuide",true);$("#guideBack").classList.remove("open");
+  const op=tbGuideOpener;tbGuideOpener=null;
+  const target=(op&&document.contains(op)&&op.getClientRects().length)?op
+    :(document.querySelector("#tbHelpBtn")||document.querySelector("#bellBtn"));
+  if(target)setTimeout(()=>target.focus({preventScroll:true}),30)}
 $("#guideNext").addEventListener("click",()=>guideStep<GUIDE.length-1?showGuide(guideStep+1):endGuide());
 $("#guideSkip").addEventListener("click",endGuide);
 $("#guideBack").addEventListener("click",e=>{if(e.target.id==="guideBack")endGuide()});
@@ -11106,9 +11112,10 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){
     if(focusOn){exitFocus();return}
     if($("#paletteBack").classList.contains("open")){closePalette();return}
-    if($("#guideBack").classList.contains("open")){$("#guideBack").classList.remove("open");return}
+    if($("#guideBack").classList.contains("open")){endGuide();return}
     if($("#modalBack").classList.contains("open")){closeModal();return}
-    if($("#planner").classList.contains("open")){$("#planner").classList.remove("open");return}
+    if($("#planner").classList.contains("open")){$("#planner").classList.remove("open");
+      setTool("cursor");return} /* round 86: Esc must disarm long/short like Close does */
     if($("#indMenu").classList.contains("open")||$("#watch").classList.contains("sheetOpen")||
        $("#drawSheet").classList.contains("open")||$("#moreSheet").classList.contains("open")||
        (window.innerWidth<=900&&$("#bottom").classList.contains("open"))){closeSheets();return}
@@ -11462,7 +11469,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday85";
+const TB_VERSION="2026.12.27-sunday86";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12156,13 +12163,24 @@ function inboxPush(item){
 }
 function generateInbox(){
   const today=istParts().date,now=Date.now();
+  /* Round 86 (Vansh: fresh user saw bell count 5 on day one): alerts the
+     app itself generates from sample prices ("X looks ready") must not
+     badge the bell — the user never made them. They stay in the Alerts
+     list, labelled sample, already read. Price alerts the user created
+     and practice-trade exit warnings still badge. Old unread sample
+     items are marked read once here. */
+  const sampleMode=state.dataSource!=="live";
+  {const items=inboxItems();let changed=false;
+   items.forEach(it=>{if(!it.read&&it.source==="SAMPLE"&&
+     ["setup","regime","data"].includes(it.kind)){it.read=true;changed=true}});
+   if(changed)saveInbox(items);}
   let pack=inboxPackCache;
   if(!pack||now-inboxPackAt>60000){
     try{pack=localAnalysisPack();inboxPackCache=pack;inboxPackAt=now}catch(e){pack=null}
   }
   if(pack){
     (pack.setups_passing_gates||[]).forEach(s=>inboxPush({
-      kind:"setup",severity:"warn",symbol:s.symbol,
+      kind:"setup",severity:"warn",symbol:s.symbol,read:sampleMode,
       title:s.symbol+" looks ready — "+({UPTREND:"price going up","WEAK TREND":"price weak",SIDEWAYS:"price moving sideways"}[s.engine]||"price pattern"),
       body:"Buy near ₹"+fmt(s.entry)+" · exit if wrong ₹"+fmt(s.stop)+" · target ₹"+fmt(s.target)+
         " · gain vs risk 1:"+Number(s.net_rr).toFixed(2)+" after charges ("+String(pack.source).toLowerCase()+
@@ -12170,7 +12188,7 @@ function generateInbox(){
       dedupeKey:"setup|"+s.symbol+"|"+s.engine+"|"+today}));
     const prevRegime=store.get("lastRegime","");
     if(prevRegime&&pack.regime&&prevRegime!==pack.regime.label)inboxPush({
-      kind:"regime",severity:"critical",
+      kind:"regime",severity:"critical",read:sampleMode,
       title:"Market mood changed: "+prevRegime.replaceAll("_"," ")+" → "+pack.regime.label.replaceAll("_"," "),
       body:pack.regime.permits+" Shares above their 50-day average: "+pack.regime.breadth_above_ema50+
         " ("+String(pack.source).toLowerCase()+" prices).",
@@ -12178,7 +12196,7 @@ function generateInbox(){
     if(pack.regime)store.set("lastRegime",pack.regime.label);
     const ctx=intradayContext(state.symbol);
     if(ctx)intradaySetups(ctx).filter(s=>s.verdict==="SETUP").forEach(s=>inboxPush({
-      kind:"setup",severity:"warn",symbol:state.symbol,
+      kind:"setup",severity:"warn",symbol:state.symbol,read:sampleMode,
       title:state.symbol+" same-day practice setup — "+s.engine,
       body:"Buy near ₹"+fmt(s.entry)+" · exit if wrong ₹"+fmt(s.stop)+" · target ₹"+fmt(s.target)+
         " · gain vs risk 1:"+s.netRR.toFixed(2)+" · close by "+INTRADAY_SQUARE_OFF+
@@ -12212,7 +12230,7 @@ function generateInbox(){
     const d=ipoDaysLeft(i),st=ipoStatusDerived(i);
     if(d===null||d<0||d>1||["Listed","Skipped","Applied"].includes(st))return;
     const v=ipoVerdict(i);
-    inboxPush({kind:"ipo",severity:d===0?"critical":"warn",
+    inboxPush({kind:"ipo",severity:d===0?"critical":"warn",read:!!i.sample,
       title:"IPO "+(d===0?"closing today":"closing tomorrow")+": "+i.name,
       body:"Verdict "+v.verdict+(i.sample?" · Sample prices entry":"")+
         ". UPI mandate deadline 5:00 PM IST on the closing day. Mainboard only.",
@@ -12573,10 +12591,10 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> Test old days, Options practice,
-   Practice book and this Data &amp; backup screen now use plain words throughout, and the
-   black boxes inside them are gone. No orders; real same-day trading still needs your
-   explicit approval.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the bell no longer
+   shows a count for sample-price alerts you never made, the getting-started guide
+   keeps keyboard focus inside it, and Enter on a focused button (like Plan) works
+   again. No orders; real same-day trading still needs your explicit approval.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -15964,7 +15982,10 @@ try{if(JSON.parse(localStorage.getItem("tb2.kxOsc")||"false"))
 document.addEventListener("keydown",e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   const k=e.key.toLowerCase();
-  if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&k==="a"){e.preventDefault();if(typeof openTab==="function")openTab("alerts",true)} /* round 52: Shift+Alt+A = arrow */
+  if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&k==="a"){e.preventDefault();
+    if(typeof openTab==="function"){openTab("alerts",true);
+      setTimeout(()=>{const f=document.querySelector("#inboxRefresh");
+        if(f)f.focus({preventScroll:true})},60)}} /* round 52: Shift+Alt+A = arrow */
   else if(e.altKey&&!e.shiftKey&&k==="h"){e.preventDefault();setTool("hline")} /* round 27: Shift+Alt+H = horizontal ray */
   else if(e.altKey&&!e.shiftKey&&k==="t"){e.preventDefault();setTool("trend")} /* round 42: Shift+Alt+T = double top/bottom */
   else if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&k==="f"){e.preventDefault();setTool("fib")} /* round 46: Shift+Alt+F = flat top/bottom channel; round 54: Ctrl+Alt+F = flag mark */
@@ -16087,7 +16108,12 @@ function escBack(){
     q("#sheetBack")&&q("#sheetBack").classList.remove("open");
     return true;
   }
-  return goBack();
+  const went=goBack();
+  if(went){const ae=document.activeElement;
+    if(!ae||ae===document.body||!ae.getClientRects().length){
+      const t=q("#watch .wrow.active")||q("#tbHelpBtn");
+      if(t)setTimeout(()=>t.focus({preventScroll:true}),60)}}
+  return went;
 }
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape")return;
@@ -16117,7 +16143,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday85</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday86</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16163,6 +16189,12 @@ document.addEventListener("keydown",e=>{
     toast("Watchlist "+e.key+" · "+wlNames()["wl"+e.key]);return;
   }
   if(e.ctrlKey||e.metaKey||e.altKey||blocked())return;
+  /* Round 86: Enter on a focused Plan/Analyse/nav button was eaten by
+     this handler (selSym set by j/k), so the button never fired.
+     Native button/link keys win; selection keys work from body/rows. */
+  {const a=document.activeElement;
+   if(a&&a!==document.body&&!(a.classList&&a.classList.contains("wrow"))
+     &&a.closest&&a.closest("button,a,input,select,textarea,[tabindex]"))return;}
   const k=e.key.toLowerCase();
   if(e.key==="Home"||e.key==="End"){const rs=rows();if(rs.length){selSym=rs[e.key==="Home"?0:rs.length-1].dataset.sym;paint();e.preventDefault()}}
   else if(k==="j"||e.key==="ArrowDown"){if(move(1))e.preventDefault()}
@@ -19025,7 +19057,8 @@ document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
   const modal=document.querySelector("#modalBack.open #modalBox");
   const pal=document.querySelector("#paletteBack.open #palette");
-  const box=modal||pal;if(!box)return;
+  const guide=document.querySelector("#guideBack.open #guide");
+  const box=modal||pal||guide;if(!box)return;
   const list=tbFocusables(box);if(!list.length)return;
   const i=list.indexOf(document.activeElement);
   e.preventDefault();
@@ -20059,7 +20092,8 @@ select:focus-visible,textarea:focus-visible{outline:none;border-color:#387ed1;
 #gatePass:focus{outline:none;border-color:#387ed1;box-shadow:0 0 0 1px rgba(56,126,209,.35)}
 #bellBtn{border-radius:50%}
 #bellBtn:focus-visible,.kxIconBtn:focus-visible,#avatarBtn:focus-visible{
-  outline:none;background:rgba(56,126,209,.12)}
+  outline:2px solid #387ed1;outline-offset:1px;background:rgba(56,126,209,.12)}
+#guide .btn:focus{outline:2px solid #387ed1;outline-offset:2px}
 #bellBtn:hover{background:rgba(0,0,0,.045)}
 body.dark #bellBtn:hover{background:rgba(255,255,255,.07)}
 /* --- custom select (replaces native OS dropdown box) --- */
