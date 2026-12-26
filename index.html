@@ -989,7 +989,7 @@ body.focusMode #app{grid-template-rows:auto minmax(0,1fr)}
 .dropZone.over{border-color:var(--accent);background:var(--accent-dim);color:var(--text)}
 .dropZone b{color:var(--text)}
 .importReport{margin-top:10px;font-size:12px}
-.importReport table{width:100%;border-collapse:collapse}
+.importReport .tableScroll{overflow-x:auto}.importReport table{width:100%;min-width:540px;border-collapse:collapse}.importReport td,.importReport th{white-space:normal}
 .importReport td,.importReport th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .shotGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .shotGrid img{width:100%;border-radius:var(--r-sm);border:1px solid var(--line)}
@@ -6679,7 +6679,8 @@ function openPlanner(side,prefill){
       {price:v.target,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Target"}];
     renderDrawings();toast("Plan lines shown on the chart: buy, exit, target.")};
   $("#plCopy").onclick=async()=>{const{v,m}=update();
-    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nReward vs risk 1:${m.rr.toFixed(2)} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
+    const nrCopy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
+    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nReward vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
     try{await navigator.clipboard.writeText(text);toast("Trade plan copied.")}
     catch(e){toast("Copy is not available here.","warn")}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
@@ -6690,7 +6691,10 @@ function openPlanner(side,prefill){
       toast("Practice trade stopped — "+why+".","warn");return}
     if(m.minShare)toast("1 share risks ₹"+fmt(m.maxLoss,0)+" ("+m.riskPctActual.toFixed(2)+"% of your money) — more than your per-trade risk, inside your one-day limit.","warn");
     if(!checks[1][0]||!checks[2][0])toast("Score or trend is weak — practice only, do not use real money.","warn");
-    openPaper({symbol:state.symbol,side,entry:v.entry,stop:v.stop,target:v.target,qty:Math.max(m.qty,1)})};
+    const nr88=netRRDir(side,v.entry,v.stop,v.target,Math.max(m.qty,1));
+    if(nr88<1.8-1e-9)toast("Charges eat the gain at this size (1:"+nr88.toFixed(2)+" after charges) — practice only, not ready for real money.","warn");
+    if(openPaper({symbol:state.symbol,side,entry:v.entry,stop:v.stop,target:v.target,qty:Math.max(m.qty,1)})){
+      el.classList.remove("open");setTool("cursor")}};
 }
 
 
@@ -9336,27 +9340,31 @@ function currentPrice(sym){
 }
 function openPaper(draft){
   if(!knownSymbol(draft.symbol)){
-    toast(draft.symbol+" is not in the tracked universe — paper blocked, no invented price.","warn");return}
+    toast(draft.symbol+" is not a share we track — practice trade not opened, no made-up price.","warn");return false}
   if(!draft.qty||draft.qty<1||!(draft.entry>0)||!(draft.stop>0)||!(draft.target>0)){
-    toast("Paper blocked — quantity and entry/stop/target must all be above zero.","warn");return}
+    toast("Practice trade not opened — shares, buy price, exit price and target must all be above zero.","warn");return false}
+  const dup=state.paper.find(p=>p.status==="open"&&p.symbol===draft.symbol&&p.side===draft.side&&
+    Math.abs(p.entry-draft.entry)<0.01&&Math.abs(p.stop-draft.stop)<0.01&&Math.abs(p.target-draft.target)<0.01);
+  if(dup){toast("This exact practice trade is already open — "+draft.symbol+" at ₹"+fmt(draft.entry)+". Close it first, or change the prices.","warn");return false}
   const capNeeded=draft.entry*draft.qty,riskAmt=Math.abs(draft.entry-draft.stop)*draft.qty;
   if(capNeeded>state.capital){
-    toast("Paper blocked — capital needed ₹"+fmt(capNeeded,0)+" exceeds your ₹"+fmt(state.capital,0)+".","warn");return}
+    toast("Practice trade not opened — it needs ₹"+fmt(capNeeded,0)+", more than your ₹"+fmt(state.capital,0)+".","warn");return false}
   if(riskAmt>state.capital*state.dayRiskPct/100){
-    toast("Paper blocked — stop risk ₹"+fmt(riskAmt,0)+" exceeds the "+state.dayRiskPct+"% day-risk limit (₹"+fmt(state.capital*state.dayRiskPct/100,0)+").","warn");return}
+    toast("Practice trade not opened — most you can lose ₹"+fmt(riskAmt,0)+" is more than your one-day limit of ₹"+fmt(state.capital*state.dayRiskPct/100,0)+" ("+state.dayRiskPct+"% of your money).","warn");return false}
   if(META[draft.symbol].flag==="WATCH ONLY"){
-    toast(`${draft.symbol} is too costly for your money right now — practice trade not opened.`,"warn");return}
+    toast(`${draft.symbol} is too costly for your money right now — practice trade not opened.`,"warn");return false}
   const open=state.paper.filter(p=>p.status==="open");
-  if(open.length>=2){toast("Paper book already has 2 open positions — your max. Close one first.","warn");
-    openTab("paper");return}
+  if(open.length>=2){toast("Both practice trades are already open — close one first.","warn");
+    openTab("paper");return false}
   state.paper.unshift({id:Date.now(),...draft,status:"open",best:draft.entry,
     mode:DataAdapter.mode(draft.symbol),openedAt:new Date().toISOString()});
   store.set("paper",state.paper);updateBadges();
   const clash=open.find(p=>p.symbol!==draft.symbol&&
     (META[p.symbol].sector===META[draft.symbol].sector||(pairCorr(p.symbol,draft.symbol)??0)>=0.7));
   if(clash)toast(`Careful: ${draft.symbol} usually moves together with your open ${clash.symbol} trade — this may be the same bet taken twice.`,"warn");
-  toast(`Practice trade opened: ${draft.qty} share${draft.qty>1?"s":""} of ${draft.symbol} at ₹${fmt(draft.entry)} (${DataAdapter.mode(draft.symbol).toLowerCase()} price).`);
+  toast(`Practice trade opened: ${draft.qty} share${draft.qty>1?"s":""} of ${draft.symbol} at ₹${fmt(draft.entry)} (${DataAdapter.mode(draft.symbol).toLowerCase()} price). See it in Positions and the Practice book.`);
   if(activeTab==="paper")renderPaper(true);
+  return true;
 }
 function paperPnl(p,price){return (p.side==="long"?price-p.entry:p.entry-price)*p.qty}
 function renderPaper(full){
@@ -9421,8 +9429,8 @@ function renderPaper(full){
        <div class="muted" style="font-size:12px">Started with ₹${fmt(state.capital,0)} → practice money now <b style="color:var(--text)">₹${fmt(equity,0)}</b>
          (${equity>=state.capital?"+":""}₹${fmt(equity-state.capital,0)} booked + still open, sample prices)</div>
        <div class="goalBar"><i class="${progress<0?"neg":""}" style="width:${Math.abs(progress)}%"></i></div>
-       <div class="muted" style="font-size:12px">${progress.toFixed(0)}% of this month's target (+₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
-         Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${dd.toFixed(2)}%</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
+       <div class="muted" style="font-size:12px">${Math.round(progress)}% of this month's target (+₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
+         Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${(Math.round(dd*100)/100).toFixed(2)}%</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
        <div class="frow" style="margin-top:9px">
          <div class="field"><label>Monthly goal %</label>
            <input id="goalPct" type="number" step="0.5" min="0.5" max="25" value="${state.goal.monthlyPct}"></div>
@@ -9441,8 +9449,8 @@ function renderPaper(full){
        return`<tr><td><b>${p.symbol}</b> <span class="tagchip">${p.mode}</span>${p.intraday?' <span class="tagchip watch">SAME-DAY PRACTICE</span>':""}</td>
        <td class="${p.side==="long"?"up":"down"}">${p.side==="long"?"Bought":"Sold short"}</td><td>${p.qty}</td>
        <td>${fmt(p.entry)}</td><td>${fmt(p.stop)}</td><td>${fmt(p.target)}</td><td>${fmt(now)}</td>
-       <td class="${pnl>=0?"up":"down"}">${pnl>=0?"+":""}${fmt(pnl)}</td>
-       <td>${p.status}${p.note?` · ${p.note}`:""}${p.status==="closed"?`<div style="margin-top:4px">${mistakeSel(p.mistake,`data-mistake-paper="${p.id}"`)}</div>`:""}${p.status==="open"?(()=>{
+       <td class="${Math.round(pnl*100)>=0?"up":"down"}">${Math.round(pnl*100)>0?"+":""}${Math.round(pnl*100)===0?"0.00":fmt(Math.round(pnl*100)/100)}</td>
+       <td>${p.status==="open"?"Open":"Closed"}${p.note?` · ${p.note}`:""}${p.status==="closed"?`<div style="margin-top:4px">${mistakeSel(p.mistake,`data-mistake-paper="${p.id}"`)}</div>`:""}${p.status==="open"?(()=>{
          const ti=trailInfo(p,now);
          return `<div class="trailInfo"><label>Moving exit
            <select class="trailSel" data-trail="${p.id}" aria-label="Moving exit for ${p.symbol}">
@@ -9466,7 +9474,8 @@ function renderPaper(full){
     const p=state.paper.find(x=>x.id===+b.dataset.close);
     p.status="closed";p.exit=currentPrice(p.symbol);p.note="closed manually";p.closedAt=new Date().toISOString();
     store.set("paper",state.paper);updateBadges();renderPaper(true);
-    toast(`Practice trade closed: ${p.symbol} at ₹${fmt(p.exit)} (sample price).`)}));
+    const res=paperPnl(p,p.exit);
+    toast(`Practice trade closed: ${p.symbol} at ₹${fmt(p.exit)} (${DataAdapter.mode(p.symbol).toLowerCase()} price) — ${res>=0?"profit":"loss"} ₹${fmt(Math.abs(res),0)} before charges. Result is in the Practice book.`)}));
   const gp=$("#goalPct");if(gp)gp.addEventListener("change",()=>{
     state.goal.monthlyPct=clamp(+gp.value||5,0.5,25);store.set("goal",state.goal);renderPaper(true)});
   const gc=$("#goalCapital");if(gc)gc.addEventListener("change",()=>{
@@ -9713,24 +9722,25 @@ function ipoVerdict(i){
   const gmpPct=parseFloat(String(i.gmpPct??"").replace(/[^0-9.\-]/g,""))||0;
   const today=istToday();
   const closingOrClosed=i.close&&i.close<=today;
-  if(qib>=20){score+=3;reasons.push(`QIB ${qib}× — institutions heavily in`)}
-  else if(qib>=5){score+=2;reasons.push(`QIB ${qib}× — solid institutional demand`)}
-  else if(qib>=1){score+=1;reasons.push(`QIB ${qib}× — thin institutional demand`)}
-  else reasons.push("QIB below 1× — institutions not convinced");
-  if(nii>=10){score+=1;reasons.push(`NII ${nii}× strong`)}
-  if(ret>=3){score+=1;reasons.push(`Retail ${ret}× healthy`)}
-  if(tot>=10){score+=1;reasons.push(`Total ${tot}× subscribed`)}
-  if(gmpPct>=15){score+=1;reasons.push(`GMP ~${gmpPct}% (unofficial) supports, never decides alone`)}
-  if(i.financials==="strong"){score+=2;reasons.push("Financials strong (research-fed)")}
-  if(i.financials==="weak"){score-=3;reasons.push("Financials weak — hard block on APPLY")}
-  if(i.valuation==="reasonable"){score+=1;reasons.push("Valuation reasonable (research-fed)")}
-  if(i.valuation==="expensive"){score-=2;reasons.push("Valuation expensive (research-fed)")}
+  if(qib>=20){score+=3;reasons.push(`Big investors applied ${qib} times their share — very strong`)}
+  else if(qib>=5){score+=2;reasons.push(`Big investors applied ${qib} times their share — strong`)}
+  else if(qib>=1){score+=1;reasons.push(`Big investors applied only ${qib} times their share — weak`)}
+  else reasons.push("Big investors have not even filled their share — not convinced");
+  if(nii>=10){score+=1;reasons.push(`Rich investors applied ${nii} times their share`)}
+  if(ret>=3){score+=1;reasons.push(`Small investors applied ${ret} times their share`)}
+  if(tot>=10){score+=1;reasons.push(`Overall applied ${tot} times`)}
+  if(gmpPct>=15){score+=1;reasons.push(`Unofficial grey-market talk is +${gmpPct}% — talk only, never decides alone`)}
+  if(i.financials==="strong"){score+=2;reasons.push("Company money health looks strong (from research)")}
+  if(i.financials==="weak"){score-=3;reasons.push("Company money health is weak — we do not apply")}
+  if(i.valuation==="reasonable"){score+=1;reasons.push("Price looks fair for the company (from research)")}
+  if(i.valuation==="expensive"){score-=2;reasons.push("Price looks costly for the company (from research)")}
   let verdict;
   if(i.verdictOverride)verdict=i.verdictOverride;
   else if(score>=6&&qib>=5&&i.financials!=="weak")verdict="APPLY";
+  else if(i.open&&i.open>today&&qib===0&&tot===0&&i.financials!=="weak")verdict="WATCH";
   else if(score<=2||i.financials==="weak"||(closingOrClosed&&qib<1))verdict="DON'T APPLY";
   else verdict="WATCH";
-  if(i.verdictOverride)reasons.push("Verdict overridden by research: "+(i.note||"no reason recorded"));
+  if(i.verdictOverride)reasons.push("Our view set by research: "+(i.note||"no reason recorded"));
   return{verdict,score,reasons};
 }
 function ipoStatusDerived(i){
@@ -9777,30 +9787,32 @@ function renderIpo(){
     return d!==null&&d>=0&&d<=3&&ipoStatusDerived(i)!=="Listed"});
   const verdictCls=v=>v==="APPLY"?"setup":v==="WATCH"?"watch":"no";
   $("#bottomBody").innerHTML=`
-   <div class="deskHead"><div><h3>IPO · mainboard only</h3>
-    <p><b>SME IPOs are hard-excluded</b> — this section tracks big mainboard issues only.
-    Entries are manual/research-fed; nothing is scraped or invented. GMP is an
-    unofficial note, never a verified quote, and never decides a verdict alone —
-    QIB-led subscription quality and researched financials decide.</p></div></div>
+   <div class="deskHead"><div><h3>IPOs · big companies only</h3>
+    <p>Only big-company (mainboard) IPOs are shown — small SME IPOs are never included.
+    Every entry is added by hand from research; nothing is made up. The grey-market
+    premium (GMP) is unofficial talk and never decides our view alone — how much big
+    investors apply, and the company's money health, decide.</p></div></div>
    ${closingToday.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);
-     const action=v.verdict==="APPLY"
-       ?`Apply 1 lot (₹${fmt(lotAmt,0)}) at cut-off price in Kite and approve the UPI mandate before 5:00 PM IST today.`
+     const action=i.sample
+       ?"This is a sample entry to show how this screen works — it is not a real IPO. Do not apply anywhere."
+       :v.verdict==="APPLY"
+       ?`Apply for the smallest amount (₹${fmt(lotAmt,0)}) in Kite at the cut-off price, and approve the UPI request before 5:00 PM today. Applying only blocks the money — shares come only if you are allotted.`
        :v.verdict==="DON'T APPLY"
-       ?"Do not apply. Capital stays free for the best-shares list."
-       :"Only apply if full research completes before the 5:00 PM IST mandate deadline — otherwise skip. No research, no apply.";
+       ?"Do not apply. Your money stays free."
+       :"Wait — apply only if full research is done before 5:00 PM today, otherwise skip. No research, no apply.";
      return`<div class="regimeBanner ${v.verdict==="DON'T APPLY"?"def":""}" style="margin-bottom:12px">
-       <div><div class="rl">CLOSING TODAY · ${esc(i.name)}</div>
+       <div><div class="rl">${i.sample?"SAMPLE — HOW THIS WORKS":"CLOSING TODAY"} · ${esc(i.name)}</div>
        <p>${v.reasons.map(esc).join(" · ")}</p>
        <p><b>Action:</b> ${action}</p></div>
        <span class="verdict ${verdictCls(v.verdict)}">${v.verdict}</span>
        ${i.sample?'<span class="srcBadge">SAMPLE</span>':""}</div>`}).join("")}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:12px">
-     <div class="card"><h3>Tracked</h3><div class="stat"><div class="k">Mainboard IPOs</div>
+     <div class="card"><h3>We track</h3><div class="stat"><div class="k">Big-company IPOs</div>
        <div class="v">${list.length}</div></div></div>
-     <div class="card"><h3>Capital blocked</h3><div class="stat">
-       <div class="k">Applied, awaiting allotment</div><div class="v">₹${fmt(blocked,0)}</div></div>
-       <p style="margin-top:6px">Blocked money is not trading capital until the mandate releases.</p></div>
+     <div class="card"><h3>Money blocked</h3><div class="stat">
+       <div class="k">Applied, waiting for allotment</div><div class="v">₹${fmt(blocked,0)}</div></div>
+       <p style="margin-top:6px">This money stays blocked until shares are allotted or the amount is released back.</p></div>
      <div class="card"><h3>Closing soon</h3><div class="stat"><div class="k">Within 3 days</div>
        <div class="v">${closingSoon.length}</div></div>
        <p style="margin-top:6px">${closingSoon.length?closingSoon.map(i=>esc(i.name)).join(", "):"Nothing closes in the next 3 days."}</p></div>
@@ -9808,19 +9820,18 @@ function renderIpo(){
    <div class="anGrid">${list.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);const d=ipoDaysLeft(i);
      return`<div class="card deskCard setupCard" style="cursor:default">
-      <h3>${esc(i.name)} <span class="tagchip">MAINBOARD</span>
-        <span class="verdict ${verdictCls(v.verdict)}">${v.verdict}</span>
-        ${i.sample?'<span class="srcBadge">SAMPLE</span>':""}</h3>
+      <h3>${esc(i.name)}
+        <span class="verdict ${verdictCls(v.verdict)}">${i.sample?"Sample view: ":"Our view: "}${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</span></h3>
       <div class="lv">
-        <div><span>Open → Close</span><b>${i.open||"—"} → ${i.close||"—"}</b></div>
-        <div><span>Allotment / Listing</span><b>${i.allotment||"—"} / ${i.listing||"—"}</b></div>
-        <div><span>Band · 1 lot</span><b>₹${fmt(i.priceLow||i.price||0,0)}–${fmt(i.price||0,0)} · ₹${fmt(lotAmt,0)}</b></div>
-        <div><span>Issue size</span><b>${i.issueSize?"₹"+fmt(i.issueSize,0)+" cr":"—"}</b></div>
+        <div><span>Apply between</span><b>${i.open||"—"} → ${i.close||"—"}</b></div>
+        <div><span>Allotment / Listing day</span><b>${i.allotment||"—"} / ${i.listing||"—"}</b></div>
+        <div><span>Price range · smallest amount</span><b>₹${fmt(i.priceLow||i.price||0,0)}–${fmt(i.price||0,0)} per share · ₹${fmt(lotAmt,0)}</b></div>
+        <div><span>Total size</span><b>${i.issueSize?"₹"+fmt(i.issueSize,0)+" crore":"—"}</b></div>
       </div>
-      <p>Subscription QIB <b>${i.subQib||0}×</b> · NII <b>${i.subNii||0}×</b> ·
-        Retail <b>${i.subRetail||0}×</b> · Total <b>${i.subTotal||0}×</b>
-        <span class="muted">(as of ${esc(i.subAsOf||"not recorded")})</span><br>
-        GMP note (unofficial): ${esc(i.gmp||"—")}<br>
+      <p>Applied so far — big investors <b>${i.subQib||0}×</b> · rich investors <b>${i.subNii||0}×</b> ·
+        small investors <b>${i.subRetail||0}×</b> · overall <b>${i.subTotal||0}×</b>
+        <span class="muted">(${esc(i.subAsOf||"time not recorded")})</span><br>
+        Grey-market talk (unofficial): ${esc(i.gmp||"—")}<br>
         ${v.reasons.map(esc).join(" · ")}<br>
         <span class="muted">${esc(i.note||"")} ${d!==null?(d===0?"· closes today":d>0?"· closes in "+d+"d":"· closed "+(-d)+"d ago"):""}</span></p>
       <div class="btnRow">
@@ -9832,7 +9843,7 @@ function renderIpo(){
         <button class="rbtn" data-ipo-del="${i.id}">Delete</button>
       </div></div>`}).join("")||`<div class="empty"><b>No mainboard IPOs tracked</b>Add one below from research.</div>`}
    </div>
-   <div class="card" style="margin-bottom:12px"><h3>Add a mainboard IPO (research-fed)</h3>
+   <div class="card" style="margin-bottom:12px"><h3>Add a big-company IPO (from research)</h3>
      <div class="ipoForm">
        <div class="field"><label>Name</label><input id="ipoName" type="text" placeholder="Company name" maxlength="48"></div>
        <div class="field"><label>Segment</label><select id="ipoSegment">
@@ -9841,21 +9852,21 @@ function renderIpo(){
        <div class="field"><label>Closes</label><input id="ipoClose" type="date"></div>
        <div class="field"><label>Allotment</label><input id="ipoAllot" type="date"></div>
        <div class="field"><label>Listing</label><input id="ipoList" type="date"></div>
-       <div class="field"><label>Band low ₹</label><input id="ipoPriceLow" type="number" min="0" step="1"></div>
-       <div class="field"><label>Band top ₹</label><input id="ipoPrice" type="number" min="0" step="1"></div>
-       <div class="field"><label>Lot size (shares)</label><input id="ipoLot" type="number" min="0" step="1"></div>
-       <div class="field"><label>Lots applied</label><input id="ipoLots" type="number" min="1" step="1" value="1"></div>
-       <div class="field"><label>Issue size ₹ cr</label><input id="ipoIssue" type="number" min="0" step="1"></div>
-       <div class="field"><label>QIB ×</label><input id="ipoQib" type="number" min="0" step="0.1"></div>
-       <div class="field"><label>NII ×</label><input id="ipoNii" type="number" min="0" step="0.1"></div>
-       <div class="field"><label>Retail ×</label><input id="ipoRetail" type="number" min="0" step="0.1"></div>
-       <div class="field"><label>Total ×</label><input id="ipoTotal" type="number" min="0" step="0.1"></div>
-       <div class="field"><label>Subscription as-of</label><input id="ipoAsOf" type="text" placeholder="e.g. Day 3, 4 PM" maxlength="40"></div>
-       <div class="field"><label>GMP note (unofficial)</label><input id="ipoGmp" type="text" placeholder="e.g. ₹82" maxlength="40"></div>
-       <div class="field"><label>GMP %</label><input id="ipoGmpPct" type="number" step="0.5"></div>
-       <div class="field"><label>Financials (research)</label><select id="ipoFin">
+       <div class="field"><label>Price range low ₹</label><input id="ipoPriceLow" type="number" min="0" step="1"></div>
+       <div class="field"><label>Price range top ₹</label><input id="ipoPrice" type="number" min="0" step="1"></div>
+       <div class="field"><label>Shares in smallest amount</label><input id="ipoLot" type="number" min="0" step="1"></div>
+       <div class="field"><label>How many lots applied</label><input id="ipoLots" type="number" min="1" step="1" value="1"></div>
+       <div class="field"><label>Total size ₹ crore</label><input id="ipoIssue" type="number" min="0" step="1"></div>
+       <div class="field"><label>Big investors applied (×)</label><input id="ipoQib" type="number" min="0" step="0.1"></div>
+       <div class="field"><label>Rich investors applied (×)</label><input id="ipoNii" type="number" min="0" step="0.1"></div>
+       <div class="field"><label>Small investors applied (×)</label><input id="ipoRetail" type="number" min="0" step="0.1"></div>
+       <div class="field"><label>Overall applied (×)</label><input id="ipoTotal" type="number" min="0" step="0.1"></div>
+       <div class="field"><label>Applied numbers as of</label><input id="ipoAsOf" type="text" placeholder="e.g. Day 3, 4 PM" maxlength="40"></div>
+       <div class="field"><label>Grey-market talk (unofficial)</label><input id="ipoGmp" type="text" placeholder="e.g. ₹82" maxlength="40"></div>
+       <div class="field"><label>Grey-market talk %</label><input id="ipoGmpPct" type="number" step="0.5"></div>
+       <div class="field"><label>Company money health (research)</label><select id="ipoFin">
          <option>unknown</option><option>strong</option><option>mixed</option><option>weak</option></select></div>
-       <div class="field"><label>Valuation (research)</label><select id="ipoVal">
+       <div class="field"><label>Price fair or costly (research)</label><select id="ipoVal">
          <option>unknown</option><option>reasonable</option><option>fair</option><option>expensive</option></select></div>
        <div class="field"><label>Research note</label><input id="ipoNote" type="text" placeholder="Why apply / skip" maxlength="100"></div>
      </div>
@@ -9863,7 +9874,7 @@ function renderIpo(){
    </div>`;
   $("#ipoAdd").onclick=()=>{
     if($("#ipoSegment").value==="sme"){
-      toast("SME IPOs are hard-excluded — mainboard only.","warn");return}
+      toast("Small SME IPOs are never included — big companies only.","warn");return}
     const name=$("#ipoName").value.trim(),close=$("#ipoClose").value;
     if(!name){toast("IPO name is required.","warn");return}
     if(!close){toast("Closing date is required — that is the date that matters.","warn");return}
@@ -10551,7 +10562,7 @@ $("#shotFile").addEventListener("change",e=>{
 /* ---- Real data without API: bulk CSV, screenshot intake, holidays ---- */
 function parseBulkCsv(text,filename,defaultSymbol){
   const lines=text.replace(/^\ufeff/,"").trim().split(/\r?\n/).filter(l=>l.trim());
-  if(lines.length<2)return{barsBySymbol:{},report:{file:filename,error:"no data rows",symbols:{}}};
+  if(lines.length<2)return{barsBySymbol:{},report:{file:filename,error:"This file is empty — it has no price rows.",symbols:{}}};
   const delim=lines[0].includes("\t")?"\t":(lines[0].split(";").length>lines[0].split(",").length?";":",");
   const split=l=>l.split(delim).map(x=>x.trim().replace(/^"|"$/g,""));
   const alias={symbol:"symbol",ticker:"symbol",scrip:"symbol",date:"date",timestamp:"date",
@@ -10563,7 +10574,7 @@ function parseBulkCsv(text,filename,defaultSymbol){
     if(/^\d{4}-\d{2}-\d{2}|^\d{2}[-/]\d{2}[-/]\d{4}/.test(lines[0])){
       header=["date","open","high","low","close","volume"];rows=lines;}
     else return{barsBySymbol:{},report:{file:filename,
-      error:"columns not recognised — need date,open,high,low,close,volume",symbols:{}}};
+      error:"Could not read this file — the first row must name the columns: date, open, high, low, close, volume.",symbols:{}}};
   }
   const idx={};header.forEach((h,i)=>{if(!(h in idx))idx[h]=i});
   const fileSym=(defaultSymbol||filename.replace(/\.[^.]+$/,"")).toUpperCase()
@@ -10585,15 +10596,16 @@ function parseBulkCsv(text,filename,defaultSymbol){
     const rep=reports[sym]=reports[sym]||{rows:0,accepted:0,bad_rows:0,bad_reasons:{},duplicates:0};
     rep.rows++;
     const bad=reason=>{rep.bad_rows++;rep.bad_reasons[reason]=(rep.bad_reasons[reason]||0)+1};
-    if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym))return bad("missing/invalid symbol");
+    if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym))return bad("share name missing or wrong");
     const time=parseDate(cell("date"));
     const[o,h,l,c]=["open","high","low","close"].map(k=>num(cell(k)));
     const v=num(cell("volume"))||0;
-    if(!time)return bad("bad date");
-    if([o,h,l,c].some(x=>x===null))return bad("missing OHLC");
-    if(Math.min(o,h,l,c)<=0)return bad("non-positive price");
-    if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)return bad("OHLC inconsistent (high/low)");
-    if(v<0)return bad("negative volume");
+    if(!time)return bad("date could not be read");
+    if(time>Date.now()/1000+86400)return bad("date is in the future");
+    if([o,h,l,c].some(x=>x===null))return bad("a price is missing");
+    if(Math.min(o,h,l,c)<=0)return bad("price is zero or negative");
+    if(h<Math.max(o,c)||l>Math.min(o,c)||h<l)return bad("high/low do not match open/close");
+    if(v<0)return bad("volume is negative");
     grouped[sym]=grouped[sym]||{};
     if(grouped[sym][time])rep.duplicates++;
     grouped[sym][time]={time,open:o,high:h,low:l,close:c,volume:Math.round(v)};
@@ -10617,11 +10629,11 @@ function parseBulkCsv(text,filename,defaultSymbol){
 }
 async function importCsvFiles(fileList){
   const files=[...fileList].filter(f=>/\.csv$/i.test(f.name)||f.type.includes("csv"));
-  if(!files.length){toast("Drop CSV files — daily bars, one combined file or one file per symbol.","warn");return}
+  if(!files.length){toast("That is not a CSV file — drop a .csv file with daily prices.","warn");return}
   const reports=[];let totalBars=0;const touched=[];
   for(const file of files){
     if(file.size>16*1024*1024){reports.push({file:file.name,
-      error:`${(file.size/1048576).toFixed(1)} MB is too large — export daily bars, not intraday.`,symbols:{}});continue}
+      error:`This file is too big (${(file.size/1048576).toFixed(1)} MB) — use daily prices, not minute-by-minute prices.`,symbols:{}});continue}
     const text=await file.text();
     const{barsBySymbol,report}=parseBulkCsv(text,file.name);
     reports.push(report);
@@ -10635,9 +10647,11 @@ async function importCsvFiles(fileList){
               new Date(merged.at(-1).time*1000).toISOString().slice(0,10)};
       wlRegister(sym);touched.push(sym);totalBars+=bars.length;
     });
-    // best-effort backend SQLite sync; local import stands either way
-    backendFetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({files:[{name:file.name,text}]}),timeout:15000}).catch(()=>null);
+    // sync to the laptop program only when live prices are connected;
+    // otherwise the local import stands and no dead localhost call is made
+    if(state.dataSource==="live")
+      backendFetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({files:[{name:file.name,text}]}),timeout:15000}).catch(()=>null);
   }
   store.set("imported",imported);
   Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
@@ -10645,22 +10659,24 @@ async function importCsvFiles(fileList){
   window.__lastBulkImport={reports,touched:[...new Set(touched)],totalBars};
   if(touched.length){
     loadSymbol(touched.includes(state.symbol)?state.symbol:touched[0],"1D");
-    toast(`Imported ${totalBars} bars for ${[...new Set(touched)].join(", ")} — your imported prices now show in watchlists, the best-shares list and the morning check.`);
-  }else toast("No symbol had 10+ valid bars — see the validation report in Data.","err");
+    toast(`Imported ${totalBars} days of prices for ${[...new Set(touched)].join(", ")} — these real prices now show in the watchlist, best shares and morning check.`);
+  }else toast("Nothing was imported — the file needs at least 10 days of correct prices. The report below says why.","err");
   if(activeTab==="data")renderData();else openTab("data");
+  const repEl=document.querySelector(".importReport");
+  if(repEl)repEl.scrollIntoView({block:"start",behavior:"smooth"});
 }
 function bulkReportHtml(){
   const r=window.__lastBulkImport;if(!r)return"";
   const rows=r.reports.flatMap(rep=>rep.error
     ?[`<tr><td>${esc(rep.file)}</td><td colspan="5" class="down">${esc(rep.error)}</td></tr>`]
     :Object.entries(rep.symbols).map(([sym,v])=>`<tr><td>${esc(rep.file)}</td>
-      <td><b>${esc(sym)}</b></td><td>${v.bars||0} bars<br><small>${esc(v.from||"")} → ${esc(v.to||"")}</small></td>
-      <td>Grade ${v.grade||"—"}<br><small>gaps&gt;5d ${v.gaps_over_5d||0} · jumps&gt;20% ${v.jumps_over_20pct||0}</small></td>
-      <td>${v.bad_rows||0} bad${v.duplicates?` · ${v.duplicates} dup`:""}<br><small>${esc(Object.entries(v.bad_reasons||{}).map(([k,n])=>k+" ×"+n).join(", "))}</small></td>
-      <td><span class="srcBadge">IMPORTED ${esc(v.data_date||"")}</span></td></tr>`));
-  return`<div class="importReport"><b>Validation report</b>
-    <div class="tableScroll"><table><thead><tr><th>File</th><th>Symbol</th><th>Bars / range</th>
-    <th>Quality</th><th>Rejected</th><th>Source</th></tr></thead>
+      <td><b>${esc(sym)}</b></td><td>${v.bars||0} days<br><small>${esc(v.from||"")} → ${esc(v.to||"")}</small>${(v.bars||0)<10?'<br><span class="down">Only '+(v.bars||0)+' days — need at least 10, so this was not imported.</span>':""}</td>
+      <td>Quality ${v.grade||"—"}<br><small>${v.gaps_over_5d||0} long gaps · ${v.jumps_over_20pct||0} sudden jumps over 20%</small></td>
+      <td>${v.bad_rows||0} rows rejected${v.duplicates?` · ${v.duplicates} repeated days`:""}<br><small>${esc(Object.entries(v.bad_reasons||{}).map(([k,n])=>k+" ×"+n).join(", "))}</small></td>
+      <td>${(v.bars||0)>=10?"Imported prices, last day "+esc(v.data_date||""):"Not imported"}</td></tr>`));
+  return`<div class="importReport"><b>Import report — what happened to your file</b>
+    <div class="tableScroll"><table><thead><tr><th>File</th><th>Share</th><th>Days imported</th>
+    <th>Quality</th><th>Rows rejected</th><th>Result</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table></div></div>`;
 }
 function shots(){return store.get("chartShots",[])}
@@ -11492,7 +11508,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday87";
+const TB_VERSION="2026.12.27-sunday88";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12615,10 +12631,11 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> "ready" is honest
-   about charges now. Every screen shows the gain after charges, and a share whose
-   gain falls below our 1.8 rule after charges is called "almost ready", not ready.
-   No orders; real same-day trading still needs your explicit approval.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the practice-trade,
+   IPO and price-import journeys were walked end to end and fixed — a practice trade
+   can no longer open twice, sample IPOs never tell you to apply, and a bad import
+   file now explains itself in plain words at the top of the report. Gain after
+   charges is still shown on every screen. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -14324,7 +14341,7 @@ function renderIpoKx(){
        <td>${ipoDateRange(i)}</td>
        <td class="num">${fmt(i.priceLow||i.price||0,0)} - ${fmt(i.price||0,0)}</td>
        <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
-       <td><b class="${v.verdict==="APPLY"?"up":"down"}">${v.verdict==="APPLY"?"Apply":"Don't apply"}</b></td>
+       <td><b class="${v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Sample: ":""}${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
        <td><span class="${status==="Open now"?"up":status==="Coming soon"?"":""}" style="font-weight:600;${status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${status}</span></td>
        <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
      ||`<tr><td colspan="7"><div class="kxEmpty"><b>No big IPOs tracked yet</b>Add one from research. Small SME IPOs are never shown here.</div></td></tr>`}
@@ -14343,15 +14360,18 @@ function renderIpoKx(){
     const ipo=state.ipos.find(i=>String(i.id)===b.dataset.ipoMenu);if(!ipo)return;
     const v=ipoVerdict(ipo);
     kxMenu("kxIpoMenuPop",ipo.name,[
-      ["Verdict: "+v.verdict,()=>openModal(`<h2>${esc(ipo.name)}</h2>
-        <p><b>Verdict: ${v.verdict}</b> · status ${esc(ipoStatusDerived(ipo))}</p>
+      ["Why this view?",()=>openModal(`<h2>${esc(ipo.name)}</h2>
+        <p><b>${ipo.sample?"Sample view":"Our view"}: ${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample entry, not a real IPO":""}</p>
         <ul>${v.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
         <p>${esc(ipo.note||"")}</p>
         <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)],
-      ["Mark Applied",()=>{ipo.status="Applied";store.set("ipos",state.ipos);renderIpoKx()}],
+      ["Mark Applied",()=>{if(ipo.sample){toast("This is a sample entry — there is nothing real to apply for.","warn");return}
+        ipo.status="Applied";store.set("ipos",state.ipos);renderIpoKx();
+        toast("Marked applied — ₹"+fmt((+ipo.lot||0)*(+ipo.price||0)*(+ipo.lots||1),0)+" stays blocked until allotment or release.")}],
       ["Mark Skipped",()=>{ipo.status="Skipped";store.set("ipos",state.ipos);renderIpoKx()}],
       ["Edit in tracker",()=>openTab("ipo",true)],
-      ["Delete",()=>{state.ipos=state.ipos.filter(i=>i!==ipo);
+      ["Delete",()=>{if(!confirm("Delete "+ipo.name+" from the IPO list?"))return;
+        state.ipos=state.ipos.filter(i=>i!==ipo);
         store.set("ipos",state.ipos);renderIpoKx();toast("IPO removed: "+ipo.name)}]
     ],b)}));
 }
@@ -16167,7 +16187,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday87</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday88</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
