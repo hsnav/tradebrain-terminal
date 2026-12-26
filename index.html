@@ -9257,7 +9257,7 @@ function renderBacktest(){
         ${r.trades.slice(-30).reverse().map(t=>`<tr><td><b>${t.symbol}</b></td>
           <td>${dstr0(t.entryTime)} @ ${fmt(t.entry)}</td>
           <td>${dstr0(t.exitTime)} @ ${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
-          <td>${t.why||"signal"}</td><td>${t.qty}</td>
+          <td>${({signal:"rule said sell",stop:"exit-if-wrong hit",target:"target hit",end:"test ended"})[t.why]||t.why||"rule said sell"}</td><td>${t.qty}</td>
           <td class="${t.pnl>=0?"up":"down"}">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td></tr>`).join("")}
         </tbody></table></div>`:""}`;
       drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
@@ -9305,14 +9305,14 @@ function renderBacktest(){
       <h3 style="margin:14px 0 6px">First half vs second half</h3>
       <div class="tableScroll"><table class="wfTable"><thead><tr><th>Half</th><th>Days</th><th>Gain or loss</th><th>Trades</th><th>Trades that won</th><th>Worst fall</th></tr></thead><tbody>
         <tr><td>First half<br><small class="muted">${dstr(bars[0].time)} → ${dstr(bars[mid-1].time)}</small></td><td>${mid}</td>
-          <td class="${h1.ret>=0?"up":"down"}">${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}%</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${h1.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.abs(h1.ret)<0.05?"":h1.ret>0?"up":"down"}">${Math.abs(h1.ret)<0.05?"0.0":(h1.ret>0?"+":"")+h1.ret.toFixed(1)}%</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${h1.maxDD.toFixed(1)}%</td></tr>
         <tr><td>Second half<br><small class="muted">${dstr(bars[mid].time)} → ${dstr(bars[bars.length-1].time)}</small></td><td>${bars.length-mid}</td>
-          <td class="${h2.ret>=0?"up":"down"}">${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}%</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${h2.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.abs(h2.ret)<0.05?"":h2.ret>0?"up":"down"}">${Math.abs(h2.ret)<0.05?"0.0":(h2.ret>0?"+":"")+h2.ret.toFixed(1)}%</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${h2.maxDD.toFixed(1)}%</td></tr>
       </tbody></table></div>
       <p style="margin-top:7px">Each half starts again from the same money. If the second half does badly, the full-period result was luck — not proof the rule works.</p>
       <h3 style="margin:14px 0 6px">Month by month</h3>
       ${r.monthly.length?`<div class="monthGrid">${r.monthly.map(m=>`
-        <div class="monthCell ${m.ret>=0?"pos":"neg"}"><span>${m.month}</span><b>${m.ret>=0?"+":""}${m.ret.toFixed(1)}%</b></div>`).join("")}</div>`
+        <div class="monthCell ${Math.abs(m.ret)<0.05?"":m.ret>0?"pos":"neg"}"><span>${m.month}</span><b>${Math.abs(m.ret)<0.05?"0.0":(m.ret>0?"+":"")+m.ret.toFixed(1)}%</b></div>`).join("")}</div>`
       :`<div class="empty"><b>No monthly result</b>This run produced nothing to show month by month.</div>`}
       <p style="margin-top:9px">How this test works: buy only, decision at day’s close, buy at next day’s open, charges as listed, exit levels checked honestly against each day’s high–low. Prices used: ${DataAdapter.mode(sym).toLowerCase()}. Old days never guarantee future profit.</p>
       ${mcHtml(r.trades.map(t=>t.pnl),capital,sym+" trades")}
@@ -9321,7 +9321,7 @@ function renderBacktest(){
         ${r.trades.slice(-30).reverse().map(t=>`<tr>
           <td>${dstr(t.entryTime)} @ ${fmt(t.entry)}</td>
           <td>${dstr(t.exitTime)} @ ${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
-          <td>${t.why||"signal"}</td><td>${t.qty}</td><td>${fmt(t.costs)}</td>
+          <td>${({signal:"rule said sell",stop:"exit-if-wrong hit",target:"target hit",end:"test ended"})[t.why]||t.why||"rule said sell"}</td><td>${t.qty}</td><td>${fmt(t.costs)}</td>
           <td class="${t.pnl>=0?"up":"down"}">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No trades happened</b>Try the other rule, change the numbers, or import real prices in Data &amp; backup.</div>`}`;
     drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
@@ -9805,7 +9805,7 @@ function renderIpo(){
    <div class="deskHead"><div><h3>IPOs · big companies only</h3>
     <p>Only big-company IPOs are shown — small-company IPOs are never included.
     Every entry is added by hand from research; nothing is made up. The grey-market
-    premium (GMP) is unofficial talk and never decides our view alone — how much big
+    premium is unofficial talk and never decides our view alone — how much big
     investors apply, and the company's money health, decide.</p></div></div>
    ${closingToday.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);
@@ -11527,11 +11527,11 @@ applyWatchView();
 
 /* ================= Intraday Desk (PAPER ONLY) + Alert Center + LOQ checklist =================
    Version 2026.12.24-intraday. Intraday is paper-only simulation: no orders, and
-   real intraday trading needs the your clear yes (never assumed here).
+   real same-day trading needs your clear yes (never assumed here).
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday99";
+const TB_VERSION="2026.12.27-sunday100";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11982,11 +11982,11 @@ function morningBackendNote(snapshot){
   return "Laptop morning scan not fetched yet — local labelled scan shown.";
 }
 const MORNING_CHECKLIST=[
- ["observe","Observe the first 15 minutes — no chasing the opening print"],
- ["trigger","No order before the trigger level actually trades"],
- ["onePosition","One position only on the first day"],
- ["halfSize","Half size for the first week (follow the time-of-day plan)"],
- ["paperOnly","Paper only — real intraday needs the your clear yes"],
+ ["observe","Watch the first 15 minutes — do not chase the opening rush"],
+ ["trigger","No practice trade before the price actually reaches your buy level"],
+ ["onePosition","Only one practice trade on the first day"],
+ ["halfSize","Use half the usual money for the first week"],
+ ["paperOnly","Practice only — real same-day trading only when you clearly say yes"],
 ];
 function morningChecklistState(){
   const today=istParts().date;
@@ -12046,7 +12046,7 @@ function morningScanHtml(){
      <td><span class="verdict ${r.verdict==="CANDIDATE"?"setup":"no"}">${esc({"CANDIDATE":"Worth watching","WATCH":"Watch only","NO TRADE":"No trade"}[r.verdict]||r.verdict)}</span>
        ${i<5&&r.plan?`<div class="msPlan">${esc(r.plan.type)} · buy near ₹${fmt(r.plan.entry)} ·
          exit if wrong ₹${fmt(r.plan.stop)} · target ₹${fmt(r.plan.target)} ·
-         gain vs risk after charges 1:${r.plan.netRR.toFixed(2)}${r.plan.qty?" · "+r.plan.qty+" shares":""}</div>`
+         gain vs risk after charges 1:${r.plan.netRR.toFixed(2)}${r.plan.qty?" · "+r.plan.qty+(r.plan.qty===1?" share":" shares"):""}</div>`
         :i<5?`<div class="msPlan">No plan yet — checks not met.</div>`:""}</td>
    </tr>`).join("")||`<tr><td colspan="13">No morning rows — no labelled same-day candles yet.</td></tr>`}
    </tbody></table></div>
@@ -12667,12 +12667,11 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The watchlist list-picker now closes with Esc, an outside tap, or
-   changing page — it no longer stays open over every screen.
-   Same-day practice now gives the real reason in plain words when
-   no trade passes. Watchlists 1–4 have plain names (Best risers,
-   Ready to check, Rising well, Waiting for a dip). Sample prices
-   stay labelled. No orders are placed here.</p>
+   The morning checklist is in plain words now. A sample IPO no
+   longer reads as a green Apply — it says Sample, do not apply.
+   Test-old-days months that round to zero show plain 0.0%, and
+   the trade list says why each trade ended in plain words.
+   Sample prices stay labelled. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13079,7 +13078,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
         <div class="dashCard wide"><h3>IPO — mainboard only <button data-dash="ipo">Bids</button></h3>
           ${ipos.length?`<div class="dashRows" style="border-top:0;margin-top:0">${ipos.map(i=>`
             <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (sample — not a real IPO)":(" · closes "+i.close+(i.close===today?" · <b>closing today, approve UPI by 5:00 PM IST</b>":""))}</span>
-            <b>${i.sample?"Sample: ":""}${ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")}</div>`
+            <b>${i.sample?"Sample — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")}</div>`
           :`<p class="dashNote" style="margin:0">No big-company IPO on record. Add researched IPOs in Bids — small-company IPOs are excluded.</p>`}
         </div>
       </div>`;
@@ -13928,7 +13927,7 @@ function renderDashboardKx(){
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
       <small>${i.sample?"sample entry — not a real IPO":("last day to apply "+esc(i.close)+(i.close===today?" · closing today, apply before 5:00 PM":""))}</small></span>
-      <b>${i.sample?"Sample: ":""}${ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
+      <b>${i.sample?"Sample — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
      :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company (SME) IPOs are never taken.</p>`}
    </div>`);
   bindDashCommon();
@@ -14395,8 +14394,8 @@ function renderIpoKx(){
        <td>${ipoDateRange(i)}</td>
        <td class="num">${fmt(i.priceLow||i.price||0,0)} - ${fmt(i.price||0,0)}</td>
        <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
-       <td><b class="${v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Sample: ":""}${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
-       <td><span class="${status==="Open now"?"up":status==="Coming soon"?"":""}" style="font-weight:600;${status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${status}</span></td>
+       <td><b class="${i.sample?"":v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${!i.sample&&v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Sample — do not apply":v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
+       <td><span class="${!i.sample&&status==="Open now"?"up":""}" style="font-weight:600;${i.sample?"color:#999":status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${i.sample?"Sample dates":status}</span></td>
        <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
      ||`<tr><td colspan="7"><div class="kxEmpty"><b>No big IPOs tracked yet</b>Add one from research. Small-company IPOs are never shown here.</div></td></tr>`}
     </tbody></table></div>
@@ -14415,7 +14414,7 @@ function renderIpoKx(){
     const v=ipoVerdict(ipo);
     kxMenu("kxIpoMenuPop",ipo.name,[
       ["Why this view?",()=>openModal(`<h2>${esc(ipo.name)}</h2>
-        <p><b>${ipo.sample?"Sample view":"Our view"}: ${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample entry, not a real IPO":""}</p>
+        <p><b>${ipo.sample?"Sample entry — do not apply anywhere":"Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample entry, not a real IPO":""}</p>
         <ul>${v.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
         <p>${esc(ipo.note||"")}</p>
         <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)],
@@ -16242,7 +16241,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday99</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday100</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
