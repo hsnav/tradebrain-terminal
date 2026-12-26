@@ -8454,7 +8454,7 @@ function renderPlans(){
   $("#bottomBody").innerHTML=`
    <div class="deskHead"><div><h3>Plans · trade lifecycle</h3>
     <p>Idea → you approval → active position → managed exit → review.
-    Approval records his manual yes only; orders are placed by you in Kite.</p></div>
+    Approval records your manual yes only; orders are placed by you in Kite.</p></div>
     <div class="deskActions"><button class="rbtn" id="lcRefresh">Refresh marks</button></div></div>
    ${lcRiskStripHtml(rd,src)}
    <div class="card deskCard" style="margin-bottom:12px"><h3>Weekly review <span class="srcBadge">${esc(src)}</span></h3>
@@ -11060,7 +11060,7 @@ function renderReport(){
 /* ---- help / shortcuts / reset / boot ---- */
 $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h2>TradeBrain Terminal</h2>
-  <p><b>Version ${TB_VERSION}</b> — Intraday Desk (paper only), Alert Center inbox, LOQ first-run checklist with corrupt-state recovery.</p>
+  <p><b>Version ${TB_VERSION}</b> — clean Kite-style screens, plain labels, no order is ever placed here.</p>
   <p>Your pure-free practice and planning terminal for your best-shares watchlists. Prices are <b>sample</b> until you import CSV data — the badge at the top always says which. Live data is a later, paid step (Kite Connect ₹500/month) and needs your explicit yes.</p>
   <h3>Keyboard</h3>
   <ul>
@@ -11458,7 +11458,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday77";
+const TB_VERSION="2026.12.27-sunday78";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12570,11 +12570,10 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download journal + plans export</button>
        <button class="btn" data-loq="reset">Safe reset…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> Intraday Desk (paper only, session phases,
-   opening range + VWAP setups, 2/day cap, 15:15 square-off), Alert Center inbox (ack/snooze/history,
-   unread bell), this LOQ checklist with corrupt-state recovery, and accessibility hardening
-   (focus-visible, 44px touch targets, text-labelled severity). No orders; real intraday still needs
-   the owner's explicit approval.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> a cleaner first look for a new
+   user — plain "Sample data" labels instead of jargon, sector and morning-scan rows without
+   boxes, and empty screens that say the next step in plain words. No orders; real intraday
+   still needs your explicit approval.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12883,7 +12882,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   tb.appendChild(pb);tb.appendChild(ab);
   /* watchlist search placeholder like Kite */
   const add=document.querySelector('#wlAddSym');
-  if(add)add.placeholder='Search eg: reliance, cupid, nifty';
+  if(add)add.placeholder='Search a share, e.g. RELIANCE';
   /* mobile nav — Kite app labels */
   const mnav=[...document.querySelectorAll('#mobileNav button')];
   const ml=[['watch','Watchlist'],['orders','Orders'],['portfolio','Portfolio'],['bids','Bids'],['apps','Apps']];
@@ -13405,7 +13404,7 @@ function holdingsData(){
       netPct:invested?pnl/invested*100:0,dayPnl,changePct:a.changePct}});
 }
 function barHtml(rows,metric){
-  if(!rows.length)return`<div class="kxBarEmpty">No open paper holdings yet.</div>`;
+  if(!rows.length)return`<div class="kxBarEmpty">No paper holdings yet. Open a share, make a plan, and send it to paper — it will show here.</div>`;
   const val=r=>metric==="invested"?r.invested:metric==="pnl"?Math.abs(r.pnl):r.cur;
   const total=rows.reduce((t,r)=>t+val(r),0)||1;
   return`<div class="kxBar">${rows.map((r,i)=>
@@ -13434,7 +13433,7 @@ function renderIndices(){
   const idxMode=(DataAdapter.mode("NIFTY")==="SAMPLE"||DataAdapter.mode("SENSEX")==="SAMPLE")
     ?"sample":modeLabel();
   idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
-    `<span class="kxSampleTag" title="Index values on ${idxMode} bars — not live quotes">${idxMode}</span>`;
+    `<span class="kxSampleTag" title="Index values on ${idxMode} prices — not live quotes" hidden>${idxMode}</span>`;
   idxStrip.querySelectorAll(".kxIdx").forEach((el,i)=>{el.style.cursor="pointer";
     el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" bars — click for chart";
     el.addEventListener("click",()=>loadSymbol(i?"SENSEX":"NIFTY"))});
@@ -13520,7 +13519,7 @@ const watch=q("#watch");
 const wlAdd=watch.querySelector(".wlAdd");
 wlAdd.className="kxSearch";
 wlAdd.innerHTML=`${ico.search}<input id="wlAddSym" maxlength="20" autocomplete="off"
-  placeholder="Search eg: infy bse, nifty fut" aria-label="Search instruments">
+  placeholder="Search a share, e.g. INFY" aria-label="Search instruments">
   <button class="kxKbd" id="kxCtrlK" title="Command palette">Ctrl + K</button>
   <button class="kxFilterBtn" id="kxWlFilter" aria-label="Sort and filter watchlist" title="Sort watchlist">${ico.filter}</button>
   <div class="kxSearchDrop" id="kxSearchDrop"></div>`;
@@ -15346,7 +15345,7 @@ header{gap:12px}
 .kxTable td b{font-weight:500}
 #kxLegend .kxLegHead,#kxLegend .kxLegOhlc{display:none}
 #kxLegend{top:34px}
-.kxStrip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--kx-line);border-radius:3px;padding:12px 16px;margin:-6px 0 34px;background:var(--kx-bg)}
+.kxStrip{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-top:1px solid var(--kx-line);border-bottom:1px solid var(--kx-line);padding:12px 0;margin:-6px 0 34px;background:transparent}
 .kxStrip .kxStripTitle{font-size:13px;font-weight:600;color:var(--kx-text)}
 .kxStrip .kxStripItem{font-size:13px;color:#666}
 .kxStrip .kxStripItem b{color:var(--kx-text);font-weight:600}
@@ -15372,17 +15371,20 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
 
 
 <script>
+/* ===== Round 78 (26 Dec 2026) — fresh-user plain look: empty-state next
+   step + plain-language labels pattern from public UX guidance
+   (OctoBot end-user UI notes, empty-state guides); own code, no copy. */
 /* ===== Repos-max layer (25 Dec 2026) — provenance chip + legend values.
    Provenance-chip pattern inspired by OpenTerminalUI (MIT); own code.
    No orders, sample/mock always labelled. See RESEARCH-REPOS.md. */
 (function(){
   "use strict";
   const MAP={LIVE:["LIVE","#089981","Live bars from your local backend"],
-    MOCK:["SYNTHETIC","#e0a100","Mock feed — practice only, not market prices"],
-    SAMPLE:["SYNTHETIC","#e0a100","Sample practice bars — not market prices"],
-    IMPORTED:["CACHED","#387ed1","Your imported CSV bars, stored on this device"],
-    STALE:["CACHED","#df514c","Backend offline — showing last cached bars"],
-    DELAYED:["DELAYED","#e0a100","Delayed bars"]};
+    MOCK:["Practice feed","#e0a100","Practice feed — not market prices"],
+    SAMPLE:["Sample data","#e0a100","Sample practice prices — not market prices"],
+    IMPORTED:["Imported data","#387ed1","Your imported CSV prices, stored on this device"],
+    STALE:["Old data","#df514c","Backend offline — showing the last saved prices"],
+    DELAYED:["Delayed data","#e0a100","Delayed prices"]};
   function chip(){
     let el=document.getElementById("tbProv");
     if(!el){
@@ -15397,8 +15399,7 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     const last=bars[bars.length-1];
     const asof=last?new Date(last.time*1000).toLocaleDateString("en-IN",
       {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
-    const scope=mode==="IMPORTED"?"MIXED · "+state.symbol+" imported · rest sample":
-      mode==="SAMPLE"?"SYNTHETIC · sample":label;
+    const scope=mode==="IMPORTED"?state.symbol+" imported · rest sample":label;
     el.title=tip+(mode==="IMPORTED"?" — only "+state.symbol+" is imported; indices and other symbols stay sample":"")
       +(asof?" · last bar "+asof:"")+" · no order is placed from this terminal";
     el.innerHTML='<i style="background:'+col+'"></i>'+scope+
@@ -15406,13 +15407,13 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     el.dataset.mode=mode;
   }
   const st=document.createElement("style");
-  st.textContent="#tbProv{position:static;flex:none;background:rgba(255,255,255,.92);"+
+  st.textContent="#tbProv{position:static;flex:none;background:transparent;"+
     "display:inline-flex;align-items:center;gap:5px;"+
-    "font-size:10px;font-weight:700;letter-spacing:.07em;color:#888;border:1px solid #e6e6e6;"+
-    "border-radius:99px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}"+
+    "font-size:11px;font-weight:600;color:#888;border:0;"+
+    "padding:0;white-space:nowrap}"+
     "#tbProv i{width:7px;height:7px;border-radius:50%;display:inline-block}"+
     "#tbProv small{font-weight:500;letter-spacing:0;color:#aaa}"+
-    "body.dark #tbProv{border-color:#2a2f3d;background:rgba(28,32,43,.92)}"+
+    "body.dark #tbProv{background:transparent}"+
     "@media(max-width:1600px){#tbProv small{display:none}}"+
     "@media(max-width:900px){#tbProv{font-size:9px;padding:2px 6px}#tbProv small{display:none}}";
   document.head.appendChild(st);
@@ -15488,7 +15489,7 @@ body.dark .planOut,body.dark .checkList{background:#222735!important;color:#d6db
 #bottom:not(.open){height:0!important;min-height:0!important;overflow:hidden;border:0!important}
 body.panelOpen #bottomTabs>div{display:none!important}
 body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff);flex:none}
-.kxBarEmpty{background:var(--kx-soft,#f9f9f9)!important;background-image:none!important}
+.kxBarEmpty{background:transparent!important;background-image:none!important;border:0!important;justify-items:start;text-align:left}
 .tbWlTools{order:3}
 #planner{max-height:calc(100% - 16px);overflow-y:auto}
 .kxLegRow{display:flex;align-items:center;gap:6px}
@@ -15501,9 +15502,8 @@ body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff)
   .kxTable td,.kxTable th{padding-left:10px;padding-right:10px}
 }
 /* provenance chips per panel */
-.tbProvChip{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;
-  letter-spacing:.06em;color:#888;border:1px solid var(--kx-line,#e6e6e6);border-radius:99px;
-  padding:3px 9px;white-space:nowrap;vertical-align:middle;margin-left:10px}
+.tbProvChip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
+  color:#888;white-space:nowrap;vertical-align:middle;margin-left:10px}
 .tbProvChip i{width:7px;height:7px;border-radius:50%;background:#e0a100;display:inline-block}
 .tbProvChip[data-mode="IMPORTED"] i,.tbProvChip[data-mode="MIXED"] i{background:#387ed1}
 .tbProvChip[data-mode="LIVE"] i{background:#089981}
@@ -15511,9 +15511,9 @@ body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff)
 .tbBreadth{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 26px}
 .tbBreadth .tbBItem{font-size:12.5px;color:var(--kx-grey,#999)}
 .tbBreadth .tbBItem b{color:var(--kx-text,#444)}
-.tbSector{border:1px solid var(--kx-line,#eee);background:var(--kx-soft,#f9f9f9);border-radius:3px;
-  padding:6px 10px;font-size:12px;cursor:pointer;color:var(--kx-text,#444);min-height:36px}
-.tbSector:hover{border-color:#c9d8ea;color:var(--kx-blue,#387ed1)}
+.tbSector{border:0;background:transparent;padding:6px 2px;font-size:12.5px;cursor:pointer;
+  color:var(--kx-grey,#999);min-height:36px}
+.tbSector:hover{color:var(--kx-blue,#387ed1);text-decoration:underline}
 /* screener star + scan label */
 .kxStar{background:none;border:0;color:#bbb;font-size:17px;cursor:pointer;padding:6px;min-width:38px;min-height:40px}
 .kxStar.on{color:#e0a100}.kxStar:hover{color:#e0a100}
@@ -15523,10 +15523,11 @@ body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff)
 .tbTplRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
 .tbTplRow span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--kx-grey,#999)}
 /* watchlist import/export */
-.tbWlTools{display:flex;gap:8px;padding:8px 2px;flex:none}
-.tbWlTools button{flex:1;border:1px solid var(--kx-line,#eee);background:var(--kx-bg,#fff);
-  color:var(--kx-blue,#387ed1);border-radius:3px;padding:9px 6px;font-size:12.5px;cursor:pointer;min-height:42px}
-body.dark .tbWlTools button{background:#1c202b}
+.tbWlTools{display:flex;gap:18px;padding:6px 2px;flex:none;border-top:1px solid var(--kx-line,#eee)}
+.tbWlTools button{border:0;background:transparent;color:var(--kx-blue,#387ed1);
+  padding:8px 0;font-size:12.5px;cursor:pointer;min-height:38px}
+.tbWlTools button:hover{text-decoration:underline}
+body.dark .tbWlTools button{background:transparent}
 .tbPreview{font-size:13px;line-height:1.7;margin:10px 0}
 .tbPreview .ok{color:#2e7d32}.tbPreview .bad{color:var(--kx-down,#df514c)}
 /* legend values + targets */
@@ -15534,8 +15535,8 @@ body.dark .tbWlTools button{background:#1c202b}
 .kxLegRow button{min-width:28px;min-height:28px}
 #avatarBtn{width:38px;height:38px}
 .kxLink,.kxDots{min-height:40px}
-.kxBarEmpty{height:auto!important;padding:18px;margin-top:20px}
-body.dark .kxBarEmpty{background:#222735;border-color:#2a2f3d}
+.kxBarEmpty{height:auto!important;padding:12px 0;margin-top:14px}
+body.dark .kxBarEmpty{background:transparent}
 body.dark #bellCount{background:var(--kx-orange,#ff5722);color:#fff;border-color:#1c202b}
 </style>
 <script>
@@ -15574,10 +15575,10 @@ function provText(){
   let mode="SAMPLE";try{mode=DataAdapter.mode(state.symbol)}catch(e){}
   const imp=Object.keys(typeof imported!=="undefined"?imported:{});
   if(mode==="IMPORTED"||imp.length)
-    return{mode:"MIXED",text:"MIXED · "+imp.join(", ")+" imported · rest sample"};
-  if(mode==="LIVE")return{mode,text:"LIVE · local backend"};
-  if(mode==="MOCK")return{mode:"SAMPLE",text:"SYNTHETIC · mock feed"};
-  return{mode:"SAMPLE",text:"SYNTHETIC · sample bars"};
+    return{mode:"MIXED",text:"Imported: "+imp.join(", ")+" · rest sample"};
+  if(mode==="LIVE")return{mode,text:"Live prices"};
+  if(mode==="MOCK")return{mode:"SAMPLE",text:"Practice feed · sample"};
+  return{mode:"SAMPLE",text:"Sample prices"};
 }
 function addChips(root){
   if(!root)return;
@@ -15586,7 +15587,7 @@ function addChips(root){
     let chip=h.querySelector(".tbProvChip");
     const p=provText();
     if(!chip){chip=document.createElement("span");chip.className="tbProvChip";
-      chip.title="Data provenance for this panel — sample is never dressed as live";
+      chip.title="Which prices this panel is using — sample is never dressed as live";
       h.appendChild(chip)}
     const html="<i></i>"+p.text;
     if(chip.innerHTML!==html)chip.innerHTML=html;
@@ -16117,7 +16118,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday77</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday78</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
