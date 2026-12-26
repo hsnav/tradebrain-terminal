@@ -2432,8 +2432,24 @@ function toast(msg,kind=""){const box=$("#toasts");
   while(box.children.length>=3)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
-function openModal(html){$("#modalBox").innerHTML='<button class="modalCloseX" onclick="closeModal()" aria-label="Close dialog">✕ Close</button>'+html;$("#modalBack").classList.add("open")}
-function closeModal(){$("#modalBack").classList.remove("open")}
+let tbModalOpener=null;
+function tbFocusables(box){return [...box.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')]
+  .filter(e=>!e.disabled&&e.tabIndex>=0&&e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden")}
+function openModal(html){const back=$("#modalBack"),box=$("#modalBox"),wasOpen=back.classList.contains("open");
+  const ae=document.activeElement;
+  let keepIdx=-1;
+  if(wasOpen&&ae&&box.contains(ae))keepIdx=tbFocusables(box).indexOf(ae);
+  else if(ae&&ae!==document.body)tbModalOpener=ae;
+  box.innerHTML='<button class="modalCloseX" onclick="closeModal()" aria-label="Close dialog">✕ Close</button>'+html;
+  back.classList.add("open");
+  const list=tbFocusables(box);
+  const target=keepIdx>=0?list[Math.min(keepIdx,list.length-1)]
+    :(list.find(e=>/INPUT|SELECT|TEXTAREA/.test(e.tagName)&&e.type!=="hidden")||list[0]);
+  if(target)setTimeout(()=>target.focus(),30)}
+function closeModal(){const back=$("#modalBack");if(!back.classList.contains("open"))return;
+  back.classList.remove("open");
+  const op=tbModalOpener;tbModalOpener=null;
+  if(op&&document.contains(op)&&op.getClientRects().length)setTimeout(()=>op.focus(),30)}
 $("#modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeModal()});
 
 const chartEl=$("#chart");
@@ -10640,9 +10656,15 @@ function renderPalette(){
   $$("#paletteList button").forEach(b=>b.addEventListener("click",()=>pickPalette(+b.dataset.pi)));
 }
 function pickPalette(i){const it=paletteItems[i];closePalette();if(it)it.run()}
-function openPalette(){$("#paletteBack").classList.add("open");$("#paletteInput").value="";paletteSel=0;renderPalette();
+let tbPaletteOpener=null;
+function openPalette(){const ae=document.activeElement;
+  if(ae&&ae!==document.body&&!$("#palette").contains(ae))tbPaletteOpener=ae;
+  $("#paletteBack").classList.add("open");$("#paletteInput").value="";paletteSel=0;renderPalette();
   setTimeout(()=>$("#paletteInput").focus(),30)}
-function closePalette(){$("#paletteBack").classList.remove("open")}
+function closePalette(){const back=$("#paletteBack");if(!back.classList.contains("open"))return;
+  back.classList.remove("open");
+  const op=tbPaletteOpener;tbPaletteOpener=null;
+  if(op&&document.contains(op)&&op.getClientRects().length)setTimeout(()=>op.focus(),30)}
 $("#mSearchBtn").addEventListener("click",openPalette);
 $("#paletteBack").addEventListener("click",e=>{if(e.target.id==="paletteBack")closePalette()});
 $("#paletteInput").addEventListener("input",()=>{paletteSel=0;renderPalette()});
@@ -10726,7 +10748,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday58";
+const TB_VERSION="2026.12.27-sunday59";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15227,7 +15249,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday58</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday59</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18080,6 +18102,54 @@ function scanSearchInputs(){
   document.querySelectorAll('input[placeholder*="Search" i]').forEach(armSearchClear);
 }
 scanSearchInputs();setInterval(scanSearchInputs,800);
+})();
+</script>
+
+<style>
+/* Round 59 (26 Dec 2026): short-height / landscape cut hunt.
+   Desktop rail had overflow visible - at 500px height the bottom
+   Undo/Redo/Delete/List/Clear sat below the fold unreachable.
+   Rail now always scrolls (thin visible bar = affordance), compacts
+   under 640px height, legend compacts under 460px, range note hides
+   before it can be cut at the right edge. Own code. */
+#kxRail{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+#kxRail::-webkit-scrollbar{width:4px}
+#kxRail::-webkit-scrollbar-thumb{background:#ccc;border-radius:4px}
+body.dark #kxRail::-webkit-scrollbar-thumb{background:#3a4152}
+@media(max-width:1500px){.kxRangeNote{display:none}}
+@media(max-height:640px){
+ #kxRail{padding:4px 0;gap:0}
+ .kxRailBtn{width:34px;height:30px;font-size:14px}
+ .kxRailAct{min-height:34px;padding:2px 0}
+ .kxRailAct span{font-size:13px}.kxRailAct em{font-size:7.5px}
+ .kxRailSep{margin:4px 0}
+ #kxLegend{font-size:11px;line-height:1.45;padding:3px 7px}
+ .kxLegRow{padding:0}
+}
+@media(max-height:460px){
+ #kxLegend .kxLegRow:nth-child(n+4){display:none}
+}
+</style>
+<script>
+/* Round 59 focus trap: aria-modal modal + palette keep Tab inside,
+   Shift+Tab wraps to last, focus returns to opener on close
+   (openModal/closeModal/openPalette/closePalette above). Pattern:
+   TradingView modal dialogs; own code. */
+(function(){
+"use strict";
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab")return;
+  const modal=document.querySelector("#modalBack.open #modalBox");
+  const pal=document.querySelector("#paletteBack.open #palette");
+  const box=modal||pal;if(!box)return;
+  const list=tbFocusables(box);if(!list.length)return;
+  const i=list.indexOf(document.activeElement);
+  e.preventDefault();
+  const next=e.shiftKey?(i<=0?list[list.length-1]:list[i-1])
+                      :(i<0||i===list.length-1?list[0]:list[i+1]);
+  next.focus();
+},true);
+window.tbRound59Stats={trap:"modal+palette"};
 })();
 </script>
 </body>
