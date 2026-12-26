@@ -1616,7 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
 
   <div id="workspace">
     <nav id="rail" aria-label="Drawing tools">
-      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — click a drawing to select it, drag its round ends to reshape, drag the line to move it (Shift = straight); Delete removes the selected drawing</span></button>
+      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — click a drawing to select it, drag its round ends to reshape, drag the line to move it (Shift = straight); Delete removes the selected drawing, arrow keys nudge it; switching share or tool clears the selection</span></button>
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
@@ -5297,7 +5297,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Locked drawings cannot be moved or reshaped.</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
@@ -10762,7 +10762,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday62";
+const TB_VERSION="2026.12.27-sunday63";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15263,7 +15263,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday62</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday63</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18232,6 +18232,7 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     return ["a","b","c","d","e","f"].map(k=>d[k]).filter(q=>q&&typeof q.time==="number"&&typeof q.price==="number");
   }
   function hitDist(d,px,py){
+    if(typeof priceSeries==="undefined"||!priceSeries||typeof chart==="undefined"||!chart)return 1e9;
     const X=t=>chart.timeScale().timeToCoordinate(t);
     const Y=v=>priceSeries.priceToCoordinate(v);
     const seg=(x1,y1,x2,y2)=>{if([x1,y1,x2,y2].some(v=>v===null||v===undefined))return 1e9;
@@ -18459,8 +18460,34 @@ body.dark #tbSelBar button{border-color:#3a4152}
   const stats={selected:0,reshaped:0,cancelled:0,deletedSelected:0,
     lockedRefused:0,barActions:0,last:""};
   window.tbRound62Stats=stats;
+  /* Round 63 (26 Dec 2026) — stale-state lifecycle hunt. Probe63
+     proved: (1) select a trend line, switch symbol away and back ->
+     paintSel crashed on priceSeries=null during loadSymbol teardown
+     and the chart stayed broken (handles dead); (2) Clear all, draw
+     a NEW h-line -> the stale selection index auto-selected the new
+     drawing and the bar appeared uninvited (Delete would remove a
+     drawing never selected); (3) H-line selected showed 0 handles
+     but the hint still said "drag round ends"; (4) arming another
+     tool left the bar floating with Delete key dead; (5) arrow keys
+     never nudged the selected drawing (TradingView pattern: arrows
+     move the selected drawing). Pattern (public-web text, own code,
+     no video frame-by-frame): deepentropy/lightweight-charts-drawing
+     MIT — selection by drawing ID, setInteractive(false) clears
+     selection + half-placed drawing; TradingView shortcuts — arrow
+     keys move selected drawing, Delete removes selected.
+     Fix: selection carries an identity token on the drawing object;
+     symbol/tool change, clear, undo-replace or index shift clears
+     selection permanently (never resurrects, never transfers to a
+     different drawing); paintSel guards a torn-down chart; hint
+     matches the drawing (no round ends -> no round-end promise);
+     arrow keys nudge the selected drawing (Shift = bigger step),
+     locked refuses with toast, undo coalesced. */
+  const stats63={nudged:0,staleCleared:0,symbolCleared:0,toolCleared:0,
+    lockedRefused:0,last:""};
+  window.tbRound63Stats=stats63;
   window.tbSelectedDrawing=null;
   let sel=null,reshape=null,pendingEmpty=null,rafPending=false;
+  let selSeq=0,lastNudgeAt=0;
 
   const bar=document.createElement("div");
   bar.id="tbSelBar";bar.setAttribute("role","toolbar");
@@ -18484,9 +18511,14 @@ body.dark #tbSelBar button{border-color:#3a4152}
   }
   function list(){return (state.drawings&&state.drawings[state.symbol])||[]}
   function selDrawing(){
-    if(!sel||sel.sym!==state.symbol)return null;
+    if(!sel)return null;
+    if(sel.sym!==state.symbol){sel=null;stats63.symbolCleared++;
+      stats63.last="clear:symbol";return null}
+    if(typeof state!=="undefined"&&state.tool!=="cursor"&&!reshape){
+      sel=null;stats63.toolCleared++;stats63.last="clear:tool";return null}
     const d=list()[sel.index];
-    if(!d||d.hidden)return null;
+    if(!d||d.hidden||d._selId!==sel.id){sel=null;stats63.staleCleared++;
+      stats63.last="clear:stale";return null}
     return d;
   }
   function keyPts(d){
@@ -18499,6 +18531,7 @@ body.dark #tbSelBar button{border-color:#3a4152}
     return keyPts(d).map(q=>q.pt);
   }
   function hitDist(d,px,py){
+    if(typeof priceSeries==="undefined"||!priceSeries||typeof chart==="undefined"||!chart)return 1e9;
     const X=t=>chart.timeScale().timeToCoordinate(t);
     const Y=v=>priceSeries.priceToCoordinate(v);
     const seg=(x1,y1,x2,y2)=>{if([x1,y1,x2,y2].some(v=>v===null||v===undefined))return 1e9;
@@ -18536,6 +18569,7 @@ body.dark #tbSelBar button{border-color:#3a4152}
     return best;
   }
   function nearestEnd(px,py,radius){
+    if(typeof priceSeries==="undefined"||!priceSeries||typeof chart==="undefined"||!chart)return null;
     let best=null,bestD=radius;
     list().forEach((d,i)=>{if(d.hidden)return;
       keyPts(d).forEach(q=>{
@@ -18557,9 +18591,14 @@ body.dark #tbSelBar button{border-color:#3a4152}
     try{label=drawingLabel(sel.sym,d)}catch(e){}
     bar.querySelector(".tbSelLbl").textContent=
       label+(d.locked?" (locked)":"")+" selected";
+    bar.querySelector(".tbSelHint").textContent=keyPts(d).length>=2
+      ?"drag round ends to reshape · drag line to move · arrow keys nudge"
+      :"drag line to move · arrow keys nudge";
     bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
     bar.classList.add("open");
     const pts=keyPts(d).map(q=>q.pt);
+    if(typeof priceSeries==="undefined"||!priceSeries||typeof chart==="undefined"||!chart){
+      handles.forEach(h=>h.style.display="none");return}
     handles.forEach((h,i)=>{
       const q=pts[i];
       if(!q){h.style.display="none";return}
@@ -18572,11 +18611,12 @@ body.dark #tbSelBar button{border-color:#3a4152}
   function select(index,announce){
     const d=list()[index];if(!d)return;
     const changed=!sel||sel.sym!==state.symbol||sel.index!==index;
-    sel={sym:state.symbol,index};
+    d._selId=++selSeq;
+    sel={sym:state.symbol,index,id:d._selId};
     if(changed){stats.selected++;stats.last="select:"+d.kind}
     paintSel();
     if(announce&&changed)
-      toast("Drawing selected — drag a round end to reshape it, drag the line to move it, Delete removes this one.");
+      toast(keyPts(d).length>=2?"Drawing selected — drag a round end to reshape it, drag the line to move it, arrow keys nudge it, Delete removes this one.":"Drawing selected — drag the line to move it, arrow keys nudge it, Delete removes this one.");
   }
   function deselect(){sel=null;paintSel()}
   function localXY(e){const r=wrap.getBoundingClientRect();
@@ -18739,7 +18779,7 @@ body.dark #tbSelBar button{border-color:#3a4152}
       (function walk(o){if(!o||typeof o!=="object")return;
         if(typeof o.price==="number")o.price=Math.round(o.price*1.01*20)/20;
         Object.values(o).forEach(walk)})(copy);
-      copy.hidden=false;copy.locked=false;
+      copy.hidden=false;copy.locked=false;delete copy._selId;
       list().push(copy);
       store.set("drawings",state.drawings);renderDrawings();
       select(list().length-1,false);
@@ -18758,6 +18798,30 @@ body.dark #tbSelBar button{border-color:#3a4152}
       endReshape(false);return;
     }
     if(typing||blockedNow())return;
+    if((e.key==="ArrowLeft"||e.key==="ArrowRight"||
+        e.key==="ArrowUp"||e.key==="ArrowDown")&&
+       !e.ctrlKey&&!e.metaKey&&!e.altKey&&state.tool==="cursor"){
+      const d=selDrawing();
+      if(d){
+        e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+        if(d.locked){stats63.lockedRefused++;stats63.last="nudge:locked";
+          if(!e.repeat)toast("That drawing is locked — Unlock it in the bar above first, then arrow keys will nudge it.","warn");
+          return}
+        const big=e.shiftKey,bs=barSeconds();
+        const dt=(e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0)*bs*(big?10:1);
+        const dp=(e.key==="ArrowUp"?1:e.key==="ArrowDown"?-1:0)*(big?0.01:0.001);
+        if(Date.now()-lastNudgeAt>800)pushDrawHistory();
+        lastNudgeAt=Date.now();
+        (function walk(o){if(!o||typeof o!=="object")return;
+          if(typeof o.time==="number"&&typeof o.price==="number"){
+            o.time+=dt;if(dp)o.price=Math.round(o.price*(1+dp)*20)/20;return}
+          Object.values(o).forEach(walk)})(d);
+        if(d.kind==="hline"&&dp)d.price=Math.round(d.price*(1+dp)*20)/20;
+        store.set("drawings",state.drawings);renderDrawings();paintSel();
+        stats63.nudged++;stats63.last="nudge:"+e.key;
+        return;
+      }
+    }
     if(e.key==="Escape"&&sel&&selDrawing()){
       e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
       deselect();stats.last="esc:deselect";return;
