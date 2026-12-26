@@ -7110,16 +7110,51 @@ function wlRotation(){
     wlRotationCache=localRotation();wlRotationAt=Date.now();}
   return wlRotationCache;
 }
+/* Round 75: watchlist integrity. Probe75 proved corrupt saved lists
+   rendered junk rows with invented prices (null/123/{}/FAKESYM99),
+   a string list rendered letter-by-letter, a stored
+   <img onerror> symbol injected HTML and fired, stored names could
+   override the ranked lists 1-4 or vanish entirely, Clear list had
+   no confirm, and the displayed 250 cap was not enforced on add or
+   import (252 stored). Pattern (public-web text, own code): Kite
+   marketwatch lists are named, capped at 250 instruments, and
+   managed deliberately (Zerodha new-marketwatch note + Kite manual).
+   Storage is untrusted input: sanitize at read, valid entries among
+   corrupt ones survive, unknown symbols never get an invented price. */
+function wlCleanList(raw,known){
+  if(!Array.isArray(raw))return[];
+  const out=[];
+  for(const e of raw){
+    if(typeof e!=="string")continue;
+    const sym=e.trim().toUpperCase();
+    if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)||out.includes(sym))continue;
+    if(known&&!known.has(sym))continue;
+    out.push(sym);
+    if(out.length>=250)break;
+  }
+  return out;
+}
 function wlUserLists(){
   const dflt={wl5:store.get("myList",["CUPID","TRENT","BHARTIARTL"]),
     wl6:[],wl7:[],wl8:[]};
-  return store.get("userWatchlists",dflt);
+  const raw=store.get("userWatchlists",dflt);
+  const src=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:dflt;
+  let known=null;
+  try{known=new Set(["NIFTY","BANKNIFTY","SENSEX",...wlAllSymbols()])}catch(e){}
+  return{wl5:wlCleanList(src.wl5,known),wl6:wlCleanList(src.wl6,known),
+    wl7:wlCleanList(src.wl7,known),wl8:wlCleanList(src.wl8,known)};
 }
 function wlNames(){
-  return{wl1:"High Performers",wl2:"Analysis Ready",wl3:"Momentum Quality",
-    wl4:"Pullback Watch",
-    ...store.get("watchlistNames",{wl5:"My List 5",wl6:"Watchlist 6",
-      wl7:"Watchlist 7",wl8:"Watchlist 8"})};
+  const dflt={wl5:"My List 5",wl6:"Watchlist 6",wl7:"Watchlist 7",wl8:"Watchlist 8"};
+  const raw=store.get("watchlistNames",dflt);
+  const src=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{};
+  const out={wl1:"High Performers",wl2:"Analysis Ready",wl3:"Momentum Quality",
+    wl4:"Pullback Watch"};
+  for(const k of["wl5","wl6","wl7","wl8"]){
+    const v=typeof src[k]==="string"?src[k].trim().slice(0,24):"";
+    out[k]=v||dflt[k];
+  }
+  return out;
 }
 function wlAllSymbols(){
   const core=UNIVERSE.filter(([s])=>s!=="NIFTY"&&s!=="BANKNIFTY").map(([s])=>s);
@@ -7245,7 +7280,11 @@ function renderWatchlist(){
       aria-label="Rename watchlist"><button class="rbtn" id="wlRenameBtn">Rename</button>`;
     $("#watchList").appendChild(rn);
     $("#wlRenameBtn").onclick=()=>{const v=$("#wlRename").value.trim();
-      if(!v)return;const nm=wlNames();nm[tab]=v;
+      if(!v){toast("Type a list name first — the old name is kept.","warn");return}
+      const nm=wlNames();
+      const dup=["wl5","wl6","wl7","wl8"].find(k=>k!==tab&&nm[k].toLowerCase()===v.toLowerCase());
+      if(dup){toast("\""+v+"\" is already Watchlist "+dup.slice(2)+"'s name — pick a different name.","warn");return}
+      nm[tab]=v;
       store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
       toast("Watchlist renamed to "+v+".");renderWatchlist()};
   }
@@ -7260,6 +7299,8 @@ function wlAddSymbol(){
   let tab=store.get("watchTab","wl1");
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists();const list=user[tab]||[];
+  if(list.length>=250&&!list.includes(sym)){
+    toast(wlNames()[tab]+" is full (250) — remove a symbol first.","warn");return}
   if(list.includes(sym)){
     store.set("watchTab",tab);input.value="";renderWatchlist();
     toast(sym+" is already in "+wlNames()[tab]+" — not added twice.");return}
@@ -11224,7 +11265,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday74";
+const TB_VERSION="2026.12.27-sunday75";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13332,14 +13373,14 @@ renderWatchlist=function(){
     </div>`:""}
    <div id="watchList">${shownRows.length?shownRows.map(({sym,a,pinned})=>{
      const chg=chgOf(a),up=a.changePct>=0;
-     return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${sym}"
+     return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${esc(sym)}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
        <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>=0?"":"−"}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
        <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
-       <button class="kxDots" data-wl-menu="${sym}" data-wl-tab="${tab}" aria-label="${sym} actions" aria-haspopup="menu">⋮</button>
+       <button class="kxDots" data-wl-menu="${esc(sym)}" data-wl-tab="${tab}" aria-label="${esc(sym)} actions" aria-haspopup="menu">⋮</button>
       </div>`}).join("")
      :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged symbols here</b>
        Tap All above to see the full list.</div>`
@@ -13366,8 +13407,11 @@ renderWatchlist=function(){
       ["Sort: change %",()=>{kxSort="change";renderWatchlist()}],
       ["Switch list…",()=>{kxSelectorOpen=true;renderWatchlist()}],
       ...(userList?[["Rename list",()=>renameList(tab,names)],
-        ["Clear list",()=>{const u=wlUserLists();u[tab]=[];store.set("userWatchlists",u);
-          toast(names[tab]+" cleared.");renderWatchlist()}],
+        ["Clear list",()=>{const u=wlUserLists();const n=(u[tab]||[]).length;
+          if(!n){toast(names[tab]+" is already empty.");return}
+          if(!confirm("Clear "+names[tab]+"? All "+n+" symbol"+(n===1?"":"s")+" will be removed from this list."))return;
+          u[tab]=[];store.set("userWatchlists",u);
+          toast(names[tab]+" cleared ("+n+" removed).");renderWatchlist()}],
         ["Import / export symbols…",()=>{if(window.tbWlImportExport)window.tbWlImportExport()}]]:[])],e.currentTarget)});
 };
 function sortMenu(e){e.stopPropagation();
@@ -13384,8 +13428,12 @@ function renameList(tab,names){
    <div class="field"><label>List name</label><input id="kxRenameInp" maxlength="24" value="${esc(names[tab])}"></div>
    <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
    <button class="btn primary" id="kxRenameSave">Save</button></div>`);
-  q("#kxRenameSave").onclick=()=>{const v=q("#kxRenameInp").value.trim();if(!v)return;
-    const nm=wlNames();nm[tab]=v;
+  q("#kxRenameSave").onclick=()=>{const v=q("#kxRenameInp").value.trim();
+    if(!v){toast("Type a list name first — the old name is kept.","warn");q("#kxRenameInp").focus();return}
+    const nm=wlNames();
+    const dup=["wl5","wl6","wl7","wl8"].find(k=>k!==tab&&nm[k].toLowerCase()===v.toLowerCase());
+    if(dup){toast("\""+v+"\" is already Watchlist "+dup.slice(2)+"'s name — pick a different name so lists stay tellable apart.","warn");return}
+    nm[tab]=v;
     store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
     closeModal();toast("Watchlist renamed to "+v+".");renderWatchlist()};
 }
@@ -13447,6 +13495,8 @@ function addToUserList(sym){
   let tab=currentTab();
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists(),list=user[tab]||[];
+  if(list.length>=250&&!list.includes(sym)){
+    toast("Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") is full (250) — remove a symbol first.","warn");return false}
   if(list.includes(sym)){
     store.set("watchTab",tab);kxSelectorOpen=false;renderWatchlist();
     toast(sym+" is already in Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — not added twice.");return false}
@@ -15441,16 +15491,19 @@ window.tbWlImportExport=function(){
   const classify=()=>{
     const syms=parseSymbols(ta.value);
     const list=wlUserLists()[tab]||[];
-    const valid=syms.filter(x=>knownSymbol(x)&&!list.includes(x));
+    const allValid=syms.filter(x=>knownSymbol(x)&&!list.includes(x));
+    const room=Math.max(0,250-list.length);
+    const valid=allValid.slice(0,room),over=allValid.slice(room);
     const dup=syms.filter(x=>knownSymbol(x)&&list.includes(x));
     const bad=syms.filter(x=>!knownSymbol(x));
     prev.innerHTML=syms.length?
       '<span class="ok">Valid ('+valid.length+'): '+esc(valid.join(", ")||"—")+'</span><br>'+
       'Already in list ('+dup.length+'): '+esc(dup.join(", ")||"—")+'<br>'+
+      (over.length?'<span class="bad">Over the 250 cap, not imported ('+over.length+'): '+esc(over.join(", "))+'</span><br>':"")+
       '<span class="bad">Not in tracked universe, rejected ('+bad.length+'): '+esc(bad.join(", ")||"—")+'</span>'
       :"Paste symbols to preview valid / duplicate / invalid.";
     confirm.disabled=!valid.length;
-    confirm.textContent=valid.length?"Import "+valid.length+" valid symbol"+(valid.length===1?"":"s"):"Import valid symbols";
+    confirm.textContent=valid.length?"Import "+valid.length+" valid symbol"+(valid.length===1?"":"s")+(over.length?" (list full at 250)":""):"Import valid symbols";
     return valid;
   };
   ta.addEventListener("input",classify);
@@ -15858,7 +15911,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday74</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday75</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
