@@ -2432,6 +2432,12 @@ function sanitizeDrawings(raw){
         if(["solid","dashed","dotted"].includes(c.style.dash))st.dash=c.style.dash;
         if(Object.keys(st).length)c.style=st;else delete c.style;
       }else if("style" in c)delete c.style;
+      /* Round 70: custom label (name) + note text — strings only, capped */
+      for(const k of["name","text"]){
+        if(typeof c[k]==="string"){c[k]=c[k].replace(/[\u0000-\u001f]/g," ").trim().slice(0,60);
+          if(!c[k])delete c[k]}
+        else if(k in c)delete c[k];
+      }
       if(Array.isArray(c.pts))c.pts=c.pts.filter(q=>q&&typeof q==="object")
         .map(q=>({time:num(q.time),price:num(q.price)}))
         .filter(q=>q.time!==null&&q.price!==null);
@@ -4169,7 +4175,7 @@ function renderDrawings(){
   (Array.isArray(state.drawings[state.symbol])?state.drawings[state.symbol]:[]).filter(d=>d&&!d.hidden&&(!d.mode||d.mode===DataAdapter.mode(state.symbol))).forEach(d=>{window.__tbCurDraw=d;try{ /* round57 hidden skipped; round64 one incomplete drawing must not break the chart */
     if(d.kind==="hline"&&priceSeries){
       priceLines.push(priceSeries.createPriceLine({price:d.price,color:"#e0b34c",lineWidth:1,
-        lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"H"}));
+        lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"H")}));
     }else if(d.kind==="regchan"){
       /* Round 35: regression trend channel (pattern: TradingView /
          DXcharts regression trend — two clicks pick the bar range,
@@ -5134,12 +5140,15 @@ function renderDrawings(){
         const endT=last?Math.max(last.time,d.a.time+step):d.a.time+86400;
         mk([{time:d.a.time,value:d.a.price},{time:endT,value:d.a.price}],"#e0b34c");
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:d.a.price,color:"#e0b34c",
-          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"HR"}));}
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"HR")}));}
       else if(d.kind==="ray"){const bars=state.visibleBars,last=bars[bars.length-1];
         const dt=d.b.time-d.a.time,dp=d.b.price-d.a.price;
         const endT=last?Math.max(last.time,d.b.time):d.b.time;
         const endP=dt?d.a.price+dp*(endT-d.a.time)/dt:d.b.price;
-        mk([{time:d.a.time,value:d.a.price},{time:endT,value:endP}].sort((x,y)=>x.time-y.time),"#387ed1");}
+        const rs=mk([{time:d.a.time,value:d.a.price},{time:endT,value:endP}].sort((x,y)=>x.time-y.time),"#387ed1");
+        if(d.name)try{rs.setMarkers([{time:d.b.time,
+          position:d.b.price>=d.a.price?"aboveBar":"belowBar",
+          color:"#387ed1",shape:"circle",text:String(d.name).slice(0,24)}])}catch(e){}}
       else if(d.kind==="vline"){const bars=state.visibleBars;
         if(bars.length){const lo=Math.min(...bars.map(b=>b.low)),hi=Math.max(...bars.map(b=>b.high));
           mk([{time:d.a.time,value:lo},{time:d.a.time,value:hi}],"rgba(56,126,209,.65)",1);}}
@@ -5151,7 +5160,7 @@ function renderDrawings(){
         mk([{time:t2,value:p1},{time:t2,value:p2}],"rgba(56,126,209,.8)",1);
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:p2,color:"rgba(56,126,209,.5)",
           lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-          title:"Zone "+fmt(p1)+"–"+fmt(p2)}));}
+          title:(d.name?String(d.name).slice(0,24)+" ":"Zone ")+fmt(p1)+"–"+fmt(p2)}));}
       else if(d.kind==="ellipse"){const t1=Math.min(d.a.time,d.b.time),t2=Math.max(d.a.time,d.b.time);
         const p1=Math.min(d.a.price,d.b.price),p2=Math.max(d.a.price,d.b.price);
         if(t2>t1&&p2>p1){const cx=(t1+t2)/2,rx=(t2-t1)/2,cy=(p1+p2)/2,ry=(p2-p1)/2;
@@ -5180,6 +5189,9 @@ function renderDrawings(){
       s.setData([{time:d.a.time,value:d.a.price},{time:d.b.time,value:d.b.price}]
         .sort((x,y)=>x.time-y.time));
       trendSeries.push(s);
+      if(d.name)try{s.setMarkers([{time:d.b.time,
+        position:d.b.price>=d.a.price?"aboveBar":"belowBar",
+        color:"#2dd4bf",shape:"circle",text:String(d.name).slice(0,24)}])}catch(e){}
     }}catch(e){/* round64: incomplete drawing skipped, still deletable in List */}});
   window.__tbCurDraw=null; /* round68: S-R/alert/plan lines below keep their own style */
   if(state.showLevels&&priceSeries&&state.visibleBars.length>20){
@@ -5286,6 +5298,11 @@ function measureStats(d){
   return{pct,bars,r};
 }
 function drawingLabel(sym,d){
+  const base=drawingLabelBase(sym,d);
+  const nm=d&&typeof d.name==="string"?d.name.trim():"";
+  return nm?`\u201c${nm}\u201d \u00b7 ${base}`:base;
+}
+function drawingLabelBase(sym,d){
   if(d.kind==="hline")return `H-line @ ${fmt(d.price)}`;
   if(d.kind==="regchan"){
     const st=sym===state.symbol?regChanStats(d):null;
@@ -5396,12 +5413,13 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged.</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged. \u270e Label names any drawing (\u201cWeekly support\u201d) so the bar, this list and the axis title say what it is; text and callout notes get \u270e Edit text, so a typo never means delete + redraw. Empty label clears the name. Double-click a text/callout note to edit it directly.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
-     state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${safeDrawingLabel(sym,d)}</b>
+     state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${esc(safeDrawingLabel(sym,d))}</b>
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
+       <button class="btn" data-draw-label="${sym}:${i}" title="Name this drawing, or edit its note text">${(d.kind==="text"||d.kind==="callout")?"\u270e Edit text":"\u270e Label"}</button>
        <button class="btn" data-draw-clone="${sym}:${i}" title="Duplicate this drawing, shifted up 1% so the copy is visible">Clone</button>
        <button class="btn" data-draw-hide="${sym}:${i}">${d.hidden?"Show":"Hide"}</button>
        <button class="btn" data-draw-lock="${sym}:${i}">${d.locked?"Unlock":"Lock"}</button>
@@ -5415,6 +5433,9 @@ function openDrawingList(){
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
   $$("#modalBox [data-draw-jump]").forEach(b=>b.onclick=()=>{closeModal();loadSymbol(b.dataset.drawJump)});
+  $$("#modalBox [data-draw-label]").forEach(b=>b.onclick=()=>{
+    const[sym,i]=b.dataset.drawLabel.split(":");
+    if(window.tbEditDrawingLabel)window.tbEditDrawingLabel(sym,+i,true)});
   $$("#modalBox [data-draw-clone]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawClone.split(":");
     const src=state.drawings[sym]&&state.drawings[sym][+i];if(!src)return;
@@ -10772,6 +10793,7 @@ const PALETTE_ACTIONS=[
  ["Callout drawing","callout text label leader line note annotation point candle journal comment",()=>setTool("callout")],
  ["Flag mark drawing","flag mark bookmark pin annotation level target candle journal reminder",()=>setTool("flagmark")],
  ["Drawing list","drawings",()=>openDrawingList()],
+ ["Label / edit text of a drawing","label rename name text edit note typo support resistance drawing",()=>{if(window.tbEditSelectedLabel)window.tbEditSelectedLabel()}],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
  ["Magnet snap on/off","magnet",()=>$("#magnetBtn").click()],
@@ -10931,7 +10953,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday69";
+const TB_VERSION="2026.12.27-sunday70";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15445,7 +15467,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday69</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday70</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18664,6 +18686,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
  #tbSelBar button{min-height:38px;padding:7px 11px}
  #tbSelBar button.tbSwatch{width:32px;min-height:32px;padding:0}
  #tbSelBar .tbSelHint{display:none}
+ #tbSelBar .tbSelLbl{flex:1 1 100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
  .tbSelHandle{width:18px;height:18px}
 }
 </style>
@@ -18740,6 +18763,27 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
   window.tbRound68Stats=stats68;
   const stats69={created:0,removed:0,refused:0,last:""};
   window.tbRound69Stats=stats69;
+  /* Round 70 (26 Dec 2026) — drawing text / label editing.
+     Research (public-web text, pattern only, own code, no video
+     frame-by-frame): TradingView — double-click / right-click a
+     line, Settings > Text tab adds text to trendlines, vertical
+     lines and rectangles, edited in place on the chart;
+     deepentropy/lightweight-charts-drawing MIT — textEdit event
+     fires when a text tool is placed or double-clicked, host
+     opens an editor and updates the drawing. Probe70 proved the
+     gap here: selection bar had no Label/Edit button, a seeded
+     d.name was ignored by drawingLabel + object tree, double-
+     click only pointed at Style, object tree had no rename — a
+     typo in a text/callout note meant delete + redraw, and five
+     H-lines were five identical "H-line @ price" rows. Fix:
+     visible \u270e Label (any drawing) / \u270e Edit text (text +
+     callout) in the bar and object tree, double-click a note
+     edits it, name shows in bar + list + hline/hray/zone axis
+     title + trend/ray marker, empty clears the name, undoable,
+     persists, locked may be renamed (lock still blocks move /
+     reshape / nudge / delete), corrupt name/text sanitized. */
+  const stats70={labelled:0,edited:0,cleared:0,cancelled:0,last:""};
+  window.tbRound70Stats=stats70;
   window.tbSelectedDrawing=null;
   let sel=null,reshape=null,pendingEmpty=null,rafPending=false;
   let selSeq=0,lastNudgeAt=0;
@@ -18752,6 +18796,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     +'<button type="button" data-sel-act="hide">Hide</button>'
     +'<button type="button" data-sel-act="lock">Lock</button>'
     +'<button type="button" data-sel-act="clone">Clone</button>'
+    +'<button type="button" data-sel-act="label" title="Name this drawing (e.g. Weekly support) — or edit the note text">\u270e Label</button>'
     +'<button type="button" data-sel-act="alert" aria-pressed="false" title="Alert when price crosses this line — follows the slope, and moves if you move the line">🔔 Alert</button>'
     +'<span class="tbSelStyleLbl">Style:</span>'
     +[["#e0b34c","gold"],["#2dd4bf","teal"],["#2962ff","blue"],
@@ -18859,9 +18904,12 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     bar.querySelector(".tbSelHint").textContent=d.locked
       ?"locked — Unlock to move, reshape or nudge"
       :(keyPts(d).length>=2
-      ?"drag round ends to reshape · drag line to move · Ctrl+drag clones · arrow keys nudge · Style = colour/width/line · 🔔 Alert = crossing alert on this line"
-      :"drag line to move · Ctrl+drag clones · arrow keys nudge · Style = colour/width/line · 🔔 Alert = crossing alert on this line");
+      ?"drag round ends to reshape · drag line to move · Ctrl+drag clones · arrow keys nudge · \u270e Label names it · Style = colour/width/line · 🔔 Alert = crossing alert on this line"
+      :"drag line to move · Ctrl+drag clones · arrow keys nudge · \u270e Label names it · Style = colour/width/line · 🔔 Alert = crossing alert on this line");
     bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
+    const lb=bar.querySelector('[data-sel-act="label"]');
+    if(lb)lb.textContent=(d.kind==="text"||d.kind==="callout")?"\u270e Edit text"
+      :(d.name?"\u270e Label: "+String(d.name).slice(0,18):"\u270e Add label");
     const ab=bar.querySelector('[data-sel-act="alert"]');
     if(ab){const lineKind=["hline","hray","trend","ray"].includes(d.kind);
       ab.style.display=lineKind?"":"none";
@@ -19111,6 +19159,8 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
       const dist=(lvl/last.close-1)*100;
       toast("🔔 Line alert set: "+state.symbol+" crossing this line (now "+fmt(lvl)+", "
         +(dist>=0?"+":"")+dist.toFixed(2)+"% from last close). It follows the slope and moves if you move the line; one-shot, in this open tab on labelled bars. Tap Alert again to remove.");
+    }else if(act==="label"){
+      editDrawingLabel(sel.sym,sel.index,false);
     }else if(act==="clone"){
       pushDrawHistory();
       const copy=JSON.parse(JSON.stringify(d));
@@ -19125,6 +19175,63 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     }
   });
 
+  /* Round 70: label / note-text editor (bar, object tree, palette,
+     double-click on a note). Identity-checked: the drawing object
+     must still sit at sym:index when Save is tapped. */
+  function editDrawingLabel(sym,index,returnToTree){
+    const lst=(state.drawings&&state.drawings[sym])||[];
+    const d=lst[index];if(!d)return;
+    const isNote=d.kind==="text"||d.kind==="callout";
+    const max=isNote?(d.kind==="callout"?60:40):40;
+    const cur=isNote?(d.text||"Note"):(d.name||"");
+    let base="";try{base=drawingLabelBase(sym,d)}catch(e){base=d.kind}
+    openModal('<h2>'+(isNote?"Edit note text":"Label this drawing")+'</h2>'
+      +'<p>'+esc(base)+' on '+esc(sym)+'. '
+      +(isNote?"Fix the words — the note stays exactly where it sits."
+              :"Give it the name you will look for later (e.g. Weekly support, Breakout line). It shows in the bar, the Drawing list and the axis title. Leave empty and Save to clear the name.")
+      +(d.locked?" This drawing is locked — renaming is allowed, move/delete stay blocked until Unlock.":"")
+      +'</p><div class="field"><label>'+(isNote?"Text":"Label")+'</label>'
+      +'<input id="tbLabelIn" maxlength="'+max+'" value="'+esc(cur)+'" placeholder="'
+      +(isNote?"e.g. Breakout retest held":"e.g. Weekly support")+'"></div>'
+      +'<div class="btnRow"><button class="btn" id="tbLabelCancel">Cancel</button>'
+      +'<button class="btn primary" id="tbLabelSave">Save</button></div>');
+    setTimeout(()=>{const i=document.getElementById("tbLabelIn");
+      if(i){i.focus();i.select()}},60);
+    const finish=()=>{if(returnToTree)openDrawingList();else closeModal()};
+    const save=()=>{
+      const lst2=(state.drawings&&state.drawings[sym])||[];
+      if(lst2[index]!==d){toast("That drawing changed while editing — nothing saved.","warn");finish();return}
+      const inp=document.getElementById("tbLabelIn");
+      const val=((inp&&inp.value)||"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,max);
+      const next=isNote?(val||"Note"):val;
+      const prev=isNote?(d.text||"Note"):(d.name||"");
+      if(next===prev){stats70.last="label:unchanged";finish();
+        toast(isNote?"Note text unchanged.":"Label unchanged.");return}
+      pushDrawHistory();
+      if(isNote){d.text=next;stats70.edited++;stats70.last="edit:"+d.kind}
+      else if(next){d.name=next;stats70.labelled++;stats70.last="label:"+d.kind}
+      else{delete d.name;stats70.cleared++;stats70.last="label:cleared"}
+      store.set("drawings",state.drawings);renderDrawings();paintSel();
+      finish();
+      toast(isNote?("Note text saved: \u201c"+next+"\u201d — Ctrl+Z (or Undo) puts the old words back.")
+        :next?("Label saved: \u201c"+next+"\u201d — bar, Drawing list and axis title now say it. Ctrl+Z (or Undo) removes it.")
+        :"Label cleared — back to the automatic name. Ctrl+Z (or Undo) brings it back.");
+    };
+    document.getElementById("tbLabelSave").onclick=save;
+    document.getElementById("tbLabelCancel").onclick=()=>{
+      stats70.cancelled++;stats70.last="label:cancel";finish();
+      toast(isNote?"Edit cancelled — note unchanged.":"Label cancelled — nothing changed.")};
+    document.getElementById("tbLabelIn").addEventListener("keydown",e=>{
+      if(e.key==="Enter"){e.preventDefault();save()}});
+  }
+  window.tbEditDrawingLabel=editDrawingLabel;
+  window.tbEditSelectedLabel=function(){
+    const d=selDrawing();
+    if(!d){setTool("cursor");
+      toast("Cursor on — click a drawing to select it, then tap \u270e Label in the bar above it (or open the Drawing list).");return}
+    editDrawingLabel(sel.sym,sel.index,false);
+  };
+
   /* Round 68: double-click a drawing selects it and points at the
      Style controls (TradingView double-click = drawing settings).
      Empty-chart double-click is left alone. */
@@ -19138,9 +19245,11 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     if(idx<0)return;
     select(idx,false);
     stats68.dblclick++;stats68.last="dblclick:"+list()[idx].kind;
+    if(list()[idx].kind==="text"||list()[idx].kind==="callout"){
+      editDrawingLabel(state.symbol,idx,false);return}
     const wb=bar.querySelector('[data-sel-style="width"]');
     if(wb)wb.focus({preventScroll:true});
-    toast("Drawing selected — use Style in the bar above: colour dots, Width, Line (solid/dashed/dotted), Reset style.");
+    toast("Drawing selected — \u270e Label names it, Style in the bar above changes colour dots, Width, Line (solid/dashed/dotted), Reset style.");
   });
 
   /* Delete removes the SELECTED drawing; Esc cancels reshape first,
