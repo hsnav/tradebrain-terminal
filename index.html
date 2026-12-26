@@ -6697,7 +6697,7 @@ function openPlanner(side,prefill){
     const nrCopy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
     const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nGain vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
     try{await navigator.clipboard.writeText(text);toast("Trade plan copied.")}
-    catch(e){toast("Copy is not available here.","warn")}};
+    catch(e){try{const blob=new Blob([text],{type:"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="trade-plan.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Copy did not work here, so the plan was saved as trade-plan.txt.")}catch(e2){toast("Copy is not available here.","warn")}}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
     const hardFail=!checks[0][0]||!checks[3][0]||!checks[4][0]||!checks[5][0];
     if(hardFail){const nrWhy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
@@ -7389,7 +7389,7 @@ function wlAddSymbol(){
   list.push(sym);user[tab]=list;store.set("userWatchlists",user);
   store.set("watchTab",tab);input.value="";
   lcSync("/api/universe/add",{symbol:sym,sector:"Other"});
-  toast(sym+" added to "+wlNames()[tab]+" — watchlist presence is not a buy signal.");
+  toast(sym+" added to "+wlNames()[tab]+" — being in a list alone does not mean buy it.");
   renderWatchlist();
 }
 $("#watchFilter").addEventListener("input",renderWatchlist);
@@ -11567,7 +11567,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday108";
+const TB_VERSION="2026.12.27-sunday109";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12703,16 +12703,13 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Honesty fixes from testing every form with wrong numbers:
-   Options practice no longer says "recalculated" when it
-   refused your numbers. The Plan checks no longer say a share
-   fits your money when even 1 share does not, a far-away exit
-   price now warns you, and a stopped practice trade tells the
-   exact after-charges reason. "+ Add your shares" says what it
-   does. Test-old-days lists every wrong number at once and
-   shows the corrected numbers it ran with. "Almost ready"
-   still means not ready — charges eat the gain. Sample prices
-   stay labelled. No orders are placed here.</p>
+   Watchlist and index changes now show a + sign when they are
+   up, like everywhere else. The share search no longer stays
+   open over other pages. If your open list is empty, the
+   Dashboard now says so instead of telling you to tap a share
+   that is not there. Copy plan saves the plan as a file when
+   copying does not work. List messages now say plainly that
+   being in a list alone does not mean buy it.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13572,7 +13569,7 @@ const idxStrip=q("#idxStrip");
 function renderIndices(){
   const mk=(label,sym)=>{const a=analyseSymbol(sym);const chg=chgOf(a);
     return`<span class="kxIdx">${label} <b class="${cls(chg)}">${fmt(a.last.close)}</b>
-      <span class="kxChg">${chg>=0?"":"−"}${fmt(Math.abs(chg))} (${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%)</span></span>`};
+      <span class="kxChg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))} (${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%)</span></span>`};
   const idxMode=(DataAdapter.mode("NIFTY")==="SAMPLE"||DataAdapter.mode("SENSEX")==="SAMPLE")
     ?"sample":modeLabel();
   idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
@@ -13723,16 +13720,16 @@ renderWatchlist=function(){
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${esc(sym)}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
        <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
-       <span class="kxWchg">${chg>=0?"":"−"}${fmt(Math.abs(chg))}</span>
-       <span class="kxWpct">${chg>=0?"":"−"}${Math.abs(a.changePct).toFixed(2)}%</span>
+       <span class="kxWchg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))}</span>
+       <span class="kxWpct">${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
        <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
        <button class="kxDots" data-wl-menu="${esc(sym)}" data-wl-tab="${tab}" aria-label="${esc(sym)} actions" aria-haspopup="menu">⋮</button>
       </div>`}).join("")
      :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged symbols here</b>
        Tap All above to see the full list.</div>`
-     :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No symbols in this list"}</b>
-       Search above and tap + to add a symbol. A watchlist is not a buy signal — score and gates still decide.</div>`}
+     :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No shares in this list"}</b>
+       Search above and tap + to add a share. Being in a list alone does not mean buy it — the checks still decide.</div>`}
    </div>`;
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
@@ -13787,7 +13784,7 @@ function renameList(tab,names){
 function newList(){
   const user=wlUserLists();
   const empty=["wl6","wl7","wl8","wl5"].find(k=>!(user[k]||[]).length);
-  if(empty){setTab(empty);toast("Watchlist "+empty.slice(2)+" is yours — search above and tap + to add symbols.");
+  if(empty){setTab(empty);toast("Watchlist "+empty.slice(2)+" is yours — search above and tap + to add shares.");
     q("#wlAddSym").focus()}
   else{kxSelectorOpen=true;renderWatchlist();
     toast("All 8 lists are in use — pick one to reuse, or clear a list first.","warn")}
@@ -13863,9 +13860,10 @@ function addToUserList(sym){
     toast(sym+" is already in Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — not added twice.");return false}
   list.push(sym);user[tab]=list;store.set("userWatchlists",user);
   store.set("watchTab",tab);kxSelectorOpen=false;
-  toast(sym+" added to Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — presence is not a buy signal.");
+  toast(sym+" added to "+(wlNames()[tab]==="Watchlist "+tab.slice(2)?wlNames()[tab]:"Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+")")+" — being in a list alone does not mean buy it.");
   renderWatchlist();return true;
 }
+window.tbClearWlSearch=function(){try{searchDrop.classList.remove("open");searchDrop.innerHTML="";searchInp.value="";searchInp.blur()}catch(e){}};
 function renderSearchDrop(){
   const v=searchInp.value.trim().toUpperCase();
   if(!v){searchDrop.classList.remove("open");searchDrop.innerHTML="";return}
@@ -13896,7 +13894,7 @@ searchInp.addEventListener("input",renderSearchDrop);
 searchInp.addEventListener("focus",renderSearchDrop);
 searchInp.addEventListener("keydown",e=>{
   if(e.key==="Enter"){const v=searchInp.value.trim().toUpperCase();
-    if(!/^[A-Z0-9&.\-]{1,20}$/.test(v)){toast("Type a valid NSE symbol, e.g. CUPID.","warn");return}
+    if(!/^[A-Z0-9&.\-]{1,20}$/.test(v)){toast("Type a share name as on NSE, e.g. CUPID.","warn");return}
     if(!knownSymbol(v)){toast(v+" is not in the shares we track — not added, no price invented. Bring its price file in first.","warn");return}
     searchDrop.classList.remove("open");searchInp.value="";addToUserList(v)}
   if(e.key==="Escape"){searchDrop.classList.remove("open");searchInp.blur()}});
@@ -13932,7 +13930,7 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
-   <p class="tbFirstStep">Practice money on sample prices — <span class="tbDeskOnly">tap any share on the left</span><span class="tbMobOnly">tap Watchlist below, then any share</span> to see its chart. No real order is ever placed here.</p>
+   <p class="tbFirstStep">${(typeof currentTab==="function"&&["wl5","wl6","wl7","wl8"].includes(currentTab())&&!(wlUserLists()[currentTab()]||[]).length)?"Your Watchlist "+currentTab().slice(2)+" on the left is empty — search there to add shares, or tap 1 below it for the best shares. Practice money on sample prices; no real order is ever placed here.":"Practice money on sample prices — <span class=\"tbDeskOnly\">tap any share on the left</span><span class=\"tbMobOnly\">tap Watchlist below, then any share</span> to see its chart. No real order is ever placed here."}</p>
    <div class="kxStrip"><span class="kxStripTitle">Morning check</span>
     <span class="kxStripItem">${setups.length?(setups.every(r=>r.gate.netRR<1.8-1e-9)?`<b>${setups.length} share${setups.length===1?"":"s"}</b> almost ready — charges eat the gain at this size · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`:`<b>${setups.length} share${setups.length===1?"":"s"}</b> look${setups.length===1?"s":""} ready today · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`):`<b>No trade today</b> · no share looks ready`}</span>
     <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
@@ -14213,7 +14211,7 @@ function rowMenu(sym,anchor,opts){
     document.addEventListener("keydown",kh)},0);
   m.querySelectorAll("[data-flag]").forEach(b=>b.addEventListener("click",()=>{
     const c=b.dataset.flag;close();tbSetFlag(sym,c);
-    toast(c?sym+" flagged "+c+" — organisation only, not a buy signal.":sym+" flag cleared.");
+    toast(c?sym+" flagged "+c+" — just for organising, not a reason to buy.":sym+" flag cleared.");
     renderWatchlist()}));
   m.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{
     const act=b.dataset.rm;close();
@@ -14485,6 +14483,7 @@ function setNavActive(label){
 }
 function showPage(page){
   if(window.tbCloseSelector)tbCloseSelector();
+   if(window.tbClearWlSearch)tbClearWlSearch();
   kxPage=page;
   document.body.classList.add("dashOn");
   document.body.classList.remove("kxChartSub");
@@ -16289,7 +16288,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday108</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday109</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17399,7 +17398,7 @@ function openChooser(sym){
   function render(focusTab){
     const user=wlUserLists(),names=wlNames();
     openModal(`<h2>Add ${esc(sym)} to a watchlist</h2>
-     <p>Tick your own lists (5–8) — tick adds, untick removes. Lists 1–4 are ranked automatically, so they are not editable here. Presence is organisation only, not a buy signal.</p>
+     <p>Tick your own lists (5–8) — tick adds, untick removes. Lists 1–4 are ranked automatically, so they are not editable here. Being in a list is just for organising, not a reason to buy.</p>
      ${OWN.map(tab=>{const list=user[tab]||[],on=list.includes(sym);
        return`<button class="tbWlPick" data-wl-pick="${tab}" aria-pressed="${on}"
          aria-label="${on?"Remove":"Add"} ${esc(sym)} ${on?"from":"to"} Watchlist ${tab.slice(2)} ${esc(names[tab])}">
@@ -17423,7 +17422,7 @@ function openChooser(sym){
     store.set("userWatchlists",user);
     stats[on?"remove":"add"]++;stats.lastTab=tab;
     toast(sym+(on?" removed from ":" added to ")+"Watchlist "+tab.slice(2)+
-      " ("+wlNames()[tab]+")"+(on?".":" — presence is not a buy signal."));
+      " ("+wlNames()[tab]+")"+(on?".":" — being in a list alone does not mean buy it."));
     if(typeof renderWatchlist==="function")renderWatchlist();
     render(tab);
   }
