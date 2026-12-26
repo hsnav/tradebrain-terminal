@@ -6635,41 +6635,151 @@ function renderSplit(){
   $("#splitMeta").innerHTML=`<b>${sym}</b> · ${tf} · ${fmt(a.last.close)} <span class="${chg>=0?"up":"down"}">${chg>=0?"+":""}${chg.toFixed(2)}%</span> · Score ${a.score} · ${DataAdapter.mode(sym).toLowerCase()} bars`;
 }
 /* ===== Aur Better 6 Pass 1: saved layouts + volume profile ===== */
-function layoutSnapshot(name){return{name,symbol:state.symbol,tf:state.tf,type:state.type,
-  indicators:{...state.indicators},osc:state.osc,compare:state.compare,showLevels:state.showLevels,
-  showVP:state.showVP,split:{...state.split},indSettings:{...state.indSettings}}}
+/* Round 73: saved-layout integrity. Probe73 proved corrupt saved layouts
+   crashed this menu (and Save), description fields injected raw HTML,
+   invalid timeframe/type/oscillator/settings crashed or poisoned state,
+   apply merged indicators/settings instead of restoring the saved set,
+   oscillator-pane visibility and 1/2-chart arrangement were not saved,
+   same-name save duplicated, and the 12-layout cap silently dropped the
+   oldest. Pattern (public-web text, own code): TradingView layouts save
+   symbol, interval, chart type, indicators/settings and arrangement;
+   Wickline (MIT) saved layouts restore every chart plus arrangement/sync
+   and delete from the list. Storage is untrusted input: sanitize first. */
+window.tbRound73Stats={applied:0,saved:0,updated:0,deleted:0,dropped:0,rejected:0};
+const TB_LAYOUT_TFS=["5m","15m","1h","1D","1W"];
+const TB_LAYOUT_TYPES=["candles","heikin","line","area"];
+const TB_LAYOUT_OSC=["tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
+function tbLayoutCleanText(v,max){
+  return typeof v==="string"?v.replace(/[\u0000-\u001f]/g," ").trim().slice(0,max):"";
+}
+function tbLayoutSettings(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  const d={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
+  const num=(v,lo,hi,def)=>{const n=Number(v);
+    return isFinite(n)&&n>0?Math.min(hi,Math.max(lo,n)):def};
+  return{emaFast:Math.round(num(raw.emaFast,2,100,d.emaFast)),
+    emaSlow:Math.round(num(raw.emaSlow,3,200,d.emaSlow)),
+    rsi:Math.round(num(raw.rsi,2,50,d.rsi)),
+    stPeriod:Math.round(num(raw.stPeriod,2,50,d.stPeriod)),
+    stMult:num(raw.stMult,1,8,d.stMult),
+    cciPeriod:Math.round(num(raw.cciPeriod,2,60,d.cciPeriod))};
+}
+function tbLayoutSync(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  return{symbol:raw.symbol===true,timeframe:raw.timeframe===true,
+    crosshair:raw.crosshair!==false};
+}
+function tbSanitizeLayout(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  const name=tbLayoutCleanText(raw.name,40);
+  if(!name)return null;
+  const symbol=tbLayoutCleanText(raw.symbol,80).toUpperCase();
+  const rawInd=(raw.indicators&&typeof raw.indicators==="object"&&
+    !Array.isArray(raw.indicators))?raw.indicators:{};
+  const indicators={};
+  IND_DEFS.forEach(([k])=>indicators[k]=rawInd[k]===true);
+  if(!raw.indicators||typeof raw.indicators!=="object"||
+     Array.isArray(raw.indicators))indicators.volume=true;
+  const rawSplit=(raw.split&&typeof raw.split==="object"&&
+    !Array.isArray(raw.split))?raw.split:{};
+  let layoutMode=["1","2side","2stack"].includes(raw.layoutMode)
+    ?raw.layoutMode:(rawSplit.on===true?"2stack":"1");
+  const split={on:layoutMode!=="1",
+    sym:(rawSplit.sym==="SAME"||META[rawSplit.sym])?rawSplit.sym:"SAME",
+    tf:TB_LAYOUT_TFS.includes(rawSplit.tf)?rawSplit.tf:"15m"};
+  return{name,symbol,
+    tf:TB_LAYOUT_TFS.includes(raw.tf)?raw.tf:"1D",
+    type:TB_LAYOUT_TYPES.includes(raw.type)?raw.type:"candles",
+    indicators,
+    osc:TB_LAYOUT_OSC.includes(raw.osc)?raw.osc:"rsi",
+    oscVisible:typeof raw.oscVisible==="boolean"?raw.oscVisible:true,
+    compare:META[raw.compare]?raw.compare:"",
+    showLevels:raw.showLevels===true,showVP:raw.showVP===true,
+    split,layoutMode,sync:tbLayoutSync(raw.sync),
+    indSettings:tbLayoutSettings(raw.indSettings)};
+}
+function tbSanitizeLayouts(raw){
+  if(!Array.isArray(raw))return[];
+  return raw.map(tbSanitizeLayout).filter(Boolean).slice(0,12);
+}
+state.layouts=tbSanitizeLayouts(state.layouts);
+function layoutSnapshot(name){
+  const storedMode=store.get("kxLayout","1");
+  const layoutMode=!state.split.on?"1":
+    (storedMode==="2side"||storedMode==="2stack"?storedMode:"2stack");
+  const indicators={};
+  IND_DEFS.forEach(([k])=>indicators[k]=state.indicators[k]===true);
+  return tbSanitizeLayout({name,symbol:state.symbol,tf:state.tf,type:state.type,
+    indicators,osc:state.osc,
+    oscVisible:document.body.classList.contains("kxOsc"),
+    compare:state.compare,showLevels:state.showLevels,showVP:state.showVP,
+    split:{...state.split,on:layoutMode!=="1"},layoutMode,
+    sync:tbLayoutSync(store.get("kxSync",null))||
+      {symbol:true,timeframe:false,crosshair:true},
+    indSettings:{...state.indSettings}});
+}
 const BUILTIN_LAYOUTS=[
- {name:"Swing desk",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{ema20:true,ema50:true,sma50:true,bollinger:false,vwap:false,volume:true},osc:"rsi",compare:"",showLevels:true,showVP:true,split:{on:true,sym:"SAME",tf:"15m"},indSettings:{emaFast:20,emaSlow:50,rsi:14}},
- {name:"Intraday watch",symbol:"NIFTY",tf:"15m",type:"candles",indicators:{ema20:true,ema50:false,sma50:false,bollinger:true,vwap:true,volume:true},osc:"macd",compare:"",showLevels:true,showVP:false,split:{on:true,sym:"SAME",tf:"1h"},indSettings:{emaFast:20,emaSlow:50,rsi:14}},
- {name:"Clean chart",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{ema20:false,ema50:false,sma50:false,bollinger:false,vwap:false,volume:true},osc:"rsi",compare:"",showLevels:false,showVP:false,split:{on:false,sym:"SAME",tf:"15m"},indSettings:{emaFast:20,emaSlow:50,rsi:14}}];
-function applyLayout(l){
-  if(!l||!META[l.symbol])return;
-  state.type=l.type||"candles";state.indicators={...state.indicators,...l.indicators};
-  state.osc=l.osc||"rsi";state.compare=l.compare||"";state.showLevels=!!l.showLevels;
-  state.showVP=!!l.showVP;state.indSettings={...state.indSettings,...l.indSettings};
-  store.set("type",state.type);store.set("indicators",state.indicators);store.set("osc",state.osc);
-  store.set("compare",state.compare);store.set("showLevels",state.showLevels);
-  store.set("showVP",state.showVP);store.set("indSettings",state.indSettings);
+ {name:"Swing desk",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{ema20:true,ema50:true,sma50:true,volume:true},osc:"rsi",oscVisible:true,compare:"",showLevels:true,showVP:true,split:{on:true,sym:"SAME",tf:"15m"},layoutMode:"2stack",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}},
+ {name:"Intraday watch",symbol:"NIFTY",tf:"15m",type:"candles",indicators:{ema20:true,bollinger:true,vwap:true,volume:true},osc:"macd",oscVisible:true,compare:"",showLevels:true,showVP:false,split:{on:true,sym:"SAME",tf:"1h"},layoutMode:"2stack",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}},
+ {name:"Clean chart",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{volume:true},osc:"rsi",oscVisible:true,compare:"",showLevels:false,showVP:false,split:{on:false,sym:"SAME",tf:"15m"},layoutMode:"1",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}}];
+function applyLayout(rawLayout){
+  const l=tbSanitizeLayout(rawLayout);
+  if(!l||!META[l.symbol]){
+    window.tbRound73Stats.rejected++;
+    toast("Layout not applied: "+(l?l.name:"saved layout")+
+      " points to a symbol that is not in this terminal. Delete it or save a fresh layout.","warn");
+    return false;
+  }
+  const hadSettings=!!l.indSettings;
+  state.type=l.type;state.indicators={...l.indicators};
+  state.osc=l.osc;state.compare=l.compare;state.showLevels=l.showLevels;
+  state.showVP=l.showVP;
+  if(hadSettings)state.indSettings={...l.indSettings};
+  state.split={...l.split};
+  store.set("type",state.type);store.set("indicators",state.indicators);
+  store.set("osc",state.osc);store.set("compare",state.compare);
+  store.set("showLevels",state.showLevels);store.set("showVP",state.showVP);
+  if(hadSettings)store.set("indSettings",state.indSettings);
+  store.set("split",state.split);store.set("kxLayout",l.layoutMode);
+  store.set("kxOsc",l.oscVisible);
+  if(l.sync)store.set("kxSync",l.sync);
+  try{kxLayout=l.layoutMode;if(l.sync)kxSync={...l.sync}}catch(e){}
+  document.body.classList.toggle("kxSplitSide",l.layoutMode==="2side");
+  document.body.classList.toggle("kxOsc",l.oscVisible);
   const cs=$("#compareSel");if(cs)cs.value=state.compare;
   const lt=$("#levelToggle");if(lt)lt.checked=state.showLevels;
   const vt=$("#vpToggle");if(vt)vt.checked=state.showVP;
   $$("#indList input").forEach(i=>i.checked=!!state.indicators[i.dataset.ind]);
   $$("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
+  const ss=$("#splitSym"),st=$("#splitTf");
+  if(ss)ss.value=state.split.sym;if(st)st.value=state.split.tf;
   syncIndSettings();
-  state.split={...state.split,...l.split};store.set("split",state.split);
-  $("#splitSym").value=state.split.sym;$("#splitTf").value=state.split.tf;
-  loadSymbol(l.symbol,l.tf||"1D");
-  setSplit(!!state.split.on,true);
-  closeModal();toast("Layout applied: "+l.name+" · "+DataAdapter.mode(l.symbol).toLowerCase()+" data.");
+  loadSymbol(l.symbol,l.tf);
+  setSplit(state.split.on,true);
+  if(typeof renderRangeStrip==="function")renderRangeStrip();
+  setTimeout(()=>window.dispatchEvent(new Event("resize")),60);
+  window.tbRound73Stats.applied++;
+  closeModal();
+  toast("Layout applied: "+l.name+" · "+l.symbol+" "+l.tf+" · "+
+    DataAdapter.mode(l.symbol).toLowerCase()+" data · "+
+    (l.layoutMode==="1"?"1 chart":l.layoutMode==="2side"?"2 side by side":"2 stacked")+
+    (hadSettings?".":". Saved before indicator periods were stored, so current periods are kept."));
+  return true;
 }
-function layoutDesc(l){return `${l.symbol} · ${l.tf} · ${l.type}${l.split&&l.split.on?" · split "+l.split.tf:""}${l.compare?" · vs "+l.compare:""}`}
+function layoutDesc(l){
+  const sym=META[l.symbol]?l.symbol:"symbol unavailable";
+  const arrangement=l.layoutMode==="2side"?"2 side by side":
+    l.layoutMode==="2stack"?"2 stacked":"1 chart";
+  return `${sym} · ${l.tf} · ${l.type} · ${String(l.osc).toUpperCase()}${l.oscVisible?"":" (pane hidden)"} · ${arrangement}${l.split&&l.split.on?" · split "+l.split.tf:""}${l.compare?" · vs "+l.compare:""}`;
+}
 function openLayouts(){
+  state.layouts=tbSanitizeLayouts(state.layouts);
   const rows=(list,builtin)=>list.map((l,i)=>`<div class="layoutRow"><div class="grow"><b>${esc(l.name)}</b>
-    <small>${layoutDesc(l)}${builtin?" · built-in":""}</small></div>
-    <button class="btn primary" data-layout-apply="${builtin?"b":"u"}${i}">Apply</button>
-    ${builtin?"":`<button class="btn" data-layout-del="${i}">Delete</button>`}</div>`).join("");
+    <small>${esc(layoutDesc(l))}${builtin?" · built-in":""}</small></div>
+    <button class="btn primary" style="min-height:38px" data-layout-apply="${builtin?"b":"u"}${i}" aria-label="Apply layout ${esc(l.name)}">Apply</button>
+    ${builtin?"":`<button class="btn" style="min-height:38px" data-layout-del="${i}" aria-label="Delete layout ${esc(l.name)}">Delete</button>`}</div>`).join("");
   openModal(`<h2>Saved layouts</h2>
-   <p>A layout remembers symbol, timeframe, chart type, indicators, compare, levels, volume profile and split view. Drawings, paper and alerts stay untouched.</p>
+   <p>A layout remembers symbol, timeframe, chart type, indicators and their periods, oscillator pane, compare, levels, volume profile, split view and 1/2-chart arrangement. Drawings, paper and alerts stay untouched. Saving the same name updates that layout.</p>
    <div class="btnRow" style="margin:12px 0"><input id="layoutName" type="text" maxlength="40" placeholder="Name this layout — e.g. Morning swing"
      style="flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text)" aria-label="Layout name">
      <button class="btn primary" id="layoutSave">Save current</button></div>
@@ -6677,14 +6787,40 @@ function openLayouts(){
    ${state.layouts.length?rows(state.layouts,false):`<div class="empty"><b>No saved layouts yet</b>Set the chart up your way, name it above, and save. It stays in this browser and in workspace backups.</div>`}
    <h3 style="margin-top:14px">Built-in</h3>${rows(BUILTIN_LAYOUTS,true)}`);
   $("#layoutSave").onclick=()=>{
-    const name=($("#layoutName").value||"").trim()||("Layout "+(state.layouts.length+1));
-    state.layouts.unshift(layoutSnapshot(name));state.layouts=state.layouts.slice(0,12);
-    store.set("layouts",state.layouts);openLayouts();toast("Layout saved: "+name);};
+    state.layouts=tbSanitizeLayouts(state.layouts);
+    let name=tbLayoutCleanText($("#layoutName").value,40);
+    if(!name){
+      let n=1;
+      while(state.layouts.some(l=>l.name.toLowerCase()===("layout "+n)))n++;
+      name="Layout "+n;
+    }
+    const entry=layoutSnapshot(name);
+    const at=state.layouts.findIndex(l=>l.name.toLowerCase()===name.toLowerCase());
+    let msg;
+    if(at>=0){
+      state.layouts.splice(at,1);state.layouts.unshift(entry);
+      window.tbRound73Stats.updated++;
+      msg="Layout updated: "+name+" — saved chart setup overwritten.";
+    }else{
+      state.layouts.unshift(entry);window.tbRound73Stats.saved++;
+      msg="Layout saved: "+name;
+      if(state.layouts.length>12){
+        const dropped=state.layouts.splice(12);
+        window.tbRound73Stats.dropped+=dropped.length;
+        msg+=". Oldest layout removed to keep 12: "+
+          dropped.map(l=>l.name).join(", ")+".";
+      }
+    }
+    store.set("layouts",state.layouts);openLayouts();toast(msg);};
   $$("#modalBox [data-layout-apply]").forEach(b=>b.onclick=()=>{
-    const k=b.dataset.layoutApply;applyLayout(k[0]==="b"?BUILTIN_LAYOUTS[+k.slice(1)]:state.layouts[+k.slice(1)]);});
+    const k=b.dataset.layoutApply;
+    applyLayout(k[0]==="b"?BUILTIN_LAYOUTS[+k.slice(1)]:state.layouts[+k.slice(1)]);});
   $$("#modalBox [data-layout-del]").forEach(b=>b.onclick=()=>{
+    state.layouts=tbSanitizeLayouts(state.layouts);
     const gone=state.layouts.splice(+b.dataset.layoutDel,1)[0];
-    store.set("layouts",state.layouts);openLayouts();toast("Layout deleted: "+(gone?gone.name:""));});
+    if(!gone)return;
+    store.set("layouts",state.layouts);window.tbRound73Stats.deleted++;
+    openLayouts();toast("Layout deleted: "+gone.name+". Chart setup unchanged.");});
 }
 function renderVolProfile(bars){
   const el=$("#volProfile");if(!el)return;
@@ -10977,7 +11113,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday72";
+const TB_VERSION="2026.12.27-sunday73";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15556,7 +15692,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday72</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday73</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
