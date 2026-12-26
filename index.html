@@ -6939,11 +6939,11 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{
     if(bars.length>=20)renderVolProfile(bars)},180);});
 /* first-run guide */
 const GUIDE=[
- ["Honest data, always labelled","Prices here are SAMPLE practice bars until you import your own CSV — the badge at the top always says which. The badge at the top always says whether prices are sample, imported, mock or live. No order is ever placed from this terminal."],
- ["Start at the Morning Desk","Press M (or More → Morning Desk) for breadth, top setups, relative strength and correlation of your best shares on one screen. NO TRADE is a valid answer — the failing gates are named."],
- ["Score, then checklist","Every share carries a Trade Score from stated rules — tap SCORE for the breakdown. The long/short planner runs a 6-point checklist; RR below 1:1.8 is a hard no."],
- ["Practice before money","Replay hides future bars for decision training. Paper Book caps you at 2 positions with a day risk guard and journal. Split view (⧉) shows a second timeframe under the main chart."],
- ["Make it real, free","Import CSV (date,open,high,low,close,volume) for any symbol and it switches to IMPORTED with a quality grade. Live data comes via Kite Connect when you connect it — only when you say yes."]];
+ ["This is practice, on sample data","Prices here are SAMPLE practice bars, not live market prices — the badge at the top always says which data you are looking at. Nothing here places a real order; any real order is placed by you in your broker app."],
+ ["Click a share to see its chart","The watchlist is on the left (the Watchlist tab on a phone). Click any share name to open its chart, use the search box or Ctrl+K to find one, and press Esc or Back to return. The three dots on a row open Chart, Analyse, Plan and Alert."],
+ ["Start the day at the Morning Desk","The Dashboard shows the morning scan and top setups. Open Morning Desk for the full picture — if nothing passes the safety gates it says NO TRADE and names why. That is a valid answer, not an error."],
+ ["Plan first, paper second","Analyse explains a setup, Plan fixes entry, stop and target before money moves, and Orders keeps your plans and paper trades. Paper positions are capped at 2 with a day risk guard, so practice stays honest."],
+ ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Import your own CSV later to switch a share from SAMPLE to IMPORTED data."]];
 let guideStep=0;
 function showGuide(step=0){
   if(document.querySelector("#gateBack.open"))return;
@@ -11458,7 +11458,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday76";
+const TB_VERSION="2026.12.27-sunday77";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12293,12 +12293,12 @@ function renderAlerts(){
       :"Backend down — inbox is local only until the backend is back. Sample bars are labelled.")
     :"Sample mode — inbox is local to this browser; backend sync starts in Live mode.";
   $("#bottomBody").innerHTML=`
-   <div class="deskHead"><div><h3>Alert Center</h3>
+   <div class="tbAlerts"><div class="deskHead"><div><h3>Alert Center</h3>
     <p>One inbox for setup triggers, stop/target hits, IPO closings, event blackouts,
     stale data and regime flips — generated from this terminal's labelled state.
     Acknowledge or snooze (30 min); history keeps what you cleared.</p></div>
-    <span class="srcBadge">${unread} UNREAD</span>
-    <span class="paperBadge">NO ORDERS FROM ALERTS</span></div>
+    <span class="tbUnreadTxt">${unread} unread</span>
+    <span class="tbNoOrders">No orders from alerts</span></div>
    <div class="card" style="margin-bottom:12px">
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
        <h3 style="margin:0">Inbox</h3>
@@ -12316,7 +12316,7 @@ function renderAlerts(){
      <p id="inboxSyncNote" style="margin-top:8px">${esc(inboxSyncNote||backendNote)}</p>
      <div style="margin-top:10px">${visible.length?visible.map(it=>`
        <div class="inboxItem ${esc(it.severity||"info")} ${it.read?"":"unread"}">
-         <span class="sevChip ${esc(it.severity||"info")}">${esc(String(it.severity||"info").toUpperCase())}</span>
+         <span class="tbSevDot ${esc(it.severity||"info")}" title="${esc(String(it.severity||"info"))}" aria-hidden="true"></span>
          <div class="ib"><div class="it">${esc(it.title)}</div>
            <div class="id">${esc(it.body||"")}</div>
            <div class="im">${esc(INBOX_KINDS[it.kind]||it.kind||"Alert")}${it.symbol?" · "+esc(it.symbol):""}
@@ -12366,16 +12366,21 @@ function renderAlerts(){
       <p style="margin-top:8px">Honest limit: alerts evaluate in this open tab on labelled bars. Nothing runs when the file is closed, and sample mode watches no live price. Sound and notification toggles above are respected by the inbox too.</p>
     </div>
     <div class="card"><h3>Active price alerts &amp; log</h3>
-      ${state.alerts.length?`<div class="tableScroll"><table><thead><tr><th>Symbol</th><th>Condition</th><th></th></tr></thead><tbody>
-        ${state.alerts.map(a=>`<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</td>
-          <td style="white-space:normal"><button class="rbtn" style="min-height:38px" data-pause-alert="${a.id}" aria-label="${a.paused?"Resume":"Pause"} alert for ${esc(a.symbol)}">${a.paused?"Resume":"Pause"}</button>
-          <button class="rbtn" style="min-height:38px" data-edit-alert="${a.id}" aria-label="Edit alert for ${esc(a.symbol)}">Edit</button>
-          <button class="rbtn" style="min-height:38px" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></td></tr>`).join("")}
-        </tbody></table></div>`:`<div class="empty"><b>No active price alerts</b>Create one, then step Replay to watch it trigger into the inbox.</div>`}
-      ${state.alertLog.length?`<h3 style="margin-top:14px">Triggered</h3><ul style="margin:0;padding-left:16px;color:var(--muted);font-size:12px;line-height:1.7">
-        ${state.alertLog.slice(0,8).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}
+      ${state.alerts.length?state.alerts.map(a=>{
+          const st=a.paused?["Paused","paused"]:a.lastFiredBar?["Fired · repeats","fired"]:["Active","active"];
+          return `<div class="tbAlRow">
+          <div class="tbAlMain"><span class="tbAlSym">${esc(a.symbol)}</span>
+            <span class="tbAlStatus ${st[1]}" style="margin-left:9px">${st[0]}</span>
+            <div class="tbAlCond">${esc(alertCondText(a).replace(/ · paused$/,""))}${a.repeat&&!a.lastFiredBar?" · repeats":""}</div></div>
+          <div class="tbAlActs"><button class="rbtn" data-pause-alert="${a.id}" aria-label="${a.paused?"Resume":"Pause"} alert for ${esc(a.symbol)}">${a.paused?"Resume":"Pause"}</button>
+          <button class="rbtn" data-edit-alert="${a.id}" aria-label="Edit alert for ${esc(a.symbol)}">Edit</button>
+          <button class="rbtn" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></div>
+        </div>`}).join("")
+        :`<div class="empty tbEmpty"><b>No active price alerts</b>Create one, then step Replay to watch it trigger into the inbox.</div>`}
+      ${state.alertLog.length?`<h3 style="margin-top:18px">Triggered</h3>
+        ${state.alertLog.slice(0,8).map(l=>`<div class="tbLogRow">${esc(l)}</div>`).join("")}`:""}
     </div>
-   </div>`;
+   </div></div>`;
   const defaults={priceAbove:currentPrice(state.symbol),priceBelow:currentPrice(state.symbol),
     rsiAbove:70,rsiBelow:30,scoreAbove:75,emaCrossUp:0,emaCrossDown:0,volumeSpike:2,nearResistance:1,nearSupport:1};
   $("#alType").onchange=e=>{$("#alValue").value=defaults[e.target.value].toFixed(2);
@@ -12615,7 +12620,7 @@ function updateBadges(){
   set("intraday",intraPassing);
   const bell=$("#bellBtn"),count=$("#bellCount");
   if(bell&&count){
-    count.textContent=unread>99?"99+":String(unread);
+    count.textContent=unread>9?"9+":String(unread);
     count.classList.toggle("on",unread>0);
     bell.setAttribute("aria-label",unread
       ?"Alert Center, "+unread+" unread alert"+(unread===1?"":"s")
@@ -13057,8 +13062,15 @@ body.dark #kiteNav button{color:var(--kx-grey)}
 body.dark .kxIconBtn{color:var(--kx-grey)}
 .kxIconBtn svg{width:19px;height:19px}
 #bellBtn{color:#555;width:38px;height:38px}
-#bellCount{position:absolute;top:2px;right:0;background:var(--kx-orange);color:#fff;font-size:9px;font-weight:700;border-radius:99px;padding:1px 5px;display:none}
-#bellCount.on{display:block}
+/* Round 77 (Vansh 26 Dec): bell badge = small round Kite-style count
+   overlapping the bell's top-right corner. The old white box came from
+   a later white-bg override + inherited 18x18 min size. */
+#bellBtn{overflow:visible}
+#bellCount{position:absolute;top:0;right:0;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;
+  background:var(--kx-orange,#ff5722);color:#fff;border:1.5px solid var(--kx-bg,#fff);border-radius:999px;
+  font-size:10px;font-weight:700;line-height:1;letter-spacing:0;display:none;align-items:center;justify-content:center;
+  box-shadow:0 1px 3px rgba(0,0,0,.18);pointer-events:none;z-index:2}
+#bellCount.on{display:flex}
 #avatarBtn{width:30px;height:30px;border-radius:50%;background:#f3e8fd;color:#7b1fa2;border:0;font-size:11px;font-weight:600;cursor:pointer;flex:none}
 body.dark #avatarBtn{background:#3a2b4d;color:#ce93d8}
 #avatarMenu{top:56px;right:16px;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.13);min-width:240px}
@@ -13762,6 +13774,7 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
+   <p class="tbFirstStep">Practice terminal on sample data — click any share in the watchlist to open its chart, or start with the Morning Desk below. No real order is ever placed here.</p>
    <div class="kxStrip"><span class="kxStripTitle">Morning scan</span>
     <span class="kxStripItem">${setups.length?`<b>${setups.length} setup${setups.length===1?"":"s"}</b> passing gates · top <b>${top[0].sym}</b> score ${top[0].a.score}`:`<b>NO TRADE</b> · no setup passes gates`}</span>
     <span class="kxStripItem">Breadth <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
@@ -15325,7 +15338,7 @@ header{gap:12px}
 /* ===== Aur better Kite pass (24 Dec night) — detail match vs Vansh screenshots ===== */
 *{scrollbar-width:thin;scrollbar-color:#d9d9d9 transparent}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#d9d9d9;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
-#bellCount{background:#fff;color:var(--kx-orange);border:1px solid #f5c6b3;font-size:8.5px;padding:0 4px;top:0;right:2px}
+/* Round 77: white bell-badge box removed — see badge rule above. */
 .kxBarEmpty{border:0;background:linear-gradient(90deg,#e8eef7 0 38%,#e3f2f8 38% 72%,#f3e8f7 72% 100%);color:#9b9b9b;font-size:12.5px}
 .kxNote{font-size:12px;margin-top:8px}
 .kxPill{padding:5px 12px;font-size:12px;color:#999}
@@ -15523,7 +15536,7 @@ body.dark .tbWlTools button{background:#1c202b}
 .kxLink,.kxDots{min-height:40px}
 .kxBarEmpty{height:auto!important;padding:18px;margin-top:20px}
 body.dark .kxBarEmpty{background:#222735;border-color:#2a2f3d}
-body.dark #bellCount{background:var(--kx-orange,#ff5722);color:#fff}
+body.dark #bellCount{background:var(--kx-orange,#ff5722);color:#fff;border-color:#1c202b}
 </style>
 <script>
 /* ===== QA-deep fix layer: menus/Esc, provenance chips, breadth strip,
@@ -16104,7 +16117,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday76</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday77</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20020,6 +20033,256 @@ window.tbRound67Stats={clone:"ctrl-drag",copy:"selected-first",paste:"arrives-se
       ?'Stay in drawing mode ON — tool stays armed after each drawing. Esc cancels. Text/plan tools still open their panel.'
       :'Stay in drawing mode OFF — tool returns to cursor after each drawing.');
   };
+})();
+</script>
+
+<style>
+/* ===== Round 77 (Vansh 26 Dec 13:40-13:42): bell badge is round (rule
+   above); alerts presentation = flat Kite-style hairline rows, no
+   dabba/box rows; search/select focus = thin flush line, and every
+   native select gets a clean custom dropdown (no OS box). ===== */
+/* --- focus: thin clean line, never a floating box --- */
+:focus-visible{outline:1.5px solid rgba(56,126,209,.8);outline-offset:1px}
+body.dark :focus-visible{outline:1.5px solid rgba(56,126,209,.9);outline-offset:1px}
+input:not([type=checkbox]):not([type=radio]):focus,
+select:focus,textarea:focus{outline:none}
+input:not([type=checkbox]):not([type=radio]):focus-visible,
+select:focus-visible,textarea:focus-visible{outline:none;border-color:#387ed1;
+  box-shadow:0 0 0 1px rgba(56,126,209,.35)}
+.kxSearch:focus-within,.kxTableSearch:focus-within{border-color:#387ed1;box-shadow:none}
+.kxSearch input:focus,.kxSearch input:focus-visible,
+.kxTableSearch input:focus,.kxTableSearch input:focus-visible,
+.kxSelSearch input:focus,.kxSelSearch input:focus-visible,
+#palette input:focus,#palette input:focus-visible{
+  outline:none!important;box-shadow:none!important;background:transparent!important}
+#palette input:focus{border-bottom-color:#387ed1}
+#gatePass:focus{outline:none;border-color:#387ed1;box-shadow:0 0 0 1px rgba(56,126,209,.35)}
+#bellBtn{border-radius:50%}
+#bellBtn:focus-visible,.kxIconBtn:focus-visible,#avatarBtn:focus-visible{
+  outline:none;background:rgba(56,126,209,.12)}
+#bellBtn:hover{background:rgba(0,0,0,.045)}
+body.dark #bellBtn:hover{background:rgba(255,255,255,.07)}
+/* --- custom select (replaces native OS dropdown box) --- */
+.tbSelBtn{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--kx-bg,#fff);border:1px solid #e0e0e0;border-radius:3px;color:var(--kx-text,#444);
+  font:inherit;font-size:13px;padding:8px 10px 8px 12px;cursor:pointer;min-height:38px;
+  text-align:left;white-space:nowrap;max-width:100%}
+.tbSelBtn:hover{border-color:#c9c9c9}
+.tbSelBtn:focus-visible{outline:none;border-color:#387ed1;box-shadow:0 0 0 1px rgba(56,126,209,.35)}
+.tbSelBtn:disabled{opacity:.45;cursor:default}
+.tbSelTxt{overflow:hidden;text-overflow:ellipsis}
+.tbSelChev{color:#999;font-size:11px;flex:none;line-height:1}
+body.dark .tbSelBtn{background:#222735;border-color:#2a2f3d;color:#d6dbe6}
+body.dark .tbSelBtn:hover{border-color:#3a4152}
+.field .tbSelBtn{width:100%}
+.tbSelMenu{position:fixed;z-index:420;background:#fff;border:1px solid #e6e6e6;border-radius:4px;
+  box-shadow:0 10px 32px rgba(0,0,0,.14);padding:5px;max-height:288px;overflow-y:auto;min-width:160px}
+body.dark .tbSelMenu{background:#1c202b;border-color:#2a2f3d;box-shadow:0 10px 32px rgba(0,0,0,.5)}
+.tbSelOpt{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  background:none;border:0;text-align:left;font:inherit;font-size:13px;color:#444;
+  padding:9px 11px;border-radius:3px;cursor:pointer;min-height:38px;white-space:nowrap}
+.tbSelOpt:hover,.tbSelOpt.act{background:#f4f7fb}
+.tbSelOpt.sel{color:#387ed1;font-weight:600}
+.tbSelOpt.sel::after{content:"✓";font-size:12px}
+body.dark .tbSelOpt{color:#d6dbe6}
+body.dark .tbSelOpt:hover,body.dark .tbSelOpt.act{background:#232936}
+body.dark .tbSelOpt.sel{color:#7db3e8}
+/* --- alerts: flat rows, hairlines, no boxes --- */
+.tbAlerts{max-width:980px}
+.tbAlerts .card{border:0;box-shadow:none;background:transparent;border-radius:0;padding:0}
+.tbAlerts .deskHead{margin-bottom:6px}
+.tbAlerts .deskHead h3{font-size:19px;font-weight:600;color:var(--kx-text,#444);margin:0 0 4px}
+.tbAlerts .deskHead p{color:#888;font-size:13px;line-height:1.6;max-width:640px;margin:0}
+.tbUnreadTxt{color:#ff5722;font-weight:600;font-size:13px;white-space:nowrap;padding-top:4px}
+.tbNoOrders{color:#bbb;font-size:12px;white-space:nowrap;padding-top:5px}
+.tbAlerts h3{font-size:15px;font-weight:600;color:var(--kx-text,#444)}
+.tbAlerts .rbtn{background:none;border:0;color:#387ed1;font-size:13px;font-weight:500;
+  padding:6px 8px;min-height:38px;cursor:pointer;border-radius:3px}
+.tbAlerts .rbtn:hover{background:rgba(56,126,209,.07)}
+.tbAlerts .rbtn:disabled{color:#bbb;background:none;cursor:default}
+.tbAlerts [data-del-alert]{color:#df514c}
+.tbAlerts [data-del-alert]:hover{background:rgba(223,81,76,.07)}
+.tbAlerts .inboxItem{display:flex;flex-direction:row;gap:11px;align-items:flex-start;padding:14px 2px;
+  border:0;border-bottom:1px solid #f0f0f0;border-radius:0;margin:0;background:transparent}
+.tbAlerts .inboxItem.unread{background:transparent}
+body.dark .tbAlerts .inboxItem{border-bottom-color:#232836}
+.tbSevDot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:#bbb}
+.tbSevDot.critical{background:#df514c}.tbSevDot.warn{background:#ff5722}.tbSevDot.info{background:#387ed1}
+.tbAlerts .inboxItem .it{font-weight:600;font-size:13.5px;line-height:1.45;color:var(--kx-text,#444)}
+.tbAlerts .inboxItem:not(.unread) .it{font-weight:500;color:#777}
+body.dark .tbAlerts .inboxItem:not(.unread) .it{color:#9aa3b5}
+.tbAlerts .inboxItem .id{color:#888;font-size:12.5px;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.tbAlerts .inboxItem .im{color:#bbb;font-size:11.5px;margin-top:4px}
+.tbAlerts .inboxBtns{display:flex;gap:2px;flex-wrap:wrap;flex:none}
+.tbAlerts .empty,.tbAlerts .tbEmpty{border:0;background:none;text-align:center;
+  padding:30px 16px;color:#999;font-size:13px;line-height:1.7}
+.tbAlerts .empty b{display:block;color:#666;font-size:14.5px;font-weight:600;margin-bottom:3px}
+body.dark .tbAlerts .empty b{color:#c8d0de}
+.tbAlRow{display:flex;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid #f0f0f0}
+body.dark .tbAlRow{border-bottom-color:#232836}
+.tbAlMain{flex:1;min-width:0}
+.tbAlSym{font-weight:600;font-size:14px;color:var(--kx-text,#444)}
+.tbAlCond{color:#888;font-size:12.5px;margin-top:2px;line-height:1.5;overflow-wrap:anywhere}
+.tbAlStatus{font-size:11.5px;font-weight:600;white-space:nowrap}
+.tbAlStatus::before{content:"●";font-size:8px;margin-right:5px;vertical-align:1px}
+.tbAlStatus.active{color:#2e7d32}.tbAlStatus.paused{color:#e65100}.tbAlStatus.fired{color:#387ed1}
+.tbAlActs{display:flex;gap:2px;flex:none;flex-wrap:wrap}
+.tbLogRow{padding:9px 2px;border-bottom:1px solid #f5f5f5;color:#777;font-size:12.5px;line-height:1.55}
+body.dark .tbLogRow{border-bottom-color:#232836;color:#9aa3b5}
+.tbAlerts .field input,.tbAlerts .field select,.tbAlerts textarea{
+  background:var(--kx-bg,#fff);border:1px solid #e0e0e0;border-radius:3px;padding:9px 10px}
+body.dark .tbAlerts .field input,body.dark .tbAlerts textarea{
+  background:#222735;border-color:#2a2f3d;color:#d6dbe6}
+#bottomBody .tbAlerts .btn.primary{background:#ff5722;border:0;color:#fff;border-radius:3px;
+  padding:11px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:42px;box-shadow:none}
+#bottomBody .tbAlerts .btn.primary:hover{background:#f4511e}
+#bottomBody .tbAlerts .btn:not(.primary){background:none;border:1px solid #e0e0e0;color:#387ed1;
+  border-radius:3px;min-height:42px;box-shadow:none}
+body.dark #bottomBody .tbAlerts .btn:not(.primary){border-color:#2a2f3d}
+@media(max-width:900px){
+  .tbAlerts .inboxItem{flex-wrap:wrap}
+  .tbAlerts .inboxItem .ib{flex:1 1 calc(100% - 24px)}
+  .tbAlerts .inboxBtns{margin-left:19px;flex:1 1 100%}
+  .tbAlRow{flex-wrap:wrap}
+  .tbAlActs{margin-left:auto}
+}
+/* --- bell panel: same clean rows --- */
+.tbBellPanel{border-radius:5px}
+.tbBellHead h3{font-size:15px}
+.tbBellItem{padding:14px 16px}
+.tbBellItem.unread{background:#fff8f4}
+body.dark .tbBellItem.unread{background:#26202a}
+.tbBellActs button{min-height:36px;padding:5px 2px}
+.tbBellFoot button{border-radius:3px;min-height:42px}
+</style>
+<script>
+/* Round 77: clean custom dropdown for every native select — the OS
+   dropdown box + floating focus outline Vansh flagged. The native
+   select stays in the DOM (value + change handlers untouched); a
+   Kite-style button + hairline menu mirrors it. */
+(function(){
+"use strict";
+var menu=null,cur=null,actIdx=0;
+function label(sel){var o=sel.options[sel.selectedIndex];return o?o.textContent.trim():""}
+function refresh(sel){var b=sel._tbBtn;if(!b)return;
+  b.querySelector(".tbSelTxt").textContent=label(sel);
+  b.disabled=!!sel.disabled;
+  var al=sel.getAttribute("aria-label");if(al)b.setAttribute("aria-label",al);
+  if(sel.title)b.title=sel.title}
+function refreshAll(){document.querySelectorAll("select").forEach(function(s){if(s._tbBtn)refresh(s)})}
+function close(){if(menu){menu.remove();menu=null}cur=null;
+  document.removeEventListener("click",outside,true);
+  document.removeEventListener("keydown",keys,true)}
+function outside(e){if(menu&&!menu.contains(e.target)&&!(cur&&cur.btn.contains(e.target)))close()}
+function paintAct(){if(!menu)return;
+  menu.querySelectorAll(".tbSelOpt").forEach(function(r,i){
+    r.classList.toggle("act",i===actIdx);
+    if(i===actIdx)r.scrollIntoView({block:"nearest"})})}
+function choose(i){if(!cur)return;var sel=cur.sel;
+  sel.selectedIndex=i;
+  sel.dispatchEvent(new Event("input",{bubbles:true}));
+  sel.dispatchEvent(new Event("change",{bubbles:true}));
+  refresh(sel);var b=cur.btn;close();b.focus()}
+function keys(e){if(!menu||!cur)return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();var b=cur.btn;close();b.focus()}
+  else if(e.key==="ArrowDown"){e.preventDefault();actIdx=Math.min(actIdx+1,cur.sel.options.length-1);paintAct()}
+  else if(e.key==="ArrowUp"){e.preventDefault();actIdx=Math.max(actIdx-1,0);paintAct()}
+  else if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(actIdx)}
+  else if(e.key==="Tab"){close()}}
+function open(sel,btn){
+  if(menu&&cur&&cur.sel===sel){close();return}
+  close();refresh(sel);
+  menu=document.createElement("div");menu.className="tbSelMenu";
+  menu.setAttribute("role","listbox");
+  actIdx=Math.max(0,sel.selectedIndex);
+  Array.prototype.forEach.call(sel.options,function(o,i){
+    var r=document.createElement("button");r.type="button";r.className="tbSelOpt"+(i===sel.selectedIndex?" sel":"");
+    r.setAttribute("role","option");r.setAttribute("aria-selected",i===sel.selectedIndex?"true":"false");
+    r.textContent=o.textContent.trim();r.disabled=!!o.disabled;
+    r.addEventListener("click",function(ev){ev.preventDefault();choose(i)});
+    r.addEventListener("mouseenter",function(){actIdx=i;paintAct()});
+    menu.appendChild(r)});
+  document.body.appendChild(menu);
+  var br=btn.getBoundingClientRect();
+  menu.style.minWidth=Math.max(160,br.width)+"px";
+  var mw=menu.offsetWidth,mh=menu.offsetHeight;
+  menu.style.left=Math.max(8,Math.min(br.left,window.innerWidth-mw-8))+"px";
+  menu.style.top=(br.bottom+4+mh>window.innerHeight-8&&br.top-mh-4>8
+    ?br.top-mh-4:br.bottom+4)+"px";
+  cur={sel:sel,btn:btn};paintAct();
+  setTimeout(function(){document.addEventListener("click",outside,true);
+    document.addEventListener("keydown",keys,true)},0);
+}
+function enhance(sel){
+  if(sel._tbBtn||sel.multiple||sel.id==="sourceSel"||sel.dataset.tbNative)return;
+  var b=document.createElement("button");b.type="button";
+  b.className=(sel.className?sel.className+" ":"")+"tbSelBtn";
+  if(sel.id)b.dataset.tbFor=sel.id;
+  b.innerHTML='<span class="tbSelTxt"></span><span class="tbSelChev" aria-hidden="true">▾</span>';
+  if(sel.style&&sel.style.width)b.style.width=sel.style.width;
+  sel.style.display="none";sel.setAttribute("aria-hidden","true");sel.tabIndex=-1;
+  sel.after(b);sel._tbBtn=b;refresh(sel);
+  b.addEventListener("click",function(e){e.preventDefault();open(sel,b)});
+  b.addEventListener("keydown",function(e){
+    if(e.key==="ArrowDown"){e.preventDefault();open(sel,b)}});
+  sel.addEventListener("change",function(){refresh(sel)});
+}
+function scan(root){
+  if(root.nodeType!==1)return;
+  if(root.tagName==="SELECT")enhance(root);
+  if(root.querySelectorAll)root.querySelectorAll("select").forEach(enhance);
+}
+scan(document.body);
+new MutationObserver(function(muts){
+  muts.forEach(function(m){
+    m.addedNodes.forEach(scan);
+    if(m.target&&m.target.tagName==="SELECT")refresh(m.target);
+  });
+}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("click",function(){refreshAll()},true);
+window.addEventListener("resize",close);
+window.addEventListener("scroll",function(e){if(menu&&!menu.contains(e.target))close()},true);
+window.tbRefreshSelects=refreshAll;
+})();
+</script>
+
+<style>
+/* Round 77 fresh-user: visible Help + first-step line */
+#tbHelpBtn{background:none;border:0;color:#666;font-size:13.5px;padding:10px 8px;cursor:pointer;flex:none}
+#tbHelpBtn:hover{color:#387ed1}
+body.dark #tbHelpBtn{color:#9aa3b5}
+@media(max-width:900px){#tbHelpBtn{display:none}}
+/* cart duplicates the labelled Orders nav item; hiding it keeps the
+   header uncrowded now that Help is visible */
+.kxCartBtn{display:none!important}
+@media(max-width:1550px){#kiteNav button{padding:10px 7px}header{gap:6px}}
+.tbFirstStep{color:#888;font-size:13px;line-height:1.6;margin:-24px 0 16px;max-width:640px}
+@media(max-width:900px){.tbFirstStep{margin-top:-16px}}
+body.dark .tbFirstStep{color:#9aa3b5}
+</style>
+<script>
+/* Round 77 fresh-user: Help where a new user can see it, guide in VB menu */
+(function(){
+"use strict";
+var bell=document.querySelector("#bellBtn");
+if(bell&&!document.querySelector("#tbHelpBtn")){
+  var h=document.createElement("button");h.id="tbHelpBtn";h.type="button";
+  h.textContent="Help";h.title="Help, shortcuts and getting started";
+  h.setAttribute("aria-label","Help, shortcuts and getting started");
+  h.addEventListener("click",function(){
+    var hb=document.querySelector("#helpBtn");if(hb)hb.click()});
+  bell.parentNode.insertBefore(h,bell);
+}
+var menu=document.querySelector("#avatarMenu");
+if(menu&&!menu.querySelector("[data-tb-guide]")){
+  var g=document.createElement("button");g.type="button";g.dataset.tbGuide="1";
+  g.textContent="Getting-started guide";
+  g.addEventListener("click",function(){menu.classList.remove("open");
+    if(typeof showGuide==="function")showGuide(0)});
+  var lock=[].slice.call(menu.querySelectorAll("button"))
+    .find(function(b){return b.textContent.trim()==="Lock terminal"});
+  if(lock)menu.insertBefore(g,lock);else menu.appendChild(g);
+}
 })();
 </script>
 </body>
