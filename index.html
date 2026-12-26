@@ -651,7 +651,7 @@ body.comfort .wsym,body.comfort .wpx{font-size:13.5px}
   #planner{width:auto}
 }
 
-/* ===== Aur Better 3 Pass 1: Morning Desk, levels, patterns ===== */
+/* ===== Aur Better 3 Pass 1: Morning check, levels, patterns ===== */
 .deskHead{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
 .deskHead h3{margin:0;font-size:16px;letter-spacing:-.01em}
 .deskHead p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.5;max-width:640px}
@@ -1607,7 +1607,7 @@ body.dark .dashVerdict{color:var(--text)}
     <button class="livePill off" id="livePill" title="Live backend status — tap for data settings">BACKEND OFF</button>
     <div class="badge" id="dataBadge">SAMPLE DATA</div>
     <button class="hbtn primary" id="importBtn">Import CSV</button>
-    <button id="bellBtn" aria-label="Alert Center, no unread alerts" title="Alert Center (unread alerts)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
+    <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
     <button id="lockBtn" title="Lock terminal">Lock</button>
     <button class="hbtn" id="helpBtn" aria-label="Help and shortcuts">?</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" multiple hidden>
@@ -6567,7 +6567,7 @@ function openPlanner(side,prefill){
   const stop=prefill?.stop??(side==="long"?entry-1.5*a.atr:entry+1.5*a.atr);
   const target=prefill?.target??(side==="long"?entry+2.7*a.atr:entry-2.7*a.atr);
   const el=$("#planner");
-  el.innerHTML=`<h3>${side==="long"?"↗ Buy plan":"↘ Sell-short plan"} · ${state.symbol}</h3>
+  el.innerHTML=`<h3>${side==="long"?"↗ Buy plan":"↘ Sell-sell-short plan"} · ${state.symbol}</h3>
     <div class="sub">${({SAMPLE:"Sample",IMPORTED:"Imported",LIVE:"Live",MOCK:"Test",STALE:"Old"})[DataAdapter.mode(state.symbol)]||"Sample"} prices · only a plan — no order will be placed. ${side==="long"?"You gain if the price rises.":"You gain if the price falls."}</div>
     <div class="tplRow"><span class="muted" style="font-size:11px">Levels</span>
       <select id="plTpl" aria-label="Ready-made levels">
@@ -6941,10 +6941,10 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{
     if(bars.length>=20)renderVolProfile(bars)},180);});
 /* first-run guide */
 const GUIDE=[
- ["This is practice, on sample data","Prices here are SAMPLE practice bars, not live market prices — the badge at the top always says which data you are looking at. Nothing here places a real order; any real order is placed by you in your broker app."],
+ ["This is practice, on sample data","Prices here are sample practice prices, not live market prices — the label at the top always says which prices you are looking at. Nothing here places a real order; any real order is placed by you in your broker app."],
  ["Click a share to see its chart","The watchlist is on the left (the Watchlist tab on a phone). Click any share name to open its chart, use the search box or Ctrl+K to find one, and press Esc or Back to return. The three dots on a row open Chart, Analyse, Plan and Alert."],
- ["Start the day at the Morning Desk","The Dashboard shows the morning scan and top setups. Open Morning Desk for the full picture — if nothing passes the safety gates it says NO TRADE and names why. That is a valid answer, not an error."],
- ["Plan first, paper second","Analyse explains a setup, Plan fixes entry, stop and target before money moves, and Orders keeps your plans and paper trades. Paper positions are capped at 2 with a day risk guard, so practice stays honest."],
+ ["Start the day with the Morning check","The Dashboard shows the morning check and the best shares today. Open Morning check for the full picture — if no share looks ready it says No trade today and tells you why. That is a proper answer, not an error."],
+ ["Plan first, practice second","Analyse explains why a share looks ready. Plan fixes your buy price, exit-if-wrong price and target before any money moves. Orders keeps your plans and practice trades. At most 2 practice trades run at once, with a daily loss limit, so practice stays honest."],
  ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Import your own CSV later to switch a share from SAMPLE to IMPORTED data."]];
 let guideStep=0;
 function showGuide(step=0){
@@ -7126,7 +7126,7 @@ function openScoreBreakdown(){
     <p><b>Verdict:</b> ${unifiedGate(state.symbol,a).pass?"SETUP — all gates pass (score, trend, RR, regime, size).":"NO TRADE — "+esc(unifiedGate(state.symbol,a).failed.join("; "))+"."}</p>
     <p>Entry draft ${fmt(a.entry)} · Stop / invalidation ${fmt(a.stop)} · Target ${fmt(a.target)} · RR 1:${a.rr.toFixed(2)} (${DataAdapter.mode(state.symbol).toLowerCase()} prices).</p>
     <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button>
-    <button class="btn primary" id="sbPlan">Open long planner</button></div>`);
+    <button class="btn primary" id="sbPlan">Open buy planner</button></div>`);
   $("#sbPlan").onclick=()=>{closeModal();openPlanner("long",{entry:a.entry,stop:a.stop,target:a.target})};
 }
 
@@ -7792,7 +7792,7 @@ function renderDesk(){
     if(a===b){toast(a+" with itself is always 1.00 — pick a different pair.");return}
     if(!v){toast(a+" + "+b+": not enough overlapping bars for a correlation.","warn");return}
     const n=+v;
-    toast(`${a} + ${b}: correlation ${v} — ${n>=0.8?"very alike, treat as one bet":n>=0.5?"move together often":n>=0.2?"weak link":"largely independent on these bars"}.`);}));
+    toast(`${a} + ${b} move together ${v} of 1 — ${n>=0.8?"very alike, treat as one bet":n>=0.5?"move together often":n>=0.2?"weak link":"largely independent on these bars"}.`);}));
   $("#deskScanner").onclick=()=>openTab("scanner");
   $("#deskReport").onclick=()=>openTab("report");
 }
@@ -7825,7 +7825,7 @@ function localAnalysisPack(){
   const failCounts={};
   setups.forEach(s=>s.failed_gates.forEach(g=>failCounts[g]=(failCounts[g]||0)+1));
   const mode=DataAdapter.mode(state.symbol).toLowerCase();
-  return{generated_at_ist:new Date().toISOString(),source:mode+" (local engine)",
+  return{generated_at_ist:new Date().toISOString(),source:mode,
     honesty:`Levels use ${mode} prices in this tab. `+
       (mode==="sample"?"Sample prices only test the maths — do not trade from this screen.":
        "Verify live price in Kite before any order; Muse places no orders."),
@@ -7906,7 +7906,7 @@ function briefMarkdown(p){
   L.push("","## 6. IPO — mainboard only");
   const closing=p.ipo?.closing_today||[];
   if(closing.length)closing.forEach(i=>{L.push(
-    `- **CLOSING TODAY: ${i.name}** — verdict ${i.verdict} · UPI mandate deadline ${i.mandate_deadline||"5:00 PM IST"}${i.sample?" · SAMPLE entry":""}`);
+    `- **CLOSING TODAY: ${i.name}** — verdict ${i.verdict} · UPI mandate deadline ${i.mandate_deadline||"5:00 PM IST"}${i.sample?" · Sample prices entry":""}`);
     (i.reasons||[]).forEach(r=>L.push("  - "+r));});
   else L.push("- No mainboard IPO closing today on record.");
   if(p.ipo?.capital_blocked)L.push(`- Capital blocked in applied IPOs: ₹${fmt(p.ipo.capital_blocked,0)}`);
@@ -8270,7 +8270,7 @@ function lcSync(path,body){
 function lcTransition(id,action,kw={}){
   const plans=lcPlans();const p=plans.find(x=>x.id===id);if(!p)return null;
   const now=new Date().toISOString();
-  const bad=()=>{toast(`Cannot ${action} a plan in state ${p.state}.`,"warn");return null};
+  const bad=()=>{toast(`This plan cannot be changed now — it is already ${String(p.state).toLowerCase()}.`,"warn");return null};
   if(action==="approve"){if(p.state!=="IDEA")return bad();
     p.state="APPROVED";p.approved_at=now;
     p.approval_note="you yes recorded manually — no order placed";}
@@ -8555,7 +8555,7 @@ function renderPlans(){
         $("#exGo").onclick=()=>{const done=lcTransition(id,"exit",
           {price:+$("#exPrice").value,reason:$("#exReason").value,tag:$("#exTag").value});
           closeModal();
-          if(done)toast(`${p.symbol} exited: ₹${fmt(done.realised_pnl,0)} net, ${(done.r_result||0).toFixed(2)}R. Review card is in Plans.`);
+          if(done)toast(`${p.symbol} exited: ₹${fmt(done.realised_pnl,0)} after charges. The review is in My plans.`);
           renderPlans()};
         return}
       const done=lcTransition(id,act);
@@ -9316,7 +9316,7 @@ function openPaper(draft){
   if(riskAmt>state.capital*state.dayRiskPct/100){
     toast("Paper blocked — stop risk ₹"+fmt(riskAmt,0)+" exceeds the "+state.dayRiskPct+"% day-risk limit (₹"+fmt(state.capital*state.dayRiskPct/100,0)+").","warn");return}
   if(META[draft.symbol].flag==="WATCH ONLY"){
-    toast(`${draft.symbol} is watch-only at your capital — paper position blocked.`,"warn");return}
+    toast(`${draft.symbol} is too costly for your money right now — practice trade not opened.`,"warn");return}
   const open=state.paper.filter(p=>p.status==="open");
   if(open.length>=2){toast("Paper book already has 2 open positions — your max. Close one first.","warn");
     openTab("paper");return}
@@ -9575,7 +9575,7 @@ function importTradebookText(text){
   store.set("realJournal",state.realJournal);
   window.__lastTradebook={kind:"ok",
     msg:`Tradebook read locally: ${r.fills} equity fills → ${r.closed.length} closed trades (${fresh.length} new, ${r.closed.length-fresh.length} already in journal)${r.openLots?`, ${r.openLots} shares still open (not journalled until sold)`:""}${r.skippedSeg?`, ${r.skippedSeg} non-equity rows skipped`:""}${r.bad?`, ${r.bad} bad rows skipped`:""}. P&L is gross, before charges. Tag each trade in Practice book → Mistakes to learn from.`};
-  toast(`Tradebook imported: ${fresh.length} new closed trades in the real journal (gross P&L, local only).`);
+  toast(`Tradebook imported: ${fresh.length} new finished trades in your record (before charges, saved only on this device).`);
   return r;
 }
 function realJournalCard(){
@@ -10616,7 +10616,7 @@ async function importCsvFiles(fileList){
   window.__lastBulkImport={reports,touched:[...new Set(touched)],totalBars};
   if(touched.length){
     loadSymbol(touched.includes(state.symbol)?state.symbol:touched[0],"1D");
-    toast(`Imported ${totalBars} bars for ${[...new Set(touched)].join(", ")} — IMPORTED badge + data-date now feed watchlists, rotation and the brief.`);
+    toast(`Imported ${totalBars} bars for ${[...new Set(touched)].join(", ")} — your imported prices now show in watchlists, the best-shares list and the morning check.`);
   }else toast("No symbol had 10+ valid bars — see the validation report in Data.","err");
   if(activeTab==="data")renderData();else openTab("data");
 }
@@ -10844,7 +10844,7 @@ function exportWorkspace(){
     const names=[...new Set(skipped)];
     toast(`Workspace exported · ${n} recognized sections. Skipped ${skipped.length} unreadable/internal section(s) (${names.slice(0,3).join(", ")}${names.length>3?", …":""}) — this backup is incomplete.`,"warn");
   }else{
-    toast(`Workspace exported · ${n} recognized saved sections (incl. alert inbox + intraday counter). Keep the file private.`);
+    toast(`Backup file downloaded · ${n} saved sections inside. Keep the file private.`);
   }
   if(activeTab==="data")renderData();
 }
@@ -10916,7 +10916,7 @@ $("#wsFile").addEventListener("change",e=>{
     }
     window.tbRound76Stats.restores++;
     window.tbRound76Stats.ignoredSections+=ignored.length;
-    toast(`Workspace restored · ${entries.length} section(s)${ignored.length?` · ${ignored.length} ignored`:""} — reloading.`);
+    toast(`Backup restored · ${entries.length} section(s)${ignored.length?` · ${ignored.length} ignored`:""} — reloading.`);
     setTimeout(()=>location.reload(),450);
   }).catch(()=>refuse("Could not read that file. Current saved data is unchanged."));
 });
@@ -11065,17 +11065,17 @@ function renderReport(){
 $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h2>TradeBrain Terminal</h2>
   <p><b>Version ${TB_VERSION}</b> — clean Kite-style screens, plain labels, no order is ever placed here.</p>
-  <p>Your pure-free practice and planning terminal for your best-shares watchlists. Prices are <b>sample</b> until you import CSV data — the badge at the top always says which. Live data is a later, paid step (Kite Connect ₹500/month) and needs your explicit yes.</p>
+  <p>Your free practice and planning screen for the shares you watch. Prices are <b>sample</b> until you add your own price file — the label at the top always says which. Live prices are a later, paid step (Kite Connect ₹500/month) and need your clear yes first.</p>
   <h3>Keyboard</h3>
   <ul>
-    <li><kbd>/</kbd> search symbol · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
-    <li><kbd>1</kbd>–<kbd>5</kbd> timeframes 5m / 15m / 1h / 1D / 1W</li>
-    <li><kbd>H</kbd> horizontal line · <kbd>T</kbd> trend line · <kbd>L</kbd> long plan · <kbd>S</kbd> short plan</li>
+    <li><kbd>/</kbd> search a share · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
+    <li><kbd>1</kbd>–<kbd>5</kbd> candle sizes 5m / 15m / 1h / 1D / 1W</li>
+    <li><kbd>H</kbd> horizontal line · <kbd>T</kbd> trend line · <kbd>L</kbd> buy plan · <kbd>S</kbd> sell-short plan</li>
     <li><kbd>R</kbd> replay on/off · <kbd>Space</kbd> play/pause in replay, next share on chart · <kbd>Shift+Space</kbd> previous share (watchlist order, wraps) · <kbd>→</kbd> step</li>
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
-    <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
-    <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy the selected drawing (or the last one if none is selected) · <kbd>Ctrl+V</kbd> paste duplicate 1% higher, selected on arrival (parallel level without redrawing; text copy/paste stays native) · <kbd>Ctrl</kbd>+drag a drawing = clone it, original untouched · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts at the midpoint of the A–B segment — halfway in time and halfway in price — and runs through the B–C midpoint, so it is parallel to the A–C line and the tine through C is that line extended; dashed A–B segment shows the anchor, ModSchiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags and whether the last close is inside the tines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide translucent yellow band over a cluster or zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin opaque sketch line; Alt+B stays regression channel); the sweep saves as sampled price/time points, magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-sweep cancels it, highlighted-range high/low on the price axis; toast/object tree show point count, range height %, centre, span in bars, how many bars in the span touched the band, closed-loop/backtracking flags and whether the last close is inside, above or below the highlighted range (annotation only, levels only) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a breakout candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays armed), tip level on the price axis; toast/object tree show direction, % move over bars, slope %/bar, tip distance from last close and very-short/steep/flat/vertical flags (annotation only, levels only; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays armed), leader line joins label to point, target level on the price axis; toast/object tree show label position, leader span and target distance from last close (annotation only, levels only) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to bookmark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; toast/object tree show inside/above/below that bar, bars since and distance from last close (bookmark only, annotation only, levels only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
+    <li><kbd>M</kbd> Morning check · <kbd>N</kbd> Same-day practice · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> search box</li>
+    <li><kbd>[</kbd> <kbd>]</kbd> previous / next share · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact open/high/low/close + indicator values where your pointer is) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into your record/Telegram; downloads if copying is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy the selected drawing (or the last one if none is selected) · <kbd>Ctrl+V</kbd> paste duplicate 1% higher, selected on arrival (parallel level without redrawing; text copy/paste stays native) · <kbd>Ctrl</kbd>+drag a drawing = clone it, original untouched · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts at the midpoint of the A–B segment — halfway in time and halfway in price — and runs through the B–C midpoint, so it is parallel to the A–C line and the tine through C is that line extended; dashed A–B segment shows the anchor, ModSchiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags and whether the last close is inside the tines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide translucent yellow band over a cluster or zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin opaque sketch line; Alt+B stays regression channel); the sweep saves as sampled price/time points, magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-sweep cancels it, highlighted-range high/low on the price axis; toast/object tree show point count, range height %, centre, span in bars, how many bars in the span touched the band, closed-loop/backtracking flags and whether the last close is inside, above or below the highlighted range (annotation only, levels only) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a breakout candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays armed), tip level on the price axis; toast/object tree show direction, % move over bars, slope %/bar, tip distance from last close and very-short/steep/flat/vertical flags (annotation only, levels only; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays armed), leader line joins label to point, target level on the price axis; toast/object tree show label position, leader span and target distance from last close (annotation only, levels only) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to bookmark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; toast/object tree show inside/above/below that bar, bars since and distance from last close (bookmark only, annotation only, levels only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -11085,7 +11085,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>No orders from here. You approve and place orders yourself in Kite.</li>
     <li>Options are simulation only until you explicitly approve real F&amp;O.</li>
     <li>Intraday is <b>paper only</b>: session phases, opening range + VWAP setups, max 2 paper intraday trades/day, square-off 15:15 IST. Real intraday needs your explicit approval — never assumed.</li>
-    <li>Alert Center (bell, top right) collects setup triggers, stop/target hits, IPO closings, event blackouts, stale data and regime flips. Acknowledge or snooze 30 minutes; history keeps cleared items.</li>
+    <li>Alerts (bell, top right) collect shares that look ready, exit/target reached, IPO closing days, result-day warnings, old prices and market-mood changes. Mark done, or remind in 30 minutes; history keeps what you cleared.</li>
     <li>Data tab opens with the LOQ first-run checklist (backend /health, data mode, CSV, watchlists, backup). Corrupt saved sections are quarantined and the terminal boots on safe defaults; safe reset downloads journal + plans first.</li>
     <li>Split view shows a second timeframe/symbol and hides during replay. Notes/tags are per symbol. Trailing stops are paper sim and never auto-close.</li>
     <li>Layouts remember symbol, timeframe, indicators and split. Magnet snaps drawings to candle prices. Volume profile shows where visible bars traded most (amber = point of control).</li>
@@ -11232,9 +11232,9 @@ const PALETTE_ACTIONS=[
  ["Analysis desk — regime, setups, copy pack","analysis",()=>{openTab("analysis",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
  ["Plans — trade lifecycle, call cards, risk desk","plans",()=>{openTab("plans",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
  ["Universe — Active Best rotation","universe",()=>{openTab("universe");if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
- ["Morning Desk","desk",()=>{openTab("desk",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
+ ["Morning check","desk",()=>{openTab("desk",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
  ["Intraday Desk — paper only, phases, OR + VWAP","intraday",()=>{openTab("intraday",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
- ["Alert Center — inbox, ack, snooze","alerts inbox",()=>{openTab("alerts");if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
+ ["Alerts — mark done, remind later","alerts inbox ack snooze",()=>{openTab("alerts");if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
  ["LOQ first-run checklist","loq checklist health",()=>openTab("data")],
  ["Open Scanner","scanner",()=>{openTab("scanner");if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}],
  ["Open Backtest","backtest",()=>openTab("backtest")],
@@ -11462,7 +11462,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday84";
+const TB_VERSION="2026.12.27-sunday85";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12163,10 +12163,10 @@ function generateInbox(){
   if(pack){
     (pack.setups_passing_gates||[]).forEach(s=>inboxPush({
       kind:"setup",severity:"warn",symbol:s.symbol,
-      title:s.symbol+" looks ready — "+s.engine,
+      title:s.symbol+" looks ready — "+({UPTREND:"price going up","WEAK TREND":"price weak",SIDEWAYS:"price moving sideways"}[s.engine]||"price pattern"),
       body:"Buy near ₹"+fmt(s.entry)+" · exit if wrong ₹"+fmt(s.stop)+" · target ₹"+fmt(s.target)+
         " · gain vs risk 1:"+Number(s.net_rr).toFixed(2)+" after charges ("+String(pack.source).toLowerCase()+
-        " prices). Practice/plan only — no order is placed.",
+        " prices). Practice only — no order is placed.",
       dedupeKey:"setup|"+s.symbol+"|"+s.engine+"|"+today}));
     const prevRegime=store.get("lastRegime","");
     if(prevRegime&&pack.regime&&prevRegime!==pack.regime.label)inboxPush({
@@ -12214,7 +12214,7 @@ function generateInbox(){
     const v=ipoVerdict(i);
     inboxPush({kind:"ipo",severity:d===0?"critical":"warn",
       title:"IPO "+(d===0?"closing today":"closing tomorrow")+": "+i.name,
-      body:"Verdict "+v.verdict+(i.sample?" · SAMPLE entry":"")+
+      body:"Verdict "+v.verdict+(i.sample?" · Sample prices entry":"")+
         ". UPI mandate deadline 5:00 PM IST on the closing day. Mainboard only.",
       dedupeKey:"ipo|"+i.id+"|"+d+"|"+today});
   });
@@ -12297,15 +12297,15 @@ function renderAlerts(){
       :"Laptop program not reachable — alerts stay in this browser for now. Sample prices are labelled.")
     :"Sample prices — alerts stay in this browser. They also save on your laptop once live prices connect.";
   $("#bottomBody").innerHTML=`
-   <div class="tbAlerts"><div class="deskHead"><div><h3>Alert Center</h3>
+   <div class="tbAlerts"><div class="deskHead"><div><h3>Alerts</h3>
     <p>Everything important in one list: shares that look ready, exit/target reached,
     IPO closing days, result-day warnings, old prices and market-mood changes.
-    Mark done, or snooze for 30 minutes; history keeps what you cleared.</p></div>
+    Mark done, or remind in 30 minutes; history keeps what you cleared.</p></div>
     <span class="tbUnreadTxt">${unread} unread</span>
     <span class="tbNoOrders">No orders from alerts</span></div>
    <div class="card" style="margin-bottom:12px">
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-       <h3 style="margin:0">Inbox</h3>
+       <h3 style="margin:0">All alerts</h3>
        <span class="muted" style="font-size:12px">${items.filter(it=>inboxActive(it)).length} active · ${unread} unread</span>
        <span class="hspacer"></span>
        <label style="font-size:12px;color:var(--muted)">Filter
@@ -12315,7 +12315,7 @@ function renderAlerts(){
              `<option value="${v}" ${inboxFilter===v?"selected":""}>${l}</option>`).join("")}
          </select></label>
        <button class="rbtn" id="inboxReadAll" ${unread?"":"disabled"}>Mark all read</button>
-       <button class="rbtn" id="inboxRefresh">Re-check now</button>
+       <button class="rbtn" id="inboxRefresh">Check again</button>
      </div>
      <p id="inboxSyncNote" style="margin-top:8px">${esc(inboxSyncNote||backendNote)}</p>
      <div style="margin-top:10px">${visible.length?visible.map(it=>`
@@ -12330,15 +12330,15 @@ function renderAlerts(){
                :it.read?" · read":" · unread"}</div></div>
          <div class="inboxBtns">
            ${inboxActive(it)?`<button class="rbtn" data-inbox-ack="${esc(it.id)}"
-              aria-label="Acknowledge: ${esc(it.title)}">Acknowledge</button>
+              aria-label="Mark done: ${esc(it.title)}">Mark done</button>
              <button class="rbtn" data-inbox-snooze="${esc(it.id)}"
-              aria-label="Snooze 30 minutes: ${esc(it.title)}">Snooze 30m</button>`
+              aria-label="Remind me in 30 minutes: ${esc(it.title)}">Remind in 30 min</button>`
             :`<button class="rbtn" data-inbox-restore="${esc(it.id)}"
               aria-label="Restore to inbox: ${esc(it.title)}">Restore</button>`}
          </div>
        </div>`).join("")
       :`<div class="empty"><b>Nothing here</b>${inboxFilter==="history"
-        ?"Acknowledged and snoozed alerts will collect here."
+        ?"Alerts you mark done or delay will collect here."
         :"No active alerts in this filter. New critical alerts announce here and on the bell."}</div>`}
      </div>
    </div>
@@ -12625,8 +12625,8 @@ function updateBadges(){
     count.textContent=unread>9?"9+":String(unread);
     count.classList.toggle("on",unread>0);
     bell.setAttribute("aria-label",unread
-      ?"Alert Center, "+unread+" unread alert"+(unread===1?"":"s")
-      :"Alert Center, no unread alerts");
+      ?"Alerts, "+unread+" unread alert"+(unread===1?"":"s")
+      :"Alerts, no unread alerts");
   }
 }
 /* init: bell, tab roles, corrupt-state toast, inbox generation cadence */
@@ -12752,7 +12752,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     const mwrap=document.createElement("div");mwrap.style.position="relative";
     const mmenu=document.createElement("div");mmenu.id="bottomMoreMenu";mmenu.className="toolsMenuCls";mmenu.style.bottom="calc(100% + 6px)";
     mmenu.style.top="auto";mmenu.style.left="0";mmenu.style.right="auto";
-    [["universe","Universe"],["desk","Morning Desk"],["backtest","Backtest"],
+    [["universe","Universe"],["desk","Morning check"],["backtest","Backtest"],
      ["options","Options Sim"],["data","Data"],["report","Day Report"]].forEach(([tab,label])=>{
       const b=document.createElement("button");b.textContent=label;
       b.addEventListener("click",()=>{mmenu.classList.remove("open");openTab(tab)});
@@ -12964,7 +12964,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
             <div class="dashRow"><span>Ideas on desk</span><b>${ideas.length}</b></div>
             ${active.slice(0,2).map(x=>`<button class="dashRow" data-dash-sym="${x.symbol}"><span>${x.symbol} · entry ${fmt(x.entry)}</span><b>stop ${fmt(x.stop)}</b></button>`).join("")}
           </div></div>
-        <div class="dashCard"><h3>Market overview <button data-dash="desk">Morning Desk</button></h3>
+        <div class="dashCard"><h3>Market overview <button data-dash="desk">Morning check</button></h3>
           <div class="dashRows" style="border-top:0;margin-top:0">
             <button class="dashRow" data-dash-sym="NIFTY"><span>NIFTY</span><b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${sign(nifty.changePct)}</span></b></button>
             <button class="dashRow" data-dash-sym="BANKNIFTY"><span>BANKNIFTY</span><b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${sign(bank.changePct)}</span></b></button>
@@ -13492,7 +13492,7 @@ function kxMenu(id,head,items,anchorRight){
 q("#kxDefaultBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxDefaultMenu","Workspace",[
     ["Default",()=>showPage("dashboard")],
-    ["Morning Desk",()=>openTab("desk",true)],
+    ["Morning check",()=>openTab("desk",true)],
     ["Analysis desk",()=>openTab("analysis",true)],
     ["Scanner",()=>openTab("scanner",true)],
     ["Universe — Active Best",()=>openTab("universe",true)],
@@ -13500,7 +13500,7 @@ q("#kxDefaultBtn").addEventListener("click",e=>{e.stopPropagation();
 q("#kxGridBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxAppsMenu","Apps",[
     ["Analysis desk",()=>openTab("analysis",true)],
-    ["Morning Desk",()=>openTab("desk",true)],
+    ["Morning check",()=>openTab("desk",true)],
     ["Intraday desk (paper)",()=>openTab("intraday",true)],
     ["Universe",()=>openTab("universe",true)],
     ["Backtest",()=>openTab("backtest",true)],
@@ -13780,7 +13780,7 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
-   <p class="tbFirstStep">Practice money on sample prices — tap any share on the left to see its chart. No real order is ever placed here.</p>
+   <p class="tbFirstStep">Practice money on sample prices — <span class="tbDeskOnly">tap any share on the left</span><span class="tbMobOnly">tap Watchlist below, then any share</span> to see its chart. No real order is ever placed here.</p>
    <div class="kxStrip"><span class="kxStripTitle">Morning check</span>
     <span class="kxStripItem">${setups.length?`<b>${setups.length} share${setups.length===1?"":"s"}</b> look${setups.length===1?"s":""} ready today · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`:`<b>No trade today</b> · no share looks ready`}</span>
     <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
@@ -13813,8 +13813,6 @@ function renderDashboardKx(){
       <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button><button class="kxDots" data-row-menu="NIFTY" aria-label="NIFTY actions" aria-haspopup="menu">⋮</button></div>
     <div class="kxQWrap"><button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
-    <div class="kxQRow"><span>Main 13 shares</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
-    <div class="kxQRow"><span>Average score of main shares</span><b>${avg.toFixed(0)}/100</b></div>
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
       <small>last day to apply ${esc(i.close)}${i.close===today?" · closing today, apply before 5:00 PM":""}${i.sample?" · sample entry":""}</small></span>
@@ -13826,7 +13824,7 @@ function renderDashboardKx(){
 }
 function openStatement(kind){
   const hold=holdingsData(),paper=[...state.paper];
-  const rows=paper.map(p=>`<div class="kxQRow"><span><b>${esc(p.symbol)}</b> <small>paper ${esc(p.side||"long")} · ${esc(p.status)} · ${esc(String(p.openedAt||"").slice(0,10))}</small></span>
+  const rows=paper.map(p=>`<div class="kxQRow"><span><b>${esc(p.symbol)}</b> <small>practice ${p.side==="short"?"sold short":"bought"} · ${esc(p.status)} · ${esc(String(p.openedAt||"").slice(0,10))}</small></span>
     <b>${p.qty} shares × ₹${fmt(p.entry)}${p.status==="closed"?" → ₹"+fmt(p.exit||0):""}</b></div>`).join("");
   openModal(`<h2>Practice money record</h2>
    <p>TradeBrain holds no real money and places no orders. This is your practice record on ${modeWords()} — the record behind the Funds numbers.</p>
@@ -14926,7 +14924,7 @@ function openAlertsPanel(){
      <button data-atab="alerts" class="active">Alerts</button>
      <button data-atab="log">Log</button></div>
    <div id="kxAlertsBody"></div>
-   <div class="btnRow"><button class="btn" id="kxAlertsFull">Alert Center</button>
+   <div class="btnRow"><button class="btn" id="kxAlertsFull">See all alerts</button>
    <button class="btn primary" onclick="closeModal()">Done</button></div>`);
   const body=q("#kxAlertsBody");
   const paint=tab=>{
@@ -14935,7 +14933,7 @@ function openAlertsPanel(){
       body.innerHTML=(state.alerts.length?state.alerts.map(a=>
         `<div class="kxQRow"><span><b>${esc(a.symbol)}</b> <small>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</small></span>
          <button class="kxLink" data-del-alert2="${a.id}">Delete</button></div>`).join("")
-        :`<div class="kxEmpty"><b>No active price alerts</b>Create one in the Alert Center; it evaluates in this open tab on ${modeLabel()} bars.</div>`)+
+        :`<div class="kxEmpty"><b>No active price alerts</b>Create one from Alerts; it is checked in this open tab on ${modeLabel()}.</div>`)+
        (active.length?`<div class="kxMenuHead" style="padding-left:0;margin-top:16px">Inbox · ${active.length} active</div>`+
         active.slice(0,6).map(it=>`<div class="kxQRow"><span><b>${esc(it.title)}</b>
           <small>${esc(it.body||"")}</small></span>
@@ -15616,10 +15614,9 @@ function fillBreadth(){
     const sec={};rows.forEach(r=>{(sec[META[r.sym].sector]=sec[META[r.sym].sector]||[]).push(r.a.changePct)});
     const secs=Object.entries(sec).map(([s,v])=>[s,v.reduce((t,x)=>t+x,0)/v.length])
       .sort((a,b)=>b[1]-a[1]);
-    el.innerHTML='<span class="tbBItem">Main 13 shares <b><span class="up">'+adv+' up</span> · '+
-      '<span class="down">'+dec+' down</span></b></span>'+
+    el.innerHTML=
       '<span class="tbBItem">Above their 50-day average price <b>'+above+' of '+rows.length+'</b></span>'+
-      secs.map(([s,v])=>'<button class="tbSector" data-sector="'+esc(s)+'" title="Open screener filtered to '+esc(s)+'">'+
+      secs.map(([s,v])=>'<button class="tbSector" data-sector="'+esc(s)+'" title="See only '+esc(s)+'">'+
         esc(s)+' <b class="'+(v>=0?"up":"down")+'">'+(v>=0?"+":"−")+Math.abs(v).toFixed(2)+'%</b></button>').join("");
     el.dataset.done="1";
     el.querySelectorAll("[data-sector]").forEach(b=>b.addEventListener("click",()=>{
@@ -15886,7 +15883,7 @@ function paint(){
        (it.symbol?' · '+esc(it.symbol):'')+' · '+relTime(it.at)+
        ' · '+esc(String(it.source||"labelled").toLowerCase())+' data</div>'+
      '<div class="tbBellActs">'+
-       '<button data-bell-ack="'+esc(it.id)+'">Acknowledge</button>'+
+       '<button data-bell-ack="'+esc(it.id)+'">Mark done</button>'+
        '<button data-bell-snooze="'+esc(it.id)+'">Snooze 30m</button>'+
        (it.symbol?'<button data-bell-chart="'+esc(it.symbol)+'">Chart</button>':'')+
      '</div></div></div>').join("")
@@ -16120,7 +16117,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday84</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday85</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20419,6 +20416,16 @@ body.dark .goalBar,body.dark .guardBar,body.dark .heatBar{background:rgba(255,25
 .mcBar .track{background:rgba(0,0,0,.10)!important;height:6px!important}
 body.dark .mcBar .track{background:rgba(255,255,255,.14)!important}
 @media(max-width:900px){.opStrikeTable th:nth-child(4),.opStrikeTable td:nth-child(4),.opStrikeTable th:nth-child(5),.opStrikeTable td:nth-child(5),.opScenarioTable th:nth-child(6),.opScenarioTable td:nth-child(6){display:none}}
+
+/* round85: fresh-user fixes */
+.tbMobOnly{display:none}
+@media(max-width:900px){.tbDeskOnly{display:none}.tbMobOnly{display:inline}}
+#toolbar{overflow-x:auto;scrollbar-width:none}
+#toolbar::-webkit-scrollbar{display:none}
+.kxPlanAnalyse{flex:none;position:sticky;right:0;background:var(--panel,#fff);padding-left:10px}
+body.dark .kxPlanAnalyse{background:#161a23}
+#tbVersionMark{bottom:8px!important;right:8px;opacity:.8;font-size:9px!important;padding:1px 6px!important}
+@media(max-width:900px){#tbVersionMark{bottom:64px!important}}
 </style>
 </body>
 </html>
