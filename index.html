@@ -288,6 +288,7 @@ kbd{font-family:var(--mono);font-size:11px;background:var(--panel3);border:1px s
   .tableScroll{overflow-x:auto}
 }
 .tableScroll{overflow-x:auto}
+.importedTable{table-layout:fixed}.importedTable th:nth-child(1){width:20%}.importedTable th:nth-child(2){width:11%}.importedTable th:nth-child(3){width:42%}.importedTable th:nth-child(4){width:27%}.importedTable td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.importedTable .rbtn{min-height:32px;white-space:nowrap;overflow-wrap:normal;padding:4px 8px}
 
 /* ===== UX rebuild 23 Dec: mobile-first sheets, compact density, texture ===== */
 body{background:radial-gradient(1100px 560px at 18% -14%,rgba(45,212,191,.13),transparent 60%),radial-gradient(820px 460px at 98% -8%,rgba(224,179,76,.07),transparent 55%),linear-gradient(180deg,#101613,#0a0d0c)}
@@ -1914,7 +1915,38 @@ const store={
   set(k,v){try{localStorage.setItem("tb2."+k,JSON.stringify(v))}catch(e){toast("Storage full — imported data could not be saved.","warn")}},
   del(k){localStorage.removeItem("tb2."+k)}
 };
-let imported=store.get("imported",{});   // {SYM:{bars:[...],range:"...",at:ts}}
+/* Round 76: imported bars are untrusted saved input too. A restored or
+   corrupt "imported" section (junk symbol, bars:"x", invalid OHLC)
+   must never crash Data/DataAdapter or inject a symbol into the page.
+   Valid symbols/bars among junk survive; range is derived from bars. */
+function sanitizeImported(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return{};
+  const out={},num=v=>typeof v==="number"&&isFinite(v)?v:null;
+  for(const rawSym of Object.keys(raw)){
+    const sym=String(rawSym).trim().toUpperCase();
+    if(!/^[A-Z0-9&.\-]{1,30}$/.test(sym))continue;
+    const v=raw[rawSym];
+    if(!v||typeof v!=="object"||Array.isArray(v)||!Array.isArray(v.bars))continue;
+    const byTime={};
+    for(const b of v.bars){
+      if(!b||typeof b!=="object"||Array.isArray(b))continue;
+      const time=num(b.time),open=num(b.open),high=num(b.high),
+        low=num(b.low),close=num(b.close),volume=num(b.volume);
+      if(time===null||time<=0||time>4102444800)continue;
+      if([open,high,low,close].some(x=>x===null||x<=0))continue;
+      if(high<Math.max(open,close)||low>Math.min(open,close))continue;
+      byTime[time]={time,open,high,low,close,
+        volume:volume!==null&&volume>=0?volume:0};
+    }
+    const bars=Object.values(byTime).sort((a,b)=>a.time-b.time).slice(-6000);
+    if(!bars.length)continue;
+    const range=new Date(bars[0].time*1000).toISOString().slice(0,10)+" → "+
+      new Date(bars[bars.length-1].time*1000).toISOString().slice(0,10);
+    out[sym]={bars,range,at:num(v.at)||0};
+  }
+  return out;
+}
+let imported=sanitizeImported(store.get("imported",{}));   // {SYM:{bars:[...],range:"...",at:ts}}
 /* Live backend (local Python server, Kite Connect behind it). Bars arrive
    over REST + SSE; secrets never reach this page. MOCK is labelled MOCK. */
 const liveCache={};            // "SYM|tf" -> bars from backend
@@ -10331,7 +10363,7 @@ function renderData(){
           :liveStatus.mode==="mock"?"Backend connected in <b>MOCK</b> mode — pipeline test only, prices are not real. Add Kite keys to backend/.env for live."
           :"Backend connected · <b>LIVE</b> Kite data · "+freshnessText()+(liveStatus.token_expires_at?" · token expires "+new Date(liveStatus.token_expires_at).toLocaleString("en-IN"):""))
         :"Backend not reachable. Start <code>backend/start.bat</code> on this computer, then connect. Until then everything stays SAMPLE and labelled."}</p>
-      <div class="field"><label>Backend address</label><input id="backendUrlInput" value="${state.backendUrl}" aria-label="Backend address"></div>
+      <div class="field"><label>Backend address</label><input id="backendUrlInput" value="${esc(state.backendUrl)}" aria-label="Backend address"></div>
       <div class="btnRow">
         <button class="btn primary" id="liveConnectBtn">${state.dataSource==="live"?"Reconnect live":"Connect live backend"}</button>
         <button class="btn" id="liveLoginBtn" title="Needs the TradeBrain backend running on your LOQ">Zerodha login · LOQ backend</button>
@@ -10391,17 +10423,17 @@ function renderData(){
       <p style="margin-top:10px">${state.realJournal.length?state.realJournal.length+" closed trades in the real journal right now.":"No real trades imported yet — paper journal only."} Equity rows only; F&amp;O rows are skipped and counted.</p>
     </div>
     <div class="card"><h3>Workspace backup &amp; restore</h3>
-      <p>One JSON file with everything saved in this browser: drawings, alerts + Alert Center inbox state, intraday paper counter, paper book and journal, plans, settings, and imported CSV bars. No account, no cloud — the file stays with you.</p>
+      <p>One JSON file with the recognized sections saved in this browser: drawings, alerts + Alert Center inbox state, intraday paper counter, paper book and journal, plans, notes, screenshots, settings, and imported CSV bars. Internal quarantine and unknown sections are not exported. No account, no cloud — but the file can contain your journal, plans, notes, screenshots and backend address, so <b>keep it private</b>.</p>
       <div class="btnRow">
         <button class="btn" id="wsExport">Export workspace</button>
         <button class="btn primary" id="wsImport">Restore workspace</button>
       </div>
-      <p style="margin-top:10px" id="wsStatus">Restoring replaces current saved data after your confirmation. Export first if you want a way back.</p>
+      <p style="margin-top:10px" id="wsStatus">Restore first shows how many sections are recognized or ignored, then replaces current saved data only after your confirmation. Empty, future-version and oversized files are refused; if writing fails, current data is put back. Export first if you want a way back.</p>
     </div>
     <div class="card"><h3>Imported symbols &amp; data quality</h3>
-      ${importedList.length?`<div class="tableScroll"><table><thead><tr><th>Symbol</th><th>Bars</th><th>Range</th><th></th></tr></thead><tbody>
-        ${importedList.map(([s,v])=>{const q=dataQuality(v.bars);return`<tr><td><b>${s}</b></td><td>${v.bars.length}</td><td>${v.range}<br><small>Quality ${q.grade} · gaps&gt;4d ${q.gaps} · zero-volume ${q.zeroVol} · &gt;15% jumps ${q.extreme} · last bar ${q.staleDays}d ago</small></td>
-          <td><button class="rbtn" data-clear-import="${s}">Clear</button></td></tr>`}).join("")}
+      ${importedList.length?`<div class="tableScroll"><table class="importedTable"><thead><tr><th>Symbol</th><th>Bars</th><th>Range</th><th></th></tr></thead><tbody>
+        ${importedList.map(([s,v])=>{const q=dataQuality(v.bars);return`<tr><td><b>${esc(s)}</b></td><td>${v.bars.length}</td><td>${esc(v.range)}<br><small>Quality ${q.grade} · gaps&gt;4d ${q.gaps} · zero-volume ${q.zeroVol} · &gt;15% jumps ${q.extreme} · last bar ${q.staleDays}d ago</small></td>
+          <td><button class="rbtn" data-clear-import="${esc(s)}">Clear</button></td></tr>`}).join("")}
         </tbody></table></div>`
       :`<div class="empty"><b>Nothing imported yet</b>Every symbol is on sample bars right now.</div>
         <div class="dqGrid">
@@ -10589,10 +10621,10 @@ function bulkReportHtml(){
   const rows=r.reports.flatMap(rep=>rep.error
     ?[`<tr><td>${esc(rep.file)}</td><td colspan="5" class="down">${esc(rep.error)}</td></tr>`]
     :Object.entries(rep.symbols).map(([sym,v])=>`<tr><td>${esc(rep.file)}</td>
-      <td><b>${sym}</b></td><td>${v.bars||0} bars<br><small>${v.from||""} → ${v.to||""}</small></td>
+      <td><b>${esc(sym)}</b></td><td>${v.bars||0} bars<br><small>${esc(v.from||"")} → ${esc(v.to||"")}</small></td>
       <td>Grade ${v.grade||"—"}<br><small>gaps&gt;5d ${v.gaps_over_5d||0} · jumps&gt;20% ${v.jumps_over_20pct||0}</small></td>
       <td>${v.bad_rows||0} bad${v.duplicates?` · ${v.duplicates} dup`:""}<br><small>${esc(Object.entries(v.bad_reasons||{}).map(([k,n])=>k+" ×"+n).join(", "))}</small></td>
-      <td><span class="srcBadge">IMPORTED ${v.data_date||""}</span></td></tr>`));
+      <td><span class="srcBadge">IMPORTED ${esc(v.data_date||"")}</span></td></tr>`));
   return`<div class="importReport"><b>Validation report</b>
     <div class="tableScroll"><table><thead><tr><th>File</th><th>Symbol</th><th>Bars / range</th>
     <th>Quality</th><th>Rejected</th><th>Source</th></tr></thead>
@@ -10698,30 +10730,191 @@ function wireHolidays(){
     renderData()}));
 }
 
-function exportWorkspace(){
-  const data={};
+/* Round 76 (26 Dec 2026) — workspace backup/restore integrity.
+   Research (public-web text, pattern only, own code, no video
+   frame-by-frame): OpenTerminal (MIT) workspaces import/export JSON
+   with reviewed restore previews and version recovery; TradingView
+   layouts restore a named workspace deliberately, not silently.
+   Probe76 proved the old code: an EMPTY backup wiped every saved
+   section; array data wrote tb2.0/tb2.1; a future version plus
+   unknown/quarantine sections were accepted; a restored backendUrl
+   injected HTML into the Data tab and fired; export included
+   quarantine/unknown sections and silently omitted a corrupt plans
+   section while claiming success; a mid-restore write failure left
+   a partial restore and blamed the file read. Restore is therefore
+   allowlisted, previewed, size/version checked, readback-verified,
+   and rolled back to the exact prior saved data on any write fail.
+   No Buy/Sell/order item added; SAMPLE labels stay honest. */
+const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","showLevels","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
+const TB_WORKSPACE_MAX_BYTES=25*1024*1024;
+window.tbRound76Stats={exports:0,restores:0,refused:0,cancelled:0,rolledBack:0,
+  ignoredSections:0,skippedExportSections:0};
+const tbWsPlain=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+function tbWsDate(v){
+  if(typeof v!=="string"&&typeof v!=="number")return null;
+  const d=new Date(v),t=d.getTime();
+  if(!isFinite(t)||t<Date.UTC(2020,0,1)||t>Date.now()+86400000)return null;
+  return d;
+}
+function tbWsSize(n){
+  if(n<1024)return n+" B";
+  if(n<1048576)return (n/1024).toFixed(1)+" KB";
+  return (n/1048576).toFixed(1)+" MB";
+}
+function tbWsCleanValue(key,value,adjusted){
+  if(key==="backendUrl"){
+    try{
+      const u=new URL(String(value||""));
+      if(!["http:","https:"].includes(u.protocol)||u.username||u.password)
+        throw new Error("bad backend URL");
+      const clean=(u.origin+u.pathname).replace(/\/+$/,"");
+      if(clean!==value)adjusted.push("backend address");
+      return clean;
+    }catch(e){adjusted.push("backend address");return "http://127.0.0.1:8765"}
+  }
+  if(key==="dataSource"){
+    if(value==="sample"||value==="live")return value;
+    adjusted.push("data source");return "sample";
+  }
+  if(key==="theme"){
+    if(value==="light"||value==="dark")return value;
+    adjusted.push("theme");return undefined;
+  }
+  if(key==="lastBackupAt"){
+    const d=tbWsDate(value);
+    if(d)return d.toISOString();
+    adjusted.push("backup date");return undefined;
+  }
+  return value;
+}
+function tbWsEntries(data){
+  const entries=[],ignored=[],adjusted=[];
+  for(const key of Object.keys(data)){
+    if(!TB_WORKSPACE_KEYS.has(key)){ignored.push(key);continue}
+    const clean=tbWsCleanValue(key,data[key],adjusted);
+    if(clean===undefined)continue;
+    const raw=JSON.stringify(clean);
+    if(raw===undefined){ignored.push(key);continue}
+    entries.push({key,raw});
+  }
+  return{entries,ignored,adjusted:[...new Set(adjusted)]};
+}
+function tbWsSnapshot(){
+  return Object.keys(localStorage).filter(k=>k.startsWith("tb2."))
+    .map(k=>[k,localStorage.getItem(k)]);
+}
+function tbWsReplace(pairs){
   Object.keys(localStorage).filter(k=>k.startsWith("tb2."))
-    .forEach(k=>{try{data[k.slice(4)]=JSON.parse(localStorage.getItem(k))}catch(e){}});
-  const payload={app:"TradeBrain Terminal",version:1,appVersion:TB_VERSION,exportedAt:new Date().toISOString(),data};
-  download("tradebrain-workspace.json",JSON.stringify(payload,null,2),"application/json");
-  store.set("lastBackupAt",payload.exportedAt);
-  toast(`Workspace exported · ${Object.keys(data).length} saved sections (incl. alert inbox + intraday counter).`);
+    .forEach(k=>localStorage.removeItem(k));
+  pairs.forEach(([k,raw])=>localStorage.setItem(k,raw));
+  pairs.forEach(([k,raw])=>{
+    if(localStorage.getItem(k)!==raw)throw new Error("readback mismatch: "+k)});
+  const now=Object.keys(localStorage).filter(k=>k.startsWith("tb2."));
+  if(now.length!==pairs.length)throw new Error("section count mismatch after write");
+}
+function tbWsRollback(snapshot){
+  try{tbWsReplace(snapshot);return true}catch(e){return false}
+}
+function exportWorkspace(){
+  const exportedAt=new Date().toISOString(),data={},skipped=[];
+  Object.keys(localStorage).filter(k=>k.startsWith("tb2.")).forEach(full=>{
+    const key=full.slice(4);
+    if(!TB_WORKSPACE_KEYS.has(key)){
+      skipped.push(key.startsWith("__quarantine")?"internal quarantine":key);return}
+    try{data[key]=JSON.parse(localStorage.getItem(full))}
+    catch(e){skipped.push(key)}
+  });
+  data.lastBackupAt=exportedAt;
+  const payload={app:"TradeBrain Terminal",version:1,appVersion:TB_VERSION,exportedAt,data};
+  try{download("tradebrain-workspace.json",JSON.stringify(payload,null,2),"application/json")}
+  catch(e){
+    window.tbRound76Stats.refused++;
+    toast("Workspace export failed — the download could not start. Nothing was marked as backed up.","err");
+    return;
+  }
+  store.set("lastBackupAt",exportedAt);
+  window.tbRound76Stats.exports++;
+  window.tbRound76Stats.skippedExportSections+=skipped.length;
+  const n=Object.keys(data).length;
+  if(skipped.length){
+    const names=[...new Set(skipped)];
+    toast(`Workspace exported · ${n} recognized sections. Skipped ${skipped.length} unreadable/internal section(s) (${names.slice(0,3).join(", ")}${names.length>3?", …":""}) — this backup is incomplete.`,"warn");
+  }else{
+    toast(`Workspace exported · ${n} recognized saved sections (incl. alert inbox + intraday counter). Keep the file private.`);
+  }
   if(activeTab==="data")renderData();
 }
 $("#wsFile").addEventListener("change",e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
+  const refuse=msg=>{window.tbRound76Stats.refused++;toast(msg,"err")};
+  if(file.size>TB_WORKSPACE_MAX_BYTES){
+    refuse(`Restore refused: workspace file is ${tbWsSize(file.size)}, over the 25 MB limit. Current saved data is unchanged.`);
+    return;
+  }
   file.text().then(text=>{
     let payload;
-    try{payload=JSON.parse(text)}catch(err){toast("Restore failed: that file is not valid JSON.","err");return}
-    if(!payload||payload.app!=="TradeBrain Terminal"||typeof payload.data!=="object"||!payload.data){
-      toast("Restore failed: not a TradeBrain workspace file.","err");return}
-    const keys=Object.keys(payload.data);
-    if(!confirm(`Restore ${keys.length} saved sections from ${payload.exportedAt||"this file"}? Current saved data will be replaced.`))return;
-    Object.keys(localStorage).filter(k=>k.startsWith("tb2.")).forEach(k=>localStorage.removeItem(k));
-    keys.forEach(k=>localStorage.setItem("tb2."+k,JSON.stringify(payload.data[k])));
-    toast("Workspace restored — reloading.");
+    try{payload=JSON.parse(text)}
+    catch(err){refuse("Restore failed: that file is not valid JSON. Current saved data is unchanged.");return}
+    if(!tbWsPlain(payload)||payload.app!=="TradeBrain Terminal"||!tbWsPlain(payload.data)){
+      refuse("Restore failed: not a TradeBrain workspace file. Current saved data is unchanged.");return}
+    if("version" in payload){
+      if(typeof payload.version!=="number"||!isFinite(payload.version)||payload.version<0){
+        refuse("Restore refused: workspace version is unreadable. Current saved data is unchanged.");return}
+      if(payload.version>1){
+        refuse(`Restore refused: workspace version ${payload.version} is newer than this terminal understands (version 1). Update TradeBrain first. Current saved data is unchanged.`);
+        return}
+    }
+    const {entries,ignored,adjusted}=tbWsEntries(payload.data);
+    if(!entries.length){
+      refuse("Restore refused: this backup has no recognized saved sections, so restoring it would only erase current data. Nothing was changed.");
+      return;
+    }
+    const exportedDate=tbWsDate(payload.exportedAt);
+    const backupEntry=entries.find(x=>x.key==="lastBackupAt");
+    const restoredDate=backupEntry?tbWsDate(JSON.parse(backupEntry.raw)):null;
+    const chosenDate=exportedDate&&restoredDate
+      ?(exportedDate>restoredDate?exportedDate:restoredDate)
+      :(exportedDate||restoredDate);
+    if(chosenDate){
+      const raw=JSON.stringify(chosenDate.toISOString());
+      if(backupEntry)backupEntry.raw=raw;
+      else entries.push({key:"lastBackupAt",raw});
+    }
+    const currentCount=tbWsSnapshot().length;
+    const appVersion=typeof payload.appVersion==="string"
+      ?payload.appVersion.replace(/[\u0000-\u001f]/g," ").trim().slice(0,40):"";
+    const backendEntry=entries.find(x=>x.key==="backendUrl");
+    const sourceEntry=entries.find(x=>x.key==="dataSource");
+    const lines=[
+      `Restore ${entries.length} recognized saved section(s)?`,
+      `Backup: ${exportedDate?exportedDate.toLocaleString("en-IN"):"date unknown"}${appVersion?" · "+appVersion:""} · file ${tbWsSize(file.size)}`,
+      ignored.length?`Ignored: ${ignored.length} unknown/internal section(s) will not be restored.`:"",
+      adjusted.length?`Adjusted for safety: ${adjusted.join(", ")}.`:"",
+      backendEntry||sourceEntry
+        ?`After restore: backend ${backendEntry?JSON.parse(backendEntry.raw):"(unchanged default)"} · data source ${sourceEntry?String(JSON.parse(sourceEntry.raw)).toUpperCase():"(not in backup)"}.`:"",
+      `This replaces ${currentCount} current saved section(s). Export the current workspace first if you want a way back.`
+    ].filter(Boolean);
+    if(!confirm(lines.join("\n"))){
+      window.tbRound76Stats.cancelled++;
+      toast("Restore cancelled — current saved data is unchanged.");
+      return;
+    }
+    const snapshot=tbWsSnapshot();
+    try{
+      tbWsReplace(entries.map(x=>["tb2."+x.key,x.raw]));
+    }catch(err){
+      window.tbRound76Stats.rolledBack++;
+      const ok=tbWsRollback(snapshot);
+      toast(ok
+        ?"Restore failed while writing (storage may be full) — your current saved data was put back unchanged."
+        :"Restore failed while writing and rollback could not fully verify — export/check your saved data before continuing.","err");
+      return;
+    }
+    window.tbRound76Stats.restores++;
+    window.tbRound76Stats.ignoredSections+=ignored.length;
+    toast(`Workspace restored · ${entries.length} section(s)${ignored.length?` · ${ignored.length} ignored`:""} — reloading.`);
     setTimeout(()=>location.reload(),450);
-  }).catch(()=>toast("Could not read that file.","err"));
+  }).catch(()=>refuse("Could not read that file. Current saved data is unchanged."));
 });
 
 $("#tbFile").addEventListener("change",e=>{
@@ -11265,7 +11458,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday75";
+const TB_VERSION="2026.12.27-sunday76";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15911,7 +16104,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday75</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday76</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
