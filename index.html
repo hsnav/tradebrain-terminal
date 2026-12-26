@@ -844,6 +844,11 @@ body.splitOn #chartWrap,body.splitOn #splitWrap{min-height:0}
 .layoutRow .grow{flex:1;min-width:0}
 .layoutRow b{display:block;font-size:13px}
 .layoutRow small{color:var(--muted);font-size:11.5px}
+/* round58: 4 action buttons crushed the drawing label on phones — wrap buttons below label */
+@media(max-width:560px){.layoutRow{flex-wrap:wrap}.layoutRow .grow{flex:1 1 100%}}
+/* round58: .btn flex:1 stretched row buttons and crushed the label (grow 86px) */
+.layoutRow .btn{flex:none;padding:8px 14px}
+.layoutRow .btn:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:900px){#layoutBtn{display:none}#volProfile{right:50px;width:58px;top:40px}
 #volProfile .vpLbl{font-size:8.5px}}
 /* ===== Aur Better 6 Pass 4: bottom panel must not overlap the chart ===== */
@@ -5276,7 +5281,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Delete removes one drawing (Ctrl+Z brings it back).</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Delete removes one drawing (Ctrl+Z brings it back).</p>
    <h3 style="margin-top:12px">Indicators on chart (${activeInd.length})</h3>
    ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
      <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
@@ -5284,10 +5289,11 @@ function openDrawingList(){
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
-       <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}</small></div>
+       <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-hide="${sym}:${i}">${d.hidden?"Show":"Hide"}</button>
-       <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
+       <button class="btn" data-draw-lock="${sym}:${i}">${d.locked?"Unlock":"Lock"}</button>
+       <button class="btn" data-draw-del="${sym}:${i}"${d.locked?' disabled title="Locked — Unlock first to delete"':""}>Delete</button></div>`).join("")).join("")
    :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand, Highlighter, Arrow, Callout, Flag mark or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
@@ -5298,6 +5304,11 @@ function openDrawingList(){
     const d=state.drawings[sym][+i];d.hidden=!d.hidden;store.set("drawings",state.drawings);
     if(sym===state.symbol)renderDrawings();openDrawingList();
     toast(d.hidden?"Drawing hidden — Show in the drawing list brings it back.":"Drawing shown again.");});
+  $$("#modalBox [data-draw-lock]").forEach(b=>b.onclick=()=>{
+    const[sym,i]=b.dataset.drawLock.split(":");pushDrawHistory();
+    const d=state.drawings[sym][+i];d.locked=!d.locked;store.set("drawings",state.drawings);
+    if(sym===state.symbol)renderDrawings();openDrawingList();
+    toast(d.locked?"Drawing locked — eraser, Delete-last and Clear will skip it. Unlock in this list to remove it.":"Drawing unlocked.");});
   $$("#modalBox [data-draw-del]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawDel.split(":");pushDrawHistory();
     state.drawings[sym].splice(+i,1);store.set("drawings",state.drawings);
@@ -5333,7 +5344,7 @@ chart.subscribeClick(param=>{
     const pt=(x,y)=>(x===null||y===null)?1e9:Math.hypot(px-x,py-y);
     let best=-1,bestD=16;
     list.forEach((d,i)=>{
-      if(d.hidden)return; /* round57: eraser skips hidden */
+      if(d.hidden)return; /* round57: eraser skips hidden; round58: locked measured, then refused below */
       let dist=1e9;
       try{
         if(d.kind==="hline"){const y=Y(d.price);dist=y===null?1e9:Math.abs(py-y)}
@@ -5514,6 +5525,11 @@ chart.subscribeClick(param=>{
     if(best<0){
       toast("No drawing near that click — eraser stays on, click right on a line · Esc to stop.","warn");
       if(window.tbRound32Stats){window.tbRound32Stats.missed++;window.tbRound32Stats.last="eraser:miss"}
+      return;
+    }
+    if(list[best].locked){
+      toast("That drawing is locked — Unlock it in the drawing list (List button) before erasing.","warn");
+      if(window.tbRound32Stats){window.tbRound32Stats.missed++;window.tbRound32Stats.last="eraser:locked"}
       return;
     }
     pushDrawHistory();
@@ -6217,12 +6233,14 @@ chart.subscribeClick(param=>{
 });
 $$(".railBtn[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
 $("#clearDraw").addEventListener("click",()=>{
-  const n=(state.drawings[state.symbol]||[]).length;
+  const cur=state.drawings[state.symbol]||[];
+  const n=cur.length, lockedN=cur.filter(d=>d.locked).length, freeN=n-lockedN;
   if(!n){toast("No drawings on "+state.symbol+" to clear.","warn");return}
-  if(!confirm("Clear all "+n+" drawing"+(n>1?"s":"")+" on "+state.symbol+"? Ctrl+Z brings them back."))return;
+  if(!freeN){toast("All "+n+" drawing(s) on "+state.symbol+" are locked — Unlock in the drawing list (List button) to clear.","warn");return}
+  if(!confirm("Clear "+freeN+" drawing"+(freeN>1?"s":"")+" on "+state.symbol+"?"+(lockedN?" "+lockedN+" locked drawing(s) will stay.":"")+" Ctrl+Z brings them back."))return;
   pushDrawHistory();
-  state.drawings[state.symbol]=[];store.set("drawings",state.drawings);
-  planLines=[];renderDrawings();toast("Drawings cleared for "+state.symbol+" — Ctrl+Z brings them back.");
+  state.drawings[state.symbol]=cur.filter(d=>d.locked);store.set("drawings",state.drawings);
+  planLines=[];renderDrawings();toast("Drawings cleared for "+state.symbol+(lockedN?" — "+lockedN+" locked kept":"")+" — Ctrl+Z brings them back.");
   if(window.tbSyncDrawBtns)tbSyncDrawBtns()});
 /* Focus mode: the Exit button lives INSIDE #chartCol (the fullscreen
    element) so it is always visible. Esc, F, browser fullscreen exit and
@@ -10708,7 +10726,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday57";
+const TB_VERSION="2026.12.27-sunday58";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14317,7 +14335,8 @@ body.dark .kxRailBtn{color:var(--kx-grey)}
 body.dark .kxRailBtn:hover{background:var(--kx-soft)}
 .kxRailBtn.active{background:#fdf3ef;color:var(--kx-orange)}
 body.dark .kxRailBtn.active{background:var(--kx-soft)}
-.kxRailCaret{position:absolute;right:-6px;bottom:0;background:none;border:0;color:#bbb;font-size:13px;cursor:pointer;padding:6px 7px;min-width:24px;min-height:24px}
+/* round58: caret narrow at right edge — 24px caret covered the button centre, centre click opened flyout instead of arming the tool */
+.kxRailCaret{position:absolute;right:-5px;bottom:0;background:none;border:0;color:#bbb;font-size:13px;cursor:pointer;padding:6px 1px;min-width:14px;min-height:26px}
 .kxRailSep{width:24px;height:1px;background:var(--kx-line);margin:8px 0}
 .kxRailAct{height:auto;min-height:40px;padding:3px 0 4px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15}
 .kxRailAct span{font-size:15px}
@@ -15208,7 +15227,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday57</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday58</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17971,8 +17990,13 @@ window.tbDeleteLastDrawing=function(){
   const list=(typeof state!=="undefined"&&state.drawings[state.symbol])||[];
   if(!list.length){window.tbRound55Stats.empty++;window.tbRound55Stats.last="empty";
     toast("No drawings on "+state.symbol+" to delete.","warn");tbSyncDrawBtns();return false}
+  /* round58: locked drawings are protected — delete last UNLOCKED one */
+  let idx=-1;for(let i=list.length-1;i>=0;i--){if(!list[i].locked){idx=i;break}}
+  if(idx<0){window.tbRound55Stats.last="all-locked";
+    toast("All "+list.length+" drawing(s) on "+state.symbol+" are locked — Unlock in the drawing list (List button) to delete.","warn");
+    tbSyncDrawBtns();return false}
   pushDrawHistory();
-  const d=list.pop();
+  const d=list.splice(idx,1)[0];
   store.set("drawings",state.drawings);
   renderDrawings();
   window.tbRound55Stats.deleted++;window.tbRound55Stats.last="deleted:"+d.kind;
