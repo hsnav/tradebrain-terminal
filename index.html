@@ -7936,7 +7936,7 @@ function briefMarkdown(p){
   if(p.setups_passing_gates?.length){p.setups_passing_gates.forEach(s=>L.push(
      `### ${s.symbol} · ${s.engine} · score ${s.score}/100`,
      `- Entry ₹${fmt(s.entry)} (trigger ₹${fmt(s.trigger||s.entry)}) · Stop ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
-     `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} after charges · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Max risk ₹${fmt(s.risk_amount,0)}`,
+     `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Max risk ₹${fmt(s.risk_amount,0)}`,
      `- Why: ${s.reason}`,`- Plan fails if: ${s.invalidation}`,
      `- Event risk: ${s.event_risk||"unknown — still to check"}`,
      "[RESEARCH: news/results for this symbol before approving]",""));}
@@ -8040,7 +8040,6 @@ function setupCard(s,src){
     aria-label="Open ${s.symbol} chart with plan levels">
    <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"moving above its recent high"}[s.engine]||s.engine)}</span>
      <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
-     <span class="srcBadge">${esc(src)}</span>
      <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
      <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
@@ -8141,7 +8140,7 @@ function paintAnalysis(p){
        <span class="partBar"><i style="width:${clamp(v/25*100,0,100)}%"></i></span>
        <span class="num"><b>${v}</b></span></div>`).join("")}
      ${s?`<p><b>${s.engine}</b> — ${esc(s.reason)}</p>
-     <p>Checks not passed: ${(s.failed_gates||[]).join(", ")||"none"} · Gain vs risk after charges 1:${s.net_rr.toFixed(2)} after charges.</p>`:""}
+     <p>Checks not passed: ${(s.failed_gates||[]).join(", ")||"none"} · Gain vs risk after charges 1:${s.net_rr.toFixed(2)}.</p>`:""}
      <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)}));
   $$("#bottomBody [data-an-chart]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anChart);if(!s)return;
@@ -8164,7 +8163,7 @@ function paintAnalysis(p){
       target:s.target,qty:g.qty,engine:s.engine})}));
   $$("#bottomBody [data-an-copy]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCopy);if(!s)return;
-    copy(`${s.symbol} ${s.engine} plan (${src} data, draft only)\nEntry ${fmt(s.entry)} · Stop ${fmt(s.stop)} · Target ${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} after charges · Qty ${s.qty} · Score ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
+    copy(`${s.symbol} ${s.engine} plan (${src} data, draft only)\nEntry ${fmt(s.entry)} · Stop ${fmt(s.stop)} · Target ${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} · Qty ${s.qty} · Score ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
       "Plan copied.")}));
   $$("#bottomBody [data-an-call]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCall);if(!s)return;
@@ -8302,7 +8301,7 @@ function lcCallCardText(p){
    `Entry zone ₹${fmt(p.entry_zone[0])}–₹${fmt(p.entry_zone[1])} · Trigger ₹${fmt(p.trigger)}`,
    `Stop ₹${fmt(p.stop)} · Target 1 ₹${fmt(p.target1)} · Target 2 ₹${fmt(p.target2)}`,
    `Qty ${p.qty} · Capital ₹${fmt(p.capital_needed,0)} · Max loss ₹${fmt(p.max_loss_inr,0)} (incl. charges)`,
-   `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} after charges · Valid till ${p.valid_till}`,
+   `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} · Valid till ${p.valid_till}`,
    `Why: ${p.reason}`,`Invalidation: ${p.invalidation}`,
    `Event risk: ${p.event_risk}`,
    `Partial plan: book half at Target 1, stop to breakeven; ATR trail after that. Time stop ${p.max_sessions} sessions.`,
@@ -8480,7 +8479,7 @@ function lcCallCardPng(p){
    `Entry zone ₹${fmt(p.entry_zone[0])}–₹${fmt(p.entry_zone[1])} · Trigger ₹${fmt(p.trigger)}`,
    `Stop ₹${fmt(p.stop)} · Target 1 ₹${fmt(p.target1)} · Target 2 ₹${fmt(p.target2)}`,
    `Qty ${p.qty} · Capital ₹${fmt(p.capital_needed,0)} · Max loss ₹${fmt(p.max_loss_inr,0)}`,
-   `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} after charges · Valid till ${p.valid_till}`,
+   `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} · Valid till ${p.valid_till}`,
    `Event risk: ${p.event_risk}`,"",
    "No order placed — You approve and orders in Kite himself.",
    "No profit is promised. TradeBrain Terminal."];
@@ -11531,7 +11530,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday100";
+const TB_VERSION="2026.12.27-sunday101";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12667,10 +12666,10 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The morning checklist is in plain words now. A sample IPO no
-   longer reads as a green Apply — it says Sample, do not apply.
-   Test-old-days months that round to zero show plain 0.0%, and
-   the trade list says why each trade ended in plain words.
+   The bell panel buttons are plain text now, not boxes. Money
+   values on the Dashboard carry the rupee sign. Analysis cards
+   no longer repeat the sample label on every card — it stays at
+   the top. Copied plans no longer say after charges twice.
    Sample prices stay labelled. No orders are placed here.</p>
   </div>`;
 }
@@ -13900,15 +13899,15 @@ function renderDashboardKx(){
    <div class="tbBreadth" aria-label="How the main shares and sectors are doing"></div>
    <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
     ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
-      [["Money in use","0"],["Started with",fmt(state.capital,0)]],"funds")}
+      [["Money in use","₹0"],["Started with","₹"+fmt(state.capital,0)]],"funds")}
    </div>
    <h3 class="kxSectionTitle">Your practice holdings (${hold.length})</h3>
    <div class="kxHoldFlex"><div>
      <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>${fmt(pnl)}${hold.length?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
      <div class="kxBigSub">Profit or loss</div></div>
     <div class="kxHoldSide">
-     <div class="kxSideRow"><span>Value now</span><b>${cur>=1000?(cur/1000).toFixed(2)+"k":fmt(cur,0)}</b></div>
-     <div class="kxSideRow"><span>Money put in</span><b>${invested>=1000?(invested/1000).toFixed(2)+"k":fmt(invested,0)}</b></div>
+     <div class="kxSideRow"><span>Value now</span><b>₹${fmt(cur,0)}</b></div>
+     <div class="kxSideRow"><span>Money put in</span><b>₹${fmt(invested,0)}</b></div>
     </div></div>
    <div id="kxDashBar">${barHtml(hold,kxBarMetric)}${barFoot(hold,kxBarMetric,"kxDashMetric")}</div>
    <div class="kxQuiet">
@@ -14338,7 +14337,7 @@ function renderFunds(){
    <h2 class="kxHi" style="margin-bottom:30px">Funds</h2>
    <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
     ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
-      [["Money in use","0"],["Started with",fmt(state.capital,0)]],"funds")}
+      [["Money in use","₹0"],["Started with","₹"+fmt(state.capital,0)]],"funds")}
    </div>
    <div class="kxQuiet"><h3>Your safety limits <button data-go="report">Today’s report</button></h3>
     ${[["Money you have", "₹"+fmt(state.capital,0)],
@@ -16241,7 +16240,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday100</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday101</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20742,6 +20741,23 @@ body.panelOpen #bottomTabs .btab{display:block!important;flex:none}
 /* round97: desktop narrow phase labels were cut (Bef... Wat...) */
 @media(min-width:901px){
   .phaseSeg.narrow span,.phaseSeg.narrow b{display:none!important}
+}
+
+/* round101: bell foot plain, tab Close separation, no-wrap levels/dates */
+.tbBellFoot{gap:22px!important;padding:12px 16px!important}
+.tbBellFoot button{flex:none!important;border:0!important;background:none!important;
+  border-radius:0!important;color:#387ed1!important;font-weight:600;min-height:38px;padding:6px 2px!important}
+.tbBellFoot button:hover{text-decoration:underline;text-underline-offset:4px}
+#collapseBtn{border-left:1px solid var(--kx-line,#e6e6e6)!important;
+  box-shadow:-22px 0 18px -12px var(--kx-bg,#fff)!important}
+body.dark #collapseBtn{border-left-color:#2a2f3d!important;box-shadow:-22px 0 18px -12px #141824!important}
+.setupCard .lv b{white-space:nowrap}
+.kxIpoTable td:nth-child(2){white-space:nowrap}
+
+/* round101b: closed phone sheet fully off-screen (MORE was peeking) */
+@media(max-width:900px){
+  .sheet{transform:translateY(calc(100% + 72px))!important;visibility:hidden}
+  .sheet.open{transform:none!important;visibility:visible}
 }
 </style>
 </body>
