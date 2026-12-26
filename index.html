@@ -6986,8 +6986,8 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{
 const GUIDE=[
  ["This is practice, on sample data","Prices here are sample practice prices, not live market prices — the label at the top always says which prices you are looking at. Nothing here places a real order; any real order is placed by you in your broker app."],
  ["Click a share to see its chart","The watchlist is on the left (the Watchlist tab on a phone). Click any share name to open its chart, use the search box or Ctrl+K to find one, and press Esc or Back to return. The three dots on a row open Chart, Analyse, Plan and Alert."],
- ["Start the day with the Morning check","The Dashboard shows the morning check and the best shares today. Open Morning check for the full picture — if no share looks ready it says No trade today and tells you why. That is a proper answer, not an error."],
- ["Plan first, practice second","Analyse explains why a share looks ready. Plan fixes your buy price, exit-if-wrong price and target before any money moves. Orders keeps your plans and practice trades. At most 2 practice trades run at once, with a daily loss limit, so practice stays honest."],
+ ["Start the day with the Morning check","The Dashboard shows the morning check and the best shares today. Open Morning check for the full picture — if no share passes the checks it says No trade today and tells you why. That is a proper answer, not an error."],
+ ["Plan first, practice second","Analyse explains why a share passes the checks — or why charges make it only almost ready. Plan fixes your buy price, exit-if-wrong price and target before any money moves. Orders keeps your plans and practice trades. At most 2 practice trades run at once, with a daily loss limit, so practice stays honest."],
  ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Bring your own price file later to switch a share from sample to imported prices."]];
 let guideStep=0,tbGuideOpener=null;
 function showGuide(step=0){
@@ -7787,7 +7787,7 @@ function renderDesk(){
      <div class="stat"><div class="k">Above 50-day average</div><div class="v">${aboveEma}/13</div></div>
      <div class="stat"><div class="k">NIFTY (${DataAdapter.mode("NIFTY").toLowerCase()})</div><div class="v">${fmt(nifty.last.close,0)} <span class="${nifty.changePct>=0?"up":"down"}" style="font-size:12px">${nifty.changePct>=0?"+":""}${nifty.changePct.toFixed(2)}%</span></div></div>
      <div class="stat"><div class="k">BANKNIFTY</div><div class="v">${fmt(bank.last.close,0)} <span class="${bank.changePct>=0?"up":"down"}" style="font-size:12px">${bank.changePct>=0?"+":""}${bank.changePct.toFixed(2)}%</span></div></div>
-     <div class="stat"><div class="k">Practice trades today</div><div class="v">${open.length}/2 · <span class="${todayPnl>=0?"up":"down"}">${todayPnl>=0?"+":""}₹${fmt(todayPnl,0)}</span> <span class="muted" style="font-size:11px">/ ₹${fmt(dayLimit,0)} limit</span></div></div>
+     <div class="stat"><div class="k">Practice trades today</div><div class="v">${open.length}/2 · <span class="${todayPnl>0?"up":todayPnl<0?"down":""}">${todayPnl>0?"+":""}₹${fmt(todayPnl,0)}</span> <span class="muted" style="font-size:11px">/ ₹${fmt(dayLimit,0)} limit</span></div></div>
    </div>
    <div class="panelGrid deskGrid">
      <div class="card deskCard"><h3>Best shares today</h3>
@@ -7807,15 +7807,15 @@ function renderDesk(){
        <div class="rsCols">
          <div><div class="rsHead up">Ahead of NIFTY</div>${leaders.map(r=>`
            <div class="rsRow" data-desk-sym="${r.sym}" role="button" tabindex="0"><b>${r.sym}</b>
-             <span class="${(r.rs.rs20??0)>=0?"up":"down"}">${r.rs.rs20===null?"—":(r.rs.rs20>=0?"+":"")+r.rs.rs20.toFixed(1)+" points"}</span>
-             <small>60 days ${r.rs.rs60===null?"—":(r.rs.rs60>=0?"+":"")+r.rs.rs60.toFixed(1)+" points"}</small></div>`).join("")}</div>
+             <span class="${(r.rs.rs20??0)>=0?"up":"down"}">${r.rs.rs20===null?"—":(r.rs.rs20>=0?"+":"")+r.rs.rs20.toFixed(1)+"% vs NIFTY"}</span>
+             <small>60 days ${r.rs.rs60===null?"—":(r.rs.rs60>=0?"+":"")+r.rs.rs60.toFixed(1)+"% vs NIFTY"}</small></div>`).join("")}</div>
          <div><div class="rsHead down">Behind NIFTY</div>${laggards.map(r=>`
            <div class="rsRow" data-desk-sym="${r.sym}" role="button" tabindex="0"><b>${r.sym}</b>
-             <span class="${(r.rs.rs20??0)>=0?"up":"down"}">${r.rs.rs20===null?"—":(r.rs.rs20>=0?"+":"")+r.rs.rs20.toFixed(1)+" points"}</span>
-             <small>60 days ${r.rs.rs60===null?"—":(r.rs.rs60>=0?"+":"")+r.rs.rs60.toFixed(1)+" points"}</small></div>`).join("")}</div>
+             <span class="${(r.rs.rs20??0)>=0?"up":"down"}">${r.rs.rs20===null?"—":(r.rs.rs20>=0?"+":"")+r.rs.rs20.toFixed(1)+"% vs NIFTY"}</span>
+             <small>60 days ${r.rs.rs60===null?"—":(r.rs.rs60>=0?"+":"")+r.rs.rs60.toFixed(1)+"% vs NIFTY"}</small></div>`).join("")}</div>
        </div>
        <div class="sectorStrip">${sectors.map(s=>`<span>${s.s} <b>${s.avg.toFixed(0)}</b></span>`).join("")}</div>
-       <p class="deskNote">Sector numbers are average scores. A share’s number is how many points more or less it moved than NIFTY in the same days.</p>
+       <p class="deskNote">Sector numbers are average scores. A share’s number is how much more or less it moved than NIFTY in the same days, in percent.</p>
      </div>
      <div class="card deskCard"><h3>${state.symbol} · important prices</h3>
        ${levelLine("Ceiling 1",lv.resistance[0],a.last.close,"down")}
@@ -8531,8 +8531,8 @@ function renderPlans(){
      const rows=plans.filter(p=>p.state===st);if(!rows.length)return"";
      return`<h3 style="margin:6px 0 10px">${label} · ${rows.length}</h3>
        <div class="anGrid">${rows.map(lcPlanCard).join("")}</div>`}).join("")
-    :`<div class="empty" style="margin-bottom:12px"><b>No plans yet</b>
-      Open Analysis, tap <b>Trade summary</b> on a share, and save it as an idea.
+    :`<div class="empty" style="margin-bottom:12px;text-align:left"><b>No plans yet.</b><br>
+      Open Analysis, tap <b style="display:inline">Trade summary</b> on a share, and save it as an idea.<br>
       Nothing here can place an order.</div>`}
    <div class="card deskCard"><h3>Result and meeting dates · added by hand, never made up</h3>
     <p class="muted" style="font-size:12px">Results or a board meeting within 2 trading days = no new buying around it.
@@ -8691,7 +8691,7 @@ function localRotation(){
     const parts={liquidity:liq,trend,relative_strength:Math.round(rs),momentum_quality:mom,volatility_fit:volFit,consistency:4};
     return{sym,sector,score:Math.round(Object.values(parts).reduce((x,y)=>x+y,0)),
       parts,rejects,eligible:!rejects.length,close:a.last.close,rsi:a.rsi,rs20,
-      reasons:[trend>=19?"price trend is healthy":null,rs20>3?`doing ${rs20.toFixed(1)} points better than NIFTY in 20 days`:null,
+      reasons:[trend>=19?"price trend is healthy":null,rs20>3?`moved ${rs20.toFixed(1)}% more than NIFTY in 20 days`:null,
         liq>=20?"easy to buy and sell":""].filter(Boolean)};
   };
   const ranked=[...core.map(s=>scoreOne(s,META[s].sector,DataAdapter.getBars(s,"1D"))),
@@ -8740,7 +8740,7 @@ function paintUniverse(rep){
       <button class="rbtn" id="uniBackend" title="Needs TradeBrain running on your laptop (start-tradebrain.bat)">Rank on laptop</button>
     </div></div>
    <div class="regimeBanner"><div><div class="rl">Best shares · ${rep.active.length}</div>
-     <p>${esc(rep.source)} · list last refreshed ${st.lastRotation?new Date(st.lastRotation).toLocaleString("en-IN"):"now"}</p></div>
+     <p>${esc(rep.source)} · list last refreshed ${st.lastRotation?new Date(st.lastRotation).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST":"now"}</p></div>
      <span class="srcBadge">${esc(String(rep.source))}</span></div>
    ${rep.promoted?.length||rep.demoted?.length?`<div class="anGrid">
      <div class="card deskCard"><h3>Moved up</h3>${rep.promoted.length?rep.promoted.map(p=>
@@ -11190,7 +11190,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>No orders from here. You approve and place orders yourself in Kite.</li>
     <li>Options are practice only until you clearly approve real options.</li>
     <li>Same-day trading is <b>practice only</b>: time-of-day plan, first-15-minutes range + average price today, at most 2 practice trades/day, closes by itself at 3:15 PM IST. Real same-day trading needs your clear yes — never assumed.</li>
-    <li>Alerts (bell, top right) collect shares that look ready, exit/target reached, IPO closing days, result-day warnings, old prices and market-mood changes. Mark done, or remind in 30 minutes; history keeps what you cleared.</li>
+    <li>Alerts (bell, top right) collect shares that pass the checks, almost-ready shares where charges eat the gain, exit/target reached, IPO closing days, result-day warnings, old prices and market-mood changes. Mark done, or remind in 30 minutes; history keeps what you cleared.</li>
     <li>Data &amp; backup opens with the laptop setup checklist (laptop program, price source, price file, watchlists, backup). Damaged saved parts are kept aside and the terminal starts safely; reset downloads your record + plans first.</li>
     <li>Two-chart view shows a second candle size/share and hides during replay. Notes/tags are per share. Trailing exit lines are practice only and never close a trade by themselves.</li>
     <li>Saved layouts remember share, candle size, indicators and two-chart view. Magnet snaps drawings to candle prices. The busiest-price view shows where visible candles traded most (amber = busiest price).</li>
@@ -11568,7 +11568,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday110";
+const TB_VERSION="2026.12.27-sunday111";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12182,7 +12182,7 @@ function renderIntraday(){
        <div class="posDots" aria-label="${counter.count} of ${INTRADAY_MAX_PAPER} same-day practice trades used today">
          <i class="${counter.count>=1?"on":""}"></i><i class="${counter.count>=2?"on":""}"></i></div>
        <p><b style="color:var(--text)">${counter.count}/${INTRADAY_MAX_PAPER}</b> same-day practice trades used today.
-       The limit is hard — a third entry is blocked even if a plan looks ready.</p>
+       The limit is hard — a third entry is blocked even if another plan passes every check.</p>
        <p>Every same-day practice trade closes by itself at <b style="color:var(--text)">${INTRADAY_SQUARE_OFF} IST</b>.
        Risk per practice trade uses your ${state.riskPct}% setting on ₹${fmt(state.capital,0)}; gain vs risk includes same-day charges.</p>
        ${openIntra.length?openIntra.map(p=>`<p><b style="color:var(--text)">${esc(p.symbol)}</b>
@@ -12428,7 +12428,7 @@ function renderAlerts(){
     :"Sample prices — alerts stay in this browser. They also save on your laptop once live prices connect.";
   $("#bottomBody").innerHTML=`
    <div class="tbAlerts"><div class="deskHead"><div><h3>Alerts</h3>
-    <p>Everything important in one list: shares that look ready, exit/target reached,
+    <p>Everything important in one list: shares that pass the checks, almost-ready shares where charges eat the gain, exit/target reached,
     IPO closing days, result-day warnings, old prices and market-mood changes.
     Mark done, or remind in 30 minutes; history keeps what you cleared.</p></div>
     <span class="tbUnreadTxt"${unread?"":' style="color:var(--muted,#888)"'}>${unread} unread</span>
@@ -12704,13 +12704,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Quick page taps no longer pile up black message boxes.
-   The options table now says profit/loss (it was calling a
-   loss a "value"), and its note matches the choice you
-   picked. Today's report uses the India date, a zero week
-   shows plain ₹0, and "points" became "% more than NIFTY".
-   Phone and account menus now use the same names as the
-   tabs, and IPO empty pages say big-company, not mainboard.</p>
+   Morning check no longer shows a green +₹0 when nothing
+   has happened yet — zero is plain ₹0. Alerts and Same-day
+   no longer say a share "looks ready": they say it passes
+   the checks, or is almost ready where charges eat the
+   gain. The list picker no longer repeats "Watchlist 6"
+   twice, My plans' empty message reads cleanly, share-vs-
+   NIFTY numbers say "% vs NIFTY" instead of "points", and
+   the All shares refresh time is India time.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13794,7 +13795,7 @@ function selectorHtml(tab,names,lists){
   const rows=[1,2,3,4,5,6,7,8].map(i=>{const k="wl"+i;
     return`<button class="kxSelRow ${k===tab?"active":""}" data-sel="${k}" title="${esc(names[k])}">
       <span class="kxSelNum">${i}</span><span>Watchlist ${i}</span>
-      <small>${esc(names[k])}</small>
+      <small>${names[k]==="Watchlist "+i?"Empty — your own list":esc(names[k])}</small>
       <span class="kxSelCount">${(lists[k]||[]).length} / 250</span></button>`}).join("");
   return`<div class="kxSelector">
    <div class="kxSelSearch">${ico.search}<input id="kxSelSearchInp" placeholder="Search lists" aria-label="Search lists">
@@ -13802,8 +13803,8 @@ function selectorHtml(tab,names,lists){
    <div class="kxSelTabs"><button data-seltab="my" class="${kxSelTab==="my"?"active":""}">My lists</button>
      <button data-seltab="discover" class="${kxSelTab==="discover"?"active":""}">Discover</button>
      <button class="kxNewList" id="kxNewListBtn">+ New list</button></div>
-   ${kxSelTab==="my"?`<div class="kxFavLabel">FAVORITES</div><div id="kxSelRows">${rows}</div>`
-     :`<div class="kxFavLabel">DISCOVER</div>
+   ${kxSelTab==="my"?`<div class="kxFavLabel">YOUR LISTS</div><div id="kxSelRows">${rows}</div>`
+     :`<div class="kxFavLabel">RANKED LISTS</div>
        <div class="kxWlEmpty" style="padding:14px 2px">Lists 1–4 are TradeBrain's ranked lists —
        Best risers, Ready to check, Rising well and Waiting for a dip — rebuilt from
        ${modeLabel()} bars. There is no public list directory in TradeBrain.</div>
@@ -16289,7 +16290,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday110</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday111</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
