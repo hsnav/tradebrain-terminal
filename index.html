@@ -6646,6 +6646,7 @@ function openPlanner(side,prefill){
       (m.qty>=1?`Shares you can buy <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
         :`<span class="warn">Shares you can buy <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} and risks ₹${fmt(m.riskPerShare,0)}, which does not fit your ₹${fmt(v.capital,0)} or your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.</span>`)+
       `<br><span class="muted">This share usually moves about ₹${fmt(a.atr)} a day (${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"big"} daily movement). Your exit price is ${(Math.abs(v.entry-v.stop)/a.atr).toFixed(1)} days of movement away. A wider exit distance means fewer shares, so your risk stays the same.</span>`+
+      (Math.abs(v.entry-v.stop)/a.atr>5?'<br><span class="warn">That exit is very far away — more than 5 days of normal movement. Check the exit price; a typing mistake here makes the whole plan wrong.</span>':"")+
       (m.valid?"":'<br><span class="warn">Exit and target prices are on the wrong side of your buy price.</span>')+
       (m.capitalNeeded>v.capital?'<br><span class="warn">Money needed is more than the money you have.</span>':"");
     const an=analyse(visible()),openN=state.paper.filter(x=>x.status==="open").length;
@@ -6657,7 +6658,7 @@ function openPlanner(side,prefill){
       [an.score>=65,`Overall score ${an.score}/100 — needs 65 or more`],
       [an.parts.trend>=18,`Trend strength ${an.parts.trend}/30 — needs 18 or more`],
       [openN<2,`Practice trades ${openN} of 2 used`],
-      [META[state.symbol].flag!=="WATCH ONLY",META[state.symbol].flag==="WATCH ONLY"?"Too costly for your money — watch only, do not plan a trade":"This share fits your money"],
+      [META[state.symbol].flag!=="WATCH ONLY",META[state.symbol].flag==="WATCH ONLY"?"Too costly for your money — watch only, do not plan a trade":"Not a watch-only share at your money size"],
       [m.capitalNeeded<=v.capital&&m.qty>=1,m.qty>=1?`Money needed ₹${fmt(m.capitalNeeded,0)} fits your ₹${fmt(v.capital,0)}`:`Even 1 share does not fit your ₹${fmt(v.capital,0)} or one-day risk limit`]];
     $("#plCheck").innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--faint)">Before you trade — checks (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices)</div>`+
       checks.map(([ok,label])=>`<div class="checkItem ${ok?"pass":"fail"}"><span class="ck">${ok?"✓":"✕"}</span>${label}</div>`).join("");
@@ -6699,7 +6700,8 @@ function openPlanner(side,prefill){
     catch(e){toast("Copy is not available here.","warn")}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
     const hardFail=!checks[0][0]||!checks[3][0]||!checks[4][0]||!checks[5][0];
-    if(hardFail){const why=[!checks[0][0]?"reward vs risk too low or prices on the wrong side":null,!checks[3][0]?"both practice trades already used":null,
+    if(hardFail){const nrWhy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
+      const why=[!checks[0][0]?(nrWhy!==null?"gain vs risk after charges is only 1:"+nrWhy.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size":"reward vs risk too low or prices on the wrong side"):null,!checks[3][0]?"both practice trades already used":null,
       !checks[4][0]?"too costly for your money":null,!checks[5][0]?"even 1 share does not fit your money":null]
       .filter(Boolean).join(", ");
       toast("Practice trade stopped — "+why+".","warn");return}
@@ -9234,12 +9236,19 @@ function renderBacktest(){
       rsiPeriod:clamp(+$("#btRsiP").value||14,2,50),rsiLow:clamp(+$("#btRsiLow").value||30,5,60),
       rsiHigh:clamp(+$("#btRsiHigh").value||70,40,95),allocPct:clamp(+$("#btAlloc").value||95,5,100),
       stopPct:clamp(+$("#btStop").value||0,0,50),targetPct:clamp(+$("#btTarget").value||0,0,100)};
-    if(opts.emaFast>=opts.emaSlow){toast("Short average must be below the long average.","warn");return}
-    if(!(+$("#btCap").value>0)){toast("Money to test with must be above ₹0.","warn");return}
-    if(+$("#btSlip").value<0){toast("Price slip allowance cannot be negative.","warn");return}
-    if(!(+$("#btRisk").value>0&&+$("#btRisk").value<=5)){toast("Risk per trade must be 0.25–5%.","warn");return}
-    if(opts.rsiLow>=opts.rsiHigh){toast("Speed meter buy level must be below the sell level.","warn");return}
-    if(opts.rsiLow>=opts.rsiHigh){toast("Speed meter buy level must be below the sell level.","warn");return}
+    const btErrs=[];
+    if(opts.emaFast>=opts.emaSlow)btErrs.push("short average must be below the long average");
+    if(!(+$("#btCap").value>0))btErrs.push("money to test with must be above ₹0");
+    if(+$("#btSlip").value<0)btErrs.push("price slip allowance cannot be negative");
+    if(!(+$("#btRisk").value>0&&+$("#btRisk").value<=5))btErrs.push("risk per trade must be 0.25–5%");
+    if(opts.rsiLow>=opts.rsiHigh)btErrs.push("speed meter buy level must be below the sell level");
+    if(btErrs.length){toast("Fix first: "+btErrs.join("; ")+".","warn");return}
+    /* write the corrected (clamped) numbers back so the screen
+       shows exactly what the run used — never quietly different */
+    $("#btEmaFast").value=opts.emaFast;$("#btEmaSlow").value=opts.emaSlow;
+    $("#btRsiP").value=opts.rsiPeriod;$("#btRsiLow").value=opts.rsiLow;
+    $("#btRsiHigh").value=opts.rsiHigh;$("#btAlloc").value=opts.allocPct;
+    $("#btStop").value=opts.stopPct;$("#btTarget").value=opts.targetPct;
     const capital=+$("#btCap").value||10000,slip=+$("#btSlip").value||0;
     const mode=$("#btMode").value,riskPct=clamp(+$("#btRisk").value||1,0.25,5);
     store.set("btSettings",{symbol:sym,strategy,slip,mode,riskPct,...opts});
@@ -10223,16 +10232,16 @@ function renderOptions(){
       iv:+$("#opIv").value,lot:+$("#opLot").value,lots:+$("#opLots").value,width:+$("#opWidth").value};
     const errs=[];
     if(!(raw.S>0))errs.push("NIFTY level must be above 0");
-    if(!(raw.K>0))errs.push("strike price must be above 0");
+    if(!(raw.K>0))errs.push("price level you buy must be above 0");
     if(!(raw.days>=1&&raw.days<=365))errs.push("days left must be 1–365");
     if(!(raw.iv>=1&&raw.iv<=200))errs.push("expected movement must be 1–200%");
-    if(!(raw.width>=50))errs.push("spread gap must be at least 50 points");
+    if(!(raw.width>=50))errs.push("gap to the sold level must be at least 50 points");
     if(!(raw.lot>=1))errs.push("shares in one set must be at least 1");
     if(!(raw.lots>=1))errs.push("how many sets must be at least 1");
     const errEl=$("#opErr");
     if(errs.length){errEl.textContent="Fix: "+errs.join("; ")+".";
       $("#opOut").innerHTML='<div class="empty"><b>Not calculated</b>Fix the numbers above — wrong values are refused, never quietly changed.</div>';
-      return}
+      return false}
     errEl.textContent="";
     const S=raw.S,K=raw.K,days=raw.days,iv=raw.iv,lot=Math.round(raw.lot),
           lots=Math.round(raw.lots),side=$("#opSide").value,width=raw.width;
@@ -10308,8 +10317,10 @@ function renderOptions(){
     const pts=[];
     for(let s=S*0.94;s<=S*1.06;s+=S*0.002)pts.push({value:payoffAt(s)});
     drawPlot($("#opPayoff"),pts,"#e0b34c");
+    return true;
   };
-  $("#opCalc").onclick=()=>{calc();toast("Options practice updated — prices, daily time cost and scenarios recalculated. Practice only, no order.")};
+  $("#opCalc").onclick=()=>{if(calc())toast("Options practice updated — prices, daily time cost and scenarios recalculated. Practice only, no order.");
+    else toast("Not calculated — fix the numbers marked above first. Nothing was quietly changed.","warn")};
   ["opSide","opSpot","opStrike","opWidth","opDays","opIv","opLot","opLots"]
     .forEach(id=>$("#"+id).addEventListener("change",calc));
   $("#opIvRange").addEventListener("input",e=>{$("#opIv").value=e.target.value;calc()});
@@ -11556,7 +11567,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday107";
+const TB_VERSION="2026.12.27-sunday108";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12692,14 +12703,16 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The laptop pack is fresh again — it now carries this exact
-   version, so Monday's setup opens the same terminal you see
-   here, not an old one. Replay no longer switches on over the
-   Dashboard with no chart open; it asks you to open a share
-   chart first. The chart-layout and Save menus use plain
-   words. "Almost ready" still means not ready — charges eat
-   the gain. Sample prices stay labelled. No orders are
-   placed here.</p>
+   Honesty fixes from testing every form with wrong numbers:
+   Options practice no longer says "recalculated" when it
+   refused your numbers. The Plan checks no longer say a share
+   fits your money when even 1 share does not, a far-away exit
+   price now warns you, and a stopped practice trade tells the
+   exact after-charges reason. "+ Add your shares" says what it
+   does. Test-old-days lists every wrong number at once and
+   shows the corrected numbers it ran with. "Almost ready"
+   still means not ready — charges eat the gain. Sample prices
+   stay labelled. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13655,7 +13668,7 @@ wlAdd.innerHTML=`${ico.search}<input id="wlAddSym" maxlength="20" autocomplete="
   <div class="kxSearchDrop" id="kxSearchDrop"></div>`;
 const wlLine=document.createElement("div");wlLine.className="kxWlLine";
 wlLine.innerHTML=`<button class="kxWlName" id="kxWlName" aria-haspopup="true"></button>
- <button class="kxNewGroup" id="kxNewGroup">+ New group</button>`;
+ <button class="kxNewGroup" id="kxNewGroup">+ Add your shares</button>`;
 const groupBox=document.createElement("div");groupBox.className="kxGroupBox";groupBox.id="kxGroupBox";
 watch.appendChild(wlLine);watch.appendChild(groupBox);
 groupBox.appendChild(q("#watchList"));
@@ -16276,7 +16289,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday107</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday108</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20823,6 +20836,26 @@ body.dark #collapseBtn{border-left-color:#2a2f3d!important;box-shadow:-22px 0 18
   #idxStrip{font-size:11px!important;gap:6px!important}
 }
 body:has(#bottom.open) #tbVersionMark{opacity:0}
+</style>
+<style>
+/* Round 108 serious fix (27 Dec 2026): probe108b/c screenshots READ —
+   phone Plan sticky buttons cut the red warning mid-line; options
+   toast claimed "recalculated" while refusing junk numbers; plan
+   check said "fits your money" while 0 shares fit; "+ New group"
+   never made a group. Own code. */
+#planner .btnRow{box-shadow:0 -14px 18px -14px rgba(0,0,0,.35)}
+@media(max-width:900px){
+  #planner{max-height:calc(100% - 8px)!important}
+  /* one slim sticky row on phone: 2x2 buttons covered the
+     after-charges warning line (probe108 audit screenshot) */
+  #planner .btnRow{grid-template-columns:repeat(4,1fr)!important;gap:5px!important}
+  #planner .btnRow .btn{font-size:11px!important;padding:6px 2px!important;min-height:40px}
+  /* visible thin scrollbar: hidden scrollbar made the cut line
+     under the sticky buttons look broken, not scrollable */
+  #planner{scrollbar-width:thin!important}
+  #planner::-webkit-scrollbar{display:block!important;width:4px}
+  #planner::-webkit-scrollbar-thumb{background:rgba(140,150,160,.55);border-radius:2px}
+}
 </style>
 </body>
 </html>
