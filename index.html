@@ -1616,7 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
 
   <div id="workspace">
     <nav id="rail" aria-label="Drawing tools">
-      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — click a drawing to select it, drag its round ends to reshape, drag the line to move it (Shift = straight); Delete removes the selected drawing, arrow keys nudge it; switching share or tool clears the selection</span></button>
+      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — click a drawing to select it, drag its round ends to reshape, drag the line to move it (Shift = straight), Ctrl+drag to clone it; Delete removes the selected drawing, arrow keys nudge it; switching share or tool clears the selection</span></button>
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
@@ -5346,7 +5346,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged.</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${safeDrawingLabel(sym,d)}</b>
@@ -10452,7 +10452,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> focus chart on/off · in Focus, the <b>✕ Exit Focus</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning Desk · <kbd>N</kbd> Intraday Desk (paper only) · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> command palette / universal search</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next symbol · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy last drawing · <kbd>Ctrl+V</kbd> paste duplicate 1% higher (parallel level without redrawing; text copy/paste stays native) · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts at the midpoint of the A–B segment — halfway in time and halfway in price — and runs through the B–C midpoint, so it is parallel to the A–C line and the tine through C is that line extended; dashed A–B segment shows the anchor, ModSchiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags and whether the last close is inside the tines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide translucent yellow band over a cluster or zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin opaque sketch line; Alt+B stays regression channel); the sweep saves as sampled price/time points, magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-sweep cancels it, highlighted-range high/low on the price axis; toast/object tree show point count, range height %, centre, span in bars, how many bars in the span touched the band, closed-loop/backtracking flags and whether the last close is inside, above or below the highlighted range (annotation only, levels only) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a breakout candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays armed), tip level on the price axis; toast/object tree show direction, % move over bars, slope %/bar, tip distance from last close and very-short/steep/flat/vertical flags (annotation only, levels only; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays armed), leader line joins label to point, target level on the price axis; toast/object tree show label position, leader span and target distance from last close (annotation only, levels only) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to bookmark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; toast/object tree show inside/above/below that bar, bars since and distance from last close (bookmark only, annotation only, levels only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> data window (exact OHLC + indicator values at crosshair) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log scale · <kbd>Alt+P</kbd> percent scale · <kbd>Alt+I</kbd> invert scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into journal/Telegram; downloads if clipboard is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to watchlist · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone rectangle · <kbd>Alt+C</kbd> cross line (price + date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a swing point, extends right only — full-width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy the selected drawing (or the last one if none is selected) · <kbd>Ctrl+V</kbd> paste duplicate 1% higher, selected on arrival (parallel level without redrawing; text copy/paste stays native) · <kbd>Ctrl</kbd>+drag a drawing = clone it, original untouched · trend line / ray second click with <kbd>Shift</kbd> held = snap horizontal / 45° · zone rectangle second click with <kbd>Shift</kbd> held = perfect square zone · ellipse (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the base line, third sets the parallel offset · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 swing clicks A, B, C — median line from A through the B–C midpoint with parallel tines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci extension (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of pullback) — 61.8 / 100 / 161.8 / 200 / 261.8% levels projected from C, axis labels show each level · <kbd>Alt+B</kbd> regression channel (Lines flyout) = 2 clicks pick the bar range — least-squares line through the closes with ±1σ/±2σ deviation bands, dashed extension to the latest bar; toast/object tree show slope %/bar, Pearson R and how many σ the last close sits from the midline · <kbd>Alt+U</kbd> fixed-range volume profile (Lines flyout) = 2 clicks pick the bar range — histogram of traded volume by price with POC (busiest price) and the 70% value area VAH/VAL projected to the latest bar; toast/object tree say whether the last close is above, inside or below value (volume spread across each bar high–low, an approximation) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 swing clicks A, B, C, D on alternating highs/lows — upper/lower boundaries extended to the apex, type named (ascending / descending / symmetrical), measured-move targets (pattern height projected from each boundary) on the price axis; toast/object tree show height, apex distance and whether the last close is inside or outside the boundaries · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 alternating direction — motive/corrective legs, 0-5 markers, dashed channel through wave-2/4 ends, invalidation line at wave 0; toast/object tree show wave ratios (W2/W4 retracements, W3/W5 multiples) and flag any of the 4 impulse rules broken (counts are subjective — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, neckline point, head, neckline point, right shoulder (top or inverse auto-detected) — neckline extended to the latest bar, height measured at the head, measured-move target and right-shoulder invalidation on the price axis; toast/object tree show height, neckline slope, shoulder symmetry, quality flags and whether the last close has closed through the neckline (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 alternating swing clicks A, B, C, D with both boundaries sloping the same way and converging — rising wedge (lower line steeper, bearish bias, breaks down) or falling wedge (upper line steeper, bullish bias, breaks up) auto-named; apex, break boundary, measured-move target (widest height from the break) and opposite-swing invalidation on the price axis; toast/object tree show squeeze %, apex distance, quality flags and whether the last close has broken out, failed wrong-side or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 swing clicks A, B, C where C retraces 38.2–88.6% of AB (classic 61.8% / 78.6%) — D projects where CD = AB with the completion zone to the 1.272 extension, 1.618 extension, 0.382 / 0.618 reversal targets and time-symmetric D date on the chart; toast/object tree show the C ratio, reciprocal pair (0.618↔1.618, 0.786↔1.272), distance to D, quality flags and whether the last close has reached the zone, overshot it or not arrived yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 swing clicks: first peak/trough, neckline swing, second peak/trough (top or bottom auto-detected; Alt+T stays the trend line) — neckline extended to the latest bar, measured-move target (average-peak height projected beyond the neckline) and higher-peak/lower-trough invalidation on the price axis; toast/object tree show height + %, peak/trough difference % (flagged over ~3%), and whether the last close confirmed through the neckline, has not confirmed, or invalidated beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: swing anchor (low = rising fan, high = falling fan), then a point the 1x1 ray passes through — that price change over the bars sets the price-per-bar scale and nine rays (1x8, 1x4, 1x3, 1x2, 1x1, 2x1, 3x1, 4x1, 8x1) project to the latest bar as dynamic support/resistance lanes, each labelled, 1x1 value at the latest bar on the price axis; toast/object tree show the scale per bar, the 2x1 / 1x1 / 1x2 values at the latest bar and which lane the last close sits in (Alt+G stays go-to-date; the 1x1 is your clicked scale, not a fixed 45° — screen angle changes with zoom, lanes only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 swing clicks X, A, B, C with legs alternating — B depth vs XA names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must retrace 38.2–88.6% of AB; D projects as the potential reversal zone (PRZ: Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA clustered with the BC projection, Crab 1.618 deep alternate when B fits it), with AB=CD alternate, 0.382 / 0.618 AD reversal targets and invalidation on the price axis; toast/object tree show B/C ratios, PRZ range, distance to D, quality flags and whether the last close is inside the PRZ, past it, invalidated or not arrived yet (levels only; the PRZ is a watch zone, not a signal; Alt+X stays fib extension) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A against the prior trend), then ends of waves A, B, C with B opposite A and C with A — B depth names the type (38.2–78.6% zigzag, ~90–100% flat, beyond the start of A to 138.2% expanded flat; deeper is rejected), C commonly 61.8–100% of A from B end and 161.8% when extended, truncated C (not past A end) and extended C flagged; 0.618 / C=A / 1.618 targets from B end and invalidation at the start of A on the price axis; toast/object tree show B retrace, C/A ratio, targets, flags and whether the last close negated the correction, is extending beyond C, back beyond B, or inside the C leg (levels only; counts are subjective; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloped boundary (at least 5 bars apart), then a click whose price places the horizontal flat boundary (above the sloped line = flat top, rising lows under flat resistance; below = flat bottom, falling highs over flat support; crossing inside the clicked span is rejected, near-flat sloped line / diverging / apex-passed saved and flagged) — both boundaries + dashed midline extended to the latest bar, flat level, sloped boundary now and measured level (height at A beyond flat) on the price axis; toast/object tree show flat level, slope %/bar, width now, apex distance and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> disjoint channel (Lines flyout) = 4 clicks: two points on the first boundary, two on the second (each edge at least 5 bars, edges overlapping in time and not already crossed inside the overlap; near-parallel / short overlap / apex-passed saved and flagged) — both edges slope independently so the channel widens (megaphone) or narrows, dashed midline to the latest bar, edge 1 / edge 2 / mid on the price axis; toast/object tree show both slopes %/bar, width across the overlap and now, apex distance and whether the last close is inside, above or below (levels only; Alt+D stays data window) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to sketch on the chart — circle a pattern, mark a zone or draw your expected path; the stroke saves as sampled price/time points (magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-stroke cancels it), sketched-range high/low on the price axis; toast/object tree show point count, range height %, span in bars, start-to-end change, closed-loop/backtracking flags and whether the last close is inside, above or below the sketched range (annotation only, levels only; Alt+B stays regression channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts on A's bar at the price halfway to B and runs through the B–C midpoint, so it is flatter than the Andrews median on the same pivots; tines parallel through B and C, dashed connector shows the anchor shift, Schiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags (C beyond A, median against the leg) and whether the last close is inside the tines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 swing clicks A, B, C like Andrews, but the median starts at the midpoint of the A–B segment — halfway in time and halfway in price — and runs through the B–C midpoint, so it is parallel to the A–C line and the tine through C is that line extended; dashed A–B segment shows the anchor, ModSchiff med/hi/lo on the price axis; toast/object tree show anchor, median %/bar and % of Andrews slope, width, flags and whether the last close is inside the tines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide translucent yellow band over a cluster or zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin opaque sketch line; Alt+B stays regression channel); the sweep saves as sampled price/time points, magnet does not snap it, a tap or too-short drag is rejected and stays armed, Esc mid-sweep cancels it, highlighted-range high/low on the price axis; toast/object tree show point count, range height %, centre, span in bars, how many bars in the span touched the band, closed-loop/backtracking flags and whether the last close is inside, above or below the highlighted range (annotation only, levels only) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a breakout candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays armed), tip level on the price axis; toast/object tree show direction, % move over bars, slope %/bar, tip distance from last close and very-short/steep/flat/vertical flags (annotation only, levels only; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays armed), leader line joins label to point, target level on the price axis; toast/object tree show label position, leader span and target distance from last close (annotation only, levels only) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to bookmark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; toast/object tree show inside/above/below that bar, bars since and distance from last close (bookmark only, annotation only, levels only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 bar · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 bars · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest bars · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step bars)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in watchlist · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch watchlist (Kite pattern) · <kbd>Shift+W</kbd> next watchlist · <kbd>Alt+Shift+W</kbd> previous watchlist · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a watchlist you choose (tick lists 5–8)</li>
   </ul>
@@ -10646,7 +10646,7 @@ const PALETTE_ACTIONS=[
  ["Ellipse drawing","ellipse circle shape",()=>setTool("ellipse")],
  ["Parallel channel drawing","channel parallel trend lines",()=>setTool("channel")],
  ["Eraser tool","eraser delete drawing click remove one",()=>setTool("eraser")],
- ["Move a drawing (drag it)","move drag drawing line galat jagah shift reposition edit",()=>{setTool("cursor");toast("Cursor on — press on any drawing and drag to move it. Shift = straight move, Esc cancels, Ctrl+Z undoes. Locked drawings refuse.")}],
+ ["Move a drawing (drag it)","move drag drawing line galat jagah shift reposition edit clone copy duplicate ctrl",()=>{setTool("cursor");toast("Cursor on — press on any drawing and drag to move it. Shift = straight move, Ctrl+drag = clone (original untouched), Esc cancels, Ctrl+Z undoes. Locked drawings refuse a move but can be cloned.")}],
  ["Andrews pitchfork drawing","pitchfork andrews median line tines swing channel",()=>setTool("pitchfork")],
  ["Schiff pitchfork drawing","schiff pitchfork median line shifted origin flatter tines swing channel",()=>setTool("schiff")],
  ["Modified Schiff pitchfork drawing","modified schiff pitchfork median midpoint anchor time price tines swing channel",()=>setTool("modschiff")],
@@ -10829,7 +10829,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday66";
+const TB_VERSION="2026.12.27-sunday67";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15343,7 +15343,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday66</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday67</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16644,14 +16644,24 @@ function ready(){
 function tick(p){return Math.round(p/0.05)*0.05}
 function copyLast(){
   if(!ready())return false;
-  const sel=window.getSelection&&String(window.getSelection()||"");
-  if(sel)return false; /* user is copying text — leave it native */
+  const textSel=window.getSelection&&String(window.getSelection()||"");
+  if(textSel)return false; /* user is copying text — leave it native */
   const list=state.drawings[state.symbol]||[];
   if(!list.length)return false; /* nothing to copy — native */
+  /* Round 67: copy the SELECTED drawing when one is selected
+     (TradingView Ctrl+C = copy selected object); last-placed only
+     when nothing is selected. Probe67: H-line @2927.85 selected,
+     Ctrl+C/V pasted 3140.05 = the LAST line, not the selected one. */
+  let src=list[list.length-1],how="last";
+  const sd=window.tbSelectedDrawing;
+  if(sd&&sd.sym===state.symbol&&list[sd.index]&&list[sd.index].kind===sd.kind){
+    src=list[sd.index];how="selected";
+  }
   clip={symbol:state.symbol,
-        drawing:JSON.parse(JSON.stringify(list[list.length-1])),pastes:0};
-  stats.copy++;stats.last="copied:"+clip.drawing.kind;
-  toast("Copied "+safeDrawingLabel(state.symbol,clip.drawing)+
+        drawing:JSON.parse(JSON.stringify(src)),pastes:0};
+  delete clip.drawing._selId;
+  stats.copy++;stats.last="copied:"+how+":"+clip.drawing.kind;
+  toast("Copied "+(how==="selected"?"selected ":"")+safeDrawingLabel(state.symbol,clip.drawing)+
         (["regchan","frvp","vline","cross"].includes(clip.drawing.kind)
           ?" — Ctrl+V pastes a duplicate shifted 5 bars later."
           :" — Ctrl+V pastes a duplicate 1% higher."));
@@ -16695,12 +16705,17 @@ function pasteClip(){
       if(q&&typeof q.price==="number")q.price=tick(q.price*f)});
   }
   d.mode=DataAdapter.mode(state.symbol);
+  delete d._selId;
   pushDrawHistory();
   (state.drawings[state.symbol]=state.drawings[state.symbol]||[]).push(d);
   store.set("drawings",state.drawings);
   renderDrawings();
+  /* Round 67: select the pasted copy — before this the old selection
+     stayed live, so Delete removed the previously selected original
+     while the toast promised it removes the paste (probe67). */
+  if(window.tbSelectDrawing)window.tbSelectDrawing(state.drawings[state.symbol].length-1);
   stats.paste++;stats.last="pasted:"+d.kind;
-  toast("Pasted "+safeDrawingLabel(state.symbol,d)+" — Ctrl+Z undoes, Delete removes it.");
+  toast("Pasted "+safeDrawingLabel(state.symbol,d)+" — it is selected now: Delete removes this copy, Ctrl+Z undoes the paste.");
   return true;
 }
 /* Error-hunt defect (round 26): Esc while typing in the watchlist
@@ -18300,7 +18315,7 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
    discoverable before the first drag. */
 (function(){
   const wrap=document.getElementById("chartWrap");if(!wrap)return;
-  const stats={moved:0,lockedRefused:0,cancelled:0,last:""};
+  const stats={moved:0,cloned:0,lockedRefused:0,cancelled:0,last:""};
   window.tbRound61Stats=stats;
   let drag=null,lockedHit=null,rafPending=false;
   function blockedNow(){
@@ -18378,10 +18393,14 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     const d=drag;drag=null;restoreChartInput();
     const list=state.drawings[d.sym]||[];
     if(!commit){
-      if(list[d.index])list[d.index]=JSON.parse(JSON.stringify(d.orig));
+      /* Round 67: cancelling a Ctrl+drag clone removes the copy —
+         restoring orig into its slot would leave a duplicate behind. */
+      if(d.cloned)list.splice(d.index,1);
+      else if(list[d.index])list[d.index]=JSON.parse(JSON.stringify(d.orig));
       renderDrawings();
-      if(d.moved){stats.cancelled++;stats.last="move:cancel";
-        toast("Move cancelled — drawing back where it was.")}
+      if(d.moved){stats.cancelled++;stats.last=(d.clone?"clone":"move")+":cancel";
+        toast(d.clone?"Clone cancelled — no copy made."
+                     :"Move cancelled — drawing back where it was.")}
       return;
     }
     if(!d.moved){if(list[d.index])list[d.index]=JSON.parse(JSON.stringify(d.orig));
@@ -18389,9 +18408,16 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     drawUndo.push(d.snapshot);if(drawUndo.length>40)drawUndo.shift();
     drawRedo.length=0;
     store.set("drawings",state.drawings);renderDrawings();
-    stats.moved++;stats.last="move:"+d.kind;
-    toast("Drawing moved — Ctrl+Z (or the Undo button) puts it back. "
-      +"Drag again to adjust, Lock in the List to protect it.");
+    if(d.cloned){
+      stats.cloned++;stats.last="clone:"+d.kind;
+      if(window.tbSelectDrawing)window.tbSelectDrawing(d.index);
+      toast("Drawing cloned — the original is untouched, the copy is selected. "
+        +"Ctrl+Z (or the Undo button) removes the copy.");
+    }else{
+      stats.moved++;stats.last="move:"+d.kind;
+      toast("Drawing moved — Ctrl+Z (or the Undo button) puts it back. "
+        +"Drag again to adjust, Lock in the List to protect it.");
+    }
   }
   wrap.addEventListener("pointerdown",e=>{
     if(state.tool!=="cursor"||drag||lockedHit)return;
@@ -18407,7 +18433,13 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     const list=state.drawings[state.symbol]||[];
     const d=list[idx];if(!d)return;
     window.tbShiftMeasureAt=0; /* a Shift-drag move must not arm measure */
-    if(d.locked){
+    /* Round 67: Ctrl/Cmd+drag clones (TradingView pattern, public-web
+       text read 26 Dec). A locked drawing may still be cloned — the
+       copy comes unlocked, same as the selection-bar Clone button;
+       only a plain move refuses. Probe67: Ctrl+drag moved the
+       original 3108.95 -> 3039.55, count unchanged, no copy. */
+    const cloneDrag=!!(e.ctrlKey||e.metaKey);
+    if(d.locked&&!cloneDrag){
       lockedHit={x:e.clientX,y:e.clientY,id:e.pointerId,kind:d.kind};
       return;
     }
@@ -18419,6 +18451,7 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     drag={sym:state.symbol,index:idx,kind:d.kind,id:e.pointerId,
       orig:JSON.parse(JSON.stringify(d)),
       snapshot:JSON.stringify(state.drawings),
+      clone:cloneDrag,cloned:false,
       startX:e.clientX,startY:e.clientY,startLocalY:p.y,startPrice,secPerPx,moved:false};
     try{chart.applyOptions({handleScroll:false,handleScale:false})}catch(err){}
     try{wrap.setPointerCapture(e.pointerId)}catch(err){}
@@ -18439,7 +18472,8 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
         const p=localXY(e);
         const idx=nearest(p.x,p.y,14);
         const list=state.drawings[state.symbol]||[];
-        wrap.style.cursor=(idx>=0&&list[idx]&&!list[idx].locked)?"grab":"";
+        wrap.style.cursor=(idx>=0&&list[idx]&&(!list[idx].locked||e.ctrlKey||e.metaKey))
+          ?((e.ctrlKey||e.metaKey)?"copy":"grab"):"";
       }
       return;
     }
@@ -18447,6 +18481,13 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     let dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
     if(!drag.moved&&Math.hypot(dx,dy)<4)return;
     drag.moved=true;
+    if(drag.clone&&!drag.cloned){
+      /* first real movement: the copy is born, original stays put */
+      const lst=state.drawings[drag.sym]||(state.drawings[drag.sym]=[]);
+      const copy=JSON.parse(JSON.stringify(drag.orig));
+      delete copy._selId;copy.locked=false;copy.hidden=false;
+      lst.push(copy);drag.index=lst.length-1;drag.cloned=true;
+    }
     window.tbShiftMeasureAt=0;
     e.preventDefault();e.stopPropagation();
     if(e.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0}
@@ -18456,7 +18497,12 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
     const bs=barSeconds();
     const dt=Math.round(dx*drag.secPerPx/bs)*bs;
     const list=state.drawings[drag.sym]||[];
-    if(list[drag.index])list[drag.index]=shiftDrawing(drag.orig,ratio,dt);
+    if(list[drag.index]){list[drag.index]=shiftDrawing(drag.orig,ratio,dt);
+      /* Round 67 audit catch: shiftDrawing re-copies orig every move,
+         so a locked original re-locked its clone (and shared _selId).
+         The copy stays unlocked, visible and identity-free. */
+      if(drag.cloned){list[drag.index].locked=false;
+        list[drag.index].hidden=false;delete list[drag.index]._selId}}
     if(!rafPending){rafPending=true;
       requestAnimationFrame(()=>{rafPending=false;renderDrawings()})}
   },true);
@@ -18675,8 +18721,8 @@ body.dark #tbSelBar button{border-color:#3a4152}
     bar.querySelector(".tbSelHint").textContent=d.locked
       ?"locked — Unlock to move, reshape or nudge"
       :(keyPts(d).length>=2
-      ?"drag round ends to reshape · drag line to move · arrow keys nudge"
-      :"drag line to move · arrow keys nudge");
+      ?"drag round ends to reshape · drag line to move · Ctrl+drag clones · arrow keys nudge"
+      :"drag line to move · Ctrl+drag clones · arrow keys nudge");
     bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
     bar.classList.add("open");
     const pts=keyPts(d).map(q=>q.pt);
@@ -18703,6 +18749,8 @@ body.dark #tbSelBar button{border-color:#3a4152}
         :(keyPts(d).length>=2?"Drawing selected — drag a round end to reshape it, drag the line to move it, arrow keys nudge it, Delete removes this one.":"Drawing selected — drag the line to move it, arrow keys nudge it, Delete removes this one."));
   }
   function deselect(){sel=null;paintSel()}
+  window.tbSelectDrawing=function(i){select(i,false)};
+  window.tbDeselectDrawing=deselect;
   function localXY(e){const r=wrap.getBoundingClientRect();
     return{x:e.clientX-r.left,y:e.clientY-r.top}}
   function barSeconds(){
@@ -18757,7 +18805,9 @@ body.dark #tbSelBar button{border-color:#3a4152}
     const p=localXY(e);
     const endRadius=e.pointerType==="touch"?24:15;
     const end=nearestEnd(p.x,p.y,endRadius);
-    if(end){
+    /* Round 67: Ctrl/Cmd+drag = clone (TradingView pattern) — never
+       reshape an end, even when the grab starts on a round handle. */
+    if(end&&!(e.ctrlKey||e.metaKey)){
       select(end.index,false);
       if(end.locked){
         stats.lockedRefused++;stats.last="reshape:locked";
@@ -18931,6 +18981,27 @@ body.dark #tbSelBar button{border-color:#3a4152}
   window.addEventListener("resize",()=>paintSel());
   setInterval(()=>{if(sel)paintSel()},600);
 })();
+</script>
+
+<script>
+/* Round 67 (26 Dec 2026) — researched pattern, clean-room own code:
+   TradingView shortcuts (in.tradingview.com/support/shortcuts,
+   public-web text read 26 Dec, no video frame-by-frame): Ctrl+drag
+   clones a drawing, Ctrl+C copies the SELECTED object. MIT repos
+   checked for pattern only: deepentropy/lightweight-charts-drawing
+   (selection by ID), bonguynvan/tradecanvas (undo/redo depth).
+   Error-hunt naya angle = copy/clone target identity. Probe67 proved
+   three defects: (1) H-line @2927.85 selected, Ctrl+C/V pasted
+   3140.05 — the LAST line copied, not the selected one; (2) paste
+   toast said "Delete removes it" but Delete removed the previously
+   selected original and the paste stayed; (3) Ctrl+drag moved the
+   original (3108.95 -> 3039.55), no clone was made. Fix: Ctrl+C
+   copies selected (last only when nothing selected), paste arrives
+   selected so Delete hits the copy, Ctrl/Cmd+drag clones with the
+   original untouched (locked may clone, copy unlocked; Esc mid-drag
+   removes the copy; one undo step; copy selected on arrival).
+   No Buy/Sell items. */
+window.tbRound67Stats={clone:"ctrl-drag",copy:"selected-first",paste:"arrives-selected"};
 </script>
 
 <script>
