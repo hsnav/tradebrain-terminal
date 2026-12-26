@@ -4062,7 +4062,7 @@ function modSchiffStats(d){
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
-  (state.drawings[state.symbol]||[]).filter(d=>!d.mode||d.mode===DataAdapter.mode(state.symbol)).forEach(d=>{
+  (state.drawings[state.symbol]||[]).filter(d=>!d.hidden&&(!d.mode||d.mode===DataAdapter.mode(state.symbol))).forEach(d=>{ /* round57 hidden drawings skipped */
     if(d.kind==="hline"&&priceSeries){
       priceLines.push(priceSeries.createPriceLine({price:d.price,color:"#e0b34c",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"H"}));
@@ -5284,14 +5284,20 @@ function openDrawingList(){
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
-       <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}</small></div>
+       <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
+       <button class="btn" data-draw-hide="${sym}:${i}">${d.hidden?"Show":"Hide"}</button>
        <button class="btn" data-draw-del="${sym}:${i}">Delete</button></div>`).join("")).join("")
    :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand, Highlighter, Arrow, Callout, Flag mark or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
   $$("#modalBox [data-draw-jump]").forEach(b=>b.onclick=()=>{closeModal();loadSymbol(b.dataset.drawJump)});
+  $$("#modalBox [data-draw-hide]").forEach(b=>b.onclick=()=>{
+    const[sym,i]=b.dataset.drawHide.split(":");pushDrawHistory();
+    const d=state.drawings[sym][+i];d.hidden=!d.hidden;store.set("drawings",state.drawings);
+    if(sym===state.symbol)renderDrawings();openDrawingList();
+    toast(d.hidden?"Drawing hidden — Show in the drawing list brings it back.":"Drawing shown again.");});
   $$("#modalBox [data-draw-del]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawDel.split(":");pushDrawHistory();
     state.drawings[sym].splice(+i,1);store.set("drawings",state.drawings);
@@ -5327,6 +5333,7 @@ chart.subscribeClick(param=>{
     const pt=(x,y)=>(x===null||y===null)?1e9:Math.hypot(px-x,py-y);
     let best=-1,bestD=16;
     list.forEach((d,i)=>{
+      if(d.hidden)return; /* round57: eraser skips hidden */
       let dist=1e9;
       try{
         if(d.kind==="hline"){const y=Y(d.price);dist=y===null?1e9:Math.abs(py-y)}
@@ -10701,7 +10708,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday56";
+const TB_VERSION="2026.12.27-sunday57";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14326,7 +14333,9 @@ button[data-tb-act]:disabled{opacity:.32;cursor:default;pointer-events:none}
  .kxRailAct{min-height:34px;padding:2px 0}
  .kxRailAct span{font-size:13px}.kxRailAct em{font-size:7.5px}
  .kxRailSep{margin:4px 0}
- .kxChartSearch{max-width:104px;overflow:hidden;padding:8px 4px}
+ .kxChartSearch{max-width:140px;overflow:hidden;padding:8px 2px;font-size:13px;flex:0 0 auto}
+ .kxChartSearch svg{display:none}
+ #kxDelLastBtn{display:none} /* rail Delete labelled hai, top wala mobile par jagah khata tha */
  #toolbar .kxToolBtn{padding:8px 5px}
  .kxPlanAnalyse{gap:2px!important;margin-left:2px!important;padding-left:4px!important}
  .kxPlanAnalyse button{padding:6px 4px!important}}
@@ -15199,7 +15208,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday56</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday57</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17967,7 +17976,7 @@ window.tbDeleteLastDrawing=function(){
   store.set("drawings",state.drawings);
   renderDrawings();
   window.tbRound55Stats.deleted++;window.tbRound55Stats.last="deleted:"+d.kind;
-  toast("Deleted last drawing ("+drawingLabel(state.symbol,d)+") — Undo brings it back.");
+  toast("Deleted last drawing ("+drawingLabel(state.symbol,d)+(d.hidden?", was hidden":"")+") — Undo brings it back.");
   tbSyncDrawBtns();return true;
 };
 window.tbSyncDrawBtns=function(){
