@@ -9557,9 +9557,61 @@ function renderIpo(){
 /* ---- alerts ---- */
 const ALERT_LABELS={priceAbove:"Price above",priceBelow:"Price below",rsiAbove:"RSI above",rsiBelow:"RSI below",
   scoreAbove:"Trade Score above",emaCrossUp:"EMA 20 crosses above EMA 50",emaCrossDown:"EMA 20 crosses below EMA 50",
-  volumeSpike:"Volume × average above",nearResistance:"Within % of resistance",nearSupport:"Within % of support"};
+  volumeSpike:"Volume × average above",nearResistance:"Within % of resistance",nearSupport:"Within % of support",
+  drawCross:"Crosses drawn line"};
+/* Round 69 (26 Dec 2026) — alert on a drawn line. Research
+   (public-web text, pattern only, own code, no video
+   frame-by-frame): TradingView — click a trend line / channel and
+   use the alert button on its small toolbar, or right-click the
+   drawing and Add alert; the condition is price crossing the
+   drawing, it follows the slope and updates if you move the line
+   (chartsetuplab / trade-cut / algosavvix alert guides, Dec 2026).
+   Probe69 proved the gap here: selection bar had no Alert action,
+   alert types had no drawing condition, and the seeded trend
+   level moved 3,096 -> 3,182 over 20 bars, so a static price
+   alert at today's level would fire at the wrong place.
+   Fix: bar Alert toggle on line drawings (hline / hray / trend /
+   ray); alert stores the drawing's persistent did, level is
+   extrapolated from live geometry at each bar (moving/reshaping
+   the line moves the alert), crossing either direction on bar
+   closes, armed only for bars after creation (no instant fire
+   from history), one-shot, deleted drawing = paused (labelled,
+   never fires on a stale level). */
+function tbLineLevelAt(d,t){
+  if(!d||typeof t!=="number")return null;
+  if(d.kind==="hline")return typeof d.price==="number"?d.price:null;
+  if(d.kind==="hray"&&d.a)return typeof d.a.price==="number"?d.a.price:null;
+  if((d.kind==="trend"||d.kind==="ray")&&d.a&&d.b&&d.b.time!==d.a.time)
+    return d.a.price+(d.b.price-d.a.price)*(t-d.a.time)/(d.b.time-d.a.time);
+  return null;
+}
+function drawAlertLevel(a,t){
+  const list=(state.drawings&&state.drawings[a.symbol])||[];
+  const d=list.find(x=>x&&a.did&&x.did===a.did);
+  return d?tbLineLevelAt(d,t):null;
+}
+function alertCondText(a){
+  if(a.type==="drawCross"){
+    let lvl=null;
+    try{const bars=DataAdapter.getBars(a.symbol,"1D");
+      lvl=drawAlertLevel(a,bars[bars.length-1].time)}catch(e){}
+    return "Crosses drawn line"+(lvl===null
+      ?" (drawing deleted — paused, delete this alert)"
+      :" · line now "+fmt(lvl));
+  }
+  return (ALERT_LABELS[a.type]||a.type)
+    +(["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value));
+}
 function alertHit(a,bars){
   const an=analyse(bars),price=bars[bars.length-1].close,closes=bars.map(b=>b.close);
+  if(a.type==="drawCross"){
+    if(bars.length<2)return false;
+    const last=bars[bars.length-1],prev=bars[bars.length-2];
+    if(a.armedAfter&&last.time<=a.armedAfter)return false;
+    const l1=drawAlertLevel(a,prev.time),l2=drawAlertLevel(a,last.time);
+    if(l1===null||l2===null)return false;
+    return (prev.close-l1)*(last.close-l2)<0
+      ||(last.close===l2&&prev.close!==l1);}
   if(a.type==="priceAbove")return price>a.value;
   if(a.type==="priceBelow")return price<a.value;
   if(a.type==="rsiAbove")return an.rsi>a.value;
@@ -9611,7 +9663,7 @@ function renderAlerts(){
     </div>
     <div class="card"><h3>Active alerts &amp; log</h3>
       ${state.alerts.length?`<div class="tableScroll"><table><thead><tr><th>Symbol</th><th>Condition</th><th></th></tr></thead><tbody>
-        ${state.alerts.map(a=>`<tr><td><b>${a.symbol}</b></td><td>${ALERT_LABELS[a.type]||a.type}${["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value)}${a.repeat?" · repeats":""}</td>
+        ${state.alerts.map(a=>`<tr><td><b>${a.symbol}</b></td><td>${alertCondText(a)}${a.repeat?" · repeats":""}</td>
           <td><button class="rbtn" data-del-alert="${a.id}">Delete</button></td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No active alerts</b>Create one, then step Replay to watch it trigger.</div>`}
       ${state.alertLog.length?`<h3 style="margin-top:14px">Triggered</h3><ul style="margin:0;padding-left:16px;color:var(--muted);font-size:12px;line-height:1.7">
@@ -9663,7 +9715,7 @@ function checkAlerts(){
     const an=analyse(bars),price=bars[bars.length-1].close;
     const barTime=bars[bars.length-1].time;
     const hit=alertHit(a,bars)&&a.lastFiredBar!==barTime;
-    if(hit){const msg=`${a.symbol} alert: ${ALERT_LABELS[a.type]||a.type}${["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value)} — now ${fmt(price)}, RSI ${an.rsi.toFixed(0)}, score ${an.score} (${DataAdapter.mode(a.symbol).toLowerCase()} data)`;
+    if(hit){const msg=`${a.symbol} alert: ${alertCondText(a)} — now ${fmt(price)}, RSI ${an.rsi.toFixed(0)}, score ${an.score} (${DataAdapter.mode(a.symbol).toLowerCase()} data)`;
       state.alertLog.unshift(new Date().toLocaleTimeString("en-IN")+" · "+msg);
       inboxPush({kind:"trigger",severity:"critical",symbol:a.symbol,
         title:a.symbol+" alert triggered: "+(ALERT_LABELS[a.type]||a.type),
@@ -10879,7 +10931,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday68";
+const TB_VERSION="2026.12.27-sunday69";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11788,7 +11840,7 @@ function renderAlerts(){
     </div>
     <div class="card"><h3>Active price alerts &amp; log</h3>
       ${state.alerts.length?`<div class="tableScroll"><table><thead><tr><th>Symbol</th><th>Condition</th><th></th></tr></thead><tbody>
-        ${state.alerts.map(a=>`<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(ALERT_LABELS[a.type]||a.type)}${["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value)}${a.repeat?" · repeats":""}</td>
+        ${state.alerts.map(a=>`<tr><td><b>${esc(a.symbol)}</b></td><td>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</td>
           <td><button class="rbtn" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No active price alerts</b>Create one, then step Replay to watch it trigger into the inbox.</div>`}
       ${state.alertLog.length?`<h3 style="margin-top:14px">Triggered</h3><ul style="margin:0;padding-left:16px;color:var(--muted);font-size:12px;line-height:1.7">
@@ -14211,7 +14263,7 @@ function openAlertsPanel(){
     qa("#modalBox [data-atab]").forEach(b=>b.classList.toggle("active",b.dataset.atab===tab));
     if(tab==="alerts"){
       body.innerHTML=(state.alerts.length?state.alerts.map(a=>
-        `<div class="kxQRow"><span><b>${esc(a.symbol)}</b> <small>${esc(ALERT_LABELS[a.type]||a.type)}${["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value)}${a.repeat?" · repeats":""}</small></span>
+        `<div class="kxQRow"><span><b>${esc(a.symbol)}</b> <small>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</small></span>
          <button class="kxLink" data-del-alert2="${a.id}">Delete</button></div>`).join("")
         :`<div class="kxEmpty"><b>No active price alerts</b>Create one in the Alert Center; it evaluates in this open tab on ${modeLabel()} bars.</div>`)+
        (active.length?`<div class="kxMenuHead" style="padding-left:0;margin-top:16px">Inbox · ${active.length} active</div>`+
@@ -15393,7 +15445,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday68</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday69</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16709,7 +16761,7 @@ function copyLast(){
   }
   clip={symbol:state.symbol,
         drawing:JSON.parse(JSON.stringify(src)),pastes:0};
-  delete clip.drawing._selId;
+  delete clip.drawing._selId;delete clip.drawing.did;
   stats.copy++;stats.last="copied:"+how+":"+clip.drawing.kind;
   toast("Copied "+(how==="selected"?"selected ":"")+safeDrawingLabel(state.symbol,clip.drawing)+
         (["regchan","frvp","vline","cross"].includes(clip.drawing.kind)
@@ -16755,7 +16807,7 @@ function pasteClip(){
       if(q&&typeof q.price==="number")q.price=tick(q.price*f)});
   }
   d.mode=DataAdapter.mode(state.symbol);
-  delete d._selId;
+  delete d._selId;delete d.did;
   pushDrawHistory();
   (state.drawings[state.symbol]=state.drawings[state.symbol]||[]).push(d);
   store.set("drawings",state.drawings);
@@ -18535,7 +18587,7 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
       /* first real movement: the copy is born, original stays put */
       const lst=state.drawings[drag.sym]||(state.drawings[drag.sym]=[]);
       const copy=JSON.parse(JSON.stringify(drag.orig));
-      delete copy._selId;copy.locked=false;copy.hidden=false;
+      delete copy._selId;delete copy.did;copy.locked=false;copy.hidden=false;
       lst.push(copy);drag.index=lst.length-1;drag.cloned=true;
     }
     window.tbShiftMeasureAt=0;
@@ -18552,7 +18604,7 @@ window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
          so a locked original re-locked its clone (and shared _selId).
          The copy stays unlocked, visible and identity-free. */
       if(drag.cloned){list[drag.index].locked=false;
-        list[drag.index].hidden=false;delete list[drag.index]._selId}}
+        list[drag.index].hidden=false;delete list[drag.index]._selId;delete list[drag.index].did}}
     if(!rafPending){rafPending=true;
       requestAnimationFrame(()=>{rafPending=false;renderDrawings()})}
   },true);
@@ -18686,6 +18738,8 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
      reshape / nudge / delete). */
   const stats68={styled:0,dblclick:0,reset:0,last:""};
   window.tbRound68Stats=stats68;
+  const stats69={created:0,removed:0,refused:0,last:""};
+  window.tbRound69Stats=stats69;
   window.tbSelectedDrawing=null;
   let sel=null,reshape=null,pendingEmpty=null,rafPending=false;
   let selSeq=0,lastNudgeAt=0;
@@ -18698,6 +18752,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     +'<button type="button" data-sel-act="hide">Hide</button>'
     +'<button type="button" data-sel-act="lock">Lock</button>'
     +'<button type="button" data-sel-act="clone">Clone</button>'
+    +'<button type="button" data-sel-act="alert" aria-pressed="false" title="Alert when price crosses this line — follows the slope, and moves if you move the line">🔔 Alert</button>'
     +'<span class="tbSelStyleLbl">Style:</span>'
     +[["#e0b34c","gold"],["#2dd4bf","teal"],["#2962ff","blue"],
       ["#e0655f","red"],["#3ecf8e","green"],["#9d8fd0","violet"]]
@@ -18804,9 +18859,15 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     bar.querySelector(".tbSelHint").textContent=d.locked
       ?"locked — Unlock to move, reshape or nudge"
       :(keyPts(d).length>=2
-      ?"drag round ends to reshape · drag line to move · Ctrl+drag clones · arrow keys nudge · Style changes colour/width/line"
-      :"drag line to move · Ctrl+drag clones · arrow keys nudge · Style changes colour/width/line");
+      ?"drag round ends to reshape · drag line to move · Ctrl+drag clones · arrow keys nudge · Style = colour/width/line · 🔔 Alert = crossing alert on this line"
+      :"drag line to move · Ctrl+drag clones · arrow keys nudge · Style = colour/width/line · 🔔 Alert = crossing alert on this line");
     bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
+    const ab=bar.querySelector('[data-sel-act="alert"]');
+    if(ab){const lineKind=["hline","hray","trend","ray"].includes(d.kind);
+      ab.style.display=lineKind?"":"none";
+      const on=lineKind&&!!d.did&&(state.alerts||[]).some(a=>a.type==="drawCross"&&a.did===d.did);
+      ab.textContent=on?"🔔 Alert on":"🔔 Alert";
+      ab.setAttribute("aria-pressed",on?"true":"false")}
     const sty=d.style||{};
     bar.querySelector('[data-sel-style="width"]').textContent="Width "+(sty.width||"–");
     bar.querySelector('[data-sel-style="dash"]').textContent="Line "
@@ -19019,13 +19080,44 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
       store.set("drawings",state.drawings);renderDrawings();paintSel();
       toast(d.locked?"Drawing locked — it will not move or reshape until you Unlock."
                     :"Drawing unlocked — drag its ends to reshape.");
+    }else if(act==="alert"){
+      if(!["hline","hray","trend","ray"].includes(d.kind)){
+        stats69.refused++;stats69.last="alert:kind";
+        toast("Line alert works on horizontal / trend / ray lines — this drawing has no single crossing level.","warn");return}
+      const existing=d.did?(state.alerts||[]).find(a=>a.type==="drawCross"&&a.did===d.did):null;
+      if(existing){
+        state.alerts=state.alerts.filter(a=>a!==existing);
+        store.set("alerts",state.alerts);
+        try{updateBadges()}catch(e){}
+        stats69.removed++;stats69.last="alert:removed";
+        paintSel();
+        toast("Line alert removed for "+state.symbol+" — the line stays, nothing is watched now.");
+        return}
+      if(!d.did)d.did="d"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+      const bars=state.visibleBars||state.bars||[];
+      const last=bars[bars.length-1];
+      const lvl=last?tbLineLevelAt(d,last.time):null;
+      if(!last||lvl===null||!isFinite(lvl)){
+        stats69.refused++;stats69.last="alert:nolevel";
+        toast("Could not read this line's level — no alert created.","warn");return}
+      store.set("drawings",state.drawings);
+      state.alerts.unshift({id:Date.now(),symbol:state.symbol,type:"drawCross",
+        value:Math.round(lvl*20)/20,did:d.did,repeat:false,lastFiredBar:null,
+        armedAfter:last.time});
+      store.set("alerts",state.alerts);
+      try{updateBadges()}catch(e){}
+      stats69.created++;stats69.last="alert:created:"+d.kind;
+      paintSel();
+      const dist=(lvl/last.close-1)*100;
+      toast("🔔 Line alert set: "+state.symbol+" crossing this line (now "+fmt(lvl)+", "
+        +(dist>=0?"+":"")+dist.toFixed(2)+"% from last close). It follows the slope and moves if you move the line; one-shot, in this open tab on labelled bars. Tap Alert again to remove.");
     }else if(act==="clone"){
       pushDrawHistory();
       const copy=JSON.parse(JSON.stringify(d));
       (function walk(o){if(!o||typeof o!=="object")return;
         if(typeof o.price==="number")o.price=Math.round(o.price*1.01*20)/20;
         Object.values(o).forEach(walk)})(copy);
-      copy.hidden=false;copy.locked=false;delete copy._selId;
+      copy.hidden=false;copy.locked=false;delete copy._selId;delete copy.did;
       list().push(copy);
       store.set("drawings",state.drawings);renderDrawings();
       select(list().length-1,false);
