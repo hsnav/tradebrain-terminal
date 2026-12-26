@@ -2396,11 +2396,45 @@ function knownSymbol(sym){
 }
 
 /* ================= 7. State + chart ================= */
+/* Round 64: drawings storage sanitize. Probe64/64b proved corrupt or
+   partial saved drawings ({"RELIANCE":"x"}, [null], null, a trend
+   missing point b) crashed renderDrawings AND openDrawingList — the
+   recovery path itself — leaving the chart broken with no way to
+   delete the bad entry. Pattern: two-stack undo/redo with redo
+   invalidation (public-web text, own code); storage is untrusted
+   input, validate shape at load, keep incomplete-but-object entries
+   so the user can still see and Delete them in the list. */
+function sanitizeDrawings(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return{};
+  const out={};
+  const num=v=>typeof v==="number"&&isFinite(v)?v:
+    (typeof v==="string"&&v.trim()!==""&&isFinite(+v)?+v:null);
+  for(const sym of Object.keys(raw)){
+    if(!Array.isArray(raw[sym]))continue;
+    out[sym]=raw[sym].filter(d=>d&&typeof d==="object"&&!Array.isArray(d)
+      &&typeof d.kind==="string"&&d.kind).map(d=>{
+      const c={...d};
+      const pr=num(c.price);if(pr!==null)c.price=pr;else delete c.price;
+      for(const k of["a","b","c","d","e","f"]){
+        if(c[k]&&typeof c[k]==="object"){
+          const t=num(c[k].time),v=num(c[k].price);
+          if(t!==null&&v!==null)c[k]={...c[k],time:t,price:v};
+          else delete c[k];
+        }else if(k in c)delete c[k];
+      }
+      if(Array.isArray(c.pts))c.pts=c.pts.filter(q=>q&&typeof q==="object")
+        .map(q=>({time:num(q.time),price:num(q.price)}))
+        .filter(q=>q.time!==null&&q.price!==null);
+      return c;
+    });
+  }
+  return out;
+}
 const state={
   symbol:store.get("symbol","RELIANCE"), tf:store.get("tf","1D"), type:store.get("type","candles"),
   indicators:store.get("indicators",{ema20:true,ema50:true,sma50:false,bollinger:false,vwap:false,volume:true}),
   osc:store.get("osc","rsi"), tool:"cursor",
-  drawings:store.get("drawings",{}),           // {SYM:[{kind:'hline',price}|{kind:'trend',a:{time,price},b:{...}}]}
+  drawings:sanitizeDrawings(store.get("drawings",{})),           // {SYM:[{kind:'hline',price}|{kind:'trend',a:{time,price},b:{...}}]}
   paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
@@ -4083,7 +4117,7 @@ function modSchiffStats(d){
 function renderDrawings(){
   trendSeries=clearSeries(trendSeries);
   priceLines.forEach(l=>{try{priceSeries.removePriceLine(l)}catch(e){}});priceLines=[];
-  (state.drawings[state.symbol]||[]).filter(d=>!d.hidden&&(!d.mode||d.mode===DataAdapter.mode(state.symbol))).forEach(d=>{ /* round57 hidden drawings skipped */
+  (Array.isArray(state.drawings[state.symbol])?state.drawings[state.symbol]:[]).filter(d=>d&&!d.hidden&&(!d.mode||d.mode===DataAdapter.mode(state.symbol))).forEach(d=>{try{ /* round57 hidden skipped; round64 one incomplete drawing must not break the chart */
     if(d.kind==="hline"&&priceSeries){
       priceLines.push(priceSeries.createPriceLine({price:d.price,color:"#e0b34c",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"H"}));
@@ -5097,7 +5131,7 @@ function renderDrawings(){
       s.setData([{time:d.a.time,value:d.a.price},{time:d.b.time,value:d.b.price}]
         .sort((x,y)=>x.time-y.time));
       trendSeries.push(s);
-    }});
+    }}catch(e){/* round64: incomplete drawing skipped, still deletable in List */}});
   if(state.showLevels&&priceSeries&&state.visibleBars.length>20){
     const lv=swingLevels(state.visibleBars);
     lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({price:l.price,
@@ -5166,14 +5200,24 @@ function setTool(tool){
 const drawUndo=[],drawRedo=[];
 function pushDrawHistory(){drawUndo.push(JSON.stringify(state.drawings));
   if(drawUndo.length>40)drawUndo.shift();drawRedo.length=0}
+function drawTotal(){return Object.values(state.drawings||{})
+  .reduce((n,v)=>n+(Array.isArray(v)?v.length:0),0)}
+function refreshTreeIfOpen(){
+  const back=document.querySelector("#modalBack.open");
+  if(back&&back.querySelector("[data-draw-hide],[data-draw-del]"))openDrawingList();
+}
 function undoDrawings(){if(!drawUndo.length){toast("Nothing to undo.");return}
   drawRedo.push(JSON.stringify(state.drawings));
-  state.drawings=JSON.parse(drawUndo.pop());store.set("drawings",state.drawings);
-  renderDrawings();toast("Drawing undone.")}
+  state.drawings=sanitizeDrawings(JSON.parse(drawUndo.pop()));
+  store.set("drawings",state.drawings);
+  renderDrawings();refreshTreeIfOpen();
+  toast("Undone — "+drawTotal()+" drawing(s) saved across your shares. Redo brings the change back.")}
 function redoDrawings(){if(!drawRedo.length){toast("Nothing to redo.");return}
   drawUndo.push(JSON.stringify(state.drawings));
-  state.drawings=JSON.parse(drawRedo.pop());store.set("drawings",state.drawings);
-  renderDrawings();toast("Drawing redone.")}
+  state.drawings=sanitizeDrawings(JSON.parse(drawRedo.pop()));
+  store.set("drawings",state.drawings);
+  renderDrawings();refreshTreeIfOpen();
+  toast("Redone — "+drawTotal()+" drawing(s) saved across your shares.")}
 function snapPrice(time,price){
   if(!state.magnet)return price;
   const bar=state.bars.find(b=>b.time===time)||state.visibleBars.find(b=>b.time===time);
@@ -5293,14 +5337,19 @@ function drawingLabel(sym,d){
     return `Measure ${fmt(d.a.price)} → ${fmt(d.b.price)} (${pct>=0?"+":""}${pct.toFixed(2)}%)`}
   return d.kind;
 }
+function safeDrawingLabel(sym,d){
+  try{return drawingLabel(sym,d)}
+  catch(e){return ((d&&d.kind)||"drawing")+" (incomplete — Delete removes it)"}
+}
 function openDrawingList(){
+  state.drawings=sanitizeDrawings(state.drawings);
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
    <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
-     state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
+     state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${safeDrawingLabel(sym,d)}</b>
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-clone="${sym}:${i}" title="Duplicate this drawing, shifted up 1% so the copy is visible">Clone</button>
@@ -5564,7 +5613,7 @@ chart.subscribeClick(param=>{
     pushDrawHistory();
     const gone=list.splice(best,1)[0];
     store.set("drawings",state.drawings);renderDrawings();
-    toast("Erased "+drawingLabel(state.symbol,gone)+" — Ctrl+Z brings it back. Eraser stays on · Esc to stop.");
+    toast("Erased "+safeDrawingLabel(state.symbol,gone)+" — Ctrl+Z brings it back. Eraser stays on · Esc to stop.");
     if(window.tbRound32Stats){window.tbRound32Stats.erased++;window.tbRound32Stats.last="eraser:"+gone.kind}
     return;
   }
@@ -6266,7 +6315,13 @@ $("#clearDraw").addEventListener("click",()=>{
   const n=cur.length, lockedN=cur.filter(d=>d.locked).length, freeN=n-lockedN;
   if(!n){toast("No drawings on "+state.symbol+" to clear.","warn");return}
   if(!freeN){toast("All "+n+" drawing(s) on "+state.symbol+" are locked — Unlock in the drawing list (List button) to clear.","warn");return}
-  if(!confirm("Clear "+freeN+" drawing"+(freeN>1?"s":"")+" on "+state.symbol+"?"+(lockedN?" "+lockedN+" locked drawing(s) will stay.":"")+" Ctrl+Z brings them back."))return;
+  const modeNow=DataAdapter.mode(state.symbol);
+  const hiddenN=cur.filter(d=>!d.locked&&d.hidden).length;
+  const otherModeN=cur.filter(d=>!d.locked&&!d.hidden&&d.mode&&d.mode!==modeNow).length;
+  const invisNote=(hiddenN?" "+hiddenN+" of them hidden (not on the chart).":"")+
+    (otherModeN?" "+otherModeN+" drawn on "+(modeNow==="SAMPLE"?"imported":"sample")+
+     " prices, not visible in "+modeNow+" mode.":"");
+  if(!confirm("Clear "+freeN+" drawing"+(freeN>1?"s":"")+" on "+state.symbol+"?"+invisNote+(lockedN?" "+lockedN+" locked drawing(s) will stay.":"")+" Ctrl+Z brings them back."))return;
   pushDrawHistory();
   state.drawings[state.symbol]=cur.filter(d=>d.locked);store.set("drawings",state.drawings);
   planLines=[];renderDrawings();toast("Drawings cleared for "+state.symbol+(lockedN?" — "+lockedN+" locked kept":"")+" — Ctrl+Z brings them back.");
@@ -10762,7 +10817,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday63";
+const TB_VERSION="2026.12.27-sunday64";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15263,7 +15318,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday63</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday64</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16457,7 +16512,7 @@ function removeLast(){
   store.set("drawings",state.drawings);
   renderDrawings();
   stats.remove++;stats.last="removed:"+d.kind;
-  toast("Removed last drawing ("+drawingLabel(state.symbol,d)+") — Ctrl+Z brings it back.");
+  toast("Removed last drawing ("+safeDrawingLabel(state.symbol,d)+") — Ctrl+Z brings it back.");
   return true;
 }
 document.addEventListener("keydown",e=>{
@@ -16571,7 +16626,7 @@ function copyLast(){
   clip={symbol:state.symbol,
         drawing:JSON.parse(JSON.stringify(list[list.length-1])),pastes:0};
   stats.copy++;stats.last="copied:"+clip.drawing.kind;
-  toast("Copied "+drawingLabel(state.symbol,clip.drawing)+
+  toast("Copied "+safeDrawingLabel(state.symbol,clip.drawing)+
         (["regchan","frvp","vline","cross"].includes(clip.drawing.kind)
           ?" — Ctrl+V pastes a duplicate shifted 5 bars later."
           :" — Ctrl+V pastes a duplicate 1% higher."));
@@ -16620,7 +16675,7 @@ function pasteClip(){
   store.set("drawings",state.drawings);
   renderDrawings();
   stats.paste++;stats.last="pasted:"+d.kind;
-  toast("Pasted "+drawingLabel(state.symbol,d)+" — Ctrl+Z undoes, Delete removes it.");
+  toast("Pasted "+safeDrawingLabel(state.symbol,d)+" — Ctrl+Z undoes, Delete removes it.");
   return true;
 }
 /* Error-hunt defect (round 26): Esc while typing in the watchlist
@@ -18036,7 +18091,8 @@ window.tbDeleteLastDrawing=function(){
   store.set("drawings",state.drawings);
   renderDrawings();
   window.tbRound55Stats.deleted++;window.tbRound55Stats.last="deleted:"+d.kind;
-  toast("Deleted last drawing ("+drawingLabel(state.symbol,d)+(d.hidden?", was hidden":"")+") — Undo brings it back.");
+  toast("Deleted last drawing ("+safeDrawingLabel(state.symbol,d)+(d.hidden?", was hidden":
+    (d.mode&&d.mode!==DataAdapter.mode(state.symbol)?", not visible in "+DataAdapter.mode(state.symbol)+" mode":""))+") — Undo brings it back.");
   tbSyncDrawBtns();return true;
 };
 window.tbSyncDrawBtns=function(){
@@ -18591,16 +18647,18 @@ body.dark #tbSelBar button{border-color:#3a4152}
     try{label=drawingLabel(sel.sym,d)}catch(e){}
     bar.querySelector(".tbSelLbl").textContent=
       label+(d.locked?" (locked)":"")+" selected";
-    bar.querySelector(".tbSelHint").textContent=keyPts(d).length>=2
+    bar.querySelector(".tbSelHint").textContent=d.locked
+      ?"locked — Unlock to move, reshape or nudge"
+      :(keyPts(d).length>=2
       ?"drag round ends to reshape · drag line to move · arrow keys nudge"
-      :"drag line to move · arrow keys nudge";
+      :"drag line to move · arrow keys nudge");
     bar.querySelector('[data-sel-act="lock"]').textContent=d.locked?"Unlock":"Lock";
     bar.classList.add("open");
     const pts=keyPts(d).map(q=>q.pt);
     if(typeof priceSeries==="undefined"||!priceSeries||typeof chart==="undefined"||!chart){
       handles.forEach(h=>h.style.display="none");return}
     handles.forEach((h,i)=>{
-      const q=pts[i];
+      const q=d.locked?null:pts[i];
       if(!q){h.style.display="none";return}
       const x=chart.timeScale().timeToCoordinate(q.time);
       const y=priceSeries.priceToCoordinate(q.price);
@@ -18616,7 +18674,8 @@ body.dark #tbSelBar button{border-color:#3a4152}
     if(changed){stats.selected++;stats.last="select:"+d.kind}
     paintSel();
     if(announce&&changed)
-      toast(keyPts(d).length>=2?"Drawing selected — drag a round end to reshape it, drag the line to move it, arrow keys nudge it, Delete removes this one.":"Drawing selected — drag the line to move it, arrow keys nudge it, Delete removes this one.");
+      toast(d.locked?"Locked drawing selected — Unlock in the bar to move, reshape, nudge or delete it."
+        :(keyPts(d).length>=2?"Drawing selected — drag a round end to reshape it, drag the line to move it, arrow keys nudge it, Delete removes this one.":"Drawing selected — drag the line to move it, arrow keys nudge it, Delete removes this one."));
   }
   function deselect(){sel=null;paintSel()}
   function localXY(e){const r=wrap.getBoundingClientRect();
