@@ -1616,7 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
 
   <div id="workspace">
     <nav id="rail" aria-label="Drawing tools">
-      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc)</span></button>
+      <button class="railBtn active" data-tool="cursor" aria-label="Cursor">⌖<em>Cursor</em><span class="tip">Cursor (Esc) — drag any drawing to move it (Shift = straight up/down or left/right); locked drawings refuse</span></button>
       <button class="railBtn" data-tool="hline" aria-label="Horizontal line">─<em>H-Line</em><span class="tip">Horizontal line (H)</span></button>
       <button class="railBtn" data-tool="trend" aria-label="Trend line">╱<em>Trend</em><span class="tip">Trend line (T)</span></button>
       <button class="railBtn" data-tool="channel" aria-label="Parallel channel"><em>Channel</em><span class="tip">Parallel channel — 3 clicks: base line, then parallel offset</span></button>
@@ -5297,7 +5297,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back).</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, drag any drawing with the Cursor tool to move it — Shift keeps the move straight, Esc cancels mid-drag, Ctrl+Z undoes the move. Locked drawings cannot be moved.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
@@ -10579,6 +10579,7 @@ const PALETTE_ACTIONS=[
  ["Ellipse drawing","ellipse circle shape",()=>setTool("ellipse")],
  ["Parallel channel drawing","channel parallel trend lines",()=>setTool("channel")],
  ["Eraser tool","eraser delete drawing click remove one",()=>setTool("eraser")],
+ ["Move a drawing (drag it)","move drag drawing line galat jagah shift reposition edit",()=>{setTool("cursor");toast("Cursor on — press on any drawing and drag to move it. Shift = straight move, Esc cancels, Ctrl+Z undoes. Locked drawings refuse.")}],
  ["Andrews pitchfork drawing","pitchfork andrews median line tines swing channel",()=>setTool("pitchfork")],
  ["Schiff pitchfork drawing","schiff pitchfork median line shifted origin flatter tines swing channel",()=>setTool("schiff")],
  ["Modified Schiff pitchfork drawing","modified schiff pitchfork median midpoint anchor time price tines swing channel",()=>setTool("modschiff")],
@@ -10761,7 +10762,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday60";
+const TB_VERSION="2026.12.27-sunday61";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15262,7 +15263,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday60</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday61</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18196,6 +18197,209 @@ body.dark .kxRailAct em{color:#a7b0bf}
 <script>
 /* Round 60 stats: clone in object tree + a11y fixes above. */
 window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
+</script>
+
+<script>
+/* Round 61 (26 Dec 2026) — researched pattern, clean-room own code:
+   TradingView / NinjaTrader Web drawing edit (public-web text read
+   26 Dec: support.ninjatrader.com Drawing Tools — drag anchor points
+   to reposition, lock prevents moving; in.tradingview.com shortcuts —
+   Drag+Shift moves horizontally/vertically, Ctrl+Z/Y undo/redo,
+   Delete removes; no video frame-by-frame, no code copied).
+   Error-hunt naya angle = edit-after-draw: probe61 proved a drawn
+   H-line dragged with the Cursor tool did not move at all (price
+   identical after a 90px drag) — the only fix for a line in the
+   wrong place was delete + redraw, same complaint family as the
+   missing visible Undo. Adopted: Cursor-tool drag moves the whole
+   drawing (mouse + touch, 16px grab zone, 22px touch), Shift locks
+   to the dominant axis, Esc cancels mid-drag restoring the original,
+   locked drawings refuse with an honest toast, hidden drawings are
+   not grabbable, move is one undo step (Ctrl+Z / Undo button) and
+   persists. Hovering a drawing shows a grab cursor so the move is
+   discoverable before the first drag. */
+(function(){
+  const wrap=document.getElementById("chartWrap");if(!wrap)return;
+  const stats={moved:0,lockedRefused:0,cancelled:0,last:""};
+  window.tbRound61Stats=stats;
+  let drag=null,lockedHit=null,rafPending=false;
+  function blockedNow(){
+    if(document.querySelector("#gateBack.open,#modalBack.open,#paletteBack.open,#guideBack.open,#planner.open,#indMenu.open,#drawSheet.open,#moreSheet.open"))return true;
+    if(typeof state!=="undefined"&&state.replay&&state.replay.on)return true;
+    return false;
+  }
+  function ptsOf(d){
+    if(Array.isArray(d.pts)&&d.pts.length)return d.pts;
+    return ["a","b","c","d","e","f"].map(k=>d[k]).filter(q=>q&&typeof q.time==="number"&&typeof q.price==="number");
+  }
+  function hitDist(d,px,py){
+    const X=t=>chart.timeScale().timeToCoordinate(t);
+    const Y=v=>priceSeries.priceToCoordinate(v);
+    const seg=(x1,y1,x2,y2)=>{if([x1,y1,x2,y2].some(v=>v===null||v===undefined))return 1e9;
+      const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;
+      let t=L?((px-x1)*dx+(py-y1)*dy)/L:0;t=Math.max(0,Math.min(1,t));
+      return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))};
+    try{
+      if(d.kind==="hline"){const y=Y(d.price);return y===null?1e9:Math.abs(py-y)}
+      if(d.kind==="vline"&&d.a){const x=X(d.a.time);return x===null?1e9:Math.abs(px-x)}
+      if(d.kind==="hray"&&d.a){const x=X(d.a.time),y=Y(d.a.price);
+        if(x===null||y===null)return 1e9;
+        return px>=x-4?Math.abs(py-y):Math.hypot(px-x,py-y)}
+      const pts=ptsOf(d);if(!pts.length)return 1e9;
+      const xy=pts.map(q=>[X(q.time),Y(q.price)]);
+      if(xy.some(q=>q[0]===null||q[1]===null)){
+        /* some anchors off-scale: still allow grabbing a visible anchor */
+        let best=1e9;xy.forEach(q=>{if(q[0]!==null&&q[1]!==null)
+          best=Math.min(best,Math.hypot(px-q[0],py-q[1]))});return best;
+      }
+      if(d.kind==="rect"||d.kind==="ellipse"){
+        const[ax,ay]=xy[0],[bx,by]=xy[1]||xy[0];
+        return Math.min(seg(ax,ay,bx,ay),seg(bx,ay,bx,by),seg(bx,by,ax,by),seg(ax,by,ax,ay));
+      }
+      if(xy.length===1)return Math.hypot(px-xy[0][0],py-xy[0][1]);
+      let best=1e9;
+      for(let i=1;i<xy.length;i++)
+        best=Math.min(best,seg(xy[i-1][0],xy[i-1][1],xy[i][0],xy[i][1]));
+      return best;
+    }catch(e){return 1e9}
+  }
+  function nearest(px,py,radius){
+    const list=(state.drawings&&state.drawings[state.symbol])||[];
+    let best=-1,bestD=radius;
+    list.forEach((d,i)=>{if(d.hidden)return;
+      const dist=hitDist(d,px,py);
+      if(dist<bestD){bestD=dist;best=i}});
+    return best;
+  }
+  function localXY(e){
+    const r=wrap.getBoundingClientRect();
+    return{x:e.clientX-r.left,y:e.clientY-r.top};
+  }
+  function barSeconds(){
+    const bars=state.visibleBars||state.bars||[];
+    for(let i=1;i<bars.length;i++){const dt=bars[i].time-bars[i-1].time;
+      if(dt>0)return dt}
+    return 86400;
+  }
+  function shiftDrawing(src,ratio,dt){
+    const copy=JSON.parse(JSON.stringify(src));
+    (function walk(o){if(!o||typeof o!=="object")return;
+      if(typeof o.price==="number")o.price=Math.round(o.price*ratio*20)/20;
+      if(typeof o.time==="number")o.time=o.time+dt;
+      Object.values(o).forEach(walk)})(copy);
+    return copy;
+  }
+  function restoreChartInput(){
+    try{chart.applyOptions({handleScroll:true,handleScale:true})}catch(e){}
+  }
+  function endDrag(commit){
+    if(!drag)return;
+    const d=drag;drag=null;restoreChartInput();
+    const list=state.drawings[d.sym]||[];
+    if(!commit){
+      if(list[d.index])list[d.index]=JSON.parse(JSON.stringify(d.orig));
+      renderDrawings();
+      if(d.moved){stats.cancelled++;stats.last="move:cancel";
+        toast("Move cancelled — drawing back where it was.")}
+      return;
+    }
+    if(!d.moved){if(list[d.index])list[d.index]=JSON.parse(JSON.stringify(d.orig));
+      renderDrawings();return}
+    drawUndo.push(d.snapshot);if(drawUndo.length>40)drawUndo.shift();
+    drawRedo.length=0;
+    store.set("drawings",state.drawings);renderDrawings();
+    stats.moved++;stats.last="move:"+d.kind;
+    toast("Drawing moved — Ctrl+Z (or the Undo button) puts it back. "
+      +"Drag again to adjust, Lock in the List to protect it.");
+  }
+  wrap.addEventListener("pointerdown",e=>{
+    if(state.tool!=="cursor"||drag||lockedHit)return;
+    if(e.isPrimary===false)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(e.target.closest&&e.target.closest("button,#kxRail,.kxFlyout,.kxMenu,.kxRowMenu,#tbDataWin"))return;
+    if(blockedNow())return;
+    if(!window.tbUnlocked&&document.querySelector("#gateBack.open"))return;
+    const p=localXY(e);
+    const radius=e.pointerType==="touch"?22:16;
+    const idx=nearest(p.x,p.y,radius);
+    if(idx<0)return;
+    const list=state.drawings[state.symbol]||[];
+    const d=list[idx];if(!d)return;
+    window.tbShiftMeasureAt=0; /* a Shift-drag move must not arm measure */
+    if(d.locked){
+      lockedHit={x:e.clientX,y:e.clientY,id:e.pointerId,kind:d.kind};
+      return;
+    }
+    const startPrice=priceSeries.coordinateToPrice(p.y);
+    if(!startPrice||startPrice<=0)return;
+    const t0=chart.timeScale().coordinateToTime(p.x);
+    const t1=chart.timeScale().coordinateToTime(p.x+60);
+    const secPerPx=(t0!==null&&t1!==null&&t1>t0)?(t1-t0)/60:barSeconds()/8;
+    drag={sym:state.symbol,index:idx,kind:d.kind,id:e.pointerId,
+      orig:JSON.parse(JSON.stringify(d)),
+      snapshot:JSON.stringify(state.drawings),
+      startX:e.clientX,startY:e.clientY,startLocalY:p.y,startPrice,secPerPx,moved:false};
+    try{chart.applyOptions({handleScroll:false,handleScale:false})}catch(err){}
+    try{wrap.setPointerCapture(e.pointerId)}catch(err){}
+    wrap.style.cursor="grabbing";
+  },true);
+  wrap.addEventListener("pointermove",e=>{
+    if(lockedHit&&e.pointerId===lockedHit.id){
+      if(Math.hypot(e.clientX-lockedHit.x,e.clientY-lockedHit.y)>6){
+        stats.lockedRefused++;stats.last="move:locked";
+        toast("That drawing is locked — it will not move. Unlock it in the List (☰) first.","warn");
+        lockedHit=null;
+      }
+      return;
+    }
+    if(!drag){
+      /* hover affordance: grab cursor over a movable drawing */
+      if(state.tool==="cursor"&&e.pointerType==="mouse"&&!blockedNow()){
+        const p=localXY(e);
+        const idx=nearest(p.x,p.y,14);
+        const list=state.drawings[state.symbol]||[];
+        wrap.style.cursor=(idx>=0&&list[idx]&&!list[idx].locked)?"grab":"";
+      }
+      return;
+    }
+    if(e.pointerId!==drag.id)return;
+    let dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+    drag.moved=true;
+    window.tbShiftMeasureAt=0;
+    e.preventDefault();e.stopPropagation();
+    if(e.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0}
+    const p=localXY(e);
+    const curPrice=priceSeries.coordinateToPrice(drag.startLocalY+dy);
+    const ratio=(curPrice&&curPrice>0)?curPrice/drag.startPrice:1;
+    const bs=barSeconds();
+    const dt=Math.round(dx*drag.secPerPx/bs)*bs;
+    const list=state.drawings[drag.sym]||[];
+    if(list[drag.index])list[drag.index]=shiftDrawing(drag.orig,ratio,dt);
+    if(!rafPending){rafPending=true;
+      requestAnimationFrame(()=>{rafPending=false;renderDrawings()})}
+  },true);
+  function onUp(e){
+    if(lockedHit&&e.pointerId===lockedHit.id){lockedHit=null;return}
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.moved){e.preventDefault();e.stopPropagation()}
+    wrap.style.cursor="";
+    endDrag(true);
+  }
+  wrap.addEventListener("pointerup",onUp,true);
+  wrap.addEventListener("pointercancel",e=>{
+    if(lockedHit&&e.pointerId===lockedHit.id){lockedHit=null;return}
+    if(!drag||e.pointerId!==drag.id)return;
+    wrap.style.cursor="";endDrag(false);
+  },true);
+  /* window capture: must run before the document-level Esc-back
+     handler, or Esc mid-drag also navigates chart -> dashboard */
+  window.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&drag){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      wrap.style.cursor="";endDrag(false);
+    }
+  },true);
+})();
 </script>
 </body>
 </html>
