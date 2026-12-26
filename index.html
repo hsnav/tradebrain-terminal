@@ -1604,8 +1604,8 @@ body.dark .dashVerdict{color:var(--text)}
     <div class="hspacer"></div>
     <div class="market"><div class="st" id="marketState"><span class="dot"></span>—</div><div class="ck" id="istClock">IST —</div></div>
     <button id="mSearchBtn" aria-label="Search symbols and actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-    <select id="sourceSel" aria-label="Data source"><option value="sample">Sample</option><option value="live">Live backend</option></select>
-    <button class="livePill off" id="livePill" title="Live backend status — tap for data settings">BACKEND OFF</button>
+    <select id="sourceSel" aria-label="Data source"><option value="sample">Sample</option><option value="live">Live prices (laptop)</option></select>
+    <button class="livePill off" id="livePill" title="Where prices come from — tap for data settings">Sample prices</button>
     <div class="badge" id="dataBadge">SAMPLE DATA</div>
     <button class="hbtn primary" id="importBtn">Import CSV</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
@@ -7090,12 +7090,12 @@ function updateDataBadge(){
   const mode=DataAdapter.mode(state.symbol),badge=$("#dataBadge");
   badge.className="badge"+(mode==="IMPORTED"?" imported":mode==="LIVE"?" live":mode==="MOCK"?" mock":"");
   if(state.dataSource==="live"&&!liveStatus){
-    badge.textContent="BACKEND OFF";badge.classList.add("off");
-    $("#statusData").textContent="Live backend not reachable — showing SAMPLE bars, labelled. Start backend/start.bat, then tap BACKEND OFF.";
+    badge.textContent="Laptop off";badge.classList.add("off");
+    $("#statusData").textContent="Laptop program not reachable — showing sample prices, labelled. Start start-tradebrain.bat on the laptop, then tap Laptop off.";
     $("#watchHint").textContent="Backend off: these are sample prices, not live. Start the local backend to go live.";
   }else if(state.dataSource==="live"&&liveStatus&&liveStatus.login_needed){
-    badge.textContent="LOGIN NEEDED";badge.classList.add("off");
-    $("#statusData").textContent="Backend running, Zerodha login needed — showing SAMPLE bars, labelled. Tap LOGIN NEEDED.";
+    badge.textContent="Login needed";badge.classList.add("off");
+    $("#statusData").textContent="Laptop program running, Zerodha login needed — showing sample prices, labelled. Tap Login needed.";
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha via the backend.";
   }else{
     badge.textContent=mode==="IMPORTED"?"MIXED DATA":mode+" DATA";
@@ -7113,19 +7113,19 @@ function updateDataBadge(){
   updateLivePill();
 }
 function freshnessText(){
-  if(!liveLastTick)return"waiting for first tick";
+  if(!liveLastTick)return"waiting for first price";
   const s=Math.max(0,Math.round((Date.now()-liveLastTick)/1000));
-  return s<3?"tick just now":"last tick "+s+"s ago";
+  return s<3?"just now":"last price "+s+"s ago";
 }
 function updateLivePill(){
   const pill=$("#livePill");if(!pill)return;
-  let cls="off",txt="BACKEND OFF";
-  if(state.dataSource!=="live"){cls="off";txt="SAMPLE MODE"}
-  else if(liveStatus&&liveStatus.login_needed){cls="login";txt="LOGIN NEEDED"}
-  else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="MOCK FEED"}
+  let cls="off",txt="Laptop off";
+  if(state.dataSource!=="live"){cls="off";txt="Sample prices"}
+  else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed"}
+  else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="Test prices"}
   else if(liveStatus&&liveStatus.connected){
     const stale=liveLastTick&&Date.now()-liveLastTick>20000&&liveStatus.market_open;
-    cls=stale?"login":"live";txt=stale?"LIVE · STALE":"LIVE · "+freshnessText().toUpperCase();
+    cls=stale?"login":"live";txt=stale?"Live · old prices":"Live · "+freshnessText();
   }
   pill.className="livePill "+cls;pill.textContent=txt;
   const sel=$("#sourceSel");if(sel)sel.value=state.dataSource;
@@ -10335,7 +10335,7 @@ async function connectLive(announce=true){
   }
   if(liveStatus.login_needed){
     updateDataBadge();
-    if(announce)toast("Backend is running — Zerodha login needed. Tap LOGIN NEEDED, log in, then reconnect.","warn");
+    if(announce)toast("Laptop program is running — Zerodha login needed. Tap Login needed, log in, then reconnect.","warn");
     return false;
   }
   try{
@@ -11508,7 +11508,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday88";
+const TB_VERSION="2026.12.27-sunday89";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12556,8 +12556,8 @@ async function probeBackendHealth(manual=false){
   }catch(e){
     loqHealth={state:"bad",at:Date.now(),
       detail:"Laptop program not reachable at "+backendBase()+
-        " — start it on your laptop (backend/start.bat), then check again. Sample prices stay labelled meanwhile."};
-    if(manual)toast("Laptop program not reachable — start it on your laptop (backend/start.bat), then check again.","warn");
+        " — start it on your laptop (start-tradebrain.bat), then check again. Sample prices stay labelled meanwhile."};
+    if(manual)toast("Laptop program not reachable — start it on your laptop (start-tradebrain.bat), then check again.","warn");
   }
   if(activeTab==="data"){
     const ae=document.activeElement;
@@ -12595,7 +12595,7 @@ function loqChecklistHtml(){
       loqHealth.state==="done"?"done":loqHealth.state==="bad"?"bad":"info",
       esc(state.dataSource==="live"||loqHealth.at?loqHealth.detail:
         "You are on sample prices, so the laptop program is not checked automatically. "+
-        "Start it on your laptop (backend/start.bat), then press the check button or connect live prices below."),
+        "Start it on your laptop (start-tradebrain.bat), then press the check button or connect live prices below."),
       `<div class="btnRow"><button class="btn" data-loq="health">Check laptop program</button></div>`)}
     ${item("2 · Where prices come from",
       mode==="SAMPLE"?"Sample prices":mode==="IMPORTED"?"Imported prices":mode,mode==="SAMPLE"?"todo":"done",
@@ -12631,11 +12631,11 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the practice-trade,
-   IPO and price-import journeys were walked end to end and fixed — a practice trade
-   can no longer open twice, sample IPOs never tell you to apply, and a bad import
-   file now explains itself in plain words at the top of the report. Gain after
-   charges is still shown on every screen. No orders are placed here.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> Monday-ready pack — the laptop
+   folder now carries this exact version, the setup steps were rewritten in plain
+   words, and the top label says Sample prices / Login needed / Live in plain
+   words instead of code words. Gain after charges is still shown on every
+   screen. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -16187,7 +16187,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday88</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday89</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
