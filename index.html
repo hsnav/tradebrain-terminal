@@ -6636,7 +6636,7 @@ function openPlanner(side,prefill){
       warns.push("Risk per trade kept between 0.1% and 5% — using "+c+"%.");v.riskPct=c}
     const m=planMaths(side,v.entry,v.stop,v.target,v.capital,v.riskPct);
     $("#plOut").innerHTML=(warns.length?'<span class="warn">'+warns.join(" ")+'</span><br>':"")+
-      `Reward vs risk <b>1 : ${m.rr.toFixed(2)}</b> before charges — for every ₹1 you risk, ₹${m.rr.toFixed(2)} possible gain. ${m.rr>=1.8-1e-9?'<span class="ok">✓ enough before charges (needs 1.80 or more)</span>':'<span class="warn">✗ too low — needs 1.80 or more, skip this trade</span>'}<br>`+
+      `Reward vs risk <b>1 : ${m.rr.toFixed(2)}</b> before charges — for every ₹1 you risk, ₹${m.rr.toFixed(2)} possible gain. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
       (m.qty>=1&&m.valid?(()=>{const nr=netRRDir(side,v.entry,v.stop,v.target,m.qty);
         return `After charges it is <b>1 : ${nr.toFixed(2)}</b>${nr<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size; charges eat too much, so treat this plan as not ready yet</span>':' <span class="ok">✓ still enough after charges</span>'}<br>`})():"")+
       (m.qty>=1?`Shares you can buy <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
@@ -8857,7 +8857,7 @@ function renderScanner(){
        ${["Ready","Watching","Avoid"].map(x=>`<option ${scanFilter.tag===x?"selected":""}>${x}</option>`).join("")}</select></div>
      <div class="field"><label>Show</label><select id="sfVerdict">
        <option value="" ${!scanFilter.verdict?"selected":""}>All</option>
-       <option value="setup" ${scanFilter.verdict==="setup"?"selected":""}>Ready only</option>
+       <option value="setup" ${scanFilter.verdict==="setup"?"selected":""}>Passed checks (before charges)</option>
        <option value="no" ${scanFilter.verdict==="no"?"selected":""}>Not ready only</option></select></div>
      <button class="rbtn" id="sfClear" ${scanFilterActive(scanFilter)?"":"disabled"}>Clear</button>
      <button class="rbtn" id="sfSave">Save this search</button>
@@ -8867,7 +8867,7 @@ function renderScanner(){
    </div>
    ${rows.length?"":`<div class="empty"><b>No share matches</b>Remove a filter — or accept no trade today. Forcing a trade that failed a check is how money leaks.</div>`}
    <div class="tableScroll scanTable"><table><thead><tr>
-     <th>Share</th><th>Score</th><th>What it looks like</th><th>Speed (RSI)</th><th>Buy near (sample)</th>
+     <th>Share</th><th>Score</th><th>What it looks like</th><th>Speed (RSI)</th><th>Buy near (${DataAdapter.mode(state.symbol).toLowerCase()})</th>
      <th>Exit if wrong</th><th>Target</th><th>Gain vs risk after charges</th><th style="min-width:170px">Ready?</th><th></th>
    </tr></thead><tbody>
    ${rows.map(({sym,a,g})=>`<tr class="clickable" data-sym="${sym}">
@@ -11126,6 +11126,14 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h2>TradeBrain Terminal</h2>
   <p><b>Version ${TB_VERSION}</b> — clean Kite-style screens, plain labels, no order is ever placed here.</p>
   <p>Your free practice and planning screen for the shares you watch. Prices are <b>sample</b> until you add your own price file — the label at the top always says which. Live prices are a later, paid step (Kite Connect ₹500/month) and need your clear yes first.</p>
+  <h3>Start here</h3>
+  <ul>
+    <li><b>Dashboard</b> is home. Tap any share on the left (or Watchlist on phone) to see its chart.</li>
+    <li><b>Morning check</b> and <b>Analysis</b> show the best shares today. "Almost ready" means charges eat too much gain at this size — not ready yet. "No trade today" is a proper answer.</li>
+    <li><b>Plan</b> fixes buy price, exit-if-wrong price and target before any money moves. <b>Practice trade</b> then tests it with practice money — no real order is ever placed here.</li>
+    <li>The <b>⋮ menu</b> on any share has Chart, Analyse, Plan and Create alert. <b>Esc</b> or Back always takes you back one step.</li>
+    <li>Gain is always shown <b>after charges</b>. Below 1.8 times the risk after charges means do not trade it yet.</li>
+  </ul>
   <h3>Keyboard</h3>
   <ul>
     <li><kbd>/</kbd> search a share · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
@@ -11523,7 +11531,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday97";
+const TB_VERSION="2026.12.27-sunday98";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12316,7 +12324,7 @@ function generateInbox(){
       dedupeKey:"data|imported-stale|"+state.symbol+"|"+today});
   }else if(state.dataSource!=="live")inboxPush({kind:"data",severity:"info",
     title:"Sample prices — not live prices",
-    body:"Alerts, ready shares and same-day practice all run on labelled sample prices until you import real prices or connect live prices.",
+    body:"Alerts, almost-ready shares and same-day practice all run on labelled sample prices until you import real prices or connect live prices.",
     read:true,dedupeKey:"data|sample|"+today});
   updateBadges();
 }
@@ -12645,12 +12653,12 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the
-   plan checks now judge the gain after charges, so a plan that charges
-   pull below the 1.8 rule no longer gets a green tick. Notifications,
-   search and the share menu use plainer words, and the same-day time
-   strip no longer cuts its labels. Sample prices stay labelled.
-   No orders are placed here.</p>
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
+   Create alert on a share now opens the alert form for that share.
+   Fundamentals, Technicals and the share finder no longer say Ready
+   when charges pull the gain below the 1.8 rule — they say Almost
+   ready, like everywhere else. Help starts with plain first steps.
+   Sample prices stay labelled. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13932,7 +13940,7 @@ function bindDashCommon(){
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
   minScore:0,sector:"",verdict:"",sort:"score",pills:new Set(),scan:""};
 const SCR_SCANS=[["","All searches"],["breakout","Near 1-year high"],["volume","Trading much more than usual"],
-  ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed every check"]];
+  ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed checks before charges"]];
 function scanMatch(sym,a,scan){
   if(!scan)return true;
   const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
@@ -13994,7 +14002,7 @@ function renderScreener(){
      case "trend":return`<td class="num">${a.parts.trend}/30</td>`;
      case "rs":return`<td class="num">${(()=>{try{const v=relStrength(r.sym).rs20;return v===null?"—":pctSigned(v)}catch(e){return"—"}})()}</td>`;
      case "verdict":{const g=unifiedGate(r.sym,a);
-       return`<td title="${esc(g.pass?"Every check passes":g.failed.join("; "))}">${g.pass?'<span class="up">Ready</span>':'<span style="color:#999">No trade</span>'}</td>`}
+       return`<td title="${esc(g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):"Every check passes, charges included"):g.failed.join("; "))}">${g.pass?(g.netRR<1.8-1e-9?'<span class="warn">Almost ready</span>':'<span class="up">Ready</span>'):'<span style="color:#999">No trade</span>'}</td>`}
      default:return"<td>—</td>"}};
   dash.innerHTML=pageShell(dashTabs("screener"),`
    <div class="kxPageHead"><h2 class="kxPageTitle">Shares we track (${rows.length})</h2>
@@ -14014,7 +14022,7 @@ function renderScreener(){
    <div class="kxPills">${[["overview","All details"],["performance","Price moves"],["valuation","Company size"],["score","Our score"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.preset===k&&!kxScr.cols?"active":""}" data-preset="${k}">${l}</button>`).join("")}
      <span class="kxPillSep"></span>
-     ${[["gainers","Rising today"],["losers","Falling today"],["setup","Ready only"],["score65","Score 65 or more"],["uptrend","Going up"]]
+     ${[["gainers","Rising today"],["losers","Falling today"],["setup","Passed checks"],["score65","Score 65 or more"],["uptrend","Going up"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.pills.has(k)?"active":""}" data-pill="${k}">${l}</button>`).join("")}</div>
    <div class="kxPills" aria-label="Scan presets"><span class="kxPillLbl">Ready-made searches</span>
      ${SCR_SCANS.map(([k,l])=>`<button class="kxPill ${kxScr.scan===k?"active":""}" data-scan="${k}">${l}</button>`).join("")}
@@ -14024,7 +14032,7 @@ function renderScreener(){
      <label>Business type<select id="kxScrSector"><option value="">All types</option>
        ${sectors.map(s=>`<option ${kxScr.sector===s?"selected":""}>${esc(s)}</option>`).join("")}</select></label>
      <label>Decision<select id="kxScrVerdict"><option value="">All</option>
-       <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>Ready only</option>
+       <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>Passed checks (before charges)</option>
        <option value="no" ${kxScr.verdict==="no"?"selected":""}>No trade only</option></select></label>
      <label>Sort<select id="kxScrSort">
        ${[["score","Our score, high first"],["change","Change %, high first"],["price","Price, high first"],["symbol","Share name A–Z"]]
@@ -14145,7 +14153,8 @@ function rowMenu(sym,anchor,opts){
     else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
     else if(act==="watch")addToUserList(sym);
     else if(act==="watchPick"&&window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser(sym);
-    else if(act==="alert"){loadSymbol(sym);setTimeout(()=>openAlertsPanel(),80)}
+    else if(act==="alert"){loadSymbol(sym);setTimeout(()=>{openTab("alerts",true);
+      setTimeout(()=>{const f=q("#alCreate");if(f)f.scrollIntoView({block:"center"})},120)},80)}
     else if(act==="pin"&&opts.pinTab){
       const all=store.get("pinnedSymbols",{}),tab=opts.pinTab,cur=all[tab]||[];
       const on=cur.includes(sym);
@@ -14550,11 +14559,11 @@ function chartTab(tab){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Fundamentals</h2>
      <p class="kxNote" style="margin:0 0 18px">Company results and valuation are not in TradeBrain yet, so nothing here is made up. Below is only our price-based check on ${modeLabel()} prices. Check the company results and news separately before deciding.</p>
      ${[["Share",sym+" · "+META[sym].name],["Business type",META[sym].sector],
-        ["Our score",a.score+" out of 100"],["Decision",unifiedGate(sym,a).pass?"Ready — every check passes":"No trade — "+unifiedGate(sym,a).failed.join("; ")],
-        ["What stands out",a.tags.map(t=>t.charAt(0)+t.slice(1).toLowerCase()).join(", ")],
+        ["Our score",a.score+" out of 100"],["Decision",unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"Almost ready — passes checks before charges, but "+netShortText(unifiedGate(sym,a).netRR):"Ready — every check passes, charges included"):"No trade — "+unifiedGate(sym,a).failed.join("; ")],
+        ["What stands out",a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t.charAt(0)+t.slice(1).toLowerCase())).join(", ")],
         ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle, above 70 is very fast, below 30 is very slow"],
         ["Buy near / exit if wrong / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
-        ["Gain compared with risk","gain is "+a.rr.toFixed(2)+" times the risk"]]
+        ["Gain compared with risk","after charges, gain is "+unifiedGate(sym,a).netRR.toFixed(2)+" times the risk"+(unifiedGate(sym,a).netRR<1.8-1e-9?" — below our 1.8 rule at this size":"")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
      <p style="margin-top:22px"><button class="kxBtn" id="kxFundAnalysis">See full analysis</button></p>`;
     q("#kxFundAnalysis").onclick=()=>openTab("analysis",true);
@@ -14571,7 +14580,7 @@ function chartTab(tab){
         ["Usual daily movement","₹"+fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"% a day)"],
         ["Support — price often stops falling near",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
         ["Resistance — price often stops rising near",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
-        ["Decision",unifiedGate(sym,a).pass?"Ready — every check passes":"No trade — "+unifiedGate(sym,a).failed.join("; ")]]
+        ["Decision",unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"Almost ready — passes checks before charges, but "+netShortText(unifiedGate(sym,a).netRR):"Ready — every check passes, charges included"):"No trade — "+unifiedGate(sym,a).failed.join("; ")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
      <p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
       <button class="kxBtn" id="kxTechInd">Indicators</button>
@@ -15012,12 +15021,12 @@ function openAlertsPanel(){
       body.innerHTML=(state.alerts.length?state.alerts.map(a=>
         `<div class="kxQRow"><span><b>${esc(a.symbol)}</b> <small>${esc(alertCondText(a))}${a.repeat?" · repeats":""}</small></span>
          <button class="kxLink" data-del-alert2="${a.id}">Delete</button></div>`).join("")
-        :`<div class="kxEmpty"><b>No active price alerts</b>Create one from Alerts; it is checked in this open tab on ${modeLabel()}.</div>`)+
-       (active.length?`<div class="kxMenuHead" style="padding-left:0;margin-top:16px">Inbox · ${active.length} active</div>`+
+        :`<div class="kxEmpty"><b>No price alerts yet</b>Use Create alert on any share, or open Alerts below. Alerts are checked only while this tab stays open, on ${modeLabel()} prices.</div>`)+
+       (active.length?`<div class="kxMenuHead" style="padding-left:0;margin-top:16px">All alerts · ${active.length} active</div>`+
         active.slice(0,6).map(it=>`<div class="kxQRow"><span><b>${esc(it.title)}</b>
           <small>${esc(it.body||"")}</small></span>
-          <span style="display:flex;gap:6px"><button class="kxLink" data-ack="${esc(it.id)}">Ack</button>
-          <button class="kxLink" data-snooze="${esc(it.id)}">Snooze</button></span></div>`).join(""):"");
+          <span style="display:flex;gap:6px"><button class="kxLink" data-ack="${esc(it.id)}">Mark done</button>
+          <button class="kxLink" data-snooze="${esc(it.id)}">Remind in 30 min</button></span></div>`).join(""):"");
       body.querySelectorAll("[data-del-alert2]").forEach(b=>b.addEventListener("click",()=>{
         state.alerts=state.alerts.filter(a=>a.id!==+b.dataset.delAlert2);
         store.set("alerts",state.alerts);updateBadges();paint("alerts")}));
@@ -16203,7 +16212,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday97</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday98</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
