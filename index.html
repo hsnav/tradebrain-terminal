@@ -5297,24 +5297,37 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Delete removes one drawing (Ctrl+Z brings it back).</p>
-   <h3 style="margin-top:12px">Indicators on chart (${activeInd.length})</h3>
-   ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
-     <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
-     :`<div class="empty"><b>No indicators on</b>Open fx Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back).</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${drawingLabel(sym,d)}</b>
        <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
+       <button class="btn" data-draw-clone="${sym}:${i}" title="Duplicate this drawing, shifted up 1% so the copy is visible">Clone</button>
        <button class="btn" data-draw-hide="${sym}:${i}">${d.hidden?"Show":"Hide"}</button>
        <button class="btn" data-draw-lock="${sym}:${i}">${d.locked?"Unlock":"Lock"}</button>
        <button class="btn" data-draw-del="${sym}:${i}"${d.locked?' disabled title="Locked — Unlock first to delete"':""}>Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand, Highlighter, Arrow, Callout, Flag mark or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}`);
+   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Ellipse, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fib extension, Regression channel, Fixed-range volume profile, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Disjoint channel, Brush freehand, Highlighter, Arrow, Callout, Flag mark or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}
+   <h3 style="margin-top:14px">Indicators on chart (${activeInd.length})</h3>
+   ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
+     <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
+     :`<div class="empty"><b>No indicators on</b>Open fx Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
   $$("#modalBox [data-draw-jump]").forEach(b=>b.onclick=()=>{closeModal();loadSymbol(b.dataset.drawJump)});
+  $$("#modalBox [data-draw-clone]").forEach(b=>b.onclick=()=>{
+    const[sym,i]=b.dataset.drawClone.split(":");
+    const src=state.drawings[sym]&&state.drawings[sym][+i];if(!src)return;
+    pushDrawHistory();
+    const copy=JSON.parse(JSON.stringify(src));
+    (function shift(o){if(!o||typeof o!=="object")return;
+      if(typeof o.price==="number")o.price=Math.round(o.price*1.01*20)/20;
+      Object.values(o).forEach(shift)})(copy);
+    copy.hidden=false;copy.locked=false;
+    state.drawings[sym].push(copy);store.set("drawings",state.drawings);
+    if(sym===state.symbol)renderDrawings();openDrawingList();
+    toast("Drawing cloned (+1% up so the copy is visible) — Ctrl+Z to undo.");});
   $$("#modalBox [data-draw-hide]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawHide.split(":");pushDrawHistory();
     const d=state.drawings[sym][+i];d.hidden=!d.hidden;store.set("drawings",state.drawings);
@@ -10748,7 +10761,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday59";
+const TB_VERSION="2026.12.27-sunday60";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13166,7 +13179,7 @@ function renderScreener(){
    </tbody></table></div>
    <div class="kxTableFoot"><span>Showing ${rows.length?(kxScr.page-1)*per+1:0}-${Math.min(kxScr.page*per,rows.length)} of ${rows.length}</span>
      <span class="kxPager"><span>Show</span>
-      <select class="kxSelect" id="kxScrPer" style="padding:6px 26px 6px 10px">
+      <select class="kxSelect" id="kxScrPer" aria-label="Rows per page" title="Rows per page" style="padding:6px 26px 6px 10px">
        ${[10,25,50].map(n=>`<option ${per===n?"selected":""}>${n}</option>`).join("")}</select>
       <button id="kxScrFirst" ${kxScr.page<=1?"disabled":""}>«</button>
       <button id="kxScrPrev" ${kxScr.page<=1?"disabled":""}>‹</button>
@@ -15249,7 +15262,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday59</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday60</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18151,6 +18164,38 @@ document.addEventListener("keydown",e=>{
 },true);
 window.tbRound59Stats={trap:"modal+palette"};
 })();
+</script>
+
+<style>
+/* Round 60 (26 Dec 2026): touch-target + contrast hunt, every screen.
+   Mobile Undo/Redo were 20px wide, Interval 19px, caret 14px, link
+   buttons 17px tall. Sample honesty tag was 1.74:1 on white.
+   Targets now >=36px on touch layouts, caret 18px (centre of the tool
+   still arms the tool - round-58 lesson kept), muted/honesty text
+   darkened to readable contrast in light, lifted in dark. Own code. */
+.kxSampleTag,.kxModeDot{color:#5f6b7a}
+body.dark .kxSampleTag,body.dark .kxModeDot{color:#a7b0bf}
+.kxKbd{color:#4d5561;min-height:28px}
+body.dark .kxKbd{color:#c3cad6}
+.kxBarEmpty{color:#4d5561}
+body.dark .kxBarEmpty{color:#a7b0bf}
+#tbVersionMark{color:#3f4753!important;background:rgba(255,255,255,.82)!important}
+body.dark #tbVersionMark{color:#d6dce6!important;background:rgba(20,24,34,.85)!important}
+body:not(.dark) .up{color:#137333}
+body:not(.dark) .down{color:#b3261e}
+.kxRailAct em{color:#5f6b7a}
+body.dark .kxRailAct em{color:#a7b0bf}
+.kxStrip button{min-height:32px;padding:6px 6px}
+.kxRailCaret{min-width:18px;color:#8a94a3}
+@media(max-width:900px){
+ #toolbar .kxToolBtn{min-width:38px;min-height:38px;justify-content:center;padding:8px 6px}
+ #kxUndoBtn,#kxRedoBtn,#kxDelLastBtn{font-size:17px}
+ .kxRailCaret{min-width:20px;min-height:30px}
+}
+</style>
+<script>
+/* Round 60 stats: clone in object tree + a11y fixes above. */
+window.tbRound60Stats={clone:"object-tree",targets:"mobile>=38px"};
 </script>
 </body>
 </html>
