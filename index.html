@@ -463,7 +463,7 @@ body.dark #paletteList button{color:var(--text)}
 body.dark #palette input{color:var(--text)}
 @keyframes palIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
 #palette input{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:16px;outline:none}
-#paletteList{max-height:52dvh;overflow:auto;padding:8px}
+#paletteList{max-height:52dvh;overflow:auto;padding:8px 8px 18px;scroll-padding-bottom:18px}
 #paletteList button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:11px;padding:11px 12px;min-height:48px;color:var(--text)}
 #paletteList button.sel,#paletteList button:hover{background:var(--accent-dim)}
 #paletteList .hint{color:var(--faint);font-size:11px}
@@ -7316,7 +7316,7 @@ function renderWatchlist(){
     const chgInr=a.last.close-a.last.close/(1+a.changePct/100);
     return head+`
     <div class="wrowWrap">
-    <button class="wrow ${sym===state.symbol?"active":""}" style="--i:${ri}" data-sym="${sym}" title="${META[sym].name} · ${META[sym].sector} · ${DataAdapter.mode(sym).toLowerCase()} · watchlist is not a buy signal">
+    <button class="wrow ${sym===state.symbol?"active":""}" style="--i:${ri}" data-sym="${sym}" title="${META[sym].name} · ${META[sym].sector} · ${DataAdapter.mode(sym).toLowerCase()} prices · being in a list does not mean buy it">
       <span class="wleft"><span class="wsym">${sym}${tagChip(sym)}${noteOf(sym).text?' <span class="noteDot" title="Has a note">✎</span>':""}
         <span class="tagchip ${wlTier(sym,tab)==="ACTIVE BEST"?"hot":""}">${wlTier(sym,tab)}</span>
         ${META[sym].flag?`<span class="tagchip watch">${META[sym].flag}</span>`:""}</span>
@@ -11471,7 +11471,8 @@ function renderPalette(){
 }
 function pickPalette(i){const it=paletteItems[i];closePalette();if(it)it.run()}
 let tbPaletteOpener=null;
-function openPalette(){const ae=document.activeElement;
+function openPalette(){if(window.tbCloseBell)tbCloseBell();
+  const ae=document.activeElement;
   if(ae&&ae!==document.body&&!$("#palette").contains(ae))tbPaletteOpener=ae;
   $("#paletteBack").classList.add("open");$("#paletteInput").value="";paletteSel=0;renderPalette();
   setTimeout(()=>$("#paletteInput").focus(),30)}
@@ -11570,7 +11571,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday112";
+const TB_VERSION="2026.12.27-sunday113";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12706,17 +12707,13 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The Apps menu now uses the same plain names as the tabs
-   (Same-day, Test old days, Options practice, Data &amp;
-   backup) instead of desk/universe/backtest words. The
-   shares list title now says "showing X of Y" when a
-   filter is on, instead of pretending fewer shares are
-   tracked. Filter messages no longer pile up in three
-   black boxes. A plan that is just under the 1.80 rule
-   now says "just under 1.80" instead of showing 1.80 and
-   calling it too low. Zero profit/loss is plain ₹0
-   everywhere, and Funds now says where to change your
-   money.</p>
+   The notifications panel no longer stays open on top of
+   the search box or the next page — opening search or
+   changing page closes it, one thing on screen at a
+   time. On the phone the IPO table fits properly now:
+   the Status column is no longer cut off. Hover text on
+   watchlist shares is in plain words too, and the search
+   list's last row is no longer hidden under its footer.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13589,7 +13586,7 @@ const mark=document.createElement("button");mark.className="kxMark";mark.title="
 mark.setAttribute("aria-label","TradeBrain dashboard");
 const centre=document.createElement("div");centre.className="kxCentre";
 centre.innerHTML=`<button class="kxDefault" id="kxDefaultBtn" aria-haspopup="true"><span>Default</span><span>▾</span></button>
- <button class="kxGridBtn" id="kxGridBtn" aria-label="Apps and tools" title="Apps and tools">${ico.grid}</button>`;
+ <button class="kxGridBtn" id="kxGridBtn" aria-label="Apps" title="Apps">${ico.grid}</button>`;
 centre.prepend(mark);
 const nav=q("#kiteNav");
 nav.innerHTML=["Dashboard","Orders","Holdings","Positions","IPO & Bids","Funds"].map(l=>
@@ -13726,7 +13723,7 @@ renderWatchlist=function(){
    <div id="watchList">${shownRows.length?shownRows.map(({sym,a,pinned})=>{
      const chg=chgOf(a),up=a.changePct>=0;
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${esc(sym)}"
-       title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} bars · watchlist is not a buy signal">
+       title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · score ${a.score} · ${modeLabel()} prices · being in a list does not mean buy it">
        <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%</span>
@@ -14439,7 +14436,7 @@ function renderIpoKx(){
       <button class="kxLink" id="kxIpoAdd">+ Add IPO</button></span></div>
     <div class="kxTableWrap"><table class="kxTable kxIpoTable"><thead><tr>
       <th>IPO</th><th>Open dates</th><th class="num">Price per share (₹)</th>
-      <th class="num">Smallest amount to apply (₹)</th><th>Our view</th><th>Status</th><th></th></tr></thead><tbody>
+      <th class="num">Amount (₹)</th><th>Our view</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map(i=>{const v=ipoVerdict(i);
       const status=i.close<today?"Closed":i.open&&i.open>today?"Coming soon":"Open now";
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
@@ -14492,6 +14489,7 @@ function setNavActive(label){
     b.dataset.kxnav===label||(label==="IPO & Bids"&&b.dataset.kxnav==="More")));
 }
 function showPage(page){
+  if(window.tbCloseBell)tbCloseBell();
   if(window.tbCloseSelector)tbCloseSelector();
    if(window.tbClearWlSearch)tbClearWlSearch();
   kxPage=page;
@@ -16060,7 +16058,7 @@ function paint(){
        (it.symbol?'<button data-bell-chart="'+esc(it.symbol)+'">Chart</button>':'')+
      '</div></div></div>').join("")
     :'<div class="tbBellEmpty"><b>No notifications</b>'+
-     'Ready shares, exit-price warnings and IPO closing days will appear here. '+
+     'Shares that pass the checks, almost-ready shares where charges eat the gain, exit-price warnings and IPO closing days will appear here. '+
      'Nothing is sent anywhere — alerts live in this browser.</div>')+
    '</div>'+
    '<div class="tbBellFoot"><button id="tbBellCenter">All alerts</button>'+
@@ -16094,7 +16092,7 @@ function toggleBell(){
 const bell=q("#bellBtn");
 if(bell)bell.addEventListener("click",e=>{
   e.preventDefault();e.stopImmediatePropagation();toggleBell()},true);
-window.tbBellPanel=toggleBell;
+window.tbBellPanel=toggleBell;window.tbCloseBell=closeBell;
 /* TB Pulse on by default once (existing saved settings predate it) */
 try{if(!store.get("tbPulseSeen",false)){
   state.indicators.tbpulse=true;store.set("indicators",state.indicators);
@@ -16298,7 +16296,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday112</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday113</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20552,9 +20550,15 @@ body.dark .kxPlanAnalyse{background:#1c202b}
 @media(max-width:900px){
   #tbVersionMark{bottom:72px!important;right:8px}
   /* IPO table phone par: view/status bina side-scroll dikhe */
-  .kxIpoTable{font-size:12.5px;min-width:0!important;width:100%}
-  .kxIpoTable th,.kxIpoTable td{padding:10px 6px;white-space:normal}
+  .kxIpoTable{font-size:12.5px;min-width:0!important;width:100%;table-layout:fixed}
+  .kxIpoTable th,.kxIpoTable td{padding:10px 5px;white-space:normal}
   .kxIpoTable th:nth-child(3),.kxIpoTable td:nth-child(3){display:none}
+  .kxIpoTable th:nth-child(1),.kxIpoTable td:nth-child(1){width:31%}
+  .kxIpoTable th:nth-child(2),.kxIpoTable td:nth-child(2){width:17%}
+  .kxIpoTable th:nth-child(4),.kxIpoTable td:nth-child(4){width:15%}
+  .kxIpoTable th:nth-child(5),.kxIpoTable td:nth-child(5){width:18%}
+  .kxIpoTable th:nth-child(6),.kxIpoTable td:nth-child(6){width:13%}
+  .kxIpoTable th:nth-child(7),.kxIpoTable td:nth-child(7){width:5%}
 }
 </style>
 <style>
@@ -20680,7 +20684,7 @@ body.dark .phaseStrip{background:#1c202b!important}
 
 /* round93d: morning table column widths, share name not broken */
 .msTable th:nth-child(1),.msTable td:nth-child(1){width:2%}
-.msTable th:nth-child(2),.msTable td:nth-child(2){width:12%;overflow-wrap:normal}
+.msTable th:nth-child(2),.msTable td:nth-child(2){width:13%;overflow-wrap:normal}
 .msTable th:nth-child(3),.msTable td:nth-child(3){width:7%}
 .msTable th:nth-child(4),.msTable td:nth-child(4){width:6%}
 .msTable th:nth-child(5),.msTable td:nth-child(5){width:5%}
@@ -20825,7 +20829,14 @@ body.dark #collapseBtn{border-left-color:#2a2f3d!important;box-shadow:-22px 0 18
 /* Round 103: Find shares filter area was a grey dabba; plain hairline now */
 .filterBar{background:none!important;border:0!important;border-bottom:1px solid var(--kx-line,#eee)!important;border-radius:0!important;padding:4px 0 12px!important}
 .setupCard .lv b{white-space:nowrap}
-.kxIpoTable td:nth-child(2){white-space:nowrap}
+@media(min-width:901px){.kxIpoTable td:nth-child(2){white-space:nowrap}}
+@media(max-width:900px){.kxIpoTable td:nth-child(2){white-space:normal}
+.kxIpoTable th:nth-child(1),.kxIpoTable td:nth-child(1){width:26%}
+.kxIpoTable th:nth-child(2),.kxIpoTable td:nth-child(2){width:19%}
+.kxIpoTable th:nth-child(4),.kxIpoTable td:nth-child(4){width:14%}
+.kxIpoTable th:nth-child(5),.kxIpoTable td:nth-child(5){width:18%}
+.kxIpoTable th:nth-child(6),.kxIpoTable td:nth-child(6){width:15%}
+.kxIpoTable th:nth-child(7),.kxIpoTable td:nth-child(7){width:8%}}
 
 /* round101b: closed phone sheet fully off-screen (MORE was peeking) */
 @media(max-width:900px){
