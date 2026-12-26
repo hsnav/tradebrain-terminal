@@ -2216,14 +2216,14 @@ function tbPulseVals(bars){
 function tbPulseReading(bars){
   const pu=tbPulseVals(bars);let i=pu.score.length-1;
   while(i>0&&pu.score[i]===null)i--;
-  if(pu.score[i]===null)return"TB Pulse: not enough bars yet.";
+  if(pu.score[i]===null)return"TradeBrain Pulse: not enough price history yet.";
   const sq=squeezeVals(bars);
-  return "TB Pulse "+Math.round(pu.score[i])+" ("+pu.zone[i]+") — trend "+Math.round(pu.trend[i])+
-    "/30, momentum "+Math.round(pu.momentum[i])+"/25, volume "+Math.round(pu.volume[i])+
-    "/20, structure "+Math.round(pu.structure[i])+"/15"+
-    (sq.on[i]?"; squeeze ON — volatility compressed, wait for release direction":
-     sq.off[i]?"; squeeze released — expansion move, direction from momentum":"")+
-    ". Observation, not a signal.";
+  return "TradeBrain Pulse is "+Math.round(pu.score[i])+" ("+pu.zone[i]+"): direction "+
+    Math.round(pu.trend[i])+", speed "+Math.round(pu.momentum[i])+", trading volume "+
+    Math.round(pu.volume[i])+", price position "+Math.round(pu.structure[i])+
+    (sq.on[i]?". Price movement is squeezed tight right now — wait and see which way it breaks":
+     sq.off[i]?". Price movement has opened up after being squeezed — watch which way speed goes":"")+
+    ". This is only an observation, not a buy signal.";
 }
 /* Hull MA / Chandelier Exit / Aroon — standard published formulas,
    clean-room own code. Pattern references (licence-checked 27 Dec 2026):
@@ -2305,15 +2305,15 @@ function indicatorReading(bars){
         vp=last(volumePressureVals(bars)),vo=last(volatilityVals(bars));
   const div=rsiDivergence(bars),recent=div.length&&div[div.length-1].index>=bars.length-15?div[div.length-1]:null;
   const bits=[];
-  if(ts!==null)bits.push("Trend "+(ts>=60?"strong up":ts>=25?"up":ts<=-60?"strong down":ts<=-25?"down":"sideways")+" ("+Math.round(ts)+")");
-  if(mo!==null)bits.push("momentum "+(mo>=40?"hot":mo>=10?"positive":mo<=-40?"cold":mo<=-10?"negative":"flat"));
-  if(vp!==null)bits.push("volume "+(vp>=25?"buyers in control":vp<=-25?"sellers in control":"balanced"));
-  if(vo!==null)bits.push("volatility "+(vo>=3.5?"high — wider stops":vo<=1.2?"calm":"normal")+" (ATR "+vo.toFixed(1)+"%)");
+  if(ts!==null)bits.push(ts>=60?"Price is going up strongly":ts>=25?"Price is going up":ts<=-60?"Price is going down strongly":ts<=-25?"Price is going down":"Price is moving sideways");
+  if(mo!==null)bits.push(mo>=40?"buying speed is very high":mo>=10?"buying speed is good":mo<=-40?"selling speed is very high":mo<=-10?"selling speed is higher":"speed is flat");
+  if(vp!==null)bits.push(vp>=25?"buyers are stronger right now":vp<=-25?"sellers are stronger right now":"buyers and sellers are balanced");
+  if(vo!==null)bits.push("daily movement is "+(vo>=3.5?"large, so keep the exit distance wide":vo<=1.2?"small and calm":"normal")+" (about "+vo.toFixed(1)+"% a day)");
   if(recent)bits.push(recent.kind==="bullish"
-    ?"RSI divergence: price lower low, RSI higher low — selling easing (observation, not a prediction)"
-    :"RSI divergence: price higher high, RSI lower high — buying cooling (observation, not a prediction)");
+    ?"selling looks like it is slowing down (only an observation, not a prediction)"
+    :"buying looks like it is cooling down (only an observation, not a prediction)");
   bits.push(tbPulseReading(bars));
-  return bits.join(" · ")||"Not enough bars yet."}
+  return bits.join(", ")+"."||"Not enough price history yet."}
 function heikinAshi(bars){const out=[];let po=null,pc=null;
   for(const b of bars){const c=(b.open+b.high+b.low+b.close)/4;
     const o=po===null?(b.open+b.close)/2:(po+pc)/2;
@@ -2408,13 +2408,13 @@ function unifiedGate(sym,a){
   const qty=m.qty,netRR=netRRFor(a.entry,a.stop,a.target,Math.max(qty,1));
   const regime=regimeInfo().label;
   const failed=[];
-  if(a.score<65)failed.push("score "+a.score+" below 65");
-  if(a.parts.trend<18)failed.push("trend "+a.parts.trend+"/30 below 18");
-  if(a.rr<1.8-1e-9)failed.push("RR 1:"+a.rr.toFixed(2)+" below 1:1.8");
-  if(META[sym]&&META[sym].flag==="WATCH ONLY")failed.push("watch-only at your capital");
+  if(a.score<65)failed.push("our score is "+a.score+", below the 65 we need");
+  if(a.parts.trend<18)failed.push("the upward direction is too weak ("+a.parts.trend+" of 30, we need 18)");
+  if(a.rr<1.8-1e-9)failed.push("the possible gain is only "+a.rr.toFixed(2)+" times the risk (we need 1.8 times)");
+  if(META[sym]&&META[sym].flag==="WATCH ONLY")failed.push("this share is too costly for your money, so we only watch it");
   if(regime==="DEFENSIVE"||regime==="NO_TRADE_BIAS")
-    failed.push("regime "+regime.replaceAll("_"," ")+" — no fresh longs");
-  if(qty<1)failed.push("cannot size even 1 share within capital/day-risk limit");
+    failed.push("the overall market looks weak today, so no new buying");
+  if(qty<1)failed.push("even 1 share risks more than your daily limit allows");
   return{pass:!failed.length,failed,qty,minShare:!!m.minShare,netRR,regime,
     capitalNeeded:qty*a.entry,riskAmount:qty*(a.entry-a.stop),
     riskPctActual:state.capital?qty*(a.entry-a.stop)/state.capital*100:0};
@@ -8813,7 +8813,7 @@ function renderScanner(){
      ${state.screens.length?`<div class="screenChips" style="flex-basis:100%">${state.screens.map((sc,i)=>
        `<span class="chipBtn"><button data-screen="${i}" style="border:0;background:none;color:inherit;font:inherit;padding:0">${esc(sc.name)}</button><button class="x" data-screen-del="${i}" aria-label="Delete screen ${esc(sc.name)}">✕</button></span>`).join("")}</div>`:""}
    </div>
-   ${rows.length?"":`<div class="empty"><b>No share passes this screen</b>Loosen a filter — or accept NO TRADE today. Forcing a trade through a failed gate is how capital leaks.</div>`}
+   ${rows.length?"":`<div class="empty"><b>No share matches this search</b>Remove a filter — or accept no trade today. Forcing a trade through a failed gate is how capital leaks.</div>`}
    <div class="tableScroll scanTable"><table><thead><tr>
      <th>Symbol</th><th>Score</th><th>Setup</th><th>RSI</th><th>Entry (sample)</th>
      <th>Stop / invalidation</th><th>Target</th><th>RR</th><th>Verdict</th><th></th>
@@ -11459,7 +11459,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday81";
+const TB_VERSION="2026.12.27-sunday82";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13855,8 +13855,8 @@ function bindDashCommon(){
 /* screener */
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
   minScore:0,sector:"",verdict:"",sort:"score",pills:new Set(),scan:""};
-const SCR_SCANS=[["","All scans"],["breakout","Near 1-year high"],["volume","Unusual volume"],
-  ["oversold","RSI oversold"],["golden","Golden cross"],["setup","Gated setups"]];
+const SCR_SCANS=[["","All searches"],["breakout","Near 1-year high"],["volume","Trading much more than usual"],
+  ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed every check"]];
 function scanMatch(sym,a,scan){
   if(!scan)return true;
   const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
@@ -13870,8 +13870,8 @@ function scanMatch(sym,a,scan){
     return e50[i]&&e200[i]&&e50[i]>e200[i]&&(e50[i-5]||0)<=(e200[i-5]||Infinity)}
   return true;
 }
-const SCR_COLS={instrument:"Instrument",price:"Price",change:"Change %",mcap:"Market Cap (Cr)",
- pe:"P/E Ratio",sector:"Sector",score:"Score",rsi:"RSI",trend:"Trend",rs:"RS 20d",verdict:"Verdict"};
+const SCR_COLS={instrument:"Share",price:"Price",change:"Change %",mcap:"Company size (₹ Cr)",
+ pe:"Price vs earnings",sector:"Business type",score:"Our score",rsi:"Speed (RSI)",trend:"Direction",rs:"Vs NIFTY, 20 days",verdict:"Decision"};
 const SCR_PRESETS={overview:["instrument","price","change","sector","rsi","rs","score"],
  performance:["instrument","price","change","rs","rsi","score"],
  valuation:["instrument","price","mcap","pe","sector","score"],
@@ -13918,16 +13918,16 @@ function renderScreener(){
      case "trend":return`<td class="num">${a.parts.trend}/30</td>`;
      case "rs":return`<td class="num">${(()=>{try{const v=relStrength(r.sym).rs20;return v===null?"—":pctSigned(v)}catch(e){return"—"}})()}</td>`;
      case "verdict":{const g=unifiedGate(r.sym,a);
-       return`<td title="${esc(g.pass?"All gates pass":g.failed.join("; "))}">${g.pass?'<span class="up">SETUP</span>':'<span style="color:#999">NO TRADE</span>'}</td>`}
+       return`<td title="${esc(g.pass?"Every check passes":g.failed.join("; "))}">${g.pass?'<span class="up">Ready</span>':'<span style="color:#999">No trade</span>'}</td>`}
      default:return"<td>—</td>"}};
   dash.innerHTML=pageShell(dashTabs("screener"),`
-   <div class="kxPageHead"><h2 class="kxPageTitle">Tracked universe (${rows.length})</h2>
-    <select class="kxSelect" id="kxScrUni" aria-label="Universe">
-      <option value="tracked" ${kxScr.universe==="tracked"?"selected":""}>Tracked universe</option>
-      <option value="core" ${kxScr.universe==="core"?"selected":""}>Core 13</option>
-      <option value="best" ${kxScr.universe==="best"?"selected":""}>Active Best</option></select>
+   <div class="kxPageHead"><h2 class="kxPageTitle">Shares we track (${rows.length})</h2>
+    <select class="kxSelect" id="kxScrUni" aria-label="Which shares to show">
+      <option value="tracked" ${kxScr.universe==="tracked"?"selected":""}>Shares we track</option>
+      <option value="core" ${kxScr.universe==="core"?"selected":""}>Main 13 shares</option>
+      <option value="best" ${kxScr.universe==="best"?"selected":""}>Best shares right now</option></select>
     <button class="kxBtn" id="kxScrFilters">${ico.filter.replace('width="24"','width="15"')} Filters</button>
-    <button class="kxIconBtn" id="kxScrRefresh" title="Re-run screener" aria-label="Re-run screener">${ico.refresh}</button>
+    <button class="kxIconBtn" id="kxScrRefresh" title="Refresh this list" aria-label="Refresh this list">${ico.refresh}</button>
     <span class="kxHeadRight">
      <span class="kxTableSearch">${ico.search}<input id="kxScrSearch" placeholder="Search" value="${esc(kxScr.q)}" aria-label="Search stocks"></span>
      <span style="position:relative"><button class="kxLink" id="kxScrCols">${ico.columns} Columns</button>
@@ -13935,32 +13935,32 @@ function renderScreener(){
       ${Object.entries(SCR_COLS).map(([k,l])=>`<label><input type="checkbox" data-col="${k}" ${cols.includes(k)?"checked":""} ${k==="instrument"?"disabled":""}>${l}</label>`).join("")}
       </span></span>
      <button class="kxLink" id="kxScrDownload">${ico.download} Download</button></span></div>
-   <div class="kxPills">${[["overview","Overview"],["performance","Performance"],["valuation","Valuation"],["score","Our Score"]]
+   <div class="kxPills">${[["overview","All details"],["performance","Price moves"],["valuation","Company size"],["score","Our score"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.preset===k&&!kxScr.cols?"active":""}" data-preset="${k}">${l}</button>`).join("")}
      <span class="kxPillSep"></span>
-     ${[["gainers","Gainers"],["losers","Losers"],["setup","SETUP only"],["score65","Score ≥ 65"],["uptrend","Uptrend"]]
+     ${[["gainers","Rising today"],["losers","Falling today"],["setup","Ready only"],["score65","Score 65 or more"],["uptrend","Going up"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.pills.has(k)?"active":""}" data-pill="${k}">${l}</button>`).join("")}</div>
-   <div class="kxPills" aria-label="Scan presets"><span class="kxPillLbl">Scans</span>
+   <div class="kxPills" aria-label="Scan presets"><span class="kxPillLbl">Ready-made searches</span>
      ${SCR_SCANS.map(([k,l])=>`<button class="kxPill ${kxScr.scan===k?"active":""}" data-scan="${k}">${l}</button>`).join("")}
-     <span class="kxNote" style="margin:0">☆ stars a name into your watchlist. Scans run on ${modeLabel()} bars.</span></div>
+     <span class="kxNote" style="margin:0">Tap ☆ to save a share to your watchlist. These searches use ${modeLabel()} prices.</span></div>
    <div class="kxFilterRow" id="kxScrFilterRow">
-     <label>Min score<input id="kxScrMinScore" type="number" min="0" max="100" step="5" value="${kxScr.minScore}"></label>
-     <label>Sector<select id="kxScrSector"><option value="">All sectors</option>
+     <label>Lowest score<input id="kxScrMinScore" type="number" min="0" max="100" step="5" value="${kxScr.minScore}"></label>
+     <label>Business type<select id="kxScrSector"><option value="">All types</option>
        ${sectors.map(s=>`<option ${kxScr.sector===s?"selected":""}>${esc(s)}</option>`).join("")}</select></label>
-     <label>Verdict<select id="kxScrVerdict"><option value="">All</option>
-       <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>SETUP only</option>
-       <option value="no" ${kxScr.verdict==="no"?"selected":""}>NO TRADE only</option></select></label>
+     <label>Decision<select id="kxScrVerdict"><option value="">All</option>
+       <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>Ready only</option>
+       <option value="no" ${kxScr.verdict==="no"?"selected":""}>No trade only</option></select></label>
      <label>Sort<select id="kxScrSort">
-       ${[["score","Score ↓"],["change","Change % ↓"],["price","Price ↓"],["symbol","Symbol A–Z"]]
+       ${[["score","Our score, high first"],["change","Change %, high first"],["price","Price, high first"],["symbol","Share name A–Z"]]
          .map(([v,l])=>`<option value="${v}" ${kxScr.sort===v?"selected":""}>${l}</option>`).join("")}</select></label>
-     <button class="kxBtn" id="kxScrClear">Clear filters</button></div>
+     <button class="kxBtn" id="kxScrClear">Clear all filters</button></div>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
      ${cols.map(c=>`<th class="${["instrument","sector","verdict"].includes(c)?"":"num"}">${SCR_COLS[c]}</th>`).join("")}
      <th></th></tr></thead><tbody>
      ${slice.map(r=>{const inWl=(wlUserLists()[["wl5","wl6","wl7","wl8"].includes(currentTab())?currentTab():"wl5"]||[]).includes(r.sym);
        return`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
        <td class="num"><button class="kxStar ${inWl?"on":""}" data-star="${r.sym}" title="${inWl?r.sym+" is in your watchlist":"Star "+r.sym+" into your watchlist"}" aria-label="Star ${r.sym} to watchlist">${inWl?"★":"☆"}</button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`}).join("")
-       ||`<tr><td colspan="${cols.length+1}"><div class="kxEmpty"><b>No share passes this screen</b>Loosen a filter — or accept NO TRADE today.</div></td></tr>`}
+       ||`<tr><td colspan="${cols.length+1}"><div class="kxEmpty"><b>No share matches this search</b>Remove a filter — or accept no trade today.</div></td></tr>`}
    </tbody></table></div>
    <div class="kxTableFoot"><span>Showing ${rows.length?(kxScr.page-1)*per+1:0}-${Math.min(kxScr.page*per,rows.length)} of ${rows.length}</span>
      <span class="kxPager"><span>Show</span>
@@ -13972,12 +13972,12 @@ function renderScreener(){
       <span>of ${pages}</span>
       <button id="kxScrNext" ${kxScr.page>=pages?"disabled":""}>›</button>
       <button id="kxScrLast" ${kxScr.page>=pages?"disabled":""}>»</button></span></div>
-   <p class="kxNote">${modeLabel()} universe (${rows.length} tracked names, not the full market). Market cap and P/E are not in ${modeLabel()} data, so they show — rather than invented numbers.</p>`);
+   <p class="kxNote">This list has ${rows.length} shares we track, not the full market, and prices are ${modeLabel()}. Company size and price-vs-earnings are not in this data, so they show — instead of made-up numbers.</p>`);
   bindDashCommon();
   const rerender=()=>{kxScr.page=1;renderScreener()};
   q("#kxScrUni").onchange=e=>{kxScr.universe=e.target.value;rerender()};
   q("#kxScrFilters").onclick=()=>q("#kxScrFilterRow").classList.toggle("open");
-  q("#kxScrRefresh").onclick=()=>{renderScreener();toast("Screener re-run on "+modeLabel()+" bars.")};
+  q("#kxScrRefresh").onclick=()=>{renderScreener();toast("List refreshed on "+modeLabel()+" prices.")};
   q("#kxScrSearch").addEventListener("input",e=>{kxScr.q=e.target.value.trim().toUpperCase();
     kxScr.page=1;const pos=e.target.selectionStart;renderScreener();
     const inp=q("#kxScrSearch");inp.focus();inp.setSelectionRange(pos,pos)});
@@ -14258,10 +14258,10 @@ function renderIpoKx(){
   if(kxIpoQ)list=list.filter(i=>i.name.toUpperCase().includes(kxIpoQ));
   const tabs=[["ipo","IPO"],["govt","Govt. securities"],["auctions","Auctions"],
     ["corp","Corporate actions"],["sse","SSE IPO"]];
-  const emptyNote={govt:"Government securities are not tracked in TradeBrain — your IPO capital stays for mainboard equity issues.",
-    auctions:"No auctions here. TradeBrain tracks mainboard IPOs only.",
-    corp:"Corporate actions for your watchlist names are verified in research, not listed here — results/board-meeting blackouts still gate new entries.",
-    sse:"Social Stock Exchange IPOs are not tracked — mainboard only, SME hard-excluded."};
+  const emptyNote={govt:"Government securities are not tracked in TradeBrain — your IPO money stays for big mainboard IPOs.",
+    auctions:"No auctions here. TradeBrain tracks big mainboard IPOs only.",
+    corp:"Company events for your watchlist shares are checked in research, not listed here. If results or a big meeting are near, we still block new buying.",
+    sse:"Social Stock Exchange IPOs are not tracked here — only big mainboard IPOs."};
   dash.innerHTML=`<div class="kxTabs">${tabs.map(([k,l])=>
     `<button data-ipotab="${k}" class="${kxIpoTab===k?"active":""}">${l}</button>`).join("")}</div>
    <div class="kxPage">
@@ -14270,24 +14270,24 @@ function renderIpoKx(){
      <span class="kxHeadRight">
       <span class="kxTableSearch">${ico.search}<input id="kxIpoSearch" placeholder="Search" value="${esc(kxIpoQ)}" aria-label="Search IPOs"></span>
       <button class="kxLink" id="kxIpoAdd">+ Add IPO</button></span></div>
-    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
-      <th>Instrument</th><th>Date</th><th class="num">Price (₹)</th>
-      <th class="num">Min. amount (₹)</th><th>Verdict</th><th></th><th></th></tr></thead><tbody>
+    <div class="kxTableWrap"><table class="kxTable kxIpoTable"><thead><tr>
+      <th>IPO</th><th>Open dates</th><th class="num">Price per share (₹)</th>
+      <th class="num">Smallest amount to apply (₹)</th><th>Our view</th><th></th><th></th></tr></thead><tbody>
     ${list.map(i=>{const v=ipoVerdict(i);
-      const status=i.close<today?"CLOSED":i.open&&i.open>today?"UPCOMING":"OPEN";
+      const status=i.close<today?"Closed":i.open&&i.open>today?"Coming soon":"Open now";
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
       return`<tr data-ipo-row="${esc(String(i.id))}"><td>${esc(sym)}
-        ${ipoStatusDerived(i)==="Applied"?'<span class="kxChip open" style="margin-left:10px">1 Application</span>':""}
+        ${ipoStatusDerived(i)==="Applied"?'<span class="up" style="margin-left:10px;font-size:12.5px;font-weight:600">Applied</span>':""}
         <span class="kxSub">${esc(i.name)}${i.sample?" · sample entry":""}</span></td>
        <td>${ipoDateRange(i)}</td>
        <td class="num">${fmt(i.priceLow||i.price||0,0)} - ${fmt(i.price||0,0)}</td>
        <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
-       <td><span class="kxChip verdict">${v.verdict}</span></td>
-       <td><span class="kxChip ${status==="OPEN"?"open":status==="UPCOMING"?"upcoming":""}">${status}</span></td>
+       <td><b class="${v.verdict==="APPLY"?"up":"down"}">${v.verdict==="APPLY"?"Apply":"Don't apply"}</b></td>
+       <td><span class="${status==="Open now"?"up":status==="Coming soon"?"":""}" style="font-weight:600;${status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${status}</span></td>
        <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
-     ||`<tr><td colspan="7"><div class="kxEmpty"><b>No mainboard IPOs tracked</b>Add one from research — SME IPOs are hard-excluded.</div></td></tr>`}
+     ||`<tr><td colspan="7"><div class="kxEmpty"><b>No big IPOs tracked yet</b>Add one from research. Small SME IPOs are never shown here.</div></td></tr>`}
     </tbody></table></div>
-    <p class="kxNote">Mainboard only — SME IPOs are hard-excluded. Entries are manual/research-fed; nothing is scraped. GMP is an unofficial note and never decides a verdict alone; QIB-led subscription quality decides.</p>`}
+    <p class="kxNote">Only big mainboard IPOs are shown — small SME IPOs are never included. Entries are added from research by hand. The grey-market premium (GMP) is unofficial talk and never decides our view alone; how much big investors (QIBs) apply is the main sign.</p>`}
    </div>`;
   qa("#dashboard [data-ipotab]").forEach(b=>b.addEventListener("click",()=>{
     kxIpoTab=b.dataset.ipotab;renderIpoKx()}));
@@ -14461,22 +14461,23 @@ function chartTab(tab){
   const sym=state.symbol,a=analyseSymbol(sym);
   if(tab==="options"){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Option chain</h2>
-     <p class="kxNote" style="margin:0 0 18px">TradeBrain has no live option chain — the options sim prices strategies with Black–Scholes on a ${modeLabel()} spot. Paper only; verify lot size and prices in your broker before any real trade.</p>
-     <div class="kxQRow"><span>NIFTY spot (${modeLabel()})</span><b>${fmt(analyseSymbol("NIFTY").last.close,0)}</b></div>
-     <div class="kxQRow"><span>${esc(sym)} last (${modeLabel()})</span><b>${fmt(a.last.close)}</b></div>
-     <div class="kxQRow"><span>ATR (daily)</span><b>${fmt(a.atr)} · ${(a.atr/a.last.close*100).toFixed(2)}%</b></div>
-     <p style="margin-top:22px"><button class="kxBtn" id="kxOpenOptions">Open options sim</button></p>`;
+     <p class="kxNote" style="margin:0 0 18px">Live option prices are not in TradeBrain. The practice tool below works out option strategy prices with a standard formula, using ${modeLabel()} prices. Practice only — check the real lot size and prices in your broker app before any real trade.</p>
+     <div class="kxQRow"><span>NIFTY price now (${modeLabel()})</span><b>${fmt(analyseSymbol("NIFTY").last.close,0)}</b></div>
+     <div class="kxQRow"><span>${esc(sym)} price now (${modeLabel()})</span><b>${fmt(a.last.close)}</b></div>
+     <div class="kxQRow"><span>Usual daily movement</span><b>₹${fmt(a.atr)} · ${(a.atr/a.last.close*100).toFixed(2)}%</b></div>
+     <p style="margin-top:22px"><button class="kxBtn" id="kxOpenOptions">Open practice options</button></p>`;
     q("#kxOpenOptions").onclick=()=>openTab("options",true);
   }else if(tab==="fundamentals"){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Fundamentals</h2>
-     <p class="kxNote" style="margin:0 0 18px">No fundamentals feed in TradeBrain — nothing here is invented. This is the analysis snapshot on ${modeLabel()} bars; check results, valuation and events in research before deciding.</p>
-     ${[["Symbol",sym+" · "+META[sym].name],["Sector",META[sym].sector],
-        ["Trade Score",a.score+"/100"],["Verdict",unifiedGate(sym,a).pass?"SETUP — all gates pass":"NO TRADE — "+unifiedGate(sym,a).failed.join("; ")],
-        ["Tags",a.tags.join(", ")],["RSI 14",a.rsi.toFixed(0)],
-        ["Entry draft / stop / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
-        ["Reward : risk","1 : "+a.rr.toFixed(2)]]
+     <p class="kxNote" style="margin:0 0 18px">Company results and valuation are not in TradeBrain yet, so nothing here is made up. Below is only our price-based check on ${modeLabel()} prices. Check the company results and news separately before deciding.</p>
+     ${[["Share",sym+" · "+META[sym].name],["Business type",META[sym].sector],
+        ["Our score",a.score+" out of 100"],["Decision",unifiedGate(sym,a).pass?"Ready — every check passes":"No trade — "+unifiedGate(sym,a).failed.join("; ")],
+        ["What stands out",a.tags.map(t=>t.charAt(0)+t.slice(1).toLowerCase()).join(", ")],
+        ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle, above 70 is very fast, below 30 is very slow"],
+        ["Buy near / exit if wrong / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
+        ["Gain compared with risk","gain is "+a.rr.toFixed(2)+" times the risk"]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
-     <p style="margin-top:22px"><button class="kxBtn" id="kxFundAnalysis">Open analysis desk</button></p>`;
+     <p style="margin-top:22px"><button class="kxBtn" id="kxFundAnalysis">See full analysis</button></p>`;
     q("#kxFundAnalysis").onclick=()=>openTab("analysis",true);
   }else{
     const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
@@ -14484,18 +14485,19 @@ function chartTab(tab){
     const lv=swingLevels(bars);
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Technicals</h2>
      <p class="kxNote" style="margin:0 0 18px">${esc(indicatorReading(bars))}</p>
-     ${[["Trade Score",a.score+"/100 · trend "+a.parts.trend+"/30 · momentum "+a.parts.momentum+"/25"],
-        ["Price vs EMA 20",fmt(a.last.close)+" vs "+fmt(e20||0)],
-        ["Price vs EMA 50",fmt(a.last.close)+" vs "+fmt(e50||0)],
-        ["RSI 14",a.rsi.toFixed(0)],["ATR",fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"%)"],
-        ["Support",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
-        ["Resistance",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
-        ["Verdict",unifiedGate(sym,a).pass?"SETUP — all gates pass":"NO TRADE — "+unifiedGate(sym,a).failed.join("; ")]]
+     ${[["Our score",a.score+" out of 100 · direction "+a.parts.trend+" of 30 · speed "+a.parts.momentum+" of 25"],
+        ["Price vs 20-day average",fmt(a.last.close)+" vs "+fmt(e20||0)],
+        ["Price vs 50-day average",fmt(a.last.close)+" vs "+fmt(e50||0)],
+        ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle"],
+        ["Usual daily movement","₹"+fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"% a day)"],
+        ["Support — price often stops falling near",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
+        ["Resistance — price often stops rising near",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
+        ["Decision",unifiedGate(sym,a).pass?"Ready — every check passes":"No trade — "+unifiedGate(sym,a).failed.join("; ")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
      <p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
       <button class="kxBtn" id="kxTechInd">Indicators</button>
-      <button class="kxBtn" id="kxTechOsc">${document.body.classList.contains("kxOsc")?"Hide":"Show"} oscillator pane</button>
-      <button class="kxBtn" id="kxTechAnalysis">Analysis desk</button></p>`;
+      <button class="kxBtn" id="kxTechOsc">${document.body.classList.contains("kxOsc")?"Hide":"Show"} lower chart</button>
+      <button class="kxBtn" id="kxTechAnalysis">See full analysis</button></p>`;
     q("#kxTechInd").onclick=openIndicators;
     q("#kxTechOsc").onclick=()=>{document.body.classList.toggle("kxOsc");chartTab("technicals")};
     q("#kxTechAnalysis").onclick=()=>openTab("analysis",true);
@@ -14513,7 +14515,7 @@ const IND_LABELS={ema20:["EMA 20","#089981"],ema50:["EMA 50","#e0a100"],sma50:["
  donchian:["Donchian channel (20)","#9d8fd0"],
  keltner:["Keltner channel","#089981"],pivots:["Pivot points","#e0a100"],
  avwap:["Anchored VWAP","#d98cb3"],hma:["Hull MA 21","#26a69a"],
- chandelier:["Chandelier Exit","#f23645"],tbpulse:["TB Pulse zones","#387ed1"]};
+ chandelier:["Chandelier Exit","#f23645"],tbpulse:["TradeBrain Pulse","#387ed1"]};
 let kxHiddenInd=new Set(store.get("kxHiddenInd",[]));
 function renderLegend(bar){
   const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:DataAdapter.getBars(state.symbol,state.tf);
@@ -16116,7 +16118,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday81</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday82</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20339,6 +20341,23 @@ body.dark #planner .planOut,body.dark #planner .checkList{border-top-color:#2a2f
   padding:10px 0 4px;border-top:1px solid var(--kx-line,#e6e6e6);margin-top:10px}
 body.dark #planner .btnRow{background:#1c202b;border-top-color:#2a2f3d}
 @media(max-width:900px){body:has(#planner.open) #tbVersionMark{display:none}}
+</style>
+<style>
+/* Round 82: chart toolbar Plan/Analyse was cut at the right edge
+   (probe82 desktop screenshot); mobile version marker sat on content. */
+#toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#toolbar::-webkit-scrollbar{display:none}
+#toolbar>*{flex:none}
+.kxPlanAnalyse{position:sticky;right:0;background:var(--kx-bg,#fff);padding-left:10px;z-index:2}
+body.dark .kxPlanAnalyse{background:#1c202b}
+#tbVersionMark{z-index:400!important} /* gate ke upar bhi version dikhe, cache check ke liye */
+@media(max-width:900px){
+  #tbVersionMark{bottom:72px!important;right:8px}
+  /* IPO table phone par: view/status bina side-scroll dikhe */
+  .kxIpoTable{font-size:12.5px;min-width:0!important;width:100%}
+  .kxIpoTable th,.kxIpoTable td{padding:10px 6px;white-space:normal}
+  .kxIpoTable th:nth-child(3),.kxIpoTable td:nth-child(3){display:none}
+}
 </style>
 </body>
 </html>
