@@ -1005,6 +1005,8 @@ body.focusMode #app{grid-template-rows:auto minmax(0,1fr)}
 /* ===== Intraday Desk + Alert Center + LOQ checklist (2026.12.24-intraday) ===== */
 :root{--faint:#87968c}
 .verdict.no{color:var(--muted)}
+.verdict.almost{color:#b26a00;background:none;border:none;padding:0;border-radius:0;letter-spacing:0;text-transform:none;font-size:12.5px}
+body.dark .verdict.almost{color:#e0a83c}
 .empty{color:var(--muted)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -6636,7 +6638,7 @@ function openPlanner(side,prefill){
       warns.push("Risk per trade kept between 0.1% and 5% — using "+c+"%.");v.riskPct=c}
     const m=planMaths(side,v.entry,v.stop,v.target,v.capital,v.riskPct);
     $("#plOut").innerHTML=(warns.length?'<span class="warn">'+warns.join(" ")+'</span><br>':"")+
-      `Reward vs risk <b>1 : ${m.rr.toFixed(2)}</b> before charges — for every ₹1 you risk, ₹${m.rr.toFixed(2)} possible gain. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
+      `Gain vs risk <b>1 : ${m.rr.toFixed(2)}</b> before charges — for every ₹1 you risk, ₹${m.rr.toFixed(2)} possible gain. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
       (m.qty>=1&&m.valid?(()=>{const nr=netRRDir(side,v.entry,v.stop,v.target,m.qty);
         return `After charges it is <b>1 : ${nr.toFixed(2)}</b>${nr<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size; charges eat too much, so treat this plan as not ready yet</span>':' <span class="ok">✓ still enough after charges</span>'}<br>`})():"")+
       (m.qty>=1?`Shares you can buy <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
@@ -6649,7 +6651,7 @@ function openPlanner(side,prefill){
     const checks=[
       [nrCheck!==null?nrCheck>=1.8-1e-9:(m.rr>=1.8-1e-9&&m.valid),
        nrCheck!==null?`Gain vs risk after charges 1:${nrCheck.toFixed(2)} — needs 1.80 or more`
-                     :`Reward vs risk 1:${m.rr.toFixed(2)} before charges — needs 1.80 or more`],
+                     :`Gain vs risk 1:${m.rr.toFixed(2)} before charges — needs 1.80 or more`],
       [an.score>=65,`Overall score ${an.score}/100 — needs 65 or more`],
       [an.parts.trend>=18,`Trend strength ${an.parts.trend}/30 — needs 18 or more`],
       [openN<2,`Practice trades ${openN} of 2 used`],
@@ -6690,7 +6692,7 @@ function openPlanner(side,prefill){
     renderDrawings();toast("Plan lines shown on the chart: buy, exit, target.")};
   $("#plCopy").onclick=async()=>{const{v,m}=update();
     const nrCopy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
-    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nReward vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
+    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\nBuy at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nGain vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
     try{await navigator.clipboard.writeText(text);toast("Trade plan copied.")}
     catch(e){toast("Copy is not available here.","warn")}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
@@ -7918,7 +7920,7 @@ function briefMarkdown(p){
    `Generated ${p.generated_at_ist} · source: **${p.source}**`,`> ${p.honesty}`,"",
    "## 1. Market mood",
    `**${p.regime.label}** — ${p.regime.permits}`,
-   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · big indexes in favour ${p.regime.index_points} · daily movement ${p.regime.volatility}.`,
+   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · big indices supporting ${p.regime.index_points} · daily movement ${p.regime.volatility}.`,
    "","[RESEARCH: world market news / GIFT Nifty / overnight US-Asia — Muse fills from outside research]",
    "[RESEARCH: FII/DII flows yesterday — Muse fills, never auto-invented]",""];
   const rd=p.lifecycle?.risk_desk;
@@ -8039,7 +8041,7 @@ function setupCard(s,src){
   return`<div class="card deskCard setupCard" data-an-sym="${s.symbol}" role="button" tabindex="0"
     aria-label="Open ${s.symbol} chart with plan levels">
    <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"moving above its recent high"}[s.engine]||s.engine)}</span>
-     <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
+     <span class="verdict ${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
      <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
      <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
@@ -8078,11 +8080,10 @@ function paintAnalysis(p){
    <div class="regimeBanner ${def?"def":""}">
      <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
-     <span class="srcBadge">${esc(src)}</span>
      <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
-       ${esc(p.regime.advancers)} rising today · big indexes in favour: ${esc(p.regime.index_points)} ·
+       ${esc(p.regime.advancers)} rising today · big indices supporting: ${esc(p.regime.index_points)} ·
        practice trade places left ${p.risk_state?.slots_left??"—"} of 2</span>
-     <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?"setup":"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
+     <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"setup":"almost"):"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
    </div>
    ${lcRiskStripHtml(p.lifecycle?.risk_desk?.can_trade!==undefined?p.lifecycle.risk_desk:p.lifecycle?.risk_desk?{
       capital:p.lifecycle.risk_desk.capital,risk_per_trade:p.lifecycle.risk_desk.risk_per_trade_inr,
@@ -8112,7 +8113,7 @@ function paintAnalysis(p){
        <td>${Math.round(w.rsi14||0)}</td><td>${w.rs20===null||w.rs20===undefined?"—":(w.rs20>=0?"+":"")+w.rs20.toFixed(1)}</td>
        <td>${w.confluence?["15m","1h","1D"].map(tf=>w.confluence[tf]?.direction||"—").join(" / ")+(w.confluence.aligned?" ✓":""):"daily prices only"}</td>
        <td>${w.score===null||w.score===undefined?"—":`<button class="scoreBtn" data-an-score="${w.symbol}">${w.score}</button>`}</td>
-       <td><span class="verdict ${w.verdict==="SETUP"?"setup":"no"}">${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"Almost ready":"Ready"):w.verdict==="WATCH"?"Watch only":"No trade"}</span></td>
+       <td><span class="verdict ${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"almost":"setup"):"no"}">${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"Almost ready":"Ready"):w.verdict==="WATCH"?"Watch only":"No trade"}</span></td>
        <td>${esc(({"SAMPLE":"sample prices","B":"good","C":"limited"})[w.quality?.grade]||w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">old prices</span>':""}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="deskNote">Tap a score for its breakdown, tap a share card for the chart with buy/exit/target drawn.
@@ -8491,9 +8492,9 @@ function lcCallCardPng(p){
 }
 function renderPlans(){
   const plans=lcPlans(),rd=lcRiskDesk(),wr=lcWeeklyReview();
-  const src=DataAdapter.mode(state.symbol);
+  const src=({SAMPLE:"Sample prices",IMPORTED:"Imported prices",LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices"})[DataAdapter.mode(state.symbol)]||"Sample prices";
   const groups=[["ACTIVE","Open positions — managed to exit"],
-    ["APPROVED","Approved — waiting for fill"],["IDEA","Ideas — awaiting you yes"],
+    ["APPROVED","Approved — waiting for fill"],["IDEA","Ideas — waiting for your yes"],
     ["EXITED","Exited — review"],["EXPIRED","Expired ideas"]];
   const events=lcEvents().sort((a,b)=>a.date<b.date?-1:1);
   const gapLoss=g=>plans.filter(p=>p.state==="ACTIVE").reduce((s,p)=>{
@@ -8505,9 +8506,9 @@ function renderPlans(){
     Your yes is only recorded here; any real order is placed by you in Kite.</p></div>
     <div class="deskActions"><button class="rbtn" id="lcRefresh">Refresh prices</button></div></div>
    ${lcRiskStripHtml(rd,src)}
-   <div class="card deskCard" style="margin-bottom:12px"><h3>Your week <span class="srcBadge">${esc(src)}</span></h3>
+   <div class="card deskCard" style="margin-bottom:12px"><h3>Your week</h3>
     <p>${wr.exited} finished in 7 days · trades that won ${wr.win_rate===null?"—":wr.win_rate.toFixed(0)+"%"}
-     · net <b class="${wr.total_pnl>=0?"up":"down"}">₹${fmt(wr.total_pnl,0)}</b> · ${wr.total_r.toFixed(2)}R
+     · net <b class="${wr.total_pnl>0?"up":wr.total_pnl<0?"down":""}">₹${fmt(wr.total_pnl,0)}</b>
      ${wr.costliest?`· costliest habit <b>${esc(wr.costliest.tag)}</b> (₹${fmt(wr.costliest.pnl,0)})`:""}
      <br>If price jumps overnight on open plans: −2% gap = <b>₹${fmt(gapLoss(-2),0)}</b> · −5% gap = <b>₹${fmt(gapLoss(-5),0)}</b>
      (at today's prices, ${esc(src)} prices; a jump past your exit price sells at the market price, so loss can be more than planned).</p></div>
@@ -8874,7 +8875,7 @@ function renderScanner(){
      <td><b>${a.score}</b>/100</td><td>${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")}</td><td>${a.rsi.toFixed(0)}</td>
      <td>${fmt(a.entry)}</td><td class="down">${fmt(a.stop)}</td><td class="up">${fmt(a.target)}</td>
      <td>1:${g.netRR.toFixed(2)}${g.netRR<1.8-1e-9?' <span class="warn">below 1.8</span>':""}</td>
-     <td><span class="verdict ${g.pass?"setup":"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
+     <td><span class="verdict ${g.pass?(g.netRR<1.8-1e-9?"almost":"setup"):"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
          <div style="font-size:10px;color:var(--faint)">${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):g.minShare?"1 share risks "+g.riskPctActual.toFixed(2)+"% of your money":"Passed every check, charges included"):esc(g.failed.join("; "))}</div></td>
      <td><button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled title='Watch only at your capital'":""}>Practice</button></td>
    </tr>`).join("")}
@@ -8882,7 +8883,7 @@ function renderScanner(){
    <div class="scanCards">${rows.map(({sym,a,g})=>`
      <div class="scanCard" data-sym="${sym}" role="button" tabindex="0" aria-label="Open ${sym} chart">
        <div class="scanTop"><b>${sym}</b>${META[sym].flag?'<span class="tagchip watch">Watch only</span>':""}
-         <span class="verdict ${g.pass?"setup":"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
+         <span class="verdict ${g.pass?(g.netRR<1.8-1e-9?"almost":"setup"):"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
          <span class="scanScore">${a.score}<span class="muted" style="font-size:11px">/100</span></span></div>
        <div class="scanSetup">${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · RSI ${a.rsi.toFixed(0)} · ${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):"Passed every check, charges included"):esc(g.failed.join("; "))}</div>
        <div class="scanGrid">
@@ -9403,15 +9404,15 @@ function renderPaper(full){
        <div class="posDots" aria-label="${open.length} of 2 practice trades open"><i class="${open.length>=1?"on":""}"></i><i class="${open.length>=2?"on":""}"></i></div>
        <div class="muted" style="font-size:12px">${open.length}/2 practice trades open · money at risk now <b style="color:var(--text)">₹${fmt(openRisk,0)}</b></div>
        <div class="guardBar"><i class="${guardPct>=100?"over":guardPct>=60?"hot":""}" style="width:${guardPct}%"></i></div>
-       <div class="muted" style="font-size:12px">Profit/loss booked today <b class="${todayPnl>=0?"up":"down"}">${todayPnl>=0?"+":""}₹${fmt(todayPnl,0)}</b> · today’s loss limit ₹${fmt(dayLimit,0)} (${state.dayRiskPct}% of ₹${fmt(state.capital,0)})${guardPct>=100?' · <b class="down">LIMIT REACHED — stop for today</b>':""}</div>
+       <div class="muted" style="font-size:12px">Profit/loss booked today <b class="${todayPnl>0?"up":todayPnl<0?"down":""}">${todayPnl>0?"+":""}₹${fmt(todayPnl,0)}</b> · today’s loss limit ₹${fmt(dayLimit,0)} (${state.dayRiskPct}% of ₹${fmt(state.capital,0)})${guardPct>=100?' · <b class="down">LIMIT REACHED — stop for today</b>':""}</div>
        <div class="frow" style="margin-top:9px"><div class="field"><label>Daily loss limit %</label>
          <input id="dayRiskPct" type="number" step="0.25" min="0.25" max="10" value="${state.dayRiskPct}"></div></div>
      </div>
      <div class="card"><h3>Record of finished practice trades</h3>
        <div class="statGrid">
          <div class="stat"><div class="k">Finished trades</div><div class="v">${closed.length}</div></div>
-         <div class="stat"><div class="k">Trades that won</div><div class="v">${closed.length?Math.round(wins.length/closed.length*100):0}%</div></div>
-         <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>=0?"up":"down"}">${expectancy>=0?"+":""}₹${fmt(expectancy,0)}</div></div>
+         <div class="stat"><div class="k">Trades that won</div><div class="v">${closed.length?Math.round(wins.length/closed.length*100)+"%":"—"}</div></div>
+         <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>0?"up":expectancy<0?"down":""}">${expectancy>0?"+":""}₹${fmt(expectancy,0)}</div></div>
          <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>=0?"up":"down"}">₹${fmt(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0),0)}</div></div>
        </div>
        <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record (CSV)</button></div>
@@ -9441,7 +9442,7 @@ function renderPaper(full){
        const progress=targetAmt>0?clamp((equity-state.capital)/targetAmt*100,-100,100):0;
        return `<div class="card"><h3>Money goal · practice money</h3>
        <div class="muted" style="font-size:12px">Started with ₹${fmt(state.capital,0)} → practice money now <b style="color:var(--text)">₹${fmt(equity,0)}</b>
-         (${equity>=state.capital?"+":""}₹${fmt(equity-state.capital,0)} booked + still open, sample prices)</div>
+         (${equity>state.capital?"+₹":equity<state.capital?"−₹":"₹"}${fmt(Math.abs(equity-state.capital),0)} booked + still open, sample prices)</div>
        <div class="goalBar"><i class="${progress<0?"neg":""}" style="width:${Math.abs(progress)}%"></i></div>
        <div class="muted" style="font-size:12px">${Math.round(progress)}% of this month's target (+₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
          Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${(Math.round(dd*100)/100).toFixed(2)}%</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
@@ -10171,8 +10172,8 @@ function renderOptions(){
       <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check shares in one lot and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
-          <option value="call">Buy a call — NIFTY up</option><option value="put">Buy a put — NIFTY down</option>
-          <option value="bullCall">Call spread — up, capped</option><option value="bearPut">Put spread — down, capped</option>
+          <option value="call">Buy a call (up)</option><option value="put">Buy a put (down)</option>
+          <option value="bullCall">Call spread (capped)</option><option value="bearPut">Put spread (capped)</option>
         </select></div>
         <div class="field"><label>NIFTY level (sample)</label><input id="opSpot" type="number" step="50" value="${spot0}"></div>
         <div class="field"><label>Price level you buy</label><input id="opStrike" type="number" step="50" value="${spot0}"></div>
@@ -10257,8 +10258,8 @@ function renderOptions(){
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
         <div class="stat"><div class="k">Moves with NIFTY</div><div class="v">${delta.toFixed(2)}</div></div>
-        <div class="stat"><div class="k">Daily time cost</div><div class="v ${theta>=0?"up":"down"}">${theta>=0?"+":""}${theta.toFixed(2)}</div></div>
-        <div class="stat"><div class="k">If expected movement rises 1%</div><div class="v">${vega.toFixed(2)}</div></div>
+        <div class="stat"><div class="k">Daily time cost</div><div class="v ${theta>0?"up":theta<0?"down":""}">${theta>0?"+₹":theta<0?"−₹":"₹"}${Math.abs(theta).toFixed(2)}</div></div>
+        <div class="stat"><div class="k">If expected movement rises 1%</div><div class="v">₹${vega.toFixed(2)}</div></div>
       </div>
       <canvas class="plot" id="opPayoff"></canvas>
       <div class="tableScroll" style="margin-top:10px"><table class="opStrikeTable">
@@ -11530,7 +11531,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday101";
+const TB_VERSION="2026.12.27-sunday102";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12157,7 +12158,7 @@ function renderIntraday(){
    <div class="anGrid">${setups.map(s=>`
      <div class="card deskCard setupCard" style="cursor:default">
        <h3>${esc(s.engine)} <span class="tagchip ${s.state==="triggered"?"hot":"watch"}">${esc({triggered:"Ready",watching:"Watching",waiting:"Waiting"}[String(s.state).toLowerCase()]||s.state)}</span>
-         <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"Almost ready":"Ready"):"No trade"}</span>
+         <span class="verdict ${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.netRR<1.8-1e-9?"Almost ready":"Ready"):"No trade"}</span>
          <span class="srcBadge">${esc(String(ctx.source).toLowerCase())} prices</span></h3>
        <div class="lv">
          <div><span>Buy near</span><b>${fmt(s.entry)}</b></div>
@@ -12393,7 +12394,7 @@ function renderAlerts(){
     <p>Everything important in one list: shares that look ready, exit/target reached,
     IPO closing days, result-day warnings, old prices and market-mood changes.
     Mark done, or remind in 30 minutes; history keeps what you cleared.</p></div>
-    <span class="tbUnreadTxt">${unread} unread</span>
+    <span class="tbUnreadTxt"${unread?"":' style="color:var(--muted,#888)"'}>${unread} unread</span>
     <span class="tbNoOrders">No orders from alerts</span></div>
    <div class="card" style="margin-bottom:12px">
      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -12666,11 +12667,11 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The bell panel buttons are plain text now, not boxes. Money
-   values on the Dashboard carry the rupee sign. Analysis cards
-   no longer repeat the sample label on every card — it stays at
-   the top. Copied plans no longer say after charges twice.
-   Sample prices stay labelled. No orders are placed here.</p>
+   "Almost ready" is amber now, never green — it is not ready yet,
+   charges eat the gain. Big money numbers carry the rupee sign
+   everywhere, and a zero profit no longer shows green. The chart
+   Analyse button is no longer cut at the right edge. Sample
+   prices stay labelled. No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13069,7 +13070,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
         <div class="dashCard wide"><h3>Analysis snapshot <button data-dash="analysis">Open analysis</button></h3>
           ${top.length?`<div class="dashRows" style="border-top:0;margin-top:0">${top.map(r=>`
             <button class="dashRow" data-dash-sym="${r.sym}"><span><b>${r.sym}</b> · score ${r.a.score} · ${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[r.a.tags[0]]||"")}</span>
-            <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${sign(r.a.changePct)}</span></b></button>`).join("")}</div>
+            <b>₹${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${sign(r.a.changePct)}</span></b></button>`).join("")}</div>
             <p class="dashNote">${setups.length} setup${setups.length===1?"":"s"} passing gates on ${mode.toLowerCase()} bars. A setup is a plan candidate, not a buy signal — entry only on trigger, stop decided first.</p>`
           :`<div class="dashVerdict">NO TRADE — no setup passes the gates right now.</div>
             <p class="dashNote">That is a valid answer. Forcing a trade through a failed gate is how capital leaks. Watchlist stays on the left; click a share to study its chart.</p>`}
@@ -13898,12 +13899,12 @@ function renderDashboardKx(){
     <button data-go="desk">Open morning check →</button></div>
    <div class="tbBreadth" aria-label="How the main shares and sectors are doing"></div>
    <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
-    ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
+    ${marginBlock("Practice money",ico.equity,"₹"+fmt(state.capital,0),"Money you can practise with — not real broker money",
       [["Money in use","₹0"],["Started with","₹"+fmt(state.capital,0)]],"funds")}
    </div>
    <h3 class="kxSectionTitle">Your practice holdings (${hold.length})</h3>
    <div class="kxHoldFlex"><div>
-     <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>${fmt(pnl)}${hold.length?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
+     <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>₹${fmt(pnl)}${hold.length&&pnl!==0?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
      <div class="kxBigSub">Profit or loss</div></div>
     <div class="kxHoldSide">
      <div class="kxSideRow"><span>Value now</span><b>₹${fmt(cur,0)}</b></div>
@@ -13913,8 +13914,8 @@ function renderDashboardKx(){
    <div class="kxQuiet">
     <h3>Best shares today <button data-go="analysis">See full analysis</button></h3>
     ${setups.length?top.map(r=>`<div class="kxQWrap"><button class="kxQRow" data-sym-go="${r.sym}">
-      <span><b>${r.sym}</b> <small>score ${r.a.score}/100 · ${r.a.tags[0]==="UPTREND"?"price going up":r.a.tags[0]==="WEAK TREND"?"price weak":"price moving sideways"}</small><span class="kxSetupPlan">Buy near ${fmt(r.a.entry)} · Exit if wrong ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · Gain after charges is ${r.gate.netRR.toFixed(2)} times the risk${r.gate.netRR<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size</span>':""}</span></span>
-      <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions" aria-haspopup="menu">⋮</button></div>`).join("")+
+      <span><b>${r.sym}</b> <small>score ${r.a.score}/100 · ${r.a.tags[0]==="UPTREND"?"price going up":r.a.tags[0]==="WEAK TREND"?"price weak":"price moving sideways"}</small><span class="kxSetupPlan">Buy near ₹${fmt(r.a.entry)} · Exit if wrong ₹${fmt(r.a.stop)} · Target ₹${fmt(r.a.target)} · Gain after charges is ${r.gate.netRR.toFixed(2)} times the risk${r.gate.netRR<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size</span>':""}</span></span>
+      <b>₹${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions" aria-haspopup="menu">⋮</button></div>`).join("")+
       `<p class="kxNote">These shares pass the safety checks (score, trend, gain vs risk before charges, market mood, size) on ${modeWords()} — same answer as the analysis page. The gain shown is after charges; where it says below our 1.8 rule, charges have eaten too much at this size, so treat it as not ready yet. Ready never means buy now; wait for your price.</p>`
      :`<div class="kxVerdict">No trade today — no share passes all the safety checks right now.</div>
        <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade when the checks fail is how money leaks.</p>`}
@@ -14207,7 +14208,7 @@ function renderHoldings(){
   const pnl=all.reduce((t,r)=>t+r.pnl,0),day=all.reduce((t,r)=>t+r.dayPnl,0);
   const pnlPct=invested?pnl/invested*100:0,dayPct=cur?day/cur*100:0;
   const big=(n)=>{const s=fmt(Math.abs(n));const [a,b]=s.split(".");
-    return`<span>${n<0?"−":""}${a}<small>.${b||"00"}</small></span>`};
+    return`<span>${n<0?"−₹":"₹"}${a}<small>.${b||"00"}</small></span>`};
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Holdings (${all.length})</h2>
     <select class="kxSelect" id="kxHoldFilter" aria-label="Holdings filter">
@@ -14222,9 +14223,9 @@ function renderHoldings(){
      <div class="kxStat"><div class="kxStatLabel">Money put in</div><div class="kxStatVal">${big(invested)}</div></div>
      <div class="kxStat"><div class="kxStatLabel">Value now</div><div class="kxStatVal">${big(cur)}</div></div>
      <div class="kxStat"><div class="kxStatLabel">Today's profit or loss</div>
-       <div class="kxStatVal ${cls(day)}">${big(day)}<span class="kxPctChip ${day>=0?"pos":""}">${pctSigned(dayPct)}</span></div></div>
+       <div class="kxStatVal ${day===0?"":cls(day)}">${big(day)}${day===0?"":`<span class="kxPctChip ${day>0?"pos":""}">${pctSigned(dayPct)}</span>`}</div></div>
      <div class="kxStat"><div class="kxStatLabel">Total profit or loss</div>
-       <div class="kxStatVal ${cls(pnl)}">${big(pnl)}<span class="kxPctChip ${pnl>=0?"pos":""}">${pctSigned(pnlPct)}</span></div></div>
+       <div class="kxStatVal ${pnl===0?"":cls(pnl)}">${big(pnl)}${pnl===0?"":`<span class="kxPctChip ${pnl>0?"pos":""}">${pctSigned(pnlPct)}</span>`}</div></div>
    </div>
    <div class="kxTableWrap"><table class="kxTable kxHoldTable"><thead><tr>
      <th>Share</th><th class="num">Shares</th><th class="num">Bought at</th><th class="num">Price now</th>
@@ -14307,7 +14308,7 @@ function renderPositions(){
     <span class="kxHeadRight"><button class="kxLink" id="kxIntraDesk">Same-day practice</button></span></div>
    <div class="kxSummary" style="grid-template-columns:repeat(3,1fr)">
      <div class="kxStat"><div class="kxStatLabel">Open practice trades</div><div class="kxStatVal">${hold.length}<small> of 2 allowed</small></div></div>
-     <div class="kxStat"><div class="kxStatLabel">Profit or loss so far</div><div class="kxStatVal ${cls(pnl)}">${fmt(pnl)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Profit or loss so far</div><div class="kxStatVal ${pnl===0?"":cls(pnl)}">₹${fmt(pnl)}</div></div>
      <div class="kxStat"><div class="kxStatLabel">Most you can lose today</div><div class="kxStatVal">₹${fmt(state.capital*state.dayRiskPct/100,0)}<small>${state.dayRiskPct}% of your money</small></div></div>
    </div>
    <div class="kxTableWrap"><table class="kxTable kxPosTable"><thead><tr>
@@ -14336,7 +14337,7 @@ function renderFunds(){
   dash.innerHTML=`<div class="kxPage">
    <h2 class="kxHi" style="margin-bottom:30px">Funds</h2>
    <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
-    ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
+    ${marginBlock("Practice money",ico.equity,"₹"+fmt(state.capital,0),"Money you can practise with — not real broker money",
       [["Money in use","₹0"],["Started with","₹"+fmt(state.capital,0)]],"funds")}
    </div>
    <div class="kxQuiet"><h3>Your safety limits <button data-go="report">Today’s report</button></h3>
@@ -14383,7 +14384,7 @@ function renderIpoKx(){
       <button class="kxLink" id="kxIpoAdd">+ Add IPO</button></span></div>
     <div class="kxTableWrap"><table class="kxTable kxIpoTable"><thead><tr>
       <th>IPO</th><th>Open dates</th><th class="num">Price per share (₹)</th>
-      <th class="num">Smallest amount to apply (₹)</th><th>Our view</th><th></th><th></th></tr></thead><tbody>
+      <th class="num">Smallest amount to apply (₹)</th><th>Our view</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map(i=>{const v=ipoVerdict(i);
       const status=i.close<today?"Closed":i.open&&i.open>today?"Coming soon":"Open now";
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
@@ -14589,10 +14590,10 @@ function chartTab(tab){
         ["Our score",a.score+" out of 100"],["Decision",unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"Almost ready — passes checks before charges, but "+netShortText(unifiedGate(sym,a).netRR):"Ready — every check passes, charges included"):"No trade — "+unifiedGate(sym,a).failed.join("; ")],
         ["What stands out",a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t.charAt(0)+t.slice(1).toLowerCase())).join(", ")],
         ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle, above 70 is very fast, below 30 is very slow"],
-        ["Buy near / exit if wrong / target",fmt(a.entry)+" / "+fmt(a.stop)+" / "+fmt(a.target)],
+        ["Buy near / exit if wrong / target","₹"+fmt(a.entry)+" / ₹"+fmt(a.stop)+" / ₹"+fmt(a.target)],
         ["Gain compared with risk","after charges, gain is "+unifiedGate(sym,a).netRR.toFixed(2)+" times the risk"+(unifiedGate(sym,a).netRR<1.8-1e-9?" — below our 1.8 rule at this size":"")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
-     <p style="margin-top:22px"><button class="kxBtn" id="kxFundAnalysis">See full analysis</button></p>`;
+     <p style="margin-top:22px"><button class="kxLink" id="kxFundAnalysis">See full analysis</button></p>`;
     q("#kxFundAnalysis").onclick=()=>openTab("analysis",true);
   }else{
     const bars=DataAdapter.getBars(sym,"1D"),closes=bars.map(b=>b.close);
@@ -14601,18 +14602,18 @@ function chartTab(tab){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Technicals</h2>
      <p class="kxNote" style="margin:0 0 18px">${esc(indicatorReading(bars))}</p>
      ${[["Our score",a.score+" out of 100 · direction "+a.parts.trend+" of 30 · speed "+a.parts.momentum+" of 25"],
-        ["Price vs 20-day average",fmt(a.last.close)+" vs "+fmt(e20||0)],
-        ["Price vs 50-day average",fmt(a.last.close)+" vs "+fmt(e50||0)],
+        ["Price vs 20-day average","₹"+fmt(a.last.close)+" vs ₹"+fmt(e20||0)],
+        ["Price vs 50-day average","₹"+fmt(a.last.close)+" vs ₹"+fmt(e50||0)],
         ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle"],
         ["Usual daily movement","₹"+fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"% a day)"],
-        ["Support — price often stops falling near",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
-        ["Resistance — price often stops rising near",lv.resistance&&lv.resistance[0]?fmt(lv.resistance[0].price):"—"],
+        ["Support — price often stops falling near",lv.support&&lv.support[0]?"₹"+fmt(lv.support[0].price):"—"],
+        ["Resistance — price often stops rising near",lv.resistance&&lv.resistance[0]?"₹"+fmt(lv.resistance[0].price):"—"],
         ["Decision",unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"Almost ready — passes checks before charges, but "+netShortText(unifiedGate(sym,a).netRR):"Ready — every check passes, charges included"):"No trade — "+unifiedGate(sym,a).failed.join("; ")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
-     <p style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap">
-      <button class="kxBtn" id="kxTechInd">Indicators</button>
-      <button class="kxBtn" id="kxTechOsc">${document.body.classList.contains("kxOsc")?"Hide":"Show"} lower chart</button>
-      <button class="kxBtn" id="kxTechAnalysis">See full analysis</button></p>`;
+     <p style="margin-top:22px;display:flex;gap:22px;flex-wrap:wrap">
+      <button class="kxLink" id="kxTechInd">Indicators</button>
+      <button class="kxLink" id="kxTechOsc">${document.body.classList.contains("kxOsc")?"Hide":"Show"} lower chart</button>
+      <button class="kxLink" id="kxTechAnalysis">See full analysis</button></p>`;
     q("#kxTechInd").onclick=openIndicators;
     q("#kxTechOsc").onclick=()=>{document.body.classList.toggle("kxOsc");chartTab("technicals")};
     q("#kxTechAnalysis").onclick=()=>openTab("analysis",true);
@@ -16240,7 +16241,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday101</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday102</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20554,6 +20555,9 @@ body.dark .mcBar .track{background:rgba(255,255,255,.14)!important}
 .tbMobOnly{display:none}
 @media(max-width:900px){.tbDeskOnly{display:none}.tbMobOnly{display:inline}}
 #toolbar{overflow-x:auto;scrollbar-width:none}
+.kxPlanAnalyse{position:sticky;right:0;flex:none;background:var(--kx-bg,#fff);padding-left:10px;box-shadow:-10px 0 12px -8px rgba(0,0,0,.18);z-index:2}
+body.dark .kxPlanAnalyse{background:#1c202b}
+@media(max-width:1520px){#toolbar .kxActLbl{display:none}}
 #toolbar::-webkit-scrollbar{display:none}
 .kxPlanAnalyse{flex:none;position:sticky;right:0;background:var(--panel,#fff);padding-left:10px}
 body.dark .kxPlanAnalyse{background:#161a23}
