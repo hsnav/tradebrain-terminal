@@ -2390,10 +2390,10 @@ function regimeInfo(){
   const idxPts=(nifty.parts.trend>=12?1:0)+(bank.parts.trend>=12?1:0);
   const label=idxPts===2&&above>=7?"RISK_ON":idxPts>=1&&above>=5?"NEUTRAL":
     above>=4?"DEFENSIVE":"NO_TRADE_BIAS";
-  const permits={RISK_ON:"Swing setups permitted at normal size.",
-    NEUTRAL:"Only the strongest gated setups; normal discipline.",
-    DEFENSIVE:"No fresh swing longs unless exceptional; setups are watch-only.",
-    NO_TRADE_BIAS:"Indices and breadth against longs; NO TRADE is the default."}[label];
+  const permits={RISK_ON:"Market is supporting buys — normal trade size is fine.",
+    NEUTRAL:"Market is mixed — only the strongest setups, normal discipline.",
+    DEFENSIVE:"Market is weak — avoid new buys; setups are watch-only.",
+    NO_TRADE_BIAS:"Market is against buying — no trade is the default."}[label];
   return{label,permits,above,adv,idxPts};
 }
 function netRRFor(entry,stop,target,qty){
@@ -5534,7 +5534,7 @@ function openDrawingList(){
    <h3 style="margin-top:14px">Indicators on chart (${activeInd.length})</h3>
    ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
      <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
-     :`<div class="empty"><b>No indicators on</b>Open fx Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}`);
+     :`<div class="empty"><b>No indicators on</b>Tap Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -7734,7 +7734,7 @@ function renderDesk(){
            <span><b>${sym}</b> <span class="tagchip hot">${sa.tags[0]}</span><br>
            <small>Entry ${fmt(sa.entry)} · Stop ${fmt(sa.stop)} · Target ${fmt(sa.target)} · RR 1:${sa.rr.toFixed(2)}</small></span>
            <span class="deskScore">${sa.score}</span>
-           <button class="rbtn" data-desk-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Paper</button>
+           <button class="rbtn" data-desk-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Paper trade</button>
          </div>`).join("")
        :`<div class="empty"><b>No setup passes all gates</b>NO TRADE is a valid verdict. Highest scores are still listed in the Scanner with the failing gate named.</div>
          ${rows.slice(0,3).map(({sym,a:sa})=>`<div class="deskRow" data-desk-sym="${sym}" role="button" tabindex="0">
@@ -7812,8 +7812,8 @@ function localAnalysisPack(){
       entry_zone:[a.entry*0.998,a.entry*1.004],stop:a.stop,target:a.target,
       gross_rr:a.rr,net_rr:netRR,qty,capital_needed:qty*a.entry,
       risk_amount:qty*(a.entry-a.stop),
-      reason:`Local ${DataAdapter.mode(sym).toLowerCase()} engine: ${a.tags.join(", ")}, RSI ${a.rsi.toFixed(0)}. Backend pack adds the five named setup engines.`,
-      invalidation:`Daily close below ₹${fmt(a.stop)} invalidates this draft.`,
+      reason:`Why: ${a.tags.join(", ").toLowerCase()}, RSI ${a.rsi.toFixed(0)} (${DataAdapter.mode(sym).toLowerCase()} prices). Laptop analysis checks five more setup types.`,
+      invalidation:`a daily close below ₹${fmt(a.stop)} cancels this plan.`,
       event_risk:lcEventRisk(sym).detail,
       failed_gates:failed,verdict:failed.length?"WATCH":"SETUP",
       last_bar_time:a.last.time};
@@ -7824,12 +7824,12 @@ function localAnalysisPack(){
   setups.forEach(s=>s.failed_gates.forEach(g=>failCounts[g]=(failCounts[g]||0)+1));
   const mode=DataAdapter.mode(state.symbol).toLowerCase();
   return{generated_at_ist:new Date().toISOString(),source:mode+" (local engine)",
-    honesty:`Levels based on ${mode} bars in this tab. `+
-      (mode==="sample"?"Sample bars prove the engine, not an edge — no call may be given from this pack.":
+    honesty:`Levels use ${mode} prices in this tab. `+
+      (mode==="sample"?"Sample prices only test the maths — do not trade from this screen.":
        "Verify live price in Kite before any order; Muse places no orders."),
     capital:state.capital,risk_pct:state.riskPct,
     regime:{label,permits,breadth_above_ema50:above+"/13",advancers:adv+"/13",
-      index_points:idxPts+"/2 (local)",volatility:"see ATR% per symbol"},
+      index_points:idxPts+" of 2",volatility:"see ATR% per symbol"},
     verdict:passing.length?"SETUPS_AVAILABLE":"NO_TRADE",
     setups_passing_gates:passing,
     watch_setups:setups.filter(s=>s.verdict!=="SETUP").slice(0,6),
@@ -7995,47 +7995,48 @@ function setupCard(s,src){
    <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${s.engine}</span>
      <span class="verdict ${s.verdict==="SETUP"?"setup":"no"}">${s.verdict}</span>
      <span class="srcBadge">${esc(src)}</span>
-     <button class="scoreBtn" data-an-score="${s.symbol}" title="Score breakdown">${s.score}/100</button></h3>
+     <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
      <div><span>Entry</span><b>${fmt(s.entry)}</b></div>
      <div><span>Stop</span><b class="down">${fmt(s.stop)}</b></div>
      <div><span>Target</span><b class="up">${fmt(s.target)}</b></div>
-     <div><span>Net RR · Qty</span><b>1:${s.net_rr.toFixed(2)} · ${s.qty}</b></div>
+     <div><span>Reward:risk</span><b>1:${s.net_rr.toFixed(2)} · Qty ${s.qty}</b></div>
    </div>
    <p>${esc(s.reason)}</p>
-   <p><b>Invalidation:</b> ${esc(s.invalidation)}<br>
-   <span class="muted">Capital ₹${fmt(s.capital_needed,0)} · Risk ₹${fmt(s.risk_amount,0)} · Event risk: ${esc(s.event_risk||"unknown")}</span>
-   ${(s.failed_gates||[]).length?`<br><span class="warn">Failed gates: ${s.failed_gates.join(", ")}</span>`:""}
-   ${s.also_firing?`<br><span class="muted">Also firing: ${s.also_firing.join(", ")}</span>`:""}</p>
+   <p><b>Plan fails if:</b> ${esc(s.invalidation)}<br>
+   <span class="muted">Capital ₹${fmt(s.capital_needed,0)} · Risk ₹${fmt(s.risk_amount,0)} · News/results check: ${esc(s.event_risk||"unknown")}</span>
+   ${(s.failed_gates||[]).length?`<br><span class="warn">Checks not passed: ${s.failed_gates.join(", ")}</span>`:""}
+   ${s.also_firing?`<br><span class="muted">Also matches: ${s.also_firing.join(", ")}</span>`:""}</p>
    <div class="btnRow">
-     <button class="rbtn" data-an-paper="${s.symbol}" ${s.qty<1||META[s.symbol]?.flag==="WATCH ONLY"?"disabled":""}>Paper</button>
+     <button class="rbtn" data-an-paper="${s.symbol}" ${s.qty<1||META[s.symbol]?.flag==="WATCH ONLY"?"disabled":""}>Paper trade</button>
      <button class="rbtn" data-an-copy="${s.symbol}">Copy plan</button>
-     <button class="rbtn" data-an-call="${s.symbol}">Call card</button>
-     <button class="rbtn" data-an-chart="${s.symbol}">Chart + levels</button>
+     <button class="rbtn" data-an-call="${s.symbol}">Trade summary</button>
+     <button class="rbtn" data-an-chart="${s.symbol}">See on chart</button>
    </div></div>`;
 }
 function paintAnalysis(p){
   analysisPack=p;
-  const src=String(p.source||"").toUpperCase();
+  const srcRaw=String(p.source||"").toUpperCase();
+  const src=srcRaw.includes("SAMPLE")?"Sample prices":srcRaw.includes("IMPORT")?"Imported prices":srcRaw.includes("LIVE")?"Live prices":"Laptop analysis";
   const def=p.regime.label==="DEFENSIVE"||p.regime.label==="NO_TRADE_BIAS";
   const all=[...(p.setups_passing_gates||[]),...(p.watch_setups||[])];
   $("#bottomBody").innerHTML=`
-   <div class="deskHead"><div><h3>Analysis desk · Muse's decision pack</h3>
+   <div class="deskHead"><div><h3>Analysis — today's setups</h3>
     <p>${esc(p.honesty)}</p></div>
     <div class="deskActions">
-      <button class="rbtn" id="anFetch" title="Needs the TradeBrain backend running on your LOQ (start.bat)">Fetch backend pack · LOQ</button>
-      <button class="rbtn" id="anCopyJson">Copy pack JSON</button>
-      <button class="rbtn" id="anCopyMd">Copy morning brief v2</button>
-      <button class="rbtn" id="anPrint">Print brief</button>
+      <button class="rbtn" id="anFetch" title="Needs TradeBrain running on your laptop (start.bat)">Load laptop analysis</button>
+      <button class="rbtn" id="anCopyJson">Copy analysis data</button>
+      <button class="rbtn" id="anCopyMd">Copy morning brief</button>
+      <button class="rbtn" id="anPrint">Print</button>
     </div></div>
    <div class="regimeBanner ${def?"def":""}">
      <div><div class="rl">${esc(p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
      <span class="srcBadge">${esc(src)}</span>
-     <span class="muted" style="font-size:12px">Breadth ${esc(p.regime.breadth_above_ema50)} above EMA50 ·
-       advancers ${esc(p.regime.advancers)} · index ${esc(p.regime.index_points)} ·
-       volatility ${esc(p.regime.volatility)} · slots left ${p.risk_state?.slots_left??"—"}/2</span>
-     <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?"setup":"no"}">${p.verdict==="SETUPS_AVAILABLE"?"SETUPS AVAILABLE":"NO TRADE"}</span>
+     <span class="muted" style="font-size:12px">Market breadth: ${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
+       ${esc(p.regime.advancers)} rising today · indexes supporting buys: ${esc(p.regime.index_points)} ·
+       trade slots left ${p.risk_state?.slots_left??"—"} of 2</span>
+     <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?"setup":"no"}">${p.verdict==="SETUPS_AVAILABLE"?"Setups found":"No trade today"}</span>
    </div>
    ${lcRiskStripHtml(p.lifecycle?.risk_desk?.can_trade!==undefined?p.lifecycle.risk_desk:p.lifecycle?.risk_desk?{
       capital:p.lifecycle.risk_desk.capital,risk_per_trade:p.lifecycle.risk_desk.risk_per_trade_inr,
@@ -8048,17 +8049,17 @@ function paintAnalysis(p){
    ${p.lifecycle?.exit_instructions?.length?`<div class="empty" style="margin-bottom:12px">
      <b>Exit instructions firing</b>${p.lifecycle.exit_instructions.map(x=>esc(x.text||x.reason||"")).join("<br>")}</div>`:""}
    ${p.setups_passing_gates?.length?`<div class="anGrid">${p.setups_passing_gates.map(s=>setupCard(s,src)).join("")}</div>`
-     :`<div class="empty" style="margin-bottom:12px"><b>NO TRADE — no setup passes every gate</b>
+     :`<div class="empty" style="margin-bottom:12px"><b>No trade today — no setup passes every check</b>
        ${(p.no_trade_reasons||[]).map(esc).join(" · ")||"No engine fired."}
-       Forcing a trade through a failed gate is how capital leaks.</div>`}
-   ${p.watch_setups?.length?`<h3 style="margin:4px 0 10px">Watch setups · trigger-based, not entries yet <span class="srcBadge">${esc(src)}</span></h3>
+       Forcing a trade that fails a check is how money leaks.</div>`}
+   ${p.watch_setups?.length?`<h3 style="margin:4px 0 10px">Watch only — wait for the trigger, do not enter yet <span class="srcBadge">${esc(src)}</span></h3>
      <div class="anGrid">${p.watch_setups.map(s=>setupCard(s,src)).join("")}</div>`:""}
    ${attributionHtml(p.attribution||localAttribution(),src)}
-   <div class="card deskCard"><h3>Watchlist · ranked universe <span class="srcBadge">${esc(src)}</span></h3>
+   <div class="card deskCard"><h3>All tracked shares, ranked <span class="srcBadge">${esc(src)}</span></h3>
     <div class="anTableWrap"><table><thead><tr><th>Symbol</th><th>Close</th><th>Chg%</th>
-     <th>RSI</th><th>RS20</th><th>Confluence 15m/1h/1D</th><th>Score</th><th>Verdict</th><th>Data</th></tr></thead>
+     <th>RSI</th><th>Strength</th><th>Timeframes agree</th><th>Score</th><th>View</th><th>Data quality</th></tr></thead>
     <tbody>${p.watchlist.map(w=>w.last_close===undefined?
-      `<tr><td><b>${w.symbol}</b></td><td colspan="7" class="muted">insufficient bars</td><td>${w.quality?.grade||"C"}</td></tr>`:
+      `<tr><td><b>${w.symbol}</b></td><td colspan="7" class="muted">not enough price history</td><td>${w.quality?.grade||"C"}</td></tr>`:
       `<tr class="clickable" data-an-row="${w.symbol}"><td><b>${w.symbol}</b>${w.watch_only?' <span class="tagchip watch">WATCH ONLY</span>':""}
        <div style="font-size:10px;color:var(--faint)">${esc(w.sector||"")} · ${esc(w.best_engine||"no engine")}</div></td>
        <td>${fmt(w.last_close)}</td><td class="${w.change_pct>=0?"up":"down"}">${w.change_pct>=0?"+":""}${w.change_pct.toFixed(2)}</td>
@@ -8328,11 +8329,11 @@ function lcWeeklyReview(){
 }
 function lcRiskStripHtml(rd,src){
   return`<div class="riskStrip">
-   <span class="verdict ${rd.can_trade?"setup":"no"}" title="Risk limits only — the setup verdict above still decides">${rd.can_trade?"RISK LIMITS OK":"RISK LIMITS BLOCKED"}</span>
+   <span class="verdict ${rd.can_trade?"setup":"no"}" title="Risk limits only — the setup verdict above still decides">${rd.can_trade?"Risk limits fine":"Risk limit reached"}</span>
    <span>Capital <b>₹${fmt(rd.capital,0)}</b></span>
    <span>Risk/trade <b>₹${fmt(rd.risk_per_trade,0)}</b></span>
-   <span>Open <b>${rd.open}/2</b> · slots <b>${rd.slots_free}</b></span>
-   <span>Heat <b>₹${fmt(rd.heat,0)}</b> (${rd.heat_pct.toFixed(1)}%)</span>
+   <span>Open trades <b>${rd.open} of 2</b> · slots free <b>${rd.slots_free}</b></span>
+   <span>Money at risk now <b>₹${fmt(rd.heat,0)}</b> (${rd.heat_pct.toFixed(1)}%)</span>
    <span>Day P&amp;L <b class="${rd.day_pnl>=0?"up":"down"}">₹${fmt(rd.day_pnl,0)}</b> / limit −₹${fmt(rd.day_limit,0)}</span>
    ${rd.size_multiplier<1?`<span class="warn">Size ×0.5 (weekly guard)</span>`:""}
    ${rd.reasons.length?`<span class="warn">${rd.reasons.map(esc).join(" · ")}</span>`:""}
@@ -11458,7 +11459,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday78";
+const TB_VERSION="2026.12.27-sunday79";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14424,17 +14425,17 @@ let kxRange=store.get("kxRange","6M");
 const legacyTools=document.createElement("div");legacyTools.id="kxLegacyTools";
 while(toolbar.firstChild)legacyTools.appendChild(toolbar.firstChild);
 chartCol.appendChild(legacyTools);
-const TF_LABEL={"5m":"5","15m":"15","1h":"60","1D":"D","1W":"W"};
+const TF_LABEL={"5m":"5m","15m":"15m","1h":"1h","1D":"1D","1W":"1W"};
 toolbar.innerHTML=`
  <button class="kxChartSearch" id="kxChartSearch" title="Search symbol">${ico.search}<span id="kxChartSym">${esc(state.symbol)}</span></button>
  <button class="kxToolBtn" id="kxAddWatch" title="Add to watchlist" aria-label="Add to watchlist">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
  <span class="kxToolSep"></span>
- <button class="kxToolBtn" id="kxTfBtn" title="Interval" aria-haspopup="true"><b id="kxTfLabel">${TF_LABEL[state.tf]||"D"}</b></button>
+ <button class="kxToolBtn" id="kxTfBtn" title="Candle size" aria-label="Candle size" aria-haspopup="true"><b id="kxTfLabel">${TF_LABEL[state.tf]||"1D"}</b></button>
  <button class="kxToolBtn" id="kxTypeBtn" title="Chart type" aria-haspopup="true">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4v16M7 8h4v7H7zM16 3v18M16 6h4v9h-4z" transform="translate(-1.5 0)"/></svg></button>
  <span class="kxToolSep"></span>
- <button class="kxToolBtn" id="kxIndBtn" title="Indicators"><span class="kxFx">fx</span> Indicators</button>
+ <button class="kxToolBtn" id="kxIndBtn" title="Indicators">Indicators</button>
  <button class="kxToolBtn" id="kxLayoutBtn" title="Chart layout" aria-haspopup="true">${ico.grid}</button>
  <button class="kxToolBtn" id="kxNoteBtn" title="Note and tag for this symbol" aria-label="Symbol note">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="m9 15 5-5 2 2-5 5H9v-2Z"/></svg></button>
@@ -14524,7 +14525,7 @@ function renderLegend(bar){
   const prev=i>0?bars[i-1].close:bar.open;
   const chg=bar.close-prev,pct=prev?chg/prev*100:0,up=chg>=0;
   const tfTxt=state.tf==="1D"?"1D":state.tf;
-  const ohlc=`<span class="${up?"kxTeal":"down"}">O${fmt(bar.open)} H${fmt(bar.high)} L${fmt(bar.low)} C${fmt(bar.close)} ${signed(chg)} (${pctSigned(pct)})</span>`;
+  const ohlc=`<span class="${up?"kxTeal":"down"}">Open ${fmt(bar.open)} · High ${fmt(bar.high)} · Low ${fmt(bar.low)} · Close ${fmt(bar.close)} ${signed(chg)} (${pctSigned(pct)})</span>`;
   q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${tfTxt} · NSE</span>
     <span class="kxModeDot" title="${modeLabel()} bars">${modeLabel()}</span> ${ohlc}`;
   const indRows=Object.keys(IND_LABELS).filter(k=>state.indicators[k]).map(k=>{
@@ -14612,7 +14613,7 @@ function renderRail(){
     return`<span class="kxRailGroup"><button class="kxRailBtn ${state.tool===tool[0]?"active":""}"
       data-rail-group="${g.id}" data-rail-tool="${tool[0]}" title="${tool[1]}${g.tools.length>1?" — hold / right-click for more":""}"
       aria-label="${tool[1]}">${tool[2]}</button>
-      ${g.tools.length>1?`<button class="kxRailCaret" data-rail-fly="${g.id}" aria-label="More ${g.label} tools">›</button>`:""}</span>`}).join("")+
+      ${g.tools.length>1?`<button class="kxRailCaret" data-rail-fly="${g.id}" title="More ${g.label} tools" aria-label="More ${g.label} tools">›</button>`:""}</span>`}).join("")+
    `<span class="kxRailSep"></span>
     <button class="kxRailBtn ${state.magnet?"active":""}" id="kxRailMagnet" title="Magnet — snap to OHLC" aria-label="Magnet snap">⊙</button>
     <button class="kxRailBtn kxRailAct ${window.tbStayDraw?"active":""}" id="kxRailStay" title="Stay in drawing mode — tool stays armed after each drawing" aria-label="Stay in drawing mode" aria-pressed="${window.tbStayDraw?"true":"false"}"><span>📌</span><em>Stay</em></button>
@@ -14706,7 +14707,7 @@ function renderRangeStrip(){
   const oscOn=document.body.classList.contains("kxOsc");
   rangeStrip.innerHTML=RANGES.map(r=>
     `<button data-range="${r}" class="${kxRange===r?"active":""}">${r}</button>`).join("")+
-   `<button id="kxOscToggle" class="${oscOn?"active":""}" title="Show/hide oscillator pane (RSI, TB Pulse, Aroon…)" aria-pressed="${oscOn}">Oscillator</button>`+
+   `<button id="kxOscToggle" class="${oscOn?"active":""}" title="Show or hide the lower chart (RSI, TB Pulse and similar)" aria-pressed="${oscOn}">Lower chart</button>`+
    `<span class="kxRangeNote">${modeLabel()} bars · range zooms, interval stays ${TF_LABEL[state.tf]||state.tf}</span>`;
   rangeStrip.querySelectorAll("[data-range]").forEach(b=>b.addEventListener("click",()=>setRange(b.dataset.range)));
   const ot=rangeStrip.querySelector("#kxOscToggle");
@@ -14791,7 +14792,7 @@ function openIndicators(){
    <div id="kxIndCatalog">
    ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
-   <div class="kxMenuHead">Oscillator pane</div>
+   <div class="kxMenuHead">Lower chart</div>
    ${[["tbpulse","TB Pulse (TradeBrain composite)"],["rsi","RSI "+state.indSettings.rsi],["macd","MACD"],["stoch","Stochastic"],
       ["mfi","Money Flow Index 14"],["cmf","Chaikin Money Flow 20"],["squeeze","Squeeze momentum"],
       ["adx","ADX 14"],["atr","ATR 14"],
@@ -16118,7 +16119,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday78</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday79</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16606,7 +16607,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     let hol="";try{const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);hol=h?(h.name||"Exchange holiday"):""}catch(e){}
     if(hol||!trading(iso)||mins<555||mins>=930){
       const mkt=window.tbMarketState?window.tbMarketState(ist):null;
-      return{tf,open:false,label:tf+" candle · paused",
+      return{tf,open:false,label:tf+" candle · market closed",
         tip:"Market "+(hol?("closed ("+hol+")"):(mkt?mkt.label.toLowerCase():"closed"))+
           " — candle countdown resumes at the next session. Do not act on an unclosed candle."};
     }
@@ -16615,12 +16616,12 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     else if(tf==="1W"){
       const fri=new Date(ist);fri.setDate(ist.getDate()+(5-ist.getDay()));
       const sec=(fri-ist)/1000+(930-mins)*60;
-      return{tf,open:true,sec,label:tf+" candle · "+fmt(sec),soon:sec<3600,
+      return{tf,open:true,sec,label:tf+" candle closes in "+fmt(sec),soon:sec<3600,
         tip:"Weekly candle closes Friday 3:30 PM IST. Wait for the close before deciding."};
     }else closeMin=930;
     const sec=(closeMin-mins)*60;
     const ch=Math.floor(closeMin/60),cm=closeMin%60;
-    return{tf,open:true,sec,label:tf+" candle · "+fmt(sec),soon:sec<60,
+    return{tf,open:true,sec,label:tf+" candle closes in "+fmt(sec),soon:sec<60,
       tip:tf+" candle closes "+(ch>12?ch-12:ch)+":"+String(cm).padStart(2,"0")+
         " "+(ch>=12?"PM":"AM")+" IST. Wait for the close before deciding."};
   }
@@ -16634,11 +16635,10 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   }
   const st=document.createElement("style");
   st.textContent="#tbCandle{position:absolute;bottom:64px;left:52px;z-index:6;"+
-    "background:rgba(255,255,255,.92);color:#555;border:1px solid #e6e6e6;border-radius:99px;"+
-    "padding:3px 10px;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;"+
-    "box-shadow:0 1px 4px rgba(0,0,0,.06);pointer-events:none}"+
+    "background:none;color:#888;border:0;"+
+    "padding:0;font-size:10.5px;font-weight:600;white-space:nowrap;pointer-events:none}"+
     "#tbCandle.soon{color:#b26a00;border-color:#e0a100}"+
-    "body.dark #tbCandle{background:rgba(28,32,43,.92);color:#aab;border-color:#2a2f3d}"+
+    "body.dark #tbCandle{color:#9aa3b2}"+
     "body.dark #tbCandle.soon{color:#e0a100;border-color:#e0a100}"+
     "@media(max-width:900px){#tbCandle{left:44px;bottom:64px}}";
   document.head.appendChild(st);
@@ -20286,5 +20286,42 @@ if(menu&&!menu.querySelector("[data-tb-guide]")){
 }
 })();
 </script>
+
+<style>
+/* Round 79: Analyse desk de-boxed (Vansh: dabba/box look nahi, jargon nahi).
+   Chips/pills/cards -> plain text + hairlines, Kite-like. */
+#bottomBody .tagchip,#bottomBody .verdict,#bottomBody .srcBadge{
+  background:none!important;border:0!important;border-radius:0!important;
+  padding:0!important;letter-spacing:0!important;font-size:11.5px!important;
+  font-weight:700;text-transform:none}
+#bottomBody .regimeBanner{background:none!important;border:0!important;
+  border-top:1px solid var(--kx-line,#e6e6e6);border-bottom:1px solid var(--kx-line,#e6e6e6);
+  border-radius:0!important;padding:12px 2px}
+body.dark #bottomBody .regimeBanner{border-color:#2a2f3d}
+#bottomBody .setupCard{background:none!important;border:0!important;box-shadow:none!important;
+  border-top:1px solid var(--kx-line,#e6e6e6);border-radius:0!important;padding:14px 2px}
+body.dark #bottomBody .setupCard{border-color:#2a2f3d}
+#bottomBody .deskActions .rbtn,#bottomBody .setupCard .btnRow .rbtn{
+  background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  color:#387ed1;font-weight:600;padding:8px 10px 8px 0;min-height:40px}
+#bottomBody .deskActions .rbtn:hover,#bottomBody .setupCard .btnRow .rbtn:hover{
+  text-decoration:underline;transform:none}
+#bottomBody .setupCard .lv span{text-transform:none;letter-spacing:0;font-size:11px}
+@media(max-width:900px){
+  /* version marker was sitting on the range strip (probe79 screenshot) */
+  #tbVersionMark{bottom:118px!important;right:8px}
+}
+</style>
+
+<style>
+/* Round 79b: risk strip de-boxed; mobile range strip fits Lower chart */
+#bottomBody .riskStrip{background:none!important;border:0!important;border-radius:0!important;
+  border-bottom:1px solid var(--kx-line,#e6e6e6);padding:10px 2px}
+body.dark #bottomBody .riskStrip{border-color:#2a2f3d}
+@media(max-width:900px){
+  #kxRangeStrip{padding-left:44px;padding-right:6px}
+  #kxRangeStrip button{padding:6px 7px;font-size:12px}
+}
+</style>
 </body>
 </html>
