@@ -1580,6 +1580,12 @@ body.dark .dashVerdict{color:var(--text)}
   .dashGrid{grid-template-columns:1fr;gap:14px}
   .dashHi{font-size:20px}
 }
+/* round94: pill labels and row buttons become plain text, no dabba */
+.srcBadge,.paperBadge,.tagchip{background:none!important;border:none!important;
+  border-radius:0!important;padding:0!important;letter-spacing:0!important;
+  text-transform:none!important;font-size:11px!important;font-weight:700}
+.rbtn{background:none!important;border:none!important;box-shadow:none!important;
+  color:var(--blue,#387ed1)!important;font-weight:600;padding:6px 4px!important;min-height:32px}
 </style>
 
 </head>
@@ -8070,7 +8076,7 @@ function paintAnalysis(p){
      <p>${esc(p.regime.permits)}</p></div>
      <span class="srcBadge">${esc(src)}</span>
      <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
-       ${esc(p.regime.advancers)} rising today · big indexes helping buys: ${esc(p.regime.index_points)} ·
+       ${esc(p.regime.advancers)} rising today · big indexes in favour: ${esc(p.regime.index_points)} ·
        practice trade places left ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?"setup":"no"}">${p.verdict==="SETUPS_AVAILABLE"?"Shares found":"No trade today"}</span>
    </div>
@@ -8123,8 +8129,9 @@ function paintAnalysis(p){
     const s=findSetup(sym),w=p.watchlist.find(x=>x.symbol===sym);
     const parts=s?.score_parts||w?.score_parts||{};
     openModal(`<h2>${sym} · score ${s?.score??w?.score??"—"}/100</h2>
-     <p>${esc(src)} data. Backend model: trend 25 · setup 25 · RR 20 · liquidity 15 · base-rate 15.
-     Local model differs and is labelled local.</p>
+     <p>${esc(src)} prices. How the score is made: price direction 25 · buy setup 25 ·
+     gain vs risk 20 · easy to buy and sell 15 · past record 15. The laptop score can
+     differ a little from the one worked out on this screen.</p>
      ${Object.entries(parts).map(([k,v])=>`<div class="partRow"><span>${esc(k)}</span>
        <span class="partBar"><i style="width:${clamp(v/25*100,0,100)}%"></i></span>
        <span class="num"><b>${v}</b></span></div>`).join("")}
@@ -8665,7 +8672,7 @@ function localRotation(){
     return{sym,sector,score:Math.round(Object.values(parts).reduce((x,y)=>x+y,0)),
       parts,rejects,eligible:!rejects.length,close:a.last.close,rsi:a.rsi,rs20,
       reasons:[trend>=19?"price trend is healthy":null,rs20>3?`doing ${rs20.toFixed(1)} points better than NIFTY in 20 days`:null,
-        liq>=20?"liquid":""].filter(Boolean)};
+        liq>=20?"easy to buy and sell":""].filter(Boolean)};
   };
   const ranked=[...core.map(s=>scoreOne(s,META[s].sector,DataAdapter.getBars(s,"1D"))),
     ...pool.map(p=>scoreOne(p.sym,p.sector,poolBars(p.sym,p.base)))]
@@ -8714,7 +8721,7 @@ function paintUniverse(rep){
     </div></div>
    <div class="regimeBanner"><div><div class="rl">Best shares · ${rep.active.length}</div>
      <p>${esc(rep.source)} · list last refreshed ${st.lastRotation?new Date(st.lastRotation).toLocaleString("en-IN"):"now"}</p></div>
-     <span class="srcBadge">${esc(String(rep.source).toUpperCase())}</span></div>
+     <span class="srcBadge">${esc(String(rep.source))}</span></div>
    ${rep.promoted?.length||rep.demoted?.length?`<div class="anGrid">
      <div class="card deskCard"><h3>Promoted</h3>${rep.promoted.length?rep.promoted.map(p=>
        `<div class="deskRow"><span><b>${p.symbol}</b><br><small>${esc(p.why)}</small></span>
@@ -8726,7 +8733,7 @@ function paintUniverse(rep){
      <div class="anTableWrap"><table><thead><tr><th>#</th><th>Symbol</th><th>Sector</th>
      <th>Score</th><th>Why it is in the list</th><th></th></tr></thead><tbody>
      ${rep.active.map((e,i)=>`<tr><td>${i+1}</td><td><b>${e.symbol}</b>
-       ${rep.core.includes(e.symbol)?'<span class="tagchip">MAIN 13</span>':'<span class="tagchip hot">NEW FIND</span>'}</td>
+       ${rep.core.includes(e.symbol)?'<span class="tagchip">main 13</span>':'<span class="tagchip hot">new find</span>'}</td>
        <td>${esc(e.sector||"")}</td>
        <td><button class="scoreBtn" data-uni-score="${e.symbol}">${e.score}</button></td>
        <td style="font-size:11.5px;color:var(--muted)">${esc((e.reasons||[]).join("; ")||"ranked in")}</td>
@@ -8757,7 +8764,7 @@ function paintUniverse(rep){
        minimum stay so the list does not churn daily.</p>
      </div>
    </div>`;
-  $("#uniRotate").onclick=()=>{paintUniverse(localRotation());toast("Rotation done on labelled local bars.")};
+  $("#uniRotate").onclick=()=>{paintUniverse(localRotation());toast("Shares ranked again on the prices shown here.")};
   $("#uniBackend").onclick=async()=>{toast("Ranking shares on the laptop…");
     try{const r=await fetch(state.backendUrl+"/api/universe/rotate",{method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({capital:state.capital})});
@@ -10154,12 +10161,12 @@ function renderOptions(){
   const spot0=Math.round(analyseSymbol("NIFTY").last.close/50)*50;
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
-    <div class="card"><h3>NIFTY options practice <span class="tagchip watch">PRACTICE ONLY</span></h3>
+    <div class="card"><h3>NIFTY options practice <span class="tagchip watch">practice only</span></h3>
       <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check lot size and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
-          <option value="call">Buy a call (bet NIFTY rises)</option><option value="put">Buy a put (bet NIFTY falls)</option>
-          <option value="bullCall">Call spread (rise, gain capped)</option><option value="bearPut">Put spread (fall, gain capped)</option>
+          <option value="call">Buy a call — NIFTY up</option><option value="put">Buy a put — NIFTY down</option>
+          <option value="bullCall">Call spread — up, capped</option><option value="bearPut">Put spread — down, capped</option>
         </select></div>
         <div class="field"><label>NIFTY level (sample)</label><input id="opSpot" type="number" step="50" value="${spot0}"></div>
         <div class="field"><label>Strike price you buy</label><input id="opStrike" type="number" step="50" value="${spot0}"></div>
@@ -10174,7 +10181,7 @@ function renderOptions(){
         <div class="field"><label>How many lots</label><input id="opLots" type="number" value="1" min="1"></div>
       </div>
       <div id="opErr" role="alert" style="color:var(--down);font-size:12.5px;font-weight:650;min-height:18px;margin:6px 0"></div>
-      <button class="btn primary" id="opCalc" style="width:100%">Calculate</button>
+      <button class="btn primary" id="opCalc">Work it out</button>
       <p style="margin-top:10px">A spread limits both gain and loss: you buy the nearer strike price and sell the farther one. Selling the second one makes it cheaper to enter — and also stops your gain after a point.</p>
     </div>
     <div class="card"><h3>What it means</h3><div id="opOut"></div></div>
@@ -10233,14 +10240,14 @@ function renderOptions(){
       if(side==="bullCall")return(blackScholes(spot,K,d,ivUse).call-blackScholes(spot,K+width,d,ivUse).call-debit)*qty;
       return(blackScholes(spot,K,d,ivUse).put-blackScholes(spot,K-width,d,ivUse).put-debit)*qty;};
     const ahead=clamp(Math.round(+($("#opAhead")?.value||2)),0,Math.max(days,0));
-    const rr=maxProfit===Infinity?"open-ended":(maxLoss>0?"1 : "+(maxProfit/maxLoss).toFixed(2):"—");
+    const rr=maxProfit===Infinity?"no fixed limit":(maxLoss>0?"1 : "+(maxProfit/maxLoss).toFixed(2):"—");
     $("#opOut").innerHTML=`
       <div class="muted" style="font-size:12px;margin-bottom:8px"><b style="color:var(--text)">${label}</b> · ${legs} · ${lots} lot${lots===1?"":"s"} × ${lot} shares · practice prices</div>
       <div class="statGrid">
         <div class="stat"><div class="k">Price per share</div><div class="v">₹${fmt(debit)}</div></div>
         <div class="stat"><div class="k">Total money needed</div><div class="v">₹${fmt(debit*qty,0)}</div></div>
         <div class="stat"><div class="k">NIFTY level to break even</div><div class="v">${breakevens.map(x=>fmt(x,0)).join(" · ")}</div></div>
-        <div class="stat"><div class="k">Most you can gain</div><div class="v up">${maxProfit===Infinity?"Open-ended":"₹"+fmt(maxProfit,0)}</div></div>
+        <div class="stat"><div class="k">Most you can gain</div><div class="v up">${maxProfit===Infinity?"No fixed limit":"₹"+fmt(maxProfit,0)}</div></div>
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
         <div class="stat"><div class="k">Moves with NIFTY (delta)</div><div class="v">${delta.toFixed(2)}</div></div>
@@ -11509,7 +11516,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday93";
+const TB_VERSION="2026.12.27-sunday94";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11539,7 +11546,7 @@ const INTRADAY_PHASES=[
 function intradayPhase(parts=istParts()){
   if(parts.day===0||parts.day===6)
     return{id:"closed",label:"Market closed · weekend",from:0,to:0,allow:false,
-      guide:"Weekend. The desk shows the last session's labelled bars for practice and planning."};
+      guide:"Weekend. This screen shows the last trading day's prices for practice and planning."};
   for(const p of INTRADAY_PHASES)if(parts.mins>=p.from&&parts.mins<p.to)return p;
   return{id:"closed",label:"Market closed",from:0,to:0,allow:false,
     guide:"Outside 9:00–15:30 IST. The desk shows the last session's labelled bars for practice and planning."};
@@ -11570,8 +11577,8 @@ function intraBars(sym){
       note:"Imported intraday bars from your CSV for "+sym+"."};
   return{bars15:sampleBars(sym,"15m"),bars5:sampleBars(sym,"5m"),source:"SAMPLE",
     note:imported[sym]
-      ?"Intraday bars are SAMPLE — your imported CSV is daily and has no intraday bars. Paper practice only."
-      :"Intraday bars are deterministic SAMPLE bars, not live prices. Paper practice only."};
+      ?"Your imported file has daily prices only, no same-day prices. Practice only."
+      :"Same-day prices here are sample prices made by the app, not live prices. Practice only."};
 }
 function sessionSlice(bars){
   if(!bars.length)return{day:null,bars:[],prevClose:null};
@@ -11644,7 +11651,7 @@ function intradaySetups(ctx){
     const netRR=((target-entry)*Math.max(qty,1)-chT)/Math.max(risk*Math.max(qty,1)+chS,1e-9);
     const gates=[
       ["This time of day allows new practice entries ("+phase.label+")",phase.allow],
-      ["Setup has actually triggered on labelled prices",stateLabel==="triggered"],
+      ["Price has reached the buy level on these prices",stateLabel==="triggered"],
       ["Gain vs risk after same-day charges at least 1:1.8 (now 1:"+netRR.toFixed(2)+")",netRR>=1.8],
       ["At least 1 share fits "+state.riskPct+"% risk on ₹"+fmt(state.capital,0),qty>=1],
       ["Share is tradable at your size",META[ctx.sym]?.flag!=="WATCH ONLY"],
@@ -11940,7 +11947,7 @@ async function fetchMorningBackend(snapshot,force=false){
 }
 function morningBackendNote(snapshot){
   if(state.dataSource!=="live")
-    return "Sample/imported prices — scan from labelled prices on this screen; laptop not checked.";
+    return "Sample or imported prices — this list uses the prices on this screen; the laptop was not checked.";
   if(morningBackend.snapshot===snapshot&&morningBackend.data)
     return "Backend /api/morning-scan "+snapshot+" · "+
       String(morningBackend.data.source||"backend").toUpperCase()+
@@ -11980,7 +11987,7 @@ function morningScanHtml(){
   return`<div class="card" style="margin-bottom:12px" id="morningScan">
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
      <h3 style="margin:0">Morning running shares</h3>
-     <span class="paperBadge">Practice only</span><span class="srcBadge">${esc(source)} prices</span>
+     <span class="paperBadge">Practice only</span><span class="srcBadge">${esc(String(source).toLowerCase())} prices</span>
      <span class="hspacer"></span>
      <div class="seg" role="group" aria-label="Morning snapshot time">
        ${MORNING_SNAPSHOTS.map(s=>`<button data-morning-snap="${s}"
@@ -11991,7 +11998,7 @@ function morningScanHtml(){
    </div>
    <p style="margin-top:8px">Shares ranked by <b style="color:var(--text)">running score</b>,
    not just today's % — strength, trading volume vs usual, price vs today's average, first-15-minutes range,
-   distance from the day high, minus warnings. Prices at ${snapshot} IST from the last labelled day${backendRows?" (from laptop)":""}.</p>
+   distance from the day high, minus warnings. Prices at ${snapshot} IST from the last trading day shown here${backendRows?" (from laptop)":""}.</p>
    <p id="morningBackendNote">${esc(morningBackendNote(snapshot))}</p>
    <div class="tableScroll"><table class="msTable"><thead><tr>
      <th>#</th><th>Share</th><th>Running score</th><th>Today %</th><th>Gap %</th>
@@ -12070,10 +12077,10 @@ function renderIntraday(){
     .map(r=>r.replace(/\s*\([^)]*\)\s*$/,"").replace(/\(now [^)]*\)/,"").trim()))];
   $("#bottomBody").innerHTML=`
    <div class="deskHead"><div><h3>Same-day practice · ${esc(sym)}</h3>
-    <p>Today's phases, first-15-minutes range, average price today (VWAP) and checked buy setups from labelled same-day prices
-    (${esc(ctx.sessionDay||"last session")}). Follows the chart symbol — change symbol above to re-run the desk.</p></div>
+    <p>Today's phases, first-15-minutes range, average price today (VWAP) and checked buy setups from the same-day prices shown here
+    (${esc(ctx.sessionDay||"last session")}). This checks the share open in the chart — change the share above to check another one.</p></div>
     <span class="paperBadge">Same-day · practice only</span>
-    <span class="srcBadge">${esc(ctx.source)} prices</span></div>
+    <span class="srcBadge">${esc(String(ctx.source).toLowerCase())} prices</span></div>
    <div class="phaseBanner ${phase.allow?"":"noNew"}">
      <div><div class="clock" id="intraClock">${parts.clock} IST</div>
        <div class="muted" style="font-size:11px">India time</div></div>
@@ -12631,9 +12638,9 @@ function loqChecklistHtml(){
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
-   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> today's
-   report, your week, plans and analysis now speak plain words, the report no
-   longer calls a share ready before charges, cut-off labels were fixed, and
+   <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the
+   same-day, all-shares and options screens now speak plain words, pill-shaped
+   labels became plain text, and
    gain after charges is still shown on every screen. No orders are placed here.</p>
   </div>`;
 }
@@ -15794,8 +15801,8 @@ window.tbWlImportExport=function(){
 (function addWlTools(){
   const watch=q("#watch");if(!watch||q("#tbWlTools"))return;
   const row=document.createElement("div");row.className="tbWlTools";row.id="tbWlTools";
-  row.innerHTML='<button id="tbWlImpBtn">Import symbols…</button>'+
-    '<button id="tbWlExpBtn">Export list</button>';
+  row.innerHTML='<button id="tbWlImpBtn">Add shares from file…</button>'+
+    '<button id="tbWlExpBtn">Save list to file</button>';
   const tabs=q("#wlTabs");
   if(tabs&&tabs.parentNode===watch)watch.insertBefore(row,tabs);
   else watch.appendChild(row);
@@ -16188,7 +16195,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday93</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday94</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
