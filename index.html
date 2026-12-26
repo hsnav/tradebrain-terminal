@@ -1669,7 +1669,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="long" aria-label="Long position planner">↗<em>Long</em><span class="tip">Long plan (L)</span></button>
       <button class="railBtn" data-tool="short" aria-label="Short position planner">↘<em>Short</em><span class="tip">Short plan (S)</span></button>
       <div class="railSep"></div>
-      <button class="railBtn" id="magnetBtn" aria-label="Magnet snap to OHLC" aria-pressed="false">⊙<em>Magnet</em><span class="tip">Magnet — snap drawings to open/high/low/close</span></button>
+      <button class="railBtn" id="magnetBtn" aria-label="Magnet snap to open high low close" aria-pressed="false">⊙<em>Magnet</em><span class="tip">Magnet — snap drawings to open/high/low/close</span></button>
       <button class="railBtn" id="undoDraw" aria-label="Undo drawing">↩<em>Undo</em><span class="tip">Undo drawing (Ctrl+Z)</span></button>
       <button class="railBtn" id="drawListBtn" aria-label="Drawing list">☰<em>List</em><span class="tip">All drawings — jump or delete</span></button>
       <button class="railBtn" id="clearDraw" aria-label="Clear drawings">✕<em>Clear</em><span class="tip">Clear drawings</span></button>
@@ -6729,7 +6729,7 @@ function setSplit(on,quiet){
   state.split.on=on; store.set("split",state.split);
   document.body.classList.toggle("splitOn",on);
   const b=$("#splitBtn"); b.classList.toggle("active",on); b.setAttribute("aria-pressed",on?"true":"false");
-  if(on){renderSplit(); if(!quiet)toast("Split on — second chart below. It hides during replay so future bars cannot leak.")}
+  if(on){renderSplit(); if(!quiet)toast("Second chart on, below the main one. It hides while you replay old candles, so you cannot see the future by mistake.")}
 }
 function renderSplit(){
   if(!state.split.on)return;
@@ -6859,7 +6859,7 @@ function applyLayout(rawLayout){
   const l=tbSanitizeLayout(rawLayout);
   if(!l||!META[l.symbol]){
     window.tbRound73Stats.rejected++;
-    toast("Layout not applied: "+(l?l.name:"saved layout")+
+    toast("Saved chart setup not applied: "+(l?l.name:"saved layout")+
       " points to a symbol that is not in this terminal. Delete it or save a fresh layout.","warn");
     return false;
   }
@@ -6893,7 +6893,7 @@ function applyLayout(rawLayout){
   setTimeout(()=>window.dispatchEvent(new Event("resize")),60);
   window.tbRound73Stats.applied++;
   closeModal();
-  toast("Layout applied: "+l.name+" · "+l.symbol+" "+l.tf+" · "+
+  toast("Saved chart setup applied: "+l.name+" · "+l.symbol+" "+l.tf+" · "+
     DataAdapter.mode(l.symbol).toLowerCase()+" data · "+
     (l.layoutMode==="1"?"1 chart":l.layoutMode==="2side"?"2 side by side":"2 stacked")+
     (hadSettings?".":". Saved before indicator periods were stored, so current periods are kept."));
@@ -6953,7 +6953,7 @@ function openLayouts(){
     const gone=state.layouts.splice(+b.dataset.layoutDel,1)[0];
     if(!gone)return;
     store.set("layouts",state.layouts);window.tbRound73Stats.deleted++;
-    openLayouts();toast("Layout deleted: "+gone.name+". Chart setup unchanged.");});
+    openLayouts();toast("Saved chart setup deleted: "+gone.name+". Your current chart is unchanged.");});
 }
 function renderVolProfile(bars){
   const el=$("#volProfile");if(!el)return;
@@ -7022,7 +7022,7 @@ function refreshNoteBtn(){const n=noteOf(state.symbol);
 function openNoteEditor(){
   const sym=state.symbol,n=noteOf(sym);
   openModal(`<h2>${sym} · note &amp; tag</h2>
-   <p>${META[sym].name} · ${META[sym].sector}. Saved on this device only, shown in watchlist and scanner.</p>
+   <p>${META[sym].name} · ${META[sym].sector}. Saved on this device only, shown in your watchlist and in Find shares.</p>
    <div class="field" style="margin-bottom:9px"><label>Tag</label>
      <select id="noteTag"><option value="">No tag</option>
      ${["Ready","Watching","Avoid"].map(t=>`<option ${n.tag===t?"selected":""}>${t}</option>`).join("")}</select></div>
@@ -7160,19 +7160,19 @@ function renderConfluence(){
     const dir=a.parts.trend>=18?"up":a.parts.trend<=8?"down":"";
     return`<button class="confChip ${dir} ${tf===state.tf?"active":""}" data-conf="${tf}" title="${tf} direction strength ${a.parts.trend}/30 · speed meter ${a.rsi.toFixed(0)} · ${DataAdapter.mode(state.symbol).toLowerCase()} prices"><span class="dot2"></span>${tf} <span class="ctag">${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")}</span> <span class="cs">${a.score}</span></button>`});
   const agree=tfs.filter(tf=>analyseSymbol(state.symbol,tf).parts.trend>=18).length;
-  el.innerHTML=`<span class="clbl">Confluence</span>${parts.join("")}<span class="cnote">${agree}/3 timeframes trending up · ${DataAdapter.mode(state.symbol).toLowerCase()} bars</span>`;
+  el.innerHTML=`<span class="clbl">Timeframes agreeing</span>${parts.join("")}<span class="cnote">${agree} of 3 timeframes trending up · ${DataAdapter.mode(state.symbol).toLowerCase()} prices</span>`;
   el.querySelectorAll("[data-conf]").forEach(b=>b.addEventListener("click",()=>loadSymbol(state.symbol,b.dataset.conf)));
 }
 function openScoreBreakdown(){
   const a=analyseSymbol(state.symbol),max={trend:30,momentum:25,macd:15,volume:15,structure:15};
-  const labels={trend:"Trend",momentum:"Momentum (RSI)",macd:"MACD",volume:"Volume",structure:"Structure"};
-  openModal(`<h2>${state.symbol} · Trade Score ${a.score}/100</h2>
-    <p>${META[state.symbol].name} · ${META[state.symbol].sector} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · RSI ${a.rsi.toFixed(0)} · computed on ${DataAdapter.mode(state.symbol).toLowerCase()} daily bars. Not a promise.</p>
+  const labels={trend:"Trend",momentum:"Speed (RSI)",macd:"Trend speed (MACD)",volume:"Volume",structure:"Price shape"};
+  openModal(`<h2>${state.symbol} · Score ${a.score}/100</h2>
+    <p>${META[state.symbol].name} · ${META[state.symbol].sector} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · speed meter (RSI) ${a.rsi.toFixed(0)} · worked out on ${DataAdapter.mode(state.symbol).toLowerCase()} daily prices. Not a promise.</p>
     ${Object.keys(max).map(k=>`<div class="partRow"><span>${labels[k]}</span><span class="partBar"><i style="width:${a.parts[k]/max[k]*100}%"></i></span><span class="num"><b>${a.parts[k]}</b>/${max[k]}</span></div>`).join("")}
-    <p><b>Verdict:</b> ${unifiedGate(state.symbol,a).pass?(unifiedGate(state.symbol,a).netRR<1.8-1e-9?"ALMOST READY — passes the checks before charges, but "+netShortText(unifiedGate(state.symbol,a).netRR)+".":"READY — passes every check, charges included."):"NO TRADE — "+esc(unifiedGate(state.symbol,a).failed.join("; "))+"."}</p>
+    <p><b>Decision:</b> ${unifiedGate(state.symbol,a).pass?(unifiedGate(state.symbol,a).netRR<1.8-1e-9?"Almost ready — passes the checks before charges, but "+netShortText(unifiedGate(state.symbol,a).netRR)+". Treat it as not ready yet.":"Ready — passes every check, charges included."):"No trade — "+esc(unifiedGate(state.symbol,a).failed.join("; "))+". "}</p>
     <p>Buy near ₹${fmt(a.entry)} · Exit if wrong ₹${fmt(a.stop)} · Target ₹${fmt(a.target)} · Gain vs risk 1:${unifiedGate(state.symbol,a).netRR.toFixed(2)} after charges (${DataAdapter.mode(state.symbol).toLowerCase()} prices).</p>
     <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button>
-    <button class="btn primary" id="sbPlan">Open buy planner</button></div>`);
+    <button class="btn primary" id="sbPlan">Open buy plan</button></div>`);
   $("#sbPlan").onclick=()=>{closeModal();openPlanner("long",{entry:a.entry,stop:a.stop,target:a.target})};
 }
 
@@ -7396,15 +7396,15 @@ $("#wlAddBtn").addEventListener("click",wlAddSymbol);
 $("#wlAddSym").addEventListener("keydown",e=>{if(e.key==="Enter")wlAddSymbol()});
 $("#formulaLink").addEventListener("click",()=>openModal(`
   <h2>Trade Score formula</h2>
-  <p>Computed from the bars on screen — sample, imported, or replay bars. Never random, never a promise.</p>
+  <p>Worked out from the prices on screen — sample, imported, or replay. Never random, never a promise.</p>
   <ul>
-    <li><b>Trend — 30:</b> close above EMA 50 (12), EMA 20 above EMA 50 (10), EMA 20 rising over 5 bars (8).</li>
-    <li><b>Momentum — 25:</b> RSI 55–72 scores full; overbought, neutral and weak zones score less.</li>
-    <li><b>MACD — 15:</b> MACD above signal (9), histogram rising (6).</li>
-    <li><b>Volume — 15:</b> last volume versus its 20-bar average.</li>
-    <li><b>Structure — 15:</b> ATR in a tradable band (8), price near the 20-bar high (7).</li>
+    <li><b>Trend — 30:</b> price above its 50-day average (12), 20-day average above the 50-day average (10), 20-day average rising over 5 days (8).</li>
+    <li><b>Speed — 25:</b> speed meter (RSI) 55–72 scores full; risen-too-fast, middle and weak readings score less.</li>
+    <li><b>Trend speed (MACD) — 15:</b> trend-speed line above its signal line (9), bars rising (6).</li>
+    <li><b>Volume — 15:</b> latest volume compared with its 20-day average.</li>
+    <li><b>Price shape — 15:</b> usual daily movement in a tradable range (8), price near its 20-day high (7).</li>
   </ul>
-  <p><b>SETUP gate:</b> score ≥ 65, trend ≥ 18, and reward:risk ≥ 1.8 with stop at entry − 1.5×ATR and target at entry + 2.7×ATR. Anything else is NO TRADE, with the failing gate named.</p>
+  <p><b>Ready rule:</b> score 65 or more, trend 18 or more, and gain at least 1.8 times the risk after charges. The exit-if-wrong price sits 1.5 usual daily moves below the buy price, the target 2.7 moves above. Anything else is no trade, with the failed check named. Passing before charges but failing after charges is only "almost ready" — not ready yet.</p>
   <div class="btnRow"><button class="btn primary" onclick="closeModal()">Got it</button></div>`));
 
 /* search with keyboard */
@@ -7513,10 +7513,10 @@ function renderTrain(){
     :"No calls yet — your score in R appears here.";
 }
 function trainDecision(side){
-  if(!state.replay.on){toast("Start Replay first, then make the call.","warn");return}
-  if(state.replay.playing){toast("Pause replay before making a call.","warn");return}
+  if(!state.replay.on){toast("Start replaying old candles first, then make your call.","warn");return}
+  if(state.replay.playing){toast("Pause the replay before making your call.","warn");return}
   const bars=state.bars,idx=state.replay.idx;
-  if(idx+10>bars.length-1){toast("Not enough future bars left to judge this call — restart replay.","warn");return}
+  if(idx+10>bars.length-1){toast("Not enough candles left after this point to judge the call — restart the replay.","warn");return}
   const entry=bars[idx].close,a=analyse(bars.slice(0,idx+1));
   const risk=1.5*a.atr;
   let r=0,good=false,note="";
@@ -7549,7 +7549,7 @@ $("#replayBtn").addEventListener("click",()=>{
   $("#replayBtn").classList.toggle("active",state.replay.on);
   $("#replayBtn").textContent=state.replay.on?"■ Exit replay":"▶ Replay";
   if(state.replay.on){state.replay.idx=Math.max(60,state.bars.length-90);replayTo(state.replay.idx);
-    toast("Replay on — future bars hidden, watchlist locked so scores cannot leak the future. Make your call, then reveal.")}
+    toast("Replay on — future candles are hidden and the watchlist is locked, so scores cannot leak the future. Make your call, then reveal.")}
   else{stopReplay();renderChart(true);renderSymPrice()}
 });
 $("#rpStep").addEventListener("click",()=>replayTo(state.replay.idx+1));
@@ -7570,7 +7570,7 @@ $("#rpPlay").addEventListener("click",()=>{
   state.replay.playing=true;$("#rpPlay").textContent="⏸ Pause";
   $("#rpWhy").textContent="";
   state.replay.timer=setInterval(()=>{
-    if(state.replay.idx>=state.bars.length-1){stopReplay();toast("Replay reached the last bar.");return}
+    if(state.replay.idx>=state.bars.length-1){stopReplay();toast("Replay reached the last candle.");return}
     replayTo(state.replay.idx+1);
     if(state.rpPauseSetup){
       const why=decisionPoint(state.replay.idx);
@@ -7612,7 +7612,11 @@ function openTab(tab,force){
   const at=document.querySelector('.btab[data-tab="'+tab+'"]');if(at)requestAnimationFrame(()=>at.scrollIntoView({block:"nearest",inline:"center"}));
   ({analysis:renderAnalysis,plans:renderPlans,universe:renderUniverse,desk:renderDesk,scanner:renderScanner,backtest:renderBacktest,paper:()=>renderPaper(true),
     intraday:renderIntraday,alerts:renderAlerts,options:renderOptions,data:renderData,ipo:renderIpo,report:renderReport})[tab]();
-  const bb=$("#bottomBody");bb.classList.remove("panelIn");void bb.offsetWidth;bb.classList.add("panelIn");
+  const bb=$("#bottomBody");
+  /* round106: a new tab must start at its top — keeping the old tab's
+     scroll position opened Options/Data mid-form with the heading cut */
+  bb.scrollTop=0;
+  bb.classList.remove("panelIn");void bb.offsetWidth;bb.classList.add("panelIn");
 }
 $$(".btab").forEach(b=>b.addEventListener("click",()=>openTab(b.dataset.tab)));
 $("#collapseBtn").addEventListener("click",()=>{
@@ -7824,7 +7828,7 @@ function renderDesk(){
   });
   $$("#bottomBody [data-desk-paper]").forEach(b=>b.addEventListener("click",()=>{
     const sym=b.dataset.deskPaper,sa=analyseSymbol(sym),g=unifiedGate(sym,sa);
-    if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
+    if(!g.pass){toast("Practice trade stopped — "+sym+" is not ready: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
       g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
@@ -8157,7 +8161,7 @@ function paintAnalysis(p){
   $$("#bottomBody [data-an-paper]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anPaper);if(!s)return;
     const g=unifiedGate(s.symbol);
-    if(!g.pass){toast("Paper blocked — "+s.symbol+" fails: "+g.failed.join("; ")+".","warn");return}
+    if(!g.pass){toast("Practice trade stopped — "+s.symbol+" is not ready: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
       g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
@@ -8182,7 +8186,7 @@ async function renderAnalysis(){
     $("#bottomBody").innerHTML=`<div class="empty"><b>Loading laptop analysis…</b>
       Market mood, setup types, checks and price freshness from your laptop.</div>`;
     try{const p=await fetchBackendPack();if(activeTab==="analysis")paintAnalysis(p);return}
-    catch(e){toast("Backend pack failed — showing local pack, labelled.","warn")}
+    catch(e){toast("Laptop analysis did not answer — showing analysis from this device, labelled.","warn")}
   }
   paintAnalysis(localAnalysisPack());
 }
@@ -8596,7 +8600,7 @@ function renderPlans(){
              `<option ${m.instruction?.reason===r?"selected":""}>${r}</option>`).join("")}
           </select></div>
           <div class="field"><label>Mistake tag</label><select id="exTag">
-           ${["Clean","FOMO","No stop-loss","Oversized","Revenge","Early exit","Late exit","Against trend","Chased news","Broke RR gate"].map(t=>
+           ${["Clean","Bought in a hurry","No exit-if-wrong price","Too many shares","Revenge","Early exit","Late exit","Against trend","Chased news","Broke gain-vs-risk rule"].map(t=>
              `<option>${t}</option>`).join("")}</select></div></div>
          <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
           <button class="btn primary" id="exGo">Record exit + review</button></div>`);
@@ -8879,7 +8883,8 @@ function renderScanner(){
      <td>1:${g.netRR.toFixed(2)}${g.netRR<1.8-1e-9?' <span class="warn">below 1.8</span>':""}</td>
      <td><span class="verdict ${g.pass?(g.netRR<1.8-1e-9?"almost":"setup"):"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
          <div style="font-size:10px;color:var(--faint)">${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):g.minShare?"1 share risks "+g.riskPctActual.toFixed(2)+"% of your money":"Passed every check, charges included"):esc(g.failed.join("; "))}</div></td>
-     <td><button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled title='Watch only at your capital'":""}>Practice</button></td>
+     <td>${g.pass?`<button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled title='Watch only at your money size'":""}>Practice</button>`
+       :`<button class="rbtn" disabled title="Not ready — ${esc(g.failed.join("; "))}" aria-label="${sym} not ready, practice trade not available">Not ready</button>`}</td>
    </tr>`).join("")}
    </tbody></table></div>
    <div class="scanCards">${rows.map(({sym,a,g})=>`
@@ -8894,7 +8899,8 @@ function renderScanner(){
          <span><span class="k">Target</span><span class="v up">₹${fmt(a.target)}</span></span>
          <span><span class="k">Gain vs risk after charges</span><span class="v">1:${g.netRR.toFixed(2)}${g.netRR<1.8-1e-9?' <span class="warn">below 1.8</span>':""}</span></span>
        </div>
-       <button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>
+       ${g.pass?`<button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>`
+         :`<button class="rbtn" disabled aria-label="${sym} not ready, practice trade not available">Not ready</button>`}
      </div>`).join("")}
      <div class="muted" style="font-size:11px">* Buy price is from sample/imported prices, not a live quote.</div>
    </div>`;
@@ -8904,7 +8910,7 @@ function renderScanner(){
     if(e.target.closest("[data-paper]"))return;loadSymbol(c.dataset.sym);closeSheets()}));
   $$("#bottomBody [data-paper]").forEach(b=>b.addEventListener("click",()=>{
     const sym=b.dataset.paper,a=analyseSymbol(sym),g=unifiedGate(sym,a);
-    if(!g.pass){toast("Paper blocked — "+sym+" fails: "+g.failed.join("; ")+".","warn");return}
+    if(!g.pass){toast("Practice trade stopped — "+sym+" is not ready: "+g.failed.join("; ")+".","warn");return}
     {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
       g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
       .filter(Boolean).join("; ");
@@ -8913,9 +8919,14 @@ function renderScanner(){
   $("#scanRefresh").onclick=()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     renderScanner();renderWatchlist();toast("Shares checked again on current prices.")};
   $("#scanCsv").onclick=()=>{
-    const csv="symbol,score,setup,rsi,entry_sample,stop,target,rr,verdict,reason\n"+
+    /* round106: plain file headings, and the gain figure is AFTER
+       charges — the old file showed the before-charges number and
+       called almost-ready shares SETUP */
+    const csv="share,score,what_it_looks_like,speed_meter_rsi,buy_near_sample_price,exit_if_wrong,target,gain_vs_risk_after_charges,ready,reason\n"+
       rows.map(({sym,a,g})=>[sym,a.score,`"${a.tags.join(";")}"`,a.rsi.toFixed(1),a.entry.toFixed(2),
-        a.stop.toFixed(2),a.target.toFixed(2),a.rr.toFixed(2),g.pass?"SETUP":"NO TRADE",`"${g.pass?"all gates pass":g.failed.join("; ")}"`].join(",")).join("\n");
+        a.stop.toFixed(2),a.target.toFixed(2),g.netRR.toFixed(2),
+        g.pass?(g.netRR<1.8-1e-9?"ALMOST READY - charges eat the gain":"READY"):"NOT READY",
+        `"${g.pass?(g.netRR<1.8-1e-9?"passes checks before charges, but gain after charges is below the 1.8 rule":"passed every check, charges included"):g.failed.join("; ")}"`].join(",")).join("\n");
     download("tradebrain-scanner.csv",csv);toast("List saved as a file (sample prices are labelled in it).")};
   const readFilter=()=>{scanFilter={score:clamp(+$("#sfScore").value||0,0,100),
     rsiMin:clamp(+$("#sfRsiMin").value||0,0,100),rsiMax:clamp(+$("#sfRsiMax").value||100,0,100),
@@ -9152,7 +9163,9 @@ function mcHtml(pnls,capital,label){
     <div class="empty"><b>Not enough trades</b>The luck check needs at least 5 finished trades to shuffle — this run has ${pnls.length}. Fewer trades means luck matters more.</div>`;
   const bar=(lbl,v)=>{const pctV=(v/capital-1)*100,
     w=mc.p95>mc.p5?clamp((v-mc.p5)/(mc.p95-mc.p5)*100,4,100):50;
-    return`<div class="mcBar"><span class="lbl">${lbl}</span><span class="track"><i class="${pctV<0?"neg":""}" style="width:${w}%"></i></span><span class="val ${pctV>=0?"up":"down"}">₹${fmt(v,0)} (${pctV>=0?"+":""}${pctV.toFixed(0)}%)</span></div>`};
+    /* round106: -0.4% rounds to "-0%" — a flat result must read 0% */
+    const flat=Math.round(pctV)===0;
+    return`<div class="mcBar"><span class="lbl">${lbl}</span><span class="track"><i class="${pctV<0&&!flat?"neg":""}" style="width:${w}%"></i></span><span class="val ${flat?"":pctV>=0?"up":"down"}">₹${fmt(v,0)} (${flat?"0":(pctV>0?"+":"")+pctV.toFixed(0)}%)</span></div>`};
   return`<h3 style="margin:16px 0 6px">Luck check — same trades, shuffled order (${label})</h3>
    <p style="margin:0 0 8px">The same ${mc.n} trade results, shuffled into ${fmt(mc.paths,0)} different orders.
    This does not make the rule better — it shows how different the ending money looks when the same trades come in a different order.
@@ -9519,15 +9532,19 @@ function renderPaper(full){
     const csv="symbol,side,qty,entry,stop,target,exit,pnl,mode,opened,closed,tag,note\n"+
       closed.map(p=>[p.symbol,p.side,p.qty,p.entry.toFixed(2),p.stop.toFixed(2),p.target.toFixed(2),
         (p.exit??"").toString(),paperPnl(p,p.exit).toFixed(2),p.mode,p.openedAt||"",p.closedAt||"",p.intraday?"intraday-paper":"",`"${p.note||""}"`].join(",")).join("\n");
-    download("tradebrain-paper-journal.csv",csv);toast("Paper journal CSV exported (sample/imported prices).")};
+    download("tradebrain-paper-journal.csv",csv);toast("Practice record saved as a file (sample/imported prices).")};
 }
 /* ---- trade review: mistake taxonomy (paper + imported real trades) ---- */
 const MISTAKES=["","Clean trade","FOMO entry","No stop-loss","Oversized position",
   "Revenge trade","Early exit","Late exit","Against the trend","Chased news","Broke RR gate"];
+const MISTAKE_LABELS={"FOMO entry":"Bought in a hurry (fear of missing out)",
+  "Broke RR gate":"Broke the gain-vs-risk rule","Oversized position":"Too many shares",
+  "No stop-loss":"No exit-if-wrong price"};
+function mistakeLabel(m){return MISTAKE_LABELS[m]||m}
 function mistakeSel(current,attr){
   return`<select class="mistakeSel ${current==="Clean trade"?"clean":current?"tagged":""}" ${attr}
     aria-label="Review tag — what kind of trade was this?">
-    ${MISTAKES.map(m=>`<option value="${m}" ${m===(current||"")?"selected":""}>${m||"Review tag…"}</option>`).join("")}
+    ${MISTAKES.map(m=>`<option value="${m}" ${m===(current||"")?"selected":""}>${m?mistakeLabel(m):"Review tag…"}</option>`).join("")}
   </select>`;
 }
 function mistakeStats(){
@@ -9542,7 +9559,7 @@ function mistakeStats(){
 function mistakeCard(){
   const{rows,by}=mistakeStats();
   if(!rows.length)return`<div class="card"><h3>Mistakes to learn from</h3>
-    <p>No finished trades yet. When a practice or real trade finishes, mark it honestly — clean trade, bought in a hurry (FOMO), revenge trade after a loss — and this shows which mistake actually costs you money.</p></div>`;
+    <p>No finished trades yet. When a practice or real trade finishes, mark it honestly — a clean trade, bought in a hurry after missing a move, or a revenge trade after a loss — and this shows which mistake actually costs you money.</p></div>`;
   const tagged=rows.filter(r=>r.mistake&&r.mistake!=="Clean trade");
   const clean=rows.filter(r=>r.mistake==="Clean trade");
   const sum=a=>a.reduce((s,r)=>s+r.pnl,0);
@@ -9552,10 +9569,10 @@ function mistakeCard(){
    ${tagged.length} marked as mistakes (${tagged.length?(sum(tagged)>=0?"+":"")+"₹"+fmt(sum(tagged),0):"—"}) ·
    ${rows.filter(r=>!r.mistake).length} not marked. Marking honestly is the review — an unmarked loss teaches nothing.</div>
    ${by.map(([k,v])=>`<div class="contribRow" style="grid-template-columns:1fr 84px 52px">
-     <span>${k==="Untagged"?'<span class="muted">Untagged</span>':"<b>"+k+"</b>"}</span>
+     <span>${k==="Untagged"?'<span class="muted">Not marked</span>':"<b>"+mistakeLabel(k)+"</b>"}</span>
      <span class="${v.pnl>=0?"up":"down"}" style="text-align:right;font-weight:700">${v.pnl>=0?"+":""}₹${fmt(v.pnl,0)}</span>
      <span class="muted">${v.n} · ${Math.round(v.wins/v.n*100)}% won</span></div>`).join("")}
-   ${worst&&worst[1].pnl<0?`<p style="margin-top:8px">Costliest habit so far: <b class="down">${worst[0]}</b> (${worst[1].n} trades, ₹${fmt(worst[1].pnl,0)}). Fix that one first — not everything at once.</p>`:""}
+   ${worst&&worst[1].pnl<0?`<p style="margin-top:8px">Costliest habit so far: <b class="down">${mistakeLabel(worst[0])}</b> (${worst[1].n} trades, ₹${fmt(worst[1].pnl,0)}). Fix that one first — not everything at once.</p>`:""}
   </div>`;
 }
 /* ---- Zerodha tradebook import: parsed locally, FIFO-paired into a journal ----
@@ -9872,7 +9889,7 @@ function renderIpo(){
        <div class="field"><label>Price range low ₹</label><input id="ipoPriceLow" type="number" min="0" step="1"></div>
        <div class="field"><label>Price range top ₹</label><input id="ipoPrice" type="number" min="0" step="1"></div>
        <div class="field"><label>Shares in smallest amount</label><input id="ipoLot" type="number" min="0" step="1"></div>
-       <div class="field"><label>How many lots applied</label><input id="ipoLots" type="number" min="1" step="1" value="1"></div>
+       <div class="field"><label>How many sets applied</label><input id="ipoLots" type="number" min="1" step="1" value="1"></div>
        <div class="field"><label>Total size ₹ crore</label><input id="ipoIssue" type="number" min="0" step="1"></div>
        <div class="field"><label>Big investors applied (×)</label><input id="ipoQib" type="number" min="0" step="0.1"></div>
        <div class="field"><label>Rich investors applied (×)</label><input id="ipoNii" type="number" min="0" step="0.1"></div>
@@ -10171,7 +10188,7 @@ function renderOptions(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
     <div class="card"><h3>NIFTY options practice <span class="tagchip watch">practice only</span></h3>
-      <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check shares in one lot and prices in Kite before any real trade.</p>
+      <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check shares in one set and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
           <option value="call">Buy a call (up)</option><option value="put">Buy a put (down)</option>
@@ -10186,8 +10203,8 @@ function renderOptions(){
         <div class="field"><label>Check value after (days)</label>
           <input id="opAhead" type="range" min="0" max="10" step="1" value="2" aria-label="Scenario days from now" style="width:100%">
           <small class="muted" id="opAheadLbl">Worth in 2 days, compared with today and the last day</small></div>
-        <div class="field"><label>Shares in one lot</label><input id="opLot" type="number" value="25"></div>
-        <div class="field"><label>How many lots</label><input id="opLots" type="number" value="1" min="1"></div>
+        <div class="field"><label>Shares in one set</label><input id="opLot" type="number" value="25"></div>
+        <div class="field"><label>How many sets</label><input id="opLots" type="number" value="1" min="1"></div>
       </div>
       <div id="opErr" role="alert" style="color:var(--down);font-size:12.5px;font-weight:650;min-height:18px;margin:6px 0"></div>
       <button class="btn primary" id="opCalc">Work it out</button>
@@ -10204,8 +10221,8 @@ function renderOptions(){
     if(!(raw.days>=1&&raw.days<=365))errs.push("days left must be 1–365");
     if(!(raw.iv>=1&&raw.iv<=200))errs.push("expected movement must be 1–200%");
     if(!(raw.width>=50))errs.push("spread gap must be at least 50 points");
-    if(!(raw.lot>=1))errs.push("shares in one lot must be at least 1");
-    if(!(raw.lots>=1))errs.push("how many lots must be at least 1");
+    if(!(raw.lot>=1))errs.push("shares in one set must be at least 1");
+    if(!(raw.lots>=1))errs.push("how many sets must be at least 1");
     const errEl=$("#opErr");
     if(errs.length){errEl.textContent="Fix: "+errs.join("; ")+".";
       $("#opOut").innerHTML='<div class="empty"><b>Not calculated</b>Fix the numbers above — wrong values are refused, never quietly changed.</div>';
@@ -10737,7 +10754,7 @@ function openShot(shot){
     shot.levels={entry,stop,target};persist();closeModal();
     if(META[shot.symbol])loadSymbol(shot.symbol);
     openPlanner("long",{entry,stop,target});
-    toast("Screenshot levels in planner — RR gate and checklist still decide.")};
+    toast("Prices from your screenshot are in the plan — the gain-vs-risk rule and checks still decide.")};
 }
 function handleShotFile(file){
   if(!file||!file.type.startsWith("image/")){toast("Drop a chart screenshot image (PNG/JPG).","warn");return}
@@ -10895,7 +10912,7 @@ function exportWorkspace(){
   try{download("tradebrain-workspace.json",JSON.stringify(payload,null,2),"application/json")}
   catch(e){
     window.tbRound76Stats.refused++;
-    toast("Workspace export failed — the download could not start. Nothing was marked as backed up.","err");
+    toast("Backup file could not download. Nothing was marked as backed up.","err");
     return;
   }
   store.set("lastBackupAt",exportedAt);
@@ -10904,7 +10921,7 @@ function exportWorkspace(){
   const n=Object.keys(data).length;
   if(skipped.length){
     const names=[...new Set(skipped)];
-    toast(`Workspace exported · ${n} recognized sections. Skipped ${skipped.length} unreadable/internal section(s) (${names.slice(0,3).join(", ")}${names.length>3?", …":""}) — this backup is incomplete.`,"warn");
+    toast(`Backup file downloaded · ${n} parts saved. Skipped ${skipped.length} unreadable part(s) (${names.slice(0,3).join(", ")}${names.length>3?", …":""}) — this backup is incomplete.`,"warn");
   }else{
     toast(`Backup file downloaded · ${n} saved sections inside. Keep the file private.`);
   }
@@ -11093,7 +11110,7 @@ Your note on this share: ${noteOf(state.symbol).tag?("["+noteOf(state.symbol).ta
 Alerts active: ${state.alerts.length}. Triggered recently: ${state.alertLog.length}.
 Shares that move together (last 60 days, sample or imported prices): most alike ${cm.hi.a} and ${cm.hi.b} — avoid holding both together; least alike ${cm.lo.a} and ${cm.lo.b}.
 Practice money goal: started with ₹${fmt(state.capital,0)} · monthly goal ${state.goal.monthlyPct}% (+₹${fmt(state.capital*state.goal.monthlyPct/100,0)}). A goal is only a measuring scale, not a promise.
-IPOs you added yourself: ${state.ipos.length?state.ipos.map(i=>`${i.name} — ${i.status}${i.close?", closes "+i.close:""}${i.gmp?", GMP note "+i.gmp:""}`).join("; "):"none tracked."} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
+IPOs you added yourself: ${state.ipos.length?state.ipos.map(i=>`${i.name} — ${i.status}${i.close?", closes "+i.close:""}${i.gmp?", grey-market note "+i.gmp:""}`).join("; "):"none tracked."} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
 Your real trades file (before charges, stays on this device): ${state.realJournal.length?state.realJournal.length+" finished · before charges "+(state.realJournal.reduce((sum,t)=>sum+t.pnl,0)>=0?"+":"")+"₹"+fmt(state.realJournal.reduce((sum,t)=>sum+t.pnl,0),0)+" · win "+Math.round(state.realJournal.filter(t=>t.pnl>0).length/state.realJournal.length*100)+"%":"none imported."}
 Mistakes to learn from: ${(()=>{const ms=mistakeStats();return ms.rows.length?ms.by.map(([k,v])=>k+" "+v.n+" ("+(v.pnl>=0?"+":"")+"₹"+fmt(v.pnl,0)+")").join(" · "):"no closed trades tagged yet."})()}
 Decision practice (old days, practice only): ${tr.log.length} decisions · ${tr.trades.length} trades · trades that won ${tr.trades.length?Math.round(tr.wins/tr.trades.length*100):0}% · good skips ${tr.goodSkips} of ${tr.skips.length}.
@@ -11290,7 +11307,7 @@ function applyPreset(name){
   $$("#presetRow button").forEach(x=>x.classList.toggle("active",x.dataset.preset===name));
   $("#oscWrap").classList.remove("collapsed");$("#oscWrap").classList.add("open");
   document.body.classList.add("kxOsc");store.set("kxOsc",true);
-  renderChart(false);toast("Indicator preset: "+name+".");
+  renderChart(false);toast("Ready-made indicator set: "+name+".");
 }
 $("#presetRow").addEventListener("click",e=>{const b=e.target.closest("button");if(b)applyPreset(b.dataset.preset)});
 function updateBadges(){
@@ -11533,7 +11550,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday105";
+const TB_VERSION="2026.12.27-sunday106";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12081,7 +12098,7 @@ function wireMorningScan(){
     state2.ticks[c.dataset.morningCheck]=c.checked;
     store.set("morningChecklist",state2);
     const done=MORNING_CHECKLIST.filter(([k])=>state2.ticks[k]).length;
-    toast("First-session checklist "+done+"/"+MORNING_CHECKLIST.length+" ticked for today.");
+    toast("First-day checklist "+done+"/"+MORNING_CHECKLIST.length+" ticked for today.");
     renderIntraday();
   }));
   const rf=$("#morningRefresh");
@@ -12669,14 +12686,16 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   On a very small phone the VB button no longer gets cut at the
-   right edge. A month that ended almost exactly flat now reads
-   0.0%, never a red -0.0%. The market-holidays card and this
-   page use plain words throughout. The small version label at
-   the bottom hides while a panel is open, so it never covers
-   your numbers. "Almost ready" still means not ready — charges
-   eat the gain. Sample prices stay labelled. No orders are
-   placed here.</p>
+   Every panel tab now opens at its top, never halfway down the
+   last tab. The three-dot menu on a phone stays fully above the
+   bottom bar, Flag row included. Esc closes one layer at a
+   time. Chart shortcuts no longer open panels over the
+   Dashboard. In Find shares, a share that is not ready no
+   longer offers a practice trade that only gets stopped, and
+   the saved file shows gain after charges. A flat luck-check
+   result reads 0%, never -0%. "Almost ready" still means not
+   ready — charges eat the gain. Sample prices stay labelled.
+   No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12831,7 +12850,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   mk("Layouts",()=>$("#layoutBtn").click());
   mk("Symbol note",()=>$("#noteBtn").click());
   mk("Split chart",()=>$("#splitBtn").click());
-  mk("Replay / practice",()=>$("#replayBtn").click());
+  mk("Replay old candles",()=>$("#replayBtn").click());
   mk("Timeframe trend strip",()=>document.body.classList.toggle("confOn"));
   mk("Focus chart",()=>$("#fsBtn").click());
   toolsBtn.addEventListener("click",e=>{e.stopPropagation();menu.classList.toggle("open")});
@@ -12977,7 +12996,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   /* Analyse / Plan buttons in chart toolbar */
   const tb=document.querySelector('#toolbar');
   const ab=document.createElement('button');ab.id='analyseBtn';ab.textContent='Analyse';
-  ab.title='Analysis desk — setups, NO TRADE, call cards';
+  ab.title='Analysis — best shares, no-trade decisions and plans';
   ab.addEventListener('click',()=>openTab('analysis',true));
   const pb=document.createElement('button');pb.id='planBtn';pb.textContent='Plan';
   pb.title='Long position planner';
@@ -13555,7 +13574,7 @@ const nav=q("#kiteNav");
 nav.innerHTML=["Dashboard","Orders","Holdings","Positions","IPO & Bids","Funds"].map(l=>
  `<button data-kxnav="${l}" class="${l==="Dashboard"?"active":""}">${l}</button>`).join("");
 const cart=document.createElement("button");cart.className="kxIconBtn kxCartBtn";cart.innerHTML=ico.cart;
-cart.title="Orders · plans and paper trades";cart.setAttribute("aria-label","Orders, plans and paper trades");
+cart.title="Orders · plans and practice trades";cart.setAttribute("aria-label","Orders, plans and practice trades");
 cart.addEventListener("click",()=>{
   if(kxPage==="orders"&&document.body.classList.contains("dashOn")){
     toast("You are already on Orders.");return}
@@ -14148,7 +14167,7 @@ function rowMenu(sym,anchor,opts){
   const m=document.createElement("div");m.className="kxRowMenu open";
   m.setAttribute("role","menu");m.dataset.forSym=sym;
   m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
-  const items=[["chart","Chart"],["depth","Market depth"],["analyse","Analyse"],["plan","Plan"],
+  const items=[["chart","Chart"],["depth","Buy/sell prices"],["analyse","Analyse"],["plan","Plan"],
     ["alert","Create alert"],["watch","Add to my watchlist"],["watchPick","Choose watchlist…"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
@@ -14161,7 +14180,13 @@ function rowMenu(sym,anchor,opts){
      ${curFlag?`<button class="kxFlagClear" data-flag="">Clear</button>`:""}</div>`;
   document.body.appendChild(m);
   const r=anchor.getBoundingClientRect();
-  m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.offsetHeight-12))+"px";
+  /* round106: keep the whole menu above the phone bottom nav — the
+     Flag row was sitting under it, cut and untappable */
+  const navEl=document.querySelector("#mobileNav");
+  const navTop=(innerWidth<=900&&navEl&&navEl.getBoundingClientRect().height>0)
+    ?navEl.getBoundingClientRect().top:innerHeight;
+  m.style.maxHeight=Math.max(180,navTop-16)+"px";m.style.overflowY="auto";
+  m.style.top=Math.max(8,Math.min(r.bottom+4,navTop-m.offsetHeight-8))+"px";
   m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-12))+"px";
   const close=()=>{m.remove();document.removeEventListener("click",h);
     document.removeEventListener("keydown",kh)};
@@ -14582,7 +14607,7 @@ function chartTab(tab){
   const sym=state.symbol,a=analyseSymbol(sym);
   if(tab==="options"){
     chartPage.innerHTML=`<h2 class="kxHi" style="margin-bottom:14px">Option chain</h2>
-     <p class="kxNote" style="margin:0 0 18px">Live option prices are not in TradeBrain. The practice tool below works out option strategy prices with a standard formula, using ${modeLabel()} prices. Practice only — check the real lot size and prices in your broker app before any real trade.</p>
+     <p class="kxNote" style="margin:0 0 18px">Live option prices are not in TradeBrain. The practice tool below works out option strategy prices with a standard formula, using ${modeLabel()} prices. Practice only — check the real shares-in-one-set and prices in your broker app before any real trade.</p>
      <div class="kxQRow"><span>NIFTY price now (${modeLabel()})</span><b>${fmt(analyseSymbol("NIFTY").last.close,0)}</b></div>
      <div class="kxQRow"><span>${esc(sym)} price now (${modeLabel()})</span><b>${fmt(a.last.close)}</b></div>
      <div class="kxQRow"><span>Usual daily movement</span><b>₹${fmt(a.atr)} · ${(a.atr/a.last.close*100).toFixed(2)}%</b></div>
@@ -14735,7 +14760,7 @@ function renderRail(){
       aria-label="${tool[1]}">${tool[2]}</button>
       ${g.tools.length>1?`<button class="kxRailCaret" data-rail-fly="${g.id}" title="More ${g.label} tools" aria-label="More ${g.label} tools">›</button>`:""}</span>`}).join("")+
    `<span class="kxRailSep"></span>
-    <button class="kxRailBtn ${state.magnet?"active":""}" id="kxRailMagnet" title="Magnet — snap to OHLC" aria-label="Magnet snap">⊙</button>
+    <button class="kxRailBtn ${state.magnet?"active":""}" id="kxRailMagnet" title="Magnet — snap drawings to open/high/low/close" aria-label="Magnet snap to open high low close">⊙</button>
     <button class="kxRailBtn kxRailAct ${window.tbStayDraw?"active":""}" id="kxRailStay" title="Stay in drawing mode — tool stays armed after each drawing" aria-label="Stay in drawing mode" aria-pressed="${window.tbStayDraw?"true":"false"}"><span>📌</span><em>Stay</em></button>
     <button class="kxRailBtn kxRailAct" id="kxRailUndo" data-tb-act="undo" title="Undo last drawing change (Ctrl+Z)" aria-label="Undo drawing"><span>↩</span><em>Undo</em></button>
     <button class="kxRailBtn kxRailAct" id="kxRailRedo" data-tb-act="redo" title="Redo drawing change (Ctrl+Y)" aria-label="Redo drawing"><span>↪</span><em>Redo</em></button>
@@ -14903,14 +14928,15 @@ function openIndicators(){
    <div class="kxDropSearch" style="margin-bottom:10px">${ico.search}
      <input id="kxIndSearch" placeholder="Search indicators" aria-label="Search indicators"></div>
    <p class="kxNote" style="margin:0 0 14px"><b style="color:var(--kx-text)">What the chart is saying:</b> ${esc(indicatorReading(bars))}</p>
-   <div class="tbTplRow" aria-label="Indicator templates"><span>Ready-made sets</span>
+   <div class="tbTplRow" aria-label="Ready-made indicator sets"><span>Ready-made sets</span>
      ${[["swing","Swing"],["intraday","Same-day"],["minimal","Minimal"],["full","Full"]].map(([k,l])=>
        `<button class="kxPill" data-tpl="${k}">${l}</button>`).join("")}
      ${tbIndTemplates().map((t,i)=>
-       `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button><button class="kxPill" data-tpl-del="${i}" aria-label="Delete template ${esc(t.name)}" title="Delete template ${esc(t.name)}" style="min-width:38px;min-height:38px">✕</button>`).join("")}
+       `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button><button class="kxPill" data-tpl-del="${i}" aria-label="Delete saved set ${esc(t.name)}" title="Delete saved set ${esc(t.name)}" style="min-width:38px;min-height:38px">✕</button>`).join("")}
      <button class="kxPill" id="tbTplSave">Save this set</button></div>
    <div id="kxIndCatalog">
-   ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
+   ${fav.length?`<div class="kxMenuHead">Favourites</div>
+   <p class="kxNote" style="margin:0 0 6px">Favourites are shortcuts — the same switches appear again in their groups below.</p>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
    <div class="kxMenuHead">Lower chart</div>
    ${[["tbpulse","TradeBrain Pulse"],["rsi","Speed meter (RSI "+state.indSettings.rsi+")"],["macd","Trend speed (MACD)"],["stoch","Price position (Stochastic)"],
@@ -15122,7 +15148,7 @@ function openLayoutPicker(anchor){
   m.style.top=(r.bottom+6)+"px";m.style.left=Math.max(8,Math.min(r.left-120,innerWidth-300))+"px";
   m.querySelectorAll("[data-layout-mode]").forEach(b=>b.addEventListener("click",()=>{
     applyLayoutMode(b.dataset.layoutMode);m.remove();
-    toast("Layout: "+b.textContent.trim()+".")}));
+    toast("Chart setup: "+b.textContent.trim()+".")}));
   m.querySelectorAll("[data-sync]").forEach(cb=>cb.addEventListener("change",()=>{
     kxSync[cb.dataset.sync]=cb.checked;store.set("kxSync",kxSync);
     if(kxLayout!=="1")applyLayoutMode(kxLayout)}));
@@ -15163,7 +15189,7 @@ q("#kxSaveBtn").addEventListener("click",e=>{e.stopPropagation();
     ["Copy chart picture (Alt+S)",()=>{if(window.tbCopyChartPng)window.tbCopyChartPng()}]],e.currentTarget)});
 q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
   kxMenu("kxGearMenu","Chart settings",[
-    ["Indicators & presets",()=>openIndicators()],
+    ["Indicators & ready-made sets",()=>openIndicators()],
     [(document.body.classList.contains("kxOsc")?"Hide":"Show")+" lower chart",
       ()=>{document.body.classList.toggle("kxOsc");
         setTimeout(()=>window.dispatchEvent(new Event("resize")),60)}],
@@ -15178,7 +15204,7 @@ q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
     [(window.tbScaleInvert?"✓ ":"")+"Invert scale (Alt+I)",()=>{if(window.tbToggleInvert)window.tbToggleInvert()}],
     [(window.tbDrawingsHidden?"Show":"Hide")+" drawings (Ctrl+Alt+H)",()=>{if(window.tbToggleDrawings)window.tbToggleDrawings()}],
     [(window.tbStayDraw?"✓ ":"")+"Stay in drawing mode",()=>{if(window.tbToggleStayDraw)window.tbToggleStayDraw()}],
-    ["Replay / practice",()=>{const b=q("#replayBtn");if(b)b.click()}],
+    ["Replay old candles",()=>{const b=q("#replayBtn");if(b)b.click()}],
     ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click();renderChart(false)}]],e.currentTarget)});
 function exportChartPng(){
   try{const shot=chart.takeScreenshot();
@@ -15935,7 +15961,7 @@ body.dark .tbBellHead h3{color:#e8ecf4}
 .tbBellHead button{background:none;border:0;color:#387ed1;font-size:13px;
   cursor:pointer;padding:6px 4px;min-height:36px}
 .tbBellHead .tbBellClose{color:#999;font-size:16px;padding:6px 8px}
-.tbBellList{overflow-y:auto;flex:1}
+.tbBellList{overflow-y:auto;flex:1;padding-bottom:14px;scroll-padding-bottom:14px}
 .tbBellItem{display:flex;gap:10px;padding:13px 16px;border-bottom:1px solid #f7f7f7}
 body.dark .tbBellItem{border-color:#232836}
 .tbBellItem.unread{background:#fdf6f2}
@@ -16169,7 +16195,7 @@ function overlayOpen(){
     "#paletteBack.open","#guideBack.open","#modalBack.open","#planner.open",
     "#indMenu.open","#avatarMenu.open","#toolsMenu.open","#bottomMoreMenu.open","#kxColMenu.open",
     "#searchDrop.open","#kxSearchDrop.open","#drawSheet.open","#moreSheet.open",
-    "#tbGoTo.open"] /* round 43: go-to panel is a top Esc layer too */
+    "#tbGoTo.open","#tbDepth.open","#tbDataWin.open"] /* round106: depth/data-window Esc must not also close the panel/chart behind */
     .some(sel=>[...document.querySelectorAll(sel)].some(vis));
 }
 function closeBottomPanel(){
@@ -16246,7 +16272,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday105</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday106</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16410,7 +16436,12 @@ window.tbKbSel=()=>selSym;
     if(document.querySelector("#gateBack.open"))return;
     if(e.key==="Escape"&&open){e.stopPropagation();toggle(false);return}
     if(e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.key==="d"||e.key==="D")){ /* round 47: Shift+Alt+D = disjoint channel */
-      e.preventDefault();toggle();return}
+      e.preventDefault();
+      /* round106: off-chart this silently armed a hidden panel that
+         appeared later on the chart — say so instead */
+      if(!open&&(document.body.classList.contains("dashOn")||document.body.classList.contains("kxChartSub"))){
+        toast("Open a share chart first — Alt+D shows exact candle values there.","warn");return}
+      toggle();return}
     if(e.ctrlKey&&e.altKey&&(e.key==="h"||e.key==="H")){
       e.preventDefault();window.tbToggleDrawings();return}
   },true);
@@ -16429,7 +16460,7 @@ window.tbKbSel=()=>selSym;
 #tbDepth .tbDepthGrid span{color:var(--kx-grey,#888)}
 #tbDepth .tbDepthRange{height:6px;border-radius:3px;background:var(--kx-soft,#eee);margin:12px 0 4px;position:relative}
 #tbDepth .tbDepthDot{position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;background:#387ed1;transform:translateX(-50%)}
-#tbDepth .tbDepthNote{margin-top:10px;padding:9px 10px;border-radius:4px;background:var(--kx-soft,#f5f5f5);color:var(--kx-grey,#777);font-size:12px;line-height:1.45}
+#tbDepth .tbDepthNote{margin-top:10px;padding-top:9px;border-top:1px solid var(--kx-line,#eee);color:var(--kx-grey,#777);font-size:12px;line-height:1.45}
 #tbDepthClose{position:absolute;top:8px;right:10px;background:none;border:0;color:inherit;font-size:16px;cursor:pointer;padding:4px}
 @media(max-width:900px){#tbDepth{top:auto;bottom:84px;right:12px;left:12px;width:auto}}
 </style>
@@ -16440,7 +16471,7 @@ window.tbKbSel=()=>selSym;
    Own code; values from the same bars the chart uses. */
 (function(){
   const panel=document.createElement("div");panel.id="tbDepth";
-  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Market depth");
+  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Buy and sell prices");
   document.body.appendChild(panel);
   const num=n=>Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
   function close(){panel.classList.remove("open")}
@@ -16455,18 +16486,18 @@ window.tbKbSel=()=>selSym;
     const chg=last.close-prev.close,pct=prev.close?chg/prev.close*100:0;
     const pos=last.high>last.low?Math.max(0,Math.min(100,(last.close-last.low)/(last.high-last.low)*100)):50;
     const badge=(document.querySelector("#dataBadge")||{}).textContent||"SAMPLE";
-    panel.innerHTML=`<button id="tbDepthClose" aria-label="Close market depth">✕</button>
+    panel.innerHTML=`<button id="tbDepthClose" aria-label="Close buy and sell prices">✕</button>
      <h3>${sym} <span style="color:${chg>=0?"#2e9e5b":"#d64545"}">${num(last.close)} (${chg>=0?"+":""}${pct.toFixed(2)}%)</span></h3>
-     <div class="tbDepthSub">Market depth · ${badge.trim()}</div>
+     <div class="tbDepthSub">Buy/sell prices · ${badge.trim()}</div>
      <div class="tbDepthGrid">
       <span>Open</span><b>${num(last.open)}</b><span>High</span><b>${num(last.high)}</b>
-      <span>Low</span><b>${num(last.low)}</b><span>Prev. close</span><b>${num(prev.close)}</b>
-      <span>Avg. price</span><b>${num(avg)}</b>
+      <span>Low</span><b>${num(last.low)}</b><span>Previous close</span><b>${num(prev.close)}</b>
+      <span>Average price</span><b>${num(avg)}</b>
       <span>Volume</span><b>${Math.round(last.volume||0).toLocaleString("en-IN")}</b>
      </div>
      <div class="tbDepthRange"><div class="tbDepthDot" style="left:${pos}%"></div></div>
      <div style="display:flex;justify-content:space-between;color:var(--kx-grey,#888);font-size:11px"><span>Day low</span><span>Day high</span></div>
-     <div class="tbDepthNote">Best 5 bids &amp; offers need the live feed — they will appear here once the Kite Connect API is connected (Monday). Nothing is invented on sample data.</div>`;
+     <div class="tbDepthNote">The best 5 buy and sell prices need live prices — they will appear here once live prices are connected on your laptop. Nothing is made up on sample prices.</div>`;
     panel.classList.add("open");
     panel.querySelector("#tbDepthClose").addEventListener("click",close);
   };
@@ -16535,7 +16566,10 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   }
   window.tbOpenGoTo=function(){
     const bs=bars();
-    if(!bs.length){toast("Open a chart first, then Alt+G jumps to a date.","warn");return}
+    /* round106: bars stay loaded behind Dashboard — do not open a
+       chart panel over a page with no chart on it */
+    if(!bs.length||document.body.classList.contains("dashOn")||document.body.classList.contains("kxChartSub")){
+      toast("Open a share chart first, then Alt+G jumps to a date.","warn");return}
     const first=bs[0],last=bs[bs.length-1];
     panel.innerHTML='<button id="tbGoToClose" aria-label="Close go to date">✕</button>'+
      '<h3>Go to date</h3><div class="gtSub">'+state.symbol+' · '+state.tf+' · bars '+nice(first.time)+' – '+nice(last.time)+'</div>'+
