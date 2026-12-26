@@ -1035,6 +1035,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .phaseSeg.now span{color:var(--accent)}
 .phaseSeg.now b{color:var(--text)}
 .phaseSeg.done{opacity:.45}
+.phaseSeg.narrow span,.phaseSeg.narrow b{display:none!important}
 .phaseNow{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
 .gateList{list-style:none;margin:8px 0 0;padding:0;font-size:11.5px;line-height:1.65;color:var(--muted)}
 .gateList .pass{color:var(--up);font-weight:800}
@@ -6644,8 +6645,11 @@ function openPlanner(side,prefill){
       (m.valid?"":'<br><span class="warn">Exit and target prices are on the wrong side of your buy price.</span>')+
       (m.capitalNeeded>v.capital?'<br><span class="warn">Money needed is more than the money you have.</span>':"");
     const an=analyse(visible()),openN=state.paper.filter(x=>x.status==="open").length;
+    const nrCheck=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
     const checks=[
-      [m.rr>=1.8-1e-9&&m.valid,`Reward vs risk 1:${m.rr.toFixed(2)} — needs 1.80 or more`],
+      [nrCheck!==null?nrCheck>=1.8-1e-9:(m.rr>=1.8-1e-9&&m.valid),
+       nrCheck!==null?`Gain vs risk after charges 1:${nrCheck.toFixed(2)} — needs 1.80 or more`
+                     :`Reward vs risk 1:${m.rr.toFixed(2)} before charges — needs 1.80 or more`],
       [an.score>=65,`Overall score ${an.score}/100 — needs 65 or more`],
       [an.parts.trend>=18,`Trend strength ${an.parts.trend}/30 — needs 18 or more`],
       [openN<2,`Practice trades ${openN} of 2 used`],
@@ -7150,7 +7154,7 @@ function renderConfluence(){
   const tfs=["15m","1h","1D"];
   const parts=tfs.map(tf=>{const a=analyseSymbol(state.symbol,tf);
     const dir=a.parts.trend>=18?"up":a.parts.trend<=8?"down":"";
-    return`<button class="confChip ${dir} ${tf===state.tf?"active":""}" data-conf="${tf}" title="${tf} trend ${a.parts.trend}/30 · RSI ${a.rsi.toFixed(0)} · ${DataAdapter.mode(state.symbol).toLowerCase()} bars"><span class="dot2"></span>${tf} <span class="ctag">${a.tags[0]}</span> <span class="cs">${a.score}</span></button>`});
+    return`<button class="confChip ${dir} ${tf===state.tf?"active":""}" data-conf="${tf}" title="${tf} direction strength ${a.parts.trend}/30 · speed meter ${a.rsi.toFixed(0)} · ${DataAdapter.mode(state.symbol).toLowerCase()} prices"><span class="dot2"></span>${tf} <span class="ctag">${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")}</span> <span class="cs">${a.score}</span></button>`});
   const agree=tfs.filter(tf=>analyseSymbol(state.symbol,tf).parts.trend>=18).length;
   el.innerHTML=`<span class="clbl">Confluence</span>${parts.join("")}<span class="cnote">${agree}/3 timeframes trending up · ${DataAdapter.mode(state.symbol).toLowerCase()} bars</span>`;
   el.querySelectorAll("[data-conf]").forEach(b=>b.addEventListener("click",()=>loadSymbol(state.symbol,b.dataset.conf)));
@@ -7325,7 +7329,7 @@ function renderWatchlist(){
       title="${META[sym].name} · ${META[sym].sector} · ${DataAdapter.mode(sym).toLowerCase()}">
       <span class="ts"><span>${sym}</span><span>${a.score}</span></span>
       <span class="tc ${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}%</span>
-      <span class="tm">${fmt(a.last.close)}<br>${a.tags[0]} · ${wlTier(sym,tab)}</span>
+      <span class="tm">${fmt(a.last.close)}<br>${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")} · ${wlTier(sym,tab)}</span>
     </button>`).join("")
     :`<div class="empty"><b>No symbol matches</b>Clear the filter.</div>`);
   $$("#watchList .wrow,#watchTiles .tile").forEach(r=>r.addEventListener("click",()=>{
@@ -11364,9 +11368,9 @@ const PALETTE_ACTIONS=[
  ["Import Zerodha tradebook","tradebook",()=>openTab("data")],
  ["Live backend connect","live",()=>setDataSource("live")],
  ["Sample mode","sample",()=>setDataSource("sample")],
- ["Zerodha login (backend)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
+ ["Zerodha login (on your laptop)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
- ["Heatmap tiles on/off","tiles",()=>$("#tilesBtn").click()],
+ ["Watchlist tiles on/off","tiles",()=>$("#tilesBtn").click()],
  ["Focus chart fullscreen","focus",()=>toggleFullscreen()],
  ["Volume profile on/off","vp",()=>{state.showVP=!state.showVP;store.set("showVP",state.showVP);const vt=$("#vpToggle");if(vt)vt.checked=state.showVP;renderVolProfile(visible())}]];
 let paletteSel=0,paletteItems=[];
@@ -11405,7 +11409,7 @@ function renderPalette(){
   const tokens=q.split(/\s+/).filter(Boolean);
   const syms=Object.entries(META).map(([s,m])=>[s,m.name])
     .filter(([s,n])=>q&&tokens.every(t=>s.includes(t)||n.toUpperCase().includes(t)))
-    .map(([s,n])=>({label:s,hint:n+" · "+DataAdapter.mode(s),run:()=>loadSymbol(s)}));
+    .map(([s,n])=>({label:s,hint:n+" · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[DataAdapter.mode(s)]||"sample prices"),run:()=>loadSymbol(s)}));
   const acts=PALETTE_ACTIONS
     .filter(([label,kw])=>!q||tokens.every(t=>(label+" "+(kw||"")).toUpperCase().includes(t)))
     .map(([label,,run])=>({label,hint:"Action",run}));
@@ -11415,7 +11419,7 @@ function renderPalette(){
   paletteSel=clamp(paletteSel,0,Math.max(paletteItems.length-1,0));
   $("#paletteList").innerHTML=paletteItems.length?paletteItems.map((it,i)=>
     `<button data-pi="${i}" class="${i===paletteSel?"sel":""}"><span><b>${it.label}</b></span><span class="hint">${it.hint}</span></button>`).join("")
-    :`<div class="empty"><b>No match</b>Try a symbol from your watchlists, or “scanner”.</div>`;
+    :`<div class="empty"><b>No match</b>Try a share name from your watchlists, or “find shares”.</div>`;
   $$("#paletteList button").forEach(b=>b.addEventListener("click",()=>pickPalette(+b.dataset.pi)));
 }
 function pickPalette(i){const it=paletteItems[i];closePalette();if(it)it.run()}
@@ -11519,7 +11523,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday96";
+const TB_VERSION="2026.12.27-sunday97";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12642,11 +12646,11 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b> the
-   phone version label no longer sits over your screens, lower-screen tabs
-   stay readable with Close fully visible, and Analysis now says
-   “Almost ready” everywhere when charges pull the gain below the 1.8 rule.
-   Search, indicators, replay and same-day practice also use plainer words.
-   Sample prices stay labelled. No orders are placed here.</p>
+   plan checks now judge the gain after charges, so a plan that charges
+   pull below the 1.8 rule no longer gets a green tick. Notifications,
+   search and the share menu use plainer words, and the same-day time
+   strip no longer cuts its labels. Sample prices stay labelled.
+   No orders are placed here.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13044,7 +13048,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
           <p class="dashNote">Indices and breadth on ${mode.toLowerCase()} bars — check live prices in Kite before any decision.</p></div>
         <div class="dashCard wide"><h3>Analysis snapshot <button data-dash="analysis">Open analysis</button></h3>
           ${top.length?`<div class="dashRows" style="border-top:0;margin-top:0">${top.map(r=>`
-            <button class="dashRow" data-dash-sym="${r.sym}"><span><b>${r.sym}</b> · score ${r.a.score} · ${r.a.tags[0]||""}</span>
+            <button class="dashRow" data-dash-sym="${r.sym}"><span><b>${r.sym}</b> · score ${r.a.score} · ${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[r.a.tags[0]]||"")}</span>
             <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${sign(r.a.changePct)}</span></b></button>`).join("")}</div>
             <p class="dashNote">${setups.length} setup${setups.length===1?"":"s"} passing gates on ${mode.toLowerCase()} bars. A setup is a plan candidate, not a buy signal — entry only on trigger, stop decided first.</p>`
           :`<div class="dashVerdict">NO TRADE — no setup passes the gates right now.</div>
@@ -13772,12 +13776,12 @@ const searchInp=q("#wlAddSym"),searchDrop=q("#kxSearchDrop");
 function addToUserList(sym){
   sym=String(sym||"").trim().toUpperCase();
   if(!knownSymbol(sym)){
-    toast(sym+" is not in the tracked universe — not added, and no price invented for it. Import its CSV in Data & import first.","warn");return false}
+    toast(sym+" is not in the shares we track — not added, and no price invented for it. Bring its price file in from Data & backup first.","warn");return false}
   let tab=currentTab();
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists(),list=user[tab]||[];
   if(list.length>=250&&!list.includes(sym)){
-    toast("Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") is full (250) — remove a symbol first.","warn");return false}
+    toast("Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") is full (250) — remove a share first.","warn");return false}
   if(list.includes(sym)){
     store.set("watchTab",tab);kxSelectorOpen=false;renderWatchlist();
     toast(sym+" is already in Watchlist "+tab.slice(2)+" ("+wlNames()[tab]+") — not added twice.");return false}
@@ -14105,7 +14109,7 @@ function rowMenu(sym,anchor,opts){
   m.setAttribute("role","menu");m.dataset.forSym=sym;
   m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
   const items=[["chart","Chart"],["depth","Market depth"],["analyse","Analyse"],["plan","Plan"],
-    ["alert","Create alert"],["watch","Add to watchlist"],["watchPick","Add to watchlist…"],
+    ["alert","Create alert"],["watch","Add to my watchlist"],["watchPick","Choose watchlist…"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
     items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
@@ -15901,8 +15905,7 @@ body.dark .tbBellItem.unread{background:#26202a}
 .tbBellBody{flex:1;min-width:0}
 .tbBellTitle{font-size:13.5px;font-weight:600;color:#333;line-height:1.45}
 body.dark .tbBellTitle{color:#e8ecf4}
-.tbBellText{font-size:12.5px;color:#888;line-height:1.55;margin-top:2px;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tbBellText{font-size:12.5px;color:#888;line-height:1.55;margin-top:2px}
 .tbBellMeta{font-size:11px;color:#bbb;margin-top:4px}
 .tbBellActs{display:flex;gap:14px;margin-top:7px}
 .tbBellActs button{background:none;border:0;color:#387ed1;font-size:12.5px;
@@ -15959,14 +15962,14 @@ function paint(){
        ' · '+esc(String(it.source||"labelled").toLowerCase())+' data</div>'+
      '<div class="tbBellActs">'+
        '<button data-bell-ack="'+esc(it.id)+'">Mark done</button>'+
-       '<button data-bell-snooze="'+esc(it.id)+'">Snooze 30m</button>'+
+       '<button data-bell-snooze="'+esc(it.id)+'">Remind in 30 min</button>'+
        (it.symbol?'<button data-bell-chart="'+esc(it.symbol)+'">Chart</button>':'')+
      '</div></div></div>').join("")
     :'<div class="tbBellEmpty"><b>No notifications</b>'+
-     'Setup triggers, stop/target hits and IPO closings will appear here. '+
+     'Ready shares, exit-price warnings and IPO closing days will appear here. '+
      'Nothing is sent anywhere — alerts live in this browser.</div>')+
    '</div>'+
-   '<div class="tbBellFoot"><button id="tbBellCenter">Alert Center</button>'+
+   '<div class="tbBellFoot"><button id="tbBellCenter">All alerts</button>'+
    '<button id="tbBellCreate">Create price alert</button></div>';
   q("#tbBellClose").onclick=closeBell;
   const ra=q("#tbBellReadAll");
@@ -16200,7 +16203,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday96</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday97</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20695,6 +20698,10 @@ body.panelOpen #bottomTabs .btab{display:block!important;flex:none}
   .phaseSeg{padding:4px 2px!important;overflow:visible!important}
   .phaseSeg span{font-size:10px!important;line-height:1.3!important}
   .phaseSeg b{font-size:9.5px!important;line-height:1.3!important;margin-top:2px}
+}
+/* round97: desktop narrow phase labels were cut (Bef... Wat...) */
+@media(min-width:901px){
+  .phaseSeg.narrow span,.phaseSeg.narrow b{display:none!important}
 }
 </style>
 </body>
