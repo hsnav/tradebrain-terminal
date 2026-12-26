@@ -1811,10 +1811,10 @@ body.dark .dashVerdict{color:var(--text)}
   <button data-draw="eraser">⌫ Eraser</button><button data-draw="pitchfork">⑂ Pitchfork</button><button data-draw="schiff">⑂ Schiff pitchfork</button><button data-draw="modschiff">⑂ Modified Schiff pitchfork</button><button data-draw="channel">⫽ Parallel channel</button><button data-draw="regchan">≣ Regression channel</button><button data-draw="frvp">▤ Fixed-range volume profile</button><button data-draw="triangle">△ Triangle pattern</button><button data-draw="elliott">∿ Elliott impulse 0-5</button><button data-draw="hs">⛰ Head &amp; shoulders</button><button data-draw="wedge">◁ Wedge pattern</button><button data-draw="abcd">⋈ ABCD pattern</button><button data-draw="double">M Double top / bottom</button><button data-draw="gann">⋔ Gann fan</button><button data-draw="xabcd">✕ XABCD harmonic</button><button data-draw="ewabc">∿ Elliott correction ABC</button><button data-draw="flatchan">⊔ Flat top/bottom channel</button><button data-draw="disjoint">⧉ Disjoint channel</button><button data-draw="brush">✎ Brush freehand</button><button data-draw="highlighter">🖍 Highlighter</button><button data-draw="arrow">➤ Arrow</button><button data-draw="callout">💬 Callout</button><button data-draw="flagmark">⚑ Flag mark</button><button data-draw="ellipse">⬭ Ellipse</button><button data-draw="short">↘ Short plan</button><button data-draw="clear">✕ Clear drawings</button>
 </div></div>
 <div class="sheet" id="moreSheet"><button class="sheetClose" data-close-sheet aria-label="Close more menu">✕ Close</button><h3>More</h3><div class="sheetGrid">
-  <button data-more="layouts">▦ Layouts</button><button data-more="import">Import CSV</button><button data-more="split">⧉ Split chart</button><button data-more="guide">Guide</button><button data-more="note">✎ Symbol note</button><button data-more="replay">▶ Replay</button>
-  <button data-more="analysis">Analysis desk</button><button data-more="plans">Plans · lifecycle</button><button data-more="universe">Universe</button><button data-more="desk">Morning Desk</button><button data-more="intraday">Intraday desk · paper</button><button data-more="type">Chart type</button><button data-more="paper">Paper book</button>
-  <button data-more="alerts">Alerts</button><button data-more="options">Options sim</button>
-  <button data-more="focus">⛶ Focus chart</button><button data-more="tiles">▦ Heatmap tiles</button><button data-more="tradebook">Tradebook import</button><button data-more="ipo">IPO tracker</button><button data-more="report">Day report</button><button data-more="charges">Charges calculator</button><button data-more="live">Live data</button><button data-more="png">Export chart PNG</button><button data-more="help">Help</button>
+  <button data-more="layouts">▦ Saved layouts</button><button data-more="import">Import prices</button><button data-more="split">⧉ Two charts</button><button data-more="guide">Guide</button><button data-more="note">✎ Note on this share</button><button data-more="replay">▶ Replay past days</button>
+  <button data-more="analysis">Analysis</button><button data-more="plans">My plans</button><button data-more="universe">All shares list</button><button data-more="desk">Morning check</button><button data-more="intraday">Same-day practice</button><button data-more="type">Chart type</button><button data-more="paper">Practice book</button>
+  <button data-more="alerts">Alerts</button><button data-more="options">Options practice</button>
+  <button data-more="focus">⛶ Full-screen chart</button><button data-more="tiles">▦ Market heatmap</button><button data-more="tradebook">Import broker trades</button><button data-more="ipo">IPO list</button><button data-more="report">Today’s report</button><button data-more="charges">Trading charges</button><button data-more="live">Live data</button><button data-more="png">Save chart picture</button><button data-more="help">Help</button>
 </div><div class="note">Sample data — not live prices. No orders are placed from this terminal.<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:var(--muted)">TradingView</a> Lightweight Charts™ (Apache-2.0).</div></div>
 
 <div id="guideBack"><div id="guide" role="dialog" aria-modal="true" aria-label="Getting started guide">
@@ -11459,7 +11459,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday80";
+const TB_VERSION="2026.12.27-sunday81";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12966,8 +12966,8 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
           <div class="dashRows" style="border-top:0;margin-top:0">
             <button class="dashRow" data-dash-sym="NIFTY"><span>NIFTY</span><b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${sign(nifty.changePct)}</span></b></button>
             <button class="dashRow" data-dash-sym="BANKNIFTY"><span>BANKNIFTY</span><b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${sign(bank.changePct)}</span></b></button>
-            <div class="dashRow"><span>Breadth (core 13)</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
-            <div class="dashRow"><span>Average Trade Score</span><b>${avg.toFixed(0)}/100</b></div>
+            <div class="dashRow"><span>Main 13 shares</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
+            <div class="dashRow"><span>Average score of main shares</span><b>${avg.toFixed(0)}/100</b></div>
           </div>
           <p class="dashNote">Indices and breadth on ${mode.toLowerCase()} bars — check live prices in Kite before any decision.</p></div>
         <div class="dashCard wide"><h3>Analysis snapshot <button data-dash="analysis">Open analysis</button></h3>
@@ -13214,7 +13214,7 @@ body.dark .kxBtn{border-color:var(--kx-line)}
 .kxTableSearch{display:flex;align-items:center;gap:8px;border:1px solid #e6e6e6;border-radius:3px;height:36px;padding:0 12px;background:var(--kx-bg)}
 body.dark .kxTableSearch{border-color:var(--kx-line)}
 .kxTableSearch svg{width:14px;height:14px;color:#bbb}
-.kxTableSearch input{border:0;outline:0;background:none;font-size:13.5px;color:var(--kx-text);width:110px}
+.kxTableSearch input{border:0;outline:0;background:none;font-size:13.5px;color:var(--kx-text);width:150px;min-width:0}
 .kxTableSearch input::placeholder{color:#bbb}
 .kxTableWrap{overflow-x:auto;margin-top:10px}
 table.kxTable{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
@@ -13235,9 +13235,9 @@ body.dark .kxTable td{border-color:var(--kx-line)}
 body.dark .kxQWrap{border-color:var(--kx-line)}
 .kxQWrap .kxQRow{flex:1;border-bottom:0;min-width:0}
 .kxSdDots{color:#888;font-size:17px;padding:4px 8px;margin-left:2px}
-.kxChip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;padding:4px 12px;border-radius:3px;background:#f0f0f0;color:#888}
-.kxChip.open{background:#e8f5e9;color:#2e7d32}
-.kxChip.upcoming{background:#e3f0fb;color:var(--kx-blue)}
+.kxChip{display:inline-block;font-size:12.5px;font-weight:600;color:#888}
+.kxChip.open{color:#2e7d32}
+.kxChip.upcoming{color:var(--kx-blue)}
 .kxChip.verdict{background:none;border:1px solid #e0e0e0;color:#888;font-weight:500}
 .kxTableFoot{display:flex;align-items:center;gap:16px;padding:16px 2px;color:var(--kx-grey);font-size:13px;flex-wrap:wrap}
 .kxTableFoot .kxPager{margin-left:auto;display:flex;align-items:center;gap:8px}
@@ -13248,8 +13248,8 @@ body.dark .kxQWrap{border-color:var(--kx-line)}
 .kxStat .kxStatLabel{color:var(--kx-grey);font-size:13.5px;margin-bottom:8px}
 .kxStat .kxStatVal{font-size:27px;font-weight:500;color:var(--kx-text);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:10px}
 .kxStat .kxStatVal small{font-size:15px;color:var(--kx-grey);font-weight:400}
-.kxPctChip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:3px;background:#fdecea;color:var(--kx-down)}
-.kxPctChip.pos{background:#e8f5e9;color:#2e7d32}
+.kxPctChip{font-size:13px;font-weight:600;margin-left:8px;color:var(--kx-down)}
+.kxPctChip.pos{color:#2e7d32}
 .kxFilterRow{display:none;gap:16px;flex-wrap:wrap;align-items:flex-end;padding:16px 2px;border-bottom:1px solid var(--kx-line)}
 .kxFilterRow.open{display:flex}
 .kxFilterRow label{font-size:12px;color:var(--kx-grey);display:flex;flex-direction:column;gap:6px}
@@ -13258,6 +13258,7 @@ body.dark .kxQWrap{border-color:var(--kx-line)}
 .kxColMenu.open{display:block}
 .kxColMenu label{display:flex;gap:9px;align-items:center;padding:6px 2px;font-size:13.5px;cursor:pointer;color:var(--kx-text)}
 .kxEmpty{padding:44px 10px;text-align:left;color:var(--kx-grey);font-size:14px;line-height:1.7}
+.kxTable .kxEmpty{max-width:min(560px,84vw)}
 .kxEmpty b{display:block;color:var(--kx-text);font-weight:500;font-size:15px;margin-bottom:4px}
 /* row menu */
 .kxRowMenu{position:fixed;background:var(--kx-bg);border:1px solid #e6e6e6;border-radius:4px;box-shadow:0 10px 32px rgba(0,0,0,.16);z-index:200;padding:6px 0;min-width:230px;display:none}
@@ -13391,6 +13392,8 @@ function tbFlagOf(sym){const f=store.get("flagTags",{});return TB_FLAGS.some(([k
 function tbSetFlag(sym,color){const f=store.get("flagTags",{});
   if(color)f[sym]=color;else delete f[sym];store.set("flagTags",f)}
 const modeLabel=()=>DataAdapter.mode(state.symbol).toLowerCase();
+const modeWords=()=>{const m=modeLabel();return m==="live"?"live prices":m==="imported"?"your imported prices":"sample prices"};
+const sideWords=sd=>sd==="short"?"sold short":"bought";
 const signed=(n,d=2)=>(n>=0?"+":"−")+fmt(Math.abs(n),d);
 const pctSigned=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
 const cls=n=>n>=0?"up":"down";
@@ -13404,8 +13407,9 @@ function holdingsData(){
     return{p,sym:p.symbol,qty:p.qty,avg:p.entry,ltp,invested,cur,pnl,
       netPct:invested?pnl/invested*100:0,dayPnl,changePct:a.changePct}});
 }
-function barHtml(rows,metric){
-  if(!rows.length)return`<div class="kxBarEmpty">No paper holdings yet. Open a share, make a plan, and send it to paper — it will show here.</div>`;
+function barHtml(rows,metric,emptyText){
+  if(!rows.length)return emptyText===undefined
+    ?`<div class="kxBarEmpty">Nothing bought yet, even on paper. Open a share, make a plan, and practise it — it will show here.</div>`:emptyText;
   const val=r=>metric==="invested"?r.invested:metric==="pnl"?Math.abs(r.pnl):r.cur;
   const total=rows.reduce((t,r)=>t+val(r),0)||1;
   return`<div class="kxBar">${rows.map((r,i)=>
@@ -13417,7 +13421,7 @@ function barFoot(rows,metric,radioName){
   const val=r=>metric==="invested"?r.invested:metric==="pnl"?r.pnl:r.cur;
   const total=rows.reduce((t,r)=>t+val(r),0);
   return`<div class="kxBarFoot"><span class="kxBarTotal">₹${fmt(total)}</span>
-   <span class="kxRadios">${[["current","Current value"],["invested","Invested"],["pnl","P&L"]].map(([v,l])=>
+   <span class="kxRadios">${[["current","Value now"],["invested","Money put in"],["pnl","Profit or loss"]].map(([v,l])=>
     `<label><input type="radio" name="${radioName}" value="${v}" ${metric===v?"checked":""}>${l}</label>`).join("")}</span></div>`;
 }
 function bindBar(scope,onMetric){
@@ -13760,7 +13764,7 @@ function marginBlock(label,icon,big,sub,sideRows,stmtPage){
    <div class="kxMarginBody"><div><div class="kxBigNum">${big}</div><div class="kxBigSub">${sub}</div></div>
    <div class="kxMarginSide">${sideRows.map(([k,v])=>
      `<div class="kxSideRow"><span>${k}</span><b>${v}</b></div>`).join("")}
-     <button class="kxStmt" data-stmt="${stmtPage}" data-stmt-kind="${label}"><i>◉</i>View statement</button></div></div></div>`}
+     <button class="kxStmt" data-stmt="${stmtPage}" data-stmt-kind="${label}">See practice record</button></div></div></div>`}
 function renderDashboardKx(){
   const rows=deskRows(),setups=gateSetups(rows);
   const adv=rows.filter(r=>r.a.changePct>0).length,dec=rows.filter(r=>r.a.changePct<0).length;
@@ -13774,48 +13778,46 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
-   <p class="tbFirstStep">Practice terminal on sample data — click any share in the watchlist to open its chart, or start with the Morning Desk below. No real order is ever placed here.</p>
-   <div class="kxStrip"><span class="kxStripTitle">Morning scan</span>
-    <span class="kxStripItem">${setups.length?`<b>${setups.length} setup${setups.length===1?"":"s"}</b> passing gates · top <b>${top[0].sym}</b> score ${top[0].a.score}`:`<b>NO TRADE</b> · no setup passes gates`}</span>
-    <span class="kxStripItem">Breadth <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
-    <span class="kxStripItem">Avg score <b>${avg.toFixed(0)}/100</b></span>
-    <button data-go="desk">Open Morning Desk →</button></div>
-   <div class="tbBreadth" aria-label="Market breadth and sector strength"></div>
-   <div class="kxMarginGrid">
-    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Paper capital — margin available (not broker funds)",
-      [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
-    ${marginBlock("Commodity",ico.drop,"0","Margin available",
-      [["Margins used","0"],["Opening balance","0"]],"funds")}
+   <p class="tbFirstStep">Practice money on sample prices — tap any share on the left to see its chart. No real order is ever placed here.</p>
+   <div class="kxStrip"><span class="kxStripTitle">Morning check</span>
+    <span class="kxStripItem">${setups.length?`<b>${setups.length} share${setups.length===1?"":"s"}</b> look${setups.length===1?"s":""} ready today · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`:`<b>No trade today</b> · no share looks ready`}</span>
+    <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
+    <span class="kxStripItem">Average score <b>${avg.toFixed(0)}/100</b></span>
+    <button data-go="desk">Open morning check →</button></div>
+   <div class="tbBreadth" aria-label="How the main shares and sectors are doing"></div>
+   <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
+    ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
+      [["Money in use","0"],["Started with",fmt(state.capital,0)]],"funds")}
    </div>
-   <h3 class="kxSectionTitle">Holdings (${hold.length})</h3>
+   <h3 class="kxSectionTitle">Your practice holdings (${hold.length})</h3>
    <div class="kxHoldFlex"><div>
      <div class="kxPnlBig ${hold.length?cls(pnl):""}" ${hold.length?"":'style="color:#bbb"'}>${fmt(pnl)}${hold.length?`<small class="${cls(pnl)}">${pctSigned(pnlPct)}</small>`:""}</div>
-     <div class="kxBigSub">P&amp;L</div></div>
+     <div class="kxBigSub">Profit or loss</div></div>
     <div class="kxHoldSide">
-     <div class="kxSideRow"><span>Current value</span><b>${cur>=1000?(cur/1000).toFixed(2)+"k":fmt(cur,0)}</b></div>
-     <div class="kxSideRow"><span>Investment</span><b>${invested>=1000?(invested/1000).toFixed(2)+"k":fmt(invested,0)}</b></div>
+     <div class="kxSideRow"><span>Value now</span><b>${cur>=1000?(cur/1000).toFixed(2)+"k":fmt(cur,0)}</b></div>
+     <div class="kxSideRow"><span>Money put in</span><b>${invested>=1000?(invested/1000).toFixed(2)+"k":fmt(invested,0)}</b></div>
     </div></div>
    <div id="kxDashBar">${barHtml(hold,kxBarMetric)}${barFoot(hold,kxBarMetric,"kxDashMetric")}</div>
    <div class="kxQuiet">
-    <h3>Top setups <button data-go="analysis">Open analysis</button></h3>
+    <h3>Best shares today <button data-go="analysis">See full analysis</button></h3>
     ${setups.length?top.map(r=>`<div class="kxQWrap"><button class="kxQRow" data-sym-go="${r.sym}">
-      <span><b>${r.sym}</b> <small>score ${r.a.score} · ${esc(r.a.tags[0]||"")}</small><span class="kxSetupPlan">Entry ${fmt(r.a.entry)} · Stop ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · RR 1:${r.a.rr.toFixed(1)}</span></span>
+      <span><b>${r.sym}</b> <small>score ${r.a.score}/100 · ${r.a.tags[0]==="UPTREND"?"price going up":r.a.tags[0]==="WEAK TREND"?"price weak":"price moving sideways"}</small><span class="kxSetupPlan">Buy near ${fmt(r.a.entry)} · Exit if wrong ${fmt(r.a.stop)} · Target ${fmt(r.a.target)} · Gain is ${r.a.rr.toFixed(1)} times the risk</span></span>
       <b>${fmt(r.a.last.close)} <span class="${cls(r.a.changePct)}">${pctSigned(r.a.changePct)}</span></b></button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions" aria-haspopup="menu">⋮</button></div>`).join("")+
-      `<p class="kxNote">${setups.length} setup${setups.length===1?"":"s"} passing the one gate set (score, trend, RR, regime, size) on ${modeLabel()} bars — same verdict as Analysis. A setup is a plan candidate, not a buy signal.</p>`
-     :`<div class="kxVerdict">NO TRADE — no setup passes the gates right now.</div>
-       <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade through a failed gate is how capital leaks.</p>`}
-    <h3>Market overview <button data-go="desk">Morning Desk</button></h3>
+      `<p class="kxNote">These shares pass every safety check (score, trend, gain vs risk, market mood, size) on ${modeWords()} — same answer as the analysis page. Ready does not mean buy now; wait for your price.</p>`
+     :`<div class="kxVerdict">No trade today — no share passes all the safety checks right now.</div>
+       <p class="kxNote">Highest scores: ${top.map(r=>r.sym+" "+r.a.score).join(" · ")}. Forcing a trade when the checks fail is how money leaks.</p>`}
+    <h3>Market today <button data-go="desk">Morning check</button></h3>
     <div class="kxQWrap"><button class="kxQRow" data-sym-go="NIFTY"><span>NIFTY 50 <small>${modeLabel()}</small></span>
       <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button><button class="kxDots" data-row-menu="NIFTY" aria-label="NIFTY actions" aria-haspopup="menu">⋮</button></div>
     <div class="kxQWrap"><button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
-    <div class="kxQRow"><span>Breadth (core 13)</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
-    <div class="kxQRow"><span>Average Trade Score</span><b>${avg.toFixed(0)}/100</b></div>
-    <h3>IPO — mainboard only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
+    <div class="kxQRow"><span>Main 13 shares</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
+    <div class="kxQRow"><span>Average score of main shares</span><b>${avg.toFixed(0)}/100</b></div>
+    <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
-      <small>closes ${esc(i.close)}${i.close===today?" · closing today, mandate by 5:00 PM IST":""}${i.sample?" · sample":""}</small></span>
+      <small>last day to apply ${esc(i.close)}${i.close===today?" · closing today, apply before 5:00 PM":""}${i.sample?" · sample entry":""}</small></span>
       <b>${ipoVerdict(i).verdict}</b></div>`).join("")
-     :`<p class="kxNote">No mainboard IPO on record. Add researched IPOs in IPO &amp; Bids — SME IPOs are excluded.</p>`}
+     :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company (SME) IPOs are never taken.</p>`}
    </div>`);
   bindDashCommon();
   bindBar("#kxDashBar",v=>{kxBarMetric=v;renderDashboardKx()});
@@ -13823,21 +13825,20 @@ function renderDashboardKx(){
 function openStatement(kind){
   const hold=holdingsData(),paper=[...state.paper];
   const rows=paper.map(p=>`<div class="kxQRow"><span><b>${esc(p.symbol)}</b> <small>paper ${esc(p.side||"long")} · ${esc(p.status)} · ${esc(String(p.openedAt||"").slice(0,10))}</small></span>
-    <b>${p.qty} × ₹${fmt(p.entry)}${p.status==="closed"?" → ₹"+fmt(p.exit||0):""}</b></div>`).join("");
-  openModal(`<h2>${kind==="Commodity"?"Commodity":"Equity"} statement · paper ledger</h2>
-   <p>TradeBrain holds no broker funds and places no orders. This is your paper book on ${modeLabel()} bars — the record behind the Funds numbers.</p>
-   ${kind==="Commodity"?'<div class="kxEmpty"><b>No commodity book</b>Commodity margin is 0 and nothing is tracked here.</div>'
-     :`<div class="kxQRow"><span>Paper capital</span><b>₹${fmt(state.capital,0)}</b></div>
-       <div class="kxQRow"><span>Open paper positions</span><b>${hold.length} of 2</b></div>
-       <div class="kxQRow"><span>Invested (paper)</span><b>₹${fmt(hold.reduce((t,r)=>t+r.invested,0),0)}</b></div>
-       ${rows||'<div class="kxEmpty"><b>No paper trades yet</b>Opened paper positions will appear here and in Orders.</div>'}
-       <div class="btnRow"><button class="btn" id="tbStmtCsv">Download ledger CSV</button>
-       <button class="btn primary" onclick="closeModal()">Close</button></div>`}`);
+    <b>${p.qty} shares × ₹${fmt(p.entry)}${p.status==="closed"?" → ₹"+fmt(p.exit||0):""}</b></div>`).join("");
+  openModal(`<h2>Practice money record</h2>
+   <p>TradeBrain holds no real money and places no orders. This is your practice record on ${modeWords()} — the record behind the Funds numbers.</p>
+   <div class="kxQRow"><span>Practice money</span><b>₹${fmt(state.capital,0)}</b></div>
+   <div class="kxQRow"><span>Open practice trades</span><b>${hold.length} of 2 allowed</b></div>
+   <div class="kxQRow"><span>Money put in (practice)</span><b>₹${fmt(hold.reduce((t,r)=>t+r.invested,0),0)}</b></div>
+   ${rows||'<div class="kxEmpty"><b>No practice trades yet</b>Practice trades you open will appear here and in Orders.</div>'}
+   <div class="btnRow"><button class="btn" id="tbStmtCsv">Download record</button>
+   <button class="btn primary" onclick="closeModal()">Close</button></div>`);
   const dl=q("#tbStmtCsv");
   if(dl)dl.onclick=()=>{download("tradebrain-paper-ledger.csv",
     ["symbol,side,status,qty,entry,stop,target,exit,opened_at",
      ...paper.map(p=>[p.symbol,p.side||"long",p.status,p.qty,p.entry,p.stop,p.target,p.exit||"",p.openedAt||""].join(","))].join("\n"));
-    toast("Paper ledger CSV downloaded.")};
+    toast("Practice record downloaded.")};
 }
 function bindDashCommon(){
   qa("#dashboard [data-dtab]").forEach(b=>b.addEventListener("click",()=>{
@@ -14099,54 +14100,52 @@ function renderHoldings(){
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Holdings (${all.length})</h2>
     <select class="kxSelect" id="kxHoldFilter" aria-label="Holdings filter">
-      <option value="all" ${kxHoldFilter==="all"?"selected":""}>All equity</option>
-      <option value="long" ${kxHoldFilter==="long"?"selected":""}>Paper long</option>
-      <option value="short" ${kxHoldFilter==="short"?"selected":""}>Paper short</option></select>
+      <option value="all" ${kxHoldFilter==="all"?"selected":""}>All shares</option>
+      <option value="long" ${kxHoldFilter==="long"?"selected":""}>Bought (practice)</option>
+      <option value="short" ${kxHoldFilter==="short"?"selected":""}>Sold short (practice)</option></select>
     <span class="kxHeadRight">
-     <span class="kxTableSearch">${ico.search}<input id="kxHoldSearch" placeholder="Search" value="${esc(kxHoldQ)}" aria-label="Search holdings"></span>
-     <button class="kxLink" id="kxHoldFamily">👥 Family</button>
-     <button class="kxLink" id="kxHoldAnalytics">◉ Analysis desk</button>
-     <button class="kxLink" id="kxHoldDownload">${ico.download} Download</button></span></div>
+     <span class="kxTableSearch">${ico.search}<input id="kxHoldSearch" placeholder="Search shares" value="${esc(kxHoldQ)}" aria-label="Search your shares"></span>
+     <button class="kxLink" id="kxHoldAnalytics">See analysis</button>
+     <button class="kxLink" id="kxHoldDownload">${ico.download} Download list</button></span></div>
    <div class="kxSummary">
-     <div class="kxStat"><div class="kxStatLabel">Total investment</div><div class="kxStatVal">${big(invested)}</div></div>
-     <div class="kxStat"><div class="kxStatLabel">Current value</div><div class="kxStatVal">${big(cur)}</div></div>
-     <div class="kxStat"><div class="kxStatLabel">Day's P&amp;L</div>
+     <div class="kxStat"><div class="kxStatLabel">Money put in</div><div class="kxStatVal">${big(invested)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Value now</div><div class="kxStatVal">${big(cur)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Today's profit or loss</div>
        <div class="kxStatVal ${cls(day)}">${big(day)}<span class="kxPctChip ${day>=0?"pos":""}">${pctSigned(dayPct)}</span></div></div>
-     <div class="kxStat"><div class="kxStatLabel">Total P&amp;L</div>
+     <div class="kxStat"><div class="kxStatLabel">Total profit or loss</div>
        <div class="kxStatVal ${cls(pnl)}">${big(pnl)}<span class="kxPctChip ${pnl>=0?"pos":""}">${pctSigned(pnlPct)}</span></div></div>
    </div>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
-     <th>Instrument</th><th class="num">Qty.</th><th class="num">Avg. cost</th><th class="num">LTP</th>
-     <th class="num">Invested</th><th class="num">Cur. val</th><th class="num">P&amp;L</th><th class="num">Net chg.</th><th></th>
+     <th>Share</th><th class="num">Shares</th><th class="num">Bought at</th><th class="num">Price now</th>
+     <th class="num">Money put in</th><th class="num">Value now</th><th class="num">Profit or loss</th><th class="num">Change</th><th></th>
    </tr></thead><tbody>
-   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">paper ${esc(r.p.side||"long")} · ${modeLabel()}</span></td>
+   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">practice · ${sideWords(r.p.side)} · ${modeWords()}</span></td>
      <td class="num">${r.qty}</td><td class="num">${fmt(r.avg)}</td><td class="num">${fmt(r.ltp)}</td>
      <td class="num">${fmt(r.invested)}</td><td class="num">${fmt(r.cur)}</td>
      <td class="num ${cls(r.pnl)}">${r.pnl<0?"−":""}${fmt(Math.abs(r.pnl))}</td>
      <td class="num ${cls(r.netPct)}">${r.netPct>=0?"+":"−"}${Math.abs(r.netPct).toFixed(2)}%</td>
      <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
-    ||`<tr><td colspan="9"><div class="kxEmpty"><b>No paper holdings</b>
-      Open a paper position from the screener or a chart plan — it appears here with P&amp;L on ${modeLabel()} bars. Real holdings stay in your broker; TradeBrain places no orders.</div></td></tr>`}
+    ||`<tr><td colspan="9"><div class="kxEmpty"><b>Nothing here yet</b>
+      Practise a trade from a share's chart or the stock screener — it will show here. Your real shares stay in your broker app; TradeBrain never places orders.</div></td></tr>`}
    ${all.length?`<tr class="kxTotal"><td></td><td></td><td></td><td class="num">Total</td>
      <td class="num">${fmt(invested)}</td><td class="num">${fmt(cur)}</td>
      <td class="num ${cls(pnl)}">${fmt(pnl)}</td><td class="num ${cls(pnlPct)}">${Math.abs(pnlPct).toFixed(2)}%</td><td></td></tr>`:""}
    </tbody></table></div>
-   <div id="kxHoldBar">${barHtml(all,kxHoldMetric)}${barFoot(all,kxHoldMetric,"kxHoldMetric")}</div>
-   <p class="kxNote">Paper book on ${modeLabel()} bars. LTP is the last ${modeLabel()} close, not a live quote.</p>
+   <div id="kxHoldBar">${barHtml(all,kxHoldMetric,"")}${barFoot(all,kxHoldMetric,"kxHoldMetric")}</div>
+   <p class="kxNote">Practice list on ${modeWords()}. “Price now” is the last ${modeLabel()} price, not a live price.</p>
   </div>`;
   bindBar("#kxHoldBar",v=>{kxHoldMetric=v;renderHoldings()});
   q("#kxHoldFilter").onchange=e=>{kxHoldFilter=e.target.value;renderHoldings()};
   q("#kxHoldSearch").addEventListener("input",e=>{kxHoldQ=e.target.value.trim().toUpperCase();
     const pos=e.target.selectionStart;renderHoldings();
     const inp=q("#kxHoldSearch");inp.focus();inp.setSelectionRange(pos,pos)});
-  q("#kxHoldFamily").onclick=()=>toast("Family view is not in TradeBrain — this page is your paper book only.");
   q("#kxHoldAnalytics").onclick=()=>openTab("analysis",true);
   q("#kxHoldDownload").onclick=()=>{
     download("tradebrain-holdings.csv",
-      ["Instrument,Qty,Avg cost,LTP,Invested,Cur val,P&L,Net chg %",
+      ["Share,Shares,Bought at,Price now,Money put in,Value now,Profit or loss,Change %",
        ...all.map(r=>[r.sym,r.qty,r.avg,r.ltp.toFixed(2),r.invested.toFixed(2),
          r.cur.toFixed(2),r.pnl.toFixed(2),r.netPct.toFixed(2)].join(","))].join("\n"));
-    toast("Holdings CSV downloaded (paper, "+modeLabel()+" bars).")};
+    toast("Holdings list downloaded (practice, "+modeWords()+").")};
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
     if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
   qa("#dashboard [data-row-menu]").forEach(b=>b.addEventListener("click",e=>{
@@ -14159,26 +14158,26 @@ function renderOrders(){
   const total=plans.length+paper.length;
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Orders (${total})</h2>
-    <span class="kxHeadRight"><button class="kxBtn" id="kxNewPlan">+ New plan</button>
-    <button class="kxLink" id="kxOrdersDesk">Plans desk</button></span></div>
-   <p class="kxNote" style="margin:0 0 8px">TradeBrain orders are plans, call cards and executed paper trades — nothing is sent to a broker. You place any real order yourself after checking the live price.</p>
+    <span class="kxHeadRight"><button class="kxLink" id="kxNewPlan">+ Make a plan</button>
+    <button class="kxLink" id="kxOrdersDesk">All my plans</button></span></div>
+   <p class="kxNote" style="margin:0 0 8px">These are your plans and practice trades — nothing is sent to a broker. A real order is always placed by you in Kite, after checking the live price.</p>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
-     <th>Instrument</th><th>Type</th><th class="num">Entry</th><th class="num">Stop</th>
-     <th class="num">Target</th><th class="num">Qty.</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>
-   ${paper.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">paper ${esc(p.side||"long")} · ${esc(p.engine||"plan")} · ${modeLabel()} price</span></td>
-     <td>PAPER</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
+     <th>Share</th><th>Kind</th><th class="num">Buy near</th><th class="num">Exit if wrong</th>
+     <th class="num">Target</th><th class="num">Shares</th><th>Status</th><th>Made on</th><th></th></tr></thead><tbody>
+   ${paper.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">practice · ${sideWords(p.side)} · ${modeWords()}</span></td>
+     <td>Practice</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
      <td class="num">${fmt(p.target)}</td><td class="num">${p.qty||0}</td>
-     <td><span class="kxChip ${p.status==="open"?"open":""}">${p.status==="open"?"PAPER OPEN":"PAPER CLOSED"}</span></td>
+     <td><span class="kxChip ${p.status==="open"?"open":""}">${p.status==="open"?"Practice · open":"Practice · closed"}</span></td>
      <td>${esc(String(p.openedAt||"").slice(0,10))}</td>
      <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")}
-   ${plans.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">${esc(p.engine||"plan")} · score ${p.score??"—"}</span></td>
-     <td>${esc(p.category||"SWING")}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
+   ${plans.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">my plan · score ${p.score??"—"}/100</span></td>
+     <td>${p.category==="INTRADAY"?"Same day":"Swing (few days)"}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
      <td class="num">${fmt(p.target1)}</td><td class="num">${p.qty||0}</td>
-     <td><span class="kxChip ${p.state==="ACTIVE"?"open":p.state==="APPROVED"?"upcoming":""}">${esc(p.state)}</span></td>
+     <td><span class="kxChip ${p.state==="ACTIVE"?"open":p.state==="APPROVED"?"upcoming":""}">${({IDEA:"Idea",APPROVED:"Ready",ACTIVE:"Running",EXITED:"Finished"})[p.state]||esc(p.state)}</span></td>
      <td>${esc(String(p.created_at||"").slice(0,10))}</td>
      <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")}
-    ${total?"":`<tr><td colspan="9"><div class="kxEmpty"><b>No plans or paper trades yet</b>
-      Analyse a setup and save it as an idea, or send a gated setup to paper — it lands here as the record, with entry, stop and target decided before money moves.</div></td></tr>`}
+    ${total?"":`<tr><td colspan="9"><div class="kxEmpty"><b>No plans or practice trades yet</b>
+      Open a share, make a plan, and practise it — it will show here, with buy price, exit-if-wrong price and target decided before any money moves.</div></td></tr>`}
    </tbody></table></div></div>`;
   q("#kxNewPlan").onclick=()=>{loadSymbol(state.symbol);
     setTimeout(()=>{const l=q('[data-tool="long"]');if(l)l.click();
@@ -14194,24 +14193,24 @@ function renderPositions(){
   const pnl=hold.reduce((t,r)=>t+r.pnl,0);
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Positions (${hold.length})</h2>
-    <span class="kxHeadRight"><button class="kxBtn" id="kxIntraDesk">Intraday desk (paper)</button></span></div>
+    <span class="kxHeadRight"><button class="kxLink" id="kxIntraDesk">Same-day practice</button></span></div>
    <div class="kxSummary" style="grid-template-columns:repeat(3,1fr)">
-     <div class="kxStat"><div class="kxStatLabel">Open paper positions</div><div class="kxStatVal">${hold.length}<small> of 2 slots</small></div></div>
-     <div class="kxStat"><div class="kxStatLabel">Unrealised P&amp;L</div><div class="kxStatVal ${cls(pnl)}">${fmt(pnl)}</div></div>
-     <div class="kxStat"><div class="kxStatLabel">Day risk limit</div><div class="kxStatVal">₹${fmt(state.capital*state.dayRiskPct/100,0)}<small>${state.dayRiskPct}% of capital</small></div></div>
+     <div class="kxStat"><div class="kxStatLabel">Open practice trades</div><div class="kxStatVal">${hold.length}<small> of 2 allowed</small></div></div>
+     <div class="kxStat"><div class="kxStatLabel">Profit or loss so far</div><div class="kxStatVal ${cls(pnl)}">${fmt(pnl)}</div></div>
+     <div class="kxStat"><div class="kxStatLabel">Most you can lose today</div><div class="kxStatVal">₹${fmt(state.capital*state.dayRiskPct/100,0)}<small>${state.dayRiskPct}% of your money</small></div></div>
    </div>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
-     <th>Instrument</th><th class="num">Qty.</th><th class="num">Avg.</th><th class="num">LTP</th>
-     <th class="num">P&amp;L</th><th class="num">Chg.</th><th></th></tr></thead><tbody>
-   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">paper ${esc(r.p.side||"long")}</span></td>
+     <th>Share</th><th class="num">Shares</th><th class="num">Bought at</th><th class="num">Price now</th>
+     <th class="num">Profit or loss</th><th class="num">Change today</th><th></th></tr></thead><tbody>
+   ${hold.map(r=>`<tr data-sym-go="${r.sym}"><td>${r.sym}<span class="kxSub">practice · ${sideWords(r.p.side)}</span></td>
      <td class="num">${r.qty}</td><td class="num">${fmt(r.avg)}</td><td class="num">${fmt(r.ltp)}</td>
      <td class="num ${cls(r.pnl)}">${fmt(r.pnl)}</td>
      <td class="num ${cls(r.changePct)}">${pctSigned(r.changePct)}</td>
      <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
-    ||`<tr><td colspan="7"><div class="kxEmpty"><b>No open positions</b>
-      Intraday is paper only: session phases, opening range + VWAP setups, max 2 paper trades a day, square-off 15:15 IST.</div></td></tr>`}
+    ||`<tr><td colspan="7"><div class="kxEmpty"><b>No open trades</b>
+      Same-day trading here is practice only — at most 2 practice trades a day, all closed by 3:15 PM.</div></td></tr>`}
    </tbody></table></div>
-   <p class="kxNote">Real intraday needs your explicit approval — never assumed. Prices on ${modeLabel()} bars.</p></div>`;
+   <p class="kxNote">Real same-day trading only when you clearly say yes — never assumed. Prices are ${modeWords()}.</p></div>`;
   q("#kxIntraDesk").onclick=()=>openTab("intraday",true);
   qa("#dashboard tr[data-sym-go]").forEach(tr=>tr.addEventListener("click",e=>{
     if(e.target.closest("[data-row-menu]"))return;loadSymbol(tr.dataset.symGo)}));
@@ -14225,21 +14224,19 @@ function renderFunds(){
     .reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
   dash.innerHTML=`<div class="kxPage">
    <h2 class="kxHi" style="margin-bottom:30px">Funds</h2>
-   <div class="kxMarginGrid">
-    ${marginBlock("Equity",ico.equity,fmt(state.capital,0),"Margin available",
-      [["Margins used","0"],["Opening balance",fmt(state.capital,0)]],"funds")}
-    ${marginBlock("Commodity",ico.drop,"0","Margin available",
-      [["Margins used","0"],["Opening balance","0"]],"funds")}
+   <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
+    ${marginBlock("Practice money",ico.equity,fmt(state.capital,0),"Money you can practise with — not real broker money",
+      [["Money in use","0"],["Started with",fmt(state.capital,0)]],"funds")}
    </div>
-   <div class="kxQuiet"><h3>Risk desk <button data-go="report">Day report</button></h3>
-    ${[["Capital", "₹"+fmt(state.capital,0)],
-       ["Risk per trade ("+state.riskPct+"%)","₹"+fmt(state.capital*state.riskPct/100,0)],
-       ["Day loss limit ("+state.dayRiskPct+"%)","₹"+fmt(state.capital*state.dayRiskPct/100,0)],
-       ["Open heat (if all stops hit)","₹"+fmt(heat,0)],
-       ["Position slots free",Math.max(0,2-hold.length)+" of 2"],
-       ["Capital blocked in applied IPOs","₹"+fmt(blocked,0)]]
+   <div class="kxQuiet"><h3>Your safety limits <button data-go="report">Today’s report</button></h3>
+    ${[["Money you have", "₹"+fmt(state.capital,0)],
+       ["Risk on one trade ("+state.riskPct+"%)","₹"+fmt(state.capital*state.riskPct/100,0)],
+       ["Most you can lose in a day ("+state.dayRiskPct+"%)","₹"+fmt(state.capital*state.dayRiskPct/100,0)],
+       ["If every open trade goes wrong","₹"+fmt(heat,0)],
+       ["Trade places free",Math.max(0,2-hold.length)+" of 2"],
+       ["Money locked in IPO applications","₹"+fmt(blocked,0)]]
       .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${v}</b></div>`).join("")}
-    <p class="kxNote">This is a risk desk, not a broker funds page — no money moves here. Blocked IPO money is not trading capital until the mandate releases.</p>
+    <p class="kxNote">This page only shows your limits — no money moves here. Money locked in an IPO application cannot be used for trading until it comes back.</p>
    </div></div>`;
   bindDashCommon();
 }
@@ -14372,20 +14369,20 @@ document.addEventListener("click",e=>{
   else if(p==="more"){closeSheets();
     kxMenu("kxMoreMenu","More",[
       ["IPO & Bids",()=>showPage("ipo")],["Positions",()=>showPage("positions")],
-      ["Stock screener",()=>showPage("screener")],["Funds · risk desk",()=>showPage("funds")],
-      ["Analysis desk",()=>openTab("analysis",true)],
-      ["Plans",()=>openTab("plans",true)],
-      ["Universe",()=>openTab("universe",true)],
-      ["Morning Desk",()=>openTab("desk",true)],
-      ["Intraday desk · paper",()=>openTab("intraday",true)],
-      ["Paper book",()=>openTab("paper",true)],
+      ["Stock screener",()=>showPage("screener")],["Funds",()=>showPage("funds")],
+      ["Analysis",()=>openTab("analysis",true)],
+      ["My plans",()=>openTab("plans",true)],
+      ["All shares list",()=>openTab("universe",true)],
+      ["Morning check",()=>openTab("desk",true)],
+      ["Same-day practice",()=>openTab("intraday",true)],
+      ["Practice book",()=>openTab("paper",true)],
       ["Alerts",()=>openAlertsPanel()],
-      ["Backtest",()=>openTab("backtest",true)],
-      ["Options sim",()=>openTab("options",true)],
-      ["IPO tracker",()=>openTab("ipo",true)],
-      ["Day report",()=>openTab("report",true)],
-      ["Data & import",()=>openTab("data",true)],
-      ["Charges calculator",()=>{if(typeof openChargesCalc==="function")openChargesCalc()}],
+      ["Test on past prices",()=>openTab("backtest",true)],
+      ["Options practice",()=>openTab("options",true)],
+      ["IPO list",()=>openTab("ipo",true)],
+      ["Today’s report",()=>openTab("report",true)],
+      ["Data & import prices",()=>openTab("data",true)],
+      ["Trading charges",()=>{if(typeof openChargesCalc==="function")openChargesCalc()}],
       ["Guide",()=>showGuide(0)],
       ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click()}],
       ["Help & shortcuts",()=>q("#helpBtn").click()],
@@ -15615,9 +15612,9 @@ function fillBreadth(){
     const sec={};rows.forEach(r=>{(sec[META[r.sym].sector]=sec[META[r.sym].sector]||[]).push(r.a.changePct)});
     const secs=Object.entries(sec).map(([s,v])=>[s,v.reduce((t,x)=>t+x,0)/v.length])
       .sort((a,b)=>b[1]-a[1]);
-    el.innerHTML='<span class="tbBItem">Breadth (core 13) <b><span class="up">'+adv+' up</span> · '+
+    el.innerHTML='<span class="tbBItem">Main 13 shares <b><span class="up">'+adv+' up</span> · '+
       '<span class="down">'+dec+' down</span></b></span>'+
-      '<span class="tbBItem">Above EMA 50 <b>'+above+'/'+rows.length+'</b></span>'+
+      '<span class="tbBItem">Above their 50-day average price <b>'+above+' of '+rows.length+'</b></span>'+
       secs.map(([s,v])=>'<button class="tbSector" data-sector="'+esc(s)+'" title="Open screener filtered to '+esc(s)+'">'+
         esc(s)+' <b class="'+(v>=0?"up":"down")+'">'+(v>=0?"+":"−")+Math.abs(v).toFixed(2)+'%</b></button>').join("");
     el.dataset.done="1";
@@ -16119,7 +16116,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday80</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday81</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
