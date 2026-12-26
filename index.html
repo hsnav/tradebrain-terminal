@@ -6703,7 +6703,7 @@ function openPlanner(side,prefill){
   $("#plClose").onclick=()=>{el.classList.remove("open");setTool("cursor")};
   $("#plDraw").onclick=()=>{const{v}=update();
     planLines=[
-      {price:v.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Entry"},
+      {price:v.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Buy"},
       {price:v.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Exit"},
       {price:v.target,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Target"}];
     renderDrawings();toast("Plan lines shown on the chart: "+(side==="long"?"buy":"sell")+", exit, target.")};
@@ -7853,10 +7853,8 @@ function renderDesk(){
   $$("#bottomBody [data-desk-paper]").forEach(b=>b.addEventListener("click",()=>{
     const sym=b.dataset.deskPaper,sa=analyseSymbol(sym),g=unifiedGate(sym,sa);
     if(!g.pass){toast("Practice trade stopped — "+sym+" is not ready: "+g.failed.join("; ")+".","warn");return}
-    {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
-      .filter(Boolean).join("; ");
-     if(warn)toast(warn+". Paper practice only.","warn")}
+    if(g.netRR<1.8-1e-9){toast("Practice trade stopped — gain vs risk after charges is only 1:"+g.netRR.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size.","warn");return}
+    if(g.minShare)toast("1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit. Paper practice only.","warn")
     openPaper({symbol:sym,side:"long",entry:sa.entry,stop:sa.stop,target:sa.target,qty:g.qty});
   }));
   $("#deskLevels").onclick=()=>{state.showLevels=!state.showLevels;store.set("showLevels",state.showLevels);
@@ -8177,24 +8175,22 @@ function paintAnalysis(p){
     e.stopPropagation();const s=findSetup(b.dataset.anChart);if(!s)return;
     loadSymbol(s.symbol);
     planLines=[
-      {price:s.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Entry"},
-      {price:s.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"SL"},
+      {price:s.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Buy"},
+      {price:s.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Exit"},
       {price:s.target,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Target"}];
     renderDrawings();if(window.innerWidth<=900)closeSheets();
-    toast(s.symbol+" plan levels drawn: entry, stop, target.")}));
+    toast(s.symbol+" plan lines shown on the chart: buy, exit, target.")}));
   $$("#bottomBody [data-an-paper]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anPaper);if(!s)return;
     const g=unifiedGate(s.symbol);
     if(!g.pass){toast("Practice trade stopped — "+s.symbol+" is not ready: "+g.failed.join("; ")+".","warn");return}
-    {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
-      .filter(Boolean).join("; ");
-     if(warn)toast(warn+". Paper practice only.","warn")}
+    if(g.netRR<1.8-1e-9){toast("Practice trade stopped — gain vs risk after charges is only 1:"+g.netRR.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size.","warn");return}
+    if(g.minShare)toast("1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit. Paper practice only.","warn")
     openPaper({symbol:s.symbol,side:"long",entry:s.entry,stop:s.stop,
       target:s.target,qty:g.qty,engine:s.engine})}));
   $$("#bottomBody [data-an-copy]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCopy);if(!s)return;
-    copy(`${s.symbol} ${s.engine} plan (${src} data, draft only)\nEntry ${fmt(s.entry)} · Stop ${fmt(s.stop)} · Target ${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} · Qty ${s.qty} · Score ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
+    copy(`${s.symbol} plan (${src} prices, draft only)\nBuy near ${fmt(s.entry)} · Exit if wrong ${fmt(s.stop)} · Target ${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Score ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
       "Plan copied.")}));
   $$("#bottomBody [data-an-call]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCall);if(!s)return;
@@ -8590,8 +8586,8 @@ function renderPlans(){
         toast(p.symbol+" plan deleted.");renderPlans();return}
       if(act==="card"){openCallCard(p);return}
       if(act==="chart"){if(META[p.symbol]){loadSymbol(p.symbol);
-        planLines=[{price:p.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Entry"},
-          {price:p.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"SL"},
+        planLines=[{price:p.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Buy"},
+          {price:p.stop,color:"#e0655f",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"Exit"},
           {price:p.target1,color:"#3ecf8e",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:"T1"}];
         renderDrawings();if(window.innerWidth<=900)closeSheets()}
         else toast("No prices for "+p.symbol+" yet — add it from All shares.","warn");
@@ -8935,10 +8931,8 @@ function renderScanner(){
   $$("#bottomBody [data-paper]").forEach(b=>b.addEventListener("click",()=>{
     const sym=b.dataset.paper,a=analyseSymbol(sym),g=unifiedGate(sym,a);
     if(!g.pass){toast("Practice trade stopped — "+sym+" is not ready: "+g.failed.join("; ")+".","warn");return}
-    {const warn=[g.minShare?"1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit":null,
-      g.netRR<1.8?"gain vs risk after charges 1:"+g.netRR.toFixed(2)+" — charges eat too much at this size":null]
-      .filter(Boolean).join("; ");
-     if(warn)toast(warn+". Paper practice only.","warn")}
+    if(g.netRR<1.8-1e-9){toast("Practice trade stopped — gain vs risk after charges is only 1:"+g.netRR.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size.","warn");return}
+    if(g.minShare)toast("1 share risks ₹"+fmt(g.riskAmount,0)+" ("+g.riskPctActual.toFixed(2)+"% of your money), within your one-day limit. Paper practice only.","warn")
     openPaper({symbol:sym,side:"long",entry:a.entry,stop:a.stop,target:a.target,qty:g.qty})}));
   $("#scanRefresh").onclick=()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     renderScanner();renderWatchlist();toast("Shares checked again on current prices.")};
@@ -9425,6 +9419,10 @@ function openPaper(draft){
   if(clash)toast(`Careful: ${draft.symbol} usually moves together with your open ${clash.symbol} trade — this may be the same bet taken twice.`,"warn");
   toast(`Practice trade opened: ${draft.qty} share${draft.qty>1?"s":""} of ${draft.symbol} at ₹${fmt(draft.entry)} (${DataAdapter.mode(draft.symbol).toLowerCase()} price). See it in Positions and the Practice book.`);
   if(activeTab==="paper")renderPaper(true);
+  else if(activeTab==="desk")renderDesk();
+  else if(activeTab==="scanner")renderScanner();
+  else if(activeTab==="intraday")renderIntraday();
+  else if(activeTab==="analysis")renderAnalysis();
   return true;
 }
 function paperPnl(p,price){return (p.side==="long"?price-p.entry:p.entry-price)*p.qty}
@@ -9461,7 +9459,7 @@ function renderPaper(full){
          <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>0?"up":expectancy<0?"down":""}">${expectancy>0?"+":""}₹${fmt(expectancy,0)}</div></div>
          <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>0?"up":closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)<0?"down":""}">₹${fmt(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0),0)}</div></div>
        </div>
-       <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record (CSV)</button></div>
+       <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record file</button></div>
        <p style="margin-top:8px">Practice record only — sample/imported prices, no real trades or charges.</p>
      </div>
      <div class="card"><h3>Risk in open trades</h3>
@@ -11583,7 +11581,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday117";
+const TB_VERSION="2026.12.27-sunday118";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12719,12 +12717,13 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Saved chart setups now say so in plain words (no
-   layouts or workspace), morning-check ceiling/floor
-   prices carry the rupee sign, BANKNIFTY carries its
-   sample label like NIFTY, replay and drawing hints
-   say candles not bars, and a locked terminal no
-   longer beeps or announces alerts before unlock.</p>
+   Practice trades now follow one rule everywhere:
+   if charges eat the gain below our 1.8 rule, the
+   practice trade is stopped with the reason — the
+   same answer in Plan, Morning check, Analysis and
+   Find shares. Holdings zero is plain ₹0, download
+   buttons say file not CSV, and copied plans say
+   buy / exit if wrong / shares in plain words.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -14180,7 +14179,7 @@ function renderScreener(){
     const csv=["Instrument,Price,Change %,Market Cap (Cr),P/E Ratio,Sector,Score",
       ...rows.map(r=>[r.sym,r.a.last.close.toFixed(2),r.a.changePct.toFixed(2),"","",
         META[r.sym].sector,r.a.score].join(","))].join("\n");
-    download("tradebrain-screener.csv",csv);toast("Screener CSV downloaded ("+modeLabel()+" data).")};
+    download("tradebrain-screener.csv",csv);toast("Share list saved as a file ("+modeLabel().toLowerCase()+" prices are labelled in it).")};
   q("#kxScrPer").onchange=e=>{kxScr.per=+e.target.value;rerender()};
   const go=p=>{kxScr.page=clamp(p,1,pages);renderScreener()};
   q("#kxScrFirst").onclick=()=>go(1);q("#kxScrPrev").onclick=()=>go(kxScr.page-1);
@@ -14276,7 +14275,7 @@ function renderHoldings(){
   const invested=all.reduce((t,r)=>t+r.invested,0),cur=all.reduce((t,r)=>t+r.cur,0);
   const pnl=all.reduce((t,r)=>t+r.pnl,0),day=all.reduce((t,r)=>t+r.dayPnl,0);
   const pnlPct=invested?pnl/invested*100:0,dayPct=cur?day/cur*100:0;
-  const big=(n)=>{const s=fmt(Math.abs(n));const [a,b]=s.split(".");
+  const big=(n)=>{if(!n)return"<span>₹0</span>";const s=fmt(Math.abs(n));const [a,b]=s.split(".");
     return`<span>${n<0?"−₹":"₹"}${a}<small>.${b||"00"}</small></span>`};
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Holdings (${all.length})</h2>
@@ -16314,7 +16313,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday117</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday118</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
