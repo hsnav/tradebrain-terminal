@@ -1773,7 +1773,7 @@ body.dark .dashVerdict{color:var(--text)}
         <input id="watchFilter" type="text" placeholder="Filter…" aria-label="Filter watchlist">
         <select id="watchSort" aria-label="Sort watchlist">
           <option value="manual">List order</option><option value="score">Score ↓</option><option value="change">Change ↓</option>
-          <option value="symbol">Symbol A–Z</option><option value="price">Price ↓</option><option value="sector">Sector</option>
+          <option value="symbol">Name A–Z</option><option value="price">Price ↓</option><option value="sector">Sector</option>
         </select><button id="densityBtn" aria-label="Toggle watchlist density" title="Watchlist density">Density</button><button id="tilesBtn" aria-label="Toggle heatmap tiles" title="Heatmap tiles — change and score at a glance">Tiles</button>
       </div>
       <div id="watchList"></div>
@@ -6644,11 +6644,11 @@ function openPlanner(side,prefill){
     const m=planMaths(side,v.entry,v.stop,v.target,v.capital,v.riskPct);
     const rrTxt=m.rr<1.8-1e-9&&m.rr.toFixed(2)==="1.80"?"just under 1.80":m.rr.toFixed(2);
     $("#plOut").innerHTML=(warns.length?'<span class="warn">'+warns.join(" ")+'</span><br>':"")+
-      `Gain vs risk <b>1 : ${rrTxt}</b> before charges — for every ₹1 you risk, ₹${rrTxt} possible gain. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
+      `Gain vs risk <b>1 : ${rrTxt}</b> before charges — for every ₹1 you risk, ${rrTxt.startsWith("just")?"just under ₹1.80":"₹"+rrTxt} possible gain. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
       (m.qty>=1&&m.valid?(()=>{const nr=netRRDir(side,v.entry,v.stop,v.target,m.qty);
         return `After charges it is <b>1 : ${nr.toFixed(2)}</b>${nr<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size; charges eat too much, so treat this plan as not ready yet</span>':' <span class="ok">✓ still enough after charges</span>'}<br>`})():"")+
       (m.qty>=1?`Shares you can buy <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
-        :`<span class="warn">Shares you can buy <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} and risks ₹${fmt(m.riskPerShare,0)}, which does not fit your ₹${fmt(v.capital,0)} or your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.</span>`)+
+        :`<span class="warn">Shares you can buy <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} and risks ₹${fmt(m.riskPerShare,0)}. ${v.entry>v.capital&&m.riskPerShare>m.dayRiskAmt?`That is more than your ₹${fmt(v.capital,0)} money and more than your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.`:v.entry>v.capital?`That is more than your ₹${fmt(v.capital,0)} money.`:`The money fits, but the risk is more than your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.`}</span>`)+
       `<br><span class="muted">This share usually moves about ₹${fmt(a.atr)} a day (${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"big"} daily movement). Your exit price is ${(Math.abs(v.entry-v.stop)/a.atr).toFixed(1)} days of movement away. A wider exit distance means fewer shares, so your risk stays the same.</span>`+
       (Math.abs(v.entry-v.stop)/a.atr>5?'<br><span class="warn">That exit is very far away — more than 5 days of normal movement. Check the exit price; a typing mistake here makes the whole plan wrong.</span>':"")+
       (m.valid?"":'<br><span class="warn">Exit and target prices are on the wrong side of your buy price.</span>')+
@@ -9995,7 +9995,7 @@ function drawAlertLevel(a,t){
 let editingAlertId=null;
 function alertValueError(type,value){
   if(type==="emaCrossUp"||type==="emaCrossDown"||type==="drawCross")return null;
-  if(!isFinite(value))return "Enter a number for the alert value.";
+  if(!isFinite(value))return "Type the price level for this alert.";
   if((type==="priceAbove"||type==="priceBelow")&&value<=0)
     return "Price level must be above zero.";
   if((type==="rsiAbove"||type==="rsiBelow")&&(value<0||value>100))
@@ -11571,7 +11571,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday113";
+const TB_VERSION="2026.12.27-sunday114";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12457,9 +12457,9 @@ function renderAlerts(){
          <div class="ib"><div class="it">${esc(it.title)}</div>
            <div class="id">${esc(it.body||"")}</div>
            <div class="im">${esc(INBOX_KINDS[it.kind]||it.kind||"Alert")}${it.symbol?" · "+esc(it.symbol):""}
-             · ${new Date(it.at).toLocaleString("en-IN")} · ${esc(({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"})[String(it.source||"").toUpperCase()]||"labelled prices")}
+             · ${new Date(it.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})} IST · ${esc(({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"})[String(it.source||"").toUpperCase()]||"labelled prices")}
              ${it.acked?" · marked done":it.snoozeUntil&&it.snoozeUntil>Date.now()
-               ?" · remind at "+new Date(it.snoozeUntil).toLocaleTimeString("en-IN")
+               ?" · remind at "+new Date(it.snoozeUntil).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST"
                :it.read?" · read":" · unread"}</div></div>
          <div class="inboxBtns">
            ${inboxActive(it)?`<button class="rbtn" data-inbox-ack="${esc(it.id)}"
@@ -12707,13 +12707,13 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The notifications panel no longer stays open on top of
-   the search box or the next page — opening search or
-   changing page closes it, one thing on screen at a
-   time. On the phone the IPO table fits properly now:
-   the Status column is no longer cut off. Hover text on
-   watchlist shares is in plain words too, and the search
-   list's last row is no longer hidden under its footer.</p>
+   The list sort menu and the add-shares-from-file box
+   now use plain words (name A–Z, shares we track), the
+   candle-size search says what it is, and monthly
+   candles explain themselves. A plan that fits 0 shares
+   now says exactly why — money, one-day risk limit, or
+   both — and alert times show India time without
+   seconds. Chart legend prices carry ₹ again.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13750,27 +13750,32 @@ renderWatchlist=function(){
   const sortBtn=q("#kxGhSort");if(sortBtn)sortBtn.addEventListener("click",sortMenu);
   const rn=q("#kxGhRename");if(rn)rn.addEventListener("click",()=>renameList(tab,names));
   const gm=q("#kxGhMenu");if(gm)gm.addEventListener("click",e=>{e.stopPropagation();
+    const sortPick=(v,l)=>()=>{kxSort=v;renderWatchlist();toast("List sorted: "+l+".")};
     kxMenu("kxGhMenuPop",names[tab],[
-      ["Sort: list order",()=>{kxSort="manual";renderWatchlist()}],
-      ["Sort: score",()=>{kxSort="score";renderWatchlist()}],
-      ["Sort: change %",()=>{kxSort="change";renderWatchlist()}],
+      ["Sort: your list order",sortPick("manual","your list order")],
+      ["Sort: score, high to low",sortPick("score","score, high to low")],
+      ["Sort: change today, high to low",sortPick("change","change today, high to low")],
+      ["Sort: price, high to low",sortPick("price","price, high to low")],
+      ["Sort: name A–Z",sortPick("symbol","name A–Z")],
       ["Switch list…",()=>{kxSelectorOpen=true;renderWatchlist()}],
       ...(userList?[["Rename list",()=>renameList(tab,names)],
         ["Clear list",()=>{const u=wlUserLists();const n=(u[tab]||[]).length;
           if(!n){toast(names[tab]+" is already empty.");return}
-          if(!confirm("Clear "+names[tab]+"? All "+n+" symbol"+(n===1?"":"s")+" will be removed from this list."))return;
+          if(!confirm("Clear "+names[tab]+"? All "+n+" share"+(n===1?"":"s")+" will be removed from this list."))return;
           u[tab]=[];store.set("userWatchlists",u);
           toast(names[tab]+" cleared ("+n+" removed).");renderWatchlist()}],
-        ["Import / export symbols…",()=>{if(window.tbWlImportExport)window.tbWlImportExport()}]]:[])],e.currentTarget)});
+        ["Add / save shares from file…",()=>{if(window.tbWlImportExport)window.tbWlImportExport()}]]:[])],e.currentTarget)});
 };
 function sortMenu(e){e.stopPropagation();
-  const pick=(v,l)=>()=>{kxSort=v;renderWatchlist();toast("Watchlist sorted: "+l+".")};
-  kxMenu("kxSortMenu","Sort watchlist (now: "+kxSort+")",[
-    ["List order",pick("manual","list order")],
-    ["Score ↓",pick("score","score")],
-    ["Change ↓",pick("change","change %")],
-    ["Price ↓",pick("price","price")],
-    ["Symbol A–Z",pick("symbol","symbol A–Z")]],e.currentTarget)}
+  const pick=(v,l)=>()=>{kxSort=v;renderWatchlist();toast("List sorted: "+l+".")};
+  const nowLbl={manual:"your list order",score:"score, high to low",change:"change today, high to low",
+    price:"price, high to low",symbol:"name A–Z"}[kxSort]||kxSort;
+  kxMenu("kxSortMenu","Sort this list (now: "+nowLbl+")",[
+    ["Your list order",pick("manual","your list order")],
+    ["Score, high to low",pick("score","score, high to low")],
+    ["Change today, high to low",pick("change","change today, high to low")],
+    ["Price, high to low",pick("price","price, high to low")],
+    ["Name A–Z",pick("symbol","name A–Z")]],e.currentTarget)}
 function renameList(tab,names){
   openModal(`<h2>Rename Watchlist ${tab.slice(2)}</h2>
    <p>Your name shows as the sublabel in the list selector.</p>
@@ -14828,7 +14833,7 @@ function railFlyout(groupId,anchor){
 /* timeframe dropdown */
 const TF_GROUPS=[["Minutes",[["5m","5 minutes"],["15m","15 minutes"]]],
  ["Hours",[["1h","1 hour"]]],["Days",[["1D","1 day"]]],["Weeks",[["1W","1 week"]]],
- ["Months",[["1M","1 month — aggregates daily bars"]]]];
+ ["Months",[["1M","1 month — made from daily candles"]]]];
 let kxTfFav=new Set(store.get("kxTfFav",["1D","15m"]));
 function updateTfLabel(){const el=q("#kxTfLabel");if(el)el.textContent=TF_LABEL[state.tf]||"D";
   const s=q("#kxChartSym");if(s)s.textContent=state.symbol}
@@ -14838,7 +14843,7 @@ function openTfDropdown(anchor){
   const favRows=[...kxTfFav].map(tf=>{
     const found=TF_GROUPS.flatMap(g=>g[1]).find(t=>t[0]===tf);
     return found?tfRow(found[0],found[1]):""}).join("");
-  m.innerHTML=`<div class="kxDropSearch">${ico.search}<input id="kxTfSearch" placeholder="Search interval" aria-label="Search interval"></div>
+  m.innerHTML=`<div class="kxDropSearch">${ico.search}<input id="kxTfSearch" placeholder="Search candle size" aria-label="Search candle size"></div>
    ${favRows?`<div class="kxMenuHead">Favourites</div><div class="kxTfRows">${favRows}</div>`:""}
    ${TF_GROUPS.map(([g,items])=>`<div class="kxMenuHead" data-tf-group="${g}">${g}</div>
      <div class="kxTfRows">${items.map(([tf,l])=>tfRow(tf,l)).join("")}</div>`).join("")}`;
@@ -14861,7 +14866,7 @@ function openTfDropdown(anchor){
   function bindTfRows(root){
     root.querySelectorAll("[data-tf-pick]").forEach(b=>b.addEventListener("click",()=>{
       const tf=b.dataset.tfPick;m.remove();
-      if(tf==="1M"){toast("Monthly view aggregates daily bars — showing 1D with All range.","warn");
+      if(tf==="1M"){toast("Monthly candles are made from daily ones — showing 1 day, all dates.","warn");
         loadSymbol(state.symbol,"1D");setRange("All");return}
       loadSymbol(state.symbol,tf)}));
     root.querySelectorAll("[data-tf-star]").forEach(b=>b.addEventListener("click",e=>{
@@ -15830,7 +15835,7 @@ updateLegend=function(bar){
       if(!span){span=document.createElement("span");span.className="kxLegVal";
         row.insertBefore(span,eye)}
       span.textContent=(v===null||v===undefined||!isFinite(v))?"—":
-        k==="volume"?Number(v).toLocaleString("en-IN"):k==="tbpulse"?Math.round(v):fmt(v);
+        k==="volume"?Number(v).toLocaleString("en-IN"):k==="tbpulse"?Math.round(v):"₹"+fmt(v);
     });
     const rsi=rsiVals(closes,state.indSettings.rsi)[i];
     const head=q("#kxLegend .kxLegOhlc");
@@ -15854,16 +15859,16 @@ function parseSymbols(text){
 }
 window.tbWlImportExport=function(){
   const tab=userTab(),names=wlNames();
-  openModal('<h2>Watchlist import / export</h2>'+
-   '<p>Paste symbols (comma, space or newline separated; TradingView <code>NSE:INFY</code> format works). '+
-   'Preview first — unknown symbols are rejected, never given an invented price. Target: <b>'+
+  openModal('<h2>Add shares from a list</h2>'+
+   '<p>Paste share names, separated by commas, spaces or new lines (the TradingView style <code>NSE:INFY</code> also works). '+
+   'You see a check first — names we do not track are left out, never given an invented price. They go into: <b>'+
    esc(names[tab])+'</b> (Watchlist '+tab.slice(2)+').</p>'+
-   '<div class="field"><label>Symbols to import</label>'+
+   '<div class="field"><label>Share names to add</label>'+
    '<textarea id="tbWlText" rows="5" placeholder="INFY, TCS, NSE:CUPID" style="width:100%"></textarea></div>'+
-   '<div class="tbPreview" id="tbWlPreview">Paste symbols to preview valid / duplicate / invalid.</div>'+
-   '<div class="btnRow"><button class="btn" id="tbWlExport">Export current list</button>'+
+   '<div class="tbPreview" id="tbWlPreview">Paste share names and the check will show here.</div>'+
+   '<div class="btnRow"><button class="btn" id="tbWlExport">Save this list to a file</button>'+
    '<button class="btn" onclick="closeModal()">Cancel</button>'+
-   '<button class="btn primary" id="tbWlConfirm" disabled>Import valid symbols</button></div>');
+   '<button class="btn primary" id="tbWlConfirm" disabled>Add the good names</button></div>');
   const ta=q("#tbWlText"),prev=q("#tbWlPreview"),confirm=q("#tbWlConfirm");
   const classify=()=>{
     const syms=parseSymbols(ta.value);
@@ -15874,13 +15879,13 @@ window.tbWlImportExport=function(){
     const dup=syms.filter(x=>knownSymbol(x)&&list.includes(x));
     const bad=syms.filter(x=>!knownSymbol(x));
     prev.innerHTML=syms.length?
-      '<span class="ok">Valid ('+valid.length+'): '+esc(valid.join(", ")||"—")+'</span><br>'+
+      '<span class="ok">Will be added ('+valid.length+'): '+esc(valid.join(", ")||"—")+'</span><br>'+
       'Already in list ('+dup.length+'): '+esc(dup.join(", ")||"—")+'<br>'+
-      (over.length?'<span class="bad">Over the 250 cap, not imported ('+over.length+'): '+esc(over.join(", "))+'</span><br>':"")+
-      '<span class="bad">Not in tracked universe, rejected ('+bad.length+'): '+esc(bad.join(", ")||"—")+'</span>'
-      :"Paste symbols to preview valid / duplicate / invalid.";
+      (over.length?'<span class="bad">List is full at 250, so these stay out ('+over.length+'): '+esc(over.join(", "))+'</span><br>':"")+
+      '<span class="bad">Not shares we track, left out ('+bad.length+'): '+esc(bad.join(", ")||"—")+'</span>'
+      :"Paste share names and the check will show here.";
     confirm.disabled=!valid.length;
-    confirm.textContent=valid.length?"Import "+valid.length+" valid symbol"+(valid.length===1?"":"s")+(over.length?" (list full at 250)":""):"Import valid symbols";
+    confirm.textContent=valid.length?"Add "+valid.length+" share"+(valid.length===1?"":"s")+(over.length?" (list full at 250)":""):"Add the good names";
     return valid;
   };
   ta.addEventListener("input",classify);
@@ -15889,13 +15894,13 @@ window.tbWlImportExport=function(){
     const user=wlUserLists();user[tab]=[...(user[tab]||[]),...valid];
     store.set("userWatchlists",user);store.set("watchTab",tab);
     closeModal();renderWatchlist();
-    toast(valid.length+" symbol"+(valid.length===1?"":"s")+" imported into "+names[tab]+".");
+    toast(valid.length+" share"+(valid.length===1?"":"s")+" added to "+names[tab]+".");
   };
   q("#tbWlExport").onclick=()=>{
     const list=wlUserLists()[tab]||[];
     download("tradebrain-watchlist-"+tab.slice(2)+".txt",
       list.map(x=>"NSE:"+x).join("\n"),"text/plain");
-    toast("Watchlist "+tab.slice(2)+" exported ("+list.length+" symbols).");
+    toast("Watchlist "+tab.slice(2)+" saved to a file ("+list.length+" shares).");
   };
   ta.focus();
 };
@@ -15912,7 +15917,7 @@ window.tbWlImportExport=function(){
     const tab=userTab(),list=wlUserLists()[tab]||[];
     download("tradebrain-watchlist-"+tab.slice(2)+".txt",
       list.map(x=>"NSE:"+x).join("\n"),"text/plain");
-    toast("Watchlist "+tab.slice(2)+" exported ("+list.length+" symbols).");
+    toast("Watchlist "+tab.slice(2)+" saved to a file ("+list.length+" shares).");
   };
 })();
 
@@ -16296,7 +16301,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday113</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday114</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
