@@ -10733,6 +10733,7 @@ function applyPreset(name){
   $$("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
   $$("#presetRow button").forEach(x=>x.classList.toggle("active",x.dataset.preset===name));
   $("#oscWrap").classList.remove("collapsed");$("#oscWrap").classList.add("open");
+  document.body.classList.add("kxOsc");store.set("kxOsc",true);
   renderChart(false);toast("Indicator preset: "+name+".");
 }
 $("#presetRow").addEventListener("click",e=>{const b=e.target.closest("button");if(b)applyPreset(b.dataset.preset)});
@@ -10976,7 +10977,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday71";
+const TB_VERSION="2026.12.27-sunday72";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14176,9 +14177,44 @@ const IND_CATS=[["Trend",["ema20","ema50","sma20","sma50","hma","ribbon","supert
  ["Volatility",["bollinger","atrBands","donchian","keltner"]],
  ["Levels",["pivots","swingMarks","chandelier"]],["Our composites",["tbpulse"]]];
 let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
+/* Round 72: template integrity — a saved template must carry its indicator
+   settings (periods) with it, corrupt saved templates must never crash the
+   Indicators menu, same-name save overwrites, and templates are deletable.
+   Pattern: TradingView indicator templates (set + inputs, apply replaces,
+   same-name save overwrites, delete from menu) — own code. */
+window.tbRound72Stats={applied:0,saved:0,updated:0,deleted:0,dropped:0};
+const TB_OSC_KEYS=["tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
+function tbSanitizeIndSettings(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+  const d={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
+  const num=(v,lo,hi,def)=>{const n=Number(v);return isFinite(n)&&n>0?Math.min(hi,Math.max(lo,n)):def};
+  return{emaFast:Math.round(num(raw.emaFast,2,100,d.emaFast)),
+    emaSlow:Math.round(num(raw.emaSlow,3,200,d.emaSlow)),
+    rsi:Math.round(num(raw.rsi,2,50,d.rsi)),
+    stPeriod:Math.round(num(raw.stPeriod,2,50,d.stPeriod)),
+    stMult:num(raw.stMult,1,8,d.stMult),
+    cciPeriod:Math.round(num(raw.cciPeriod,2,60,d.cciPeriod))};
+}
+function tbIndTemplates(){
+  const raw=store.get("tbIndTemplates",[]);
+  if(!Array.isArray(raw))return[];
+  const out=[];
+  for(const t of raw){
+    if(!t||typeof t!=="object"||Array.isArray(t))continue;
+    const name=typeof t.name==="string"?t.name.replace(/[\u0000-\u001f]/g," ").trim().slice(0,28):"";
+    if(!name||!t.ind||typeof t.ind!=="object"||Array.isArray(t.ind))continue;
+    const ind={};Object.keys(IND_LABELS).forEach(k=>ind[k]=!!t.ind[k]);
+    out.push({name,ind,osc:TB_OSC_KEYS.includes(t.osc)?t.osc:"rsi",
+      settings:tbSanitizeIndSettings(t.settings)});
+  }
+  return out.slice(-8);
+}
 function openIndicators(){
   const bars=DataAdapter.getBars(state.symbol,"1D");
-  const row=k=>{const [label,col]=IND_LABELS[k]||[k,"#999"];
+  const row=k=>{let [label,col]=IND_LABELS[k]||[k,"#999"];
+    if(k==="ema20")label="EMA "+state.indSettings.emaFast;
+    else if(k==="ema50")label="EMA "+state.indSettings.emaSlow;
+    else if(k==="supertrend")label="Supertrend ("+(state.indSettings.stPeriod||10)+", "+(state.indSettings.stMult||3)+")";
     return`<div class="kxIndRow" data-ind-row="${k}">
      <span class="kxLegDot" style="background:${col}"></span><span class="kxIndName">${label}</span>
      <button class="kxTfStar ${kxIndFav.has(k)?"on":""}" data-ind-star="${k}" aria-label="Favourite ${label}">${kxIndFav.has(k)?"★":"☆"}</button>
@@ -14192,17 +14228,17 @@ function openIndicators(){
    <div class="tbTplRow" aria-label="Indicator templates"><span>Templates</span>
      ${[["swing","Swing"],["intraday","Intraday"],["minimal","Minimal"],["full","Full"]].map(([k,l])=>
        `<button class="kxPill" data-tpl="${k}">${l}</button>`).join("")}
-     ${(store.get("tbIndTemplates",[])||[]).map((t,i)=>
-       `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button>`).join("")}
+     ${tbIndTemplates().map((t,i)=>
+       `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button><button class="kxPill" data-tpl-del="${i}" aria-label="Delete template ${esc(t.name)}" title="Delete template ${esc(t.name)}" style="min-width:38px;min-height:38px">✕</button>`).join("")}
      <button class="kxPill" id="tbTplSave">Save current as template</button></div>
    <div id="kxIndCatalog">
    ${fav.length?`<div class="kxMenuHead">Favourites</div>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
    <div class="kxMenuHead">Oscillator pane</div>
-   ${[["tbpulse","TB Pulse (TradeBrain composite)"],["rsi","RSI 14"],["macd","MACD"],["stoch","Stochastic"],
+   ${[["tbpulse","TB Pulse (TradeBrain composite)"],["rsi","RSI "+state.indSettings.rsi],["macd","MACD"],["stoch","Stochastic"],
       ["mfi","Money Flow Index 14"],["cmf","Chaikin Money Flow 20"],["squeeze","Squeeze momentum"],
       ["adx","ADX 14"],["atr","ATR 14"],
-      ["obv","On-balance volume"],["cci","CCI 20"],["williams","Williams %R"],["aroon","Aroon 25"],
+      ["obv","On-balance volume"],["cci","CCI "+(state.indSettings.cciPeriod||20)],["williams","Williams %R"],["aroon","Aroon 25"],
       ["trend","Trend strength"],["momentum","Momentum"],["volpress","Volume pressure"],
       ["volatility","Volatility"],["scoreline","Score line"]]
      .map(([k,l])=>`<div class="kxIndRow" data-ind-row="osc-${k}">
@@ -14231,24 +14267,50 @@ function openIndicators(){
     minimal:{ind:{volume:1},osc:"rsi"},
     full:{ind:{ribbon:1,bollinger:1,atrBands:1,swingMarks:1,volume:1},osc:"scoreline"}};
   const applyTpl=(tpl,name)=>{
-    Object.keys(IND_LABELS).forEach(k=>state.indicators[k]=!!tpl.ind[k]);
-    state.osc=tpl.osc||state.osc;
+    const ind=(tpl&&tpl.ind&&typeof tpl.ind==="object")?tpl.ind:{};
+    Object.keys(IND_LABELS).forEach(k=>state.indicators[k]=!!ind[k]);
+    state.osc=TB_OSC_KEYS.includes(tpl&&tpl.osc)?tpl.osc:state.osc;
+    const settings=tbSanitizeIndSettings(tpl&&tpl.settings);
+    if(settings){state.indSettings=settings;store.set("indSettings",settings);
+      if(typeof syncIndSettings==="function")syncIndSettings()}
     store.set("indicators",state.indicators);store.set("osc",state.osc);
+    document.body.classList.add("kxOsc");store.set("kxOsc",true);
     qa("#indList input").forEach(inp=>{if(inp.dataset.ind)inp.checked=!!state.indicators[inp.dataset.ind]});
     qa("#oscTabs button[data-osc]").forEach(x=>x.classList.toggle("active",x.dataset.osc===state.osc));
-    renderChart(false);openIndicators();toast("Indicator template applied: "+name+".")};
+    window.tbRound72Stats.applied++;
+    renderChart(false);openIndicators();
+    toast("Indicator template applied: "+name+(settings
+      ?" — EMA "+settings.emaFast+"/"+settings.emaSlow+", RSI "+settings.rsi+" periods restored."
+      :". This template was saved before settings were stored, so current periods are kept."))};
   qa("#modalBox [data-tpl]").forEach(b=>b.addEventListener("click",()=>
     applyTpl(TPLS[b.dataset.tpl],b.textContent)));
   qa("#modalBox [data-tpl-custom]").forEach(b=>b.addEventListener("click",()=>{
-    const t=(store.get("tbIndTemplates",[])||[])[+b.dataset.tplCustom];
+    const t=tbIndTemplates()[+b.dataset.tplCustom];
     if(t)applyTpl(t,t.name)}));
+  qa("#modalBox [data-tpl-del]").forEach(b=>b.addEventListener("click",()=>{
+    const list=tbIndTemplates(),t=list[+b.dataset.tplDel];
+    if(!t)return;
+    list.splice(+b.dataset.tplDel,1);store.set("tbIndTemplates",list);
+    window.tbRound72Stats.deleted++;
+    openIndicators();toast("Template deleted: "+t.name+". Chart indicators unchanged.")}));
   q("#tbTplSave").onclick=()=>{
     const name=(prompt("Template name (e.g. My swing set):")||"").trim().slice(0,28);
     if(!name)return;
-    const list=store.get("tbIndTemplates",[])||[];
-    list.push({name,ind:{...state.indicators},osc:state.osc});
-    store.set("tbIndTemplates",list.slice(-8));
-    openIndicators();toast("Template saved: "+name+".")};
+    const list=tbIndTemplates();
+    const entry={name,ind:{...state.indicators},osc:state.osc,
+      settings:{...state.indSettings}};
+    const at=list.findIndex(t=>t.name.toLowerCase()===name.toLowerCase());
+    let msg;
+    if(at>=0){list[at]=entry;window.tbRound72Stats.updated++;
+      msg="Template updated: "+name+" — indicators and periods overwritten."}
+    else{list.push(entry);window.tbRound72Stats.saved++;
+      msg="Template saved: "+name+" — indicators and periods (EMA "+
+        entry.settings.emaFast+"/"+entry.settings.emaSlow+", RSI "+entry.settings.rsi+").";
+      if(list.length>8){const dropped=list.splice(0,list.length-8);
+        window.tbRound72Stats.dropped+=dropped.length;
+        msg+=" Oldest template removed to keep 8: "+dropped.map(t=>t.name).join(", ")+"."}}
+    store.set("tbIndTemplates",list);
+    openIndicators();toast(msg)};
   q("#kxIndSearch").addEventListener("input",e=>{
     const v=e.target.value.trim().toLowerCase();
     qa("#kxIndCatalog .kxIndRow").forEach(r=>{
@@ -15494,7 +15556,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday71</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#b5b5b5;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday72</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
