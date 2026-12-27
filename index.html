@@ -1602,6 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday154</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1832,7 +1833,7 @@ body.dark .dashVerdict{color:var(--text)}
   <button data-more="analysis">Analysis</button><button data-more="plans">My plans</button><button data-more="universe">All shares</button><button data-more="desk">Morning check</button><button data-more="intraday">Same-day</button><button data-more="type">Chart type</button><button data-more="paper">Practice book</button>
   <button data-more="alerts">Alerts</button><button data-more="options">Options practice</button>
   <button data-more="focus">⛶ Full-screen chart</button><button data-more="tiles">▦ Share tiles</button><button data-more="tradebook">Add broker trades</button><button data-more="ipo">IPO</button><button data-more="report">Today’s report</button><button data-more="charges">Trading charges</button><button data-more="live">Live prices</button><button data-more="png">Save chart picture</button><button data-more="help">Help</button>
-</div><div class="note">Sample prices — not live prices. No orders are placed from here.<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:var(--muted)">TradingView</a> Lightweight Charts™ (Apache-2.0).</div></div>
+</div><div class="note" id="footNote">Practice prices — not live prices. No orders are placed from here.<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:var(--muted)">TradingView</a> Lightweight Charts™ (Apache-2.0).</div></div>
 
 <div id="guideBack"><div id="guide" role="dialog" aria-modal="true" aria-label="Getting started guide">
   <div class="gk" id="guideKicker">TradeBrain Terminal</div>
@@ -1844,7 +1845,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div id="paletteBack"><div id="palette" role="dialog" aria-modal="true" aria-label="Quick search"><button id="paletteClose" aria-label="Close quick search">✕ Close</button>
   <input id="paletteInput" type="text" placeholder="Search a share or action…" autocomplete="off" aria-label="Search a share or action">
   <div id="paletteList" role="listbox"></div>
-  <div id="paletteFoot">↑↓ move · Enter open · Esc close · Sample prices stay labelled</div>
+  <div id="paletteFoot">↑↓ move · Enter open · Esc close · Prices stay labelled honestly</div>
 </div></div>
 <div id="printArea" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
@@ -2011,6 +2012,8 @@ let liveLastTick=0;
 const DataAdapter={
   mode(symbol,tf){
     tf=tf||state.tf;
+    if(state.dataSource==="live"&&liveStatus&&liveStatus.connected)
+      return liveStatus.mode==="mock"?"MOCK":"LIVE";
     if(state.dataSource==="live"&&liveCache[symbol+"|"+tf])
       return !liveStatus?"STALE":liveStatus.mode==="mock"?"MOCK":"LIVE";
     if(imported[symbol]&&(tf==="1D"||tf==="1W"))return "IMPORTED";
@@ -2513,8 +2516,33 @@ function gateSetups(rows){
 }
 function knownSymbol(sym){
   if(sym==="NIFTY"||sym==="BANKNIFTY"||sym==="SENSEX")return true;
-  try{return wlAllSymbols().includes(sym)}catch(e){return !!META[sym]}
+  if(META[sym])return true;
+  try{return wlAllSymbols().includes(sym)}catch(e){return false}
 }
+/* Round 154: live search across every NSE share via the laptop
+   program's Zerodha instrument master. Results register their full
+   company name so code + name show together everywhere. */
+let liveSearchTimer=null,liveSearchSeq=0;
+async function liveSearchShares(q){
+  if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return[];
+  try{
+    const data=await backendFetch("/api/search?q="+encodeURIComponent(q),{timeout:6000});
+    return (data.results||[]).map(r=>{
+      const sym=String(r.symbol||"").toUpperCase();
+      if(sym&&!META[sym])META[sym]={name:r.name||sym,base:1000,flag:"",sector:"Other"};
+      else if(sym&&r.name&&META[sym].name===sym)META[sym].name=r.name;
+      return sym}).filter(Boolean);
+  }catch(e){return[]}
+}
+function registerSearched(sym,name){
+  if(!META[sym])META[sym]={name:name||sym,base:1000,flag:"",sector:"Other"};
+  else if(name&&META[sym].name===sym)META[sym].name=name;
+  const known=store.get("searchedShares",{});
+  known[sym]=META[sym].name;store.set("searchedShares",known);
+}
+Object.entries(store.get("searchedShares",{})||{}).forEach(([sym,name])=>{
+  if(/^[A-Z0-9&.\-]{1,20}$/.test(sym)&&!META[sym])
+    META[sym]={name:String(name||sym).slice(0,80),base:1000,flag:"",sector:"Other"}});
 
 /* ================= 7. State + chart ================= */
 /* Round 64: drawings storage sanitize. Probe64/64b proved corrupt or
@@ -7067,11 +7095,11 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{
     if(bars.length>=20)renderVolProfile(bars)},180);});
 /* first-run guide */
 const GUIDE=[
- ["This is practice, on sample prices","Prices here are sample practice prices, not live market prices — the label at the top always says which prices you are looking at. Nothing here places a real order; any real order is placed by you in your broker app."],
+ ["This is practice money","The label at the top always says which prices you are looking at — live, test, or practice. Nothing here places a real order; any real order is placed by you in your broker app."],
  ["Click a share to see its chart","Your share list is on the left (the My list tab on a phone). Click any share name to open its chart, use the search box or Ctrl+K to find one, and press Esc or Back to return. The three dots on a row open Chart, Analyse, Plan and Create alert."],
  ["Start the day with the Morning check","The Dashboard shows the morning check and the best shares today. Open Morning check for the full picture — if no share passes the checks it says No trade today and tells you why. That is a proper answer, not an error."],
  ["Plan first, practice second","Analyse explains why a share passes the checks — or why charges make it only almost ready. Plan fixes your buy price, exit-if-wrong price and target before any money moves. Orders keeps your plans and practice trades. At most 2 practice trades run at once, with a daily loss limit, so practice stays honest."],
- ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Bring your own price file later to switch a share from sample to imported prices."]];
+ ["Stuck? Help is one click away","The Help button at the top (More → Help on a phone) lists every shortcut, and this guide lives in the VB menu. The bell at the top holds alerts. Bring your own price file later if you want past prices for a share."]];
 let guideStep=0,tbGuideOpener=null;
 function showGuide(step=0){
   if(document.querySelector("#gateBack.open"))return;
@@ -7172,7 +7200,11 @@ function loadSymbol(sym,tf){
   $$("#tfSeg button").forEach(b=>b.classList.toggle("active",b.dataset.tf===state.tf));
   $$("#typeSeg button").forEach(b=>b.classList.toggle("active",b.dataset.type===state.type));
   updateDataBadge(); renderChart(true); renderWatchlist(); renderConfluence(); if(state.split.on)renderSplit();
-  if(state.dataSource==="live")ensureLiveBars(sym,state.tf);
+  if(state.dataSource==="live"){ensureLiveBars(sym,state.tf);
+    if(!liveQuotes[sym])backendFetch("/api/quote?symbols="+encodeURIComponent(sym),{timeout:6000})
+      .then(q=>{if(q&&q.quotes)Object.assign(liveQuotes,q.quotes);
+        Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+        renderWatchlist();renderSymPrice()}).catch(()=>{})}
   {const w=$("#chartWrap");w.classList.remove("fadeSwap");void w.offsetWidth;w.classList.add("fadeSwap")}
   renderSymPrice(); refreshNoteBtn();
 }
@@ -7228,6 +7260,10 @@ function updateLivePill(){
     cls=stale?"login":"live";txt=stale?"Live · old prices":"Live · "+freshnessText();
   }
   pill.className="livePill "+cls;pill.textContent=txt;
+  const fn=document.querySelector("#footNote");
+  if(fn)fn.firstChild.textContent=(state.dataSource==="live"&&liveStatus&&liveStatus.connected&&liveStatus.mode!=="mock")
+    ?"Live Kite prices through your laptop. No orders are placed from here."
+    :"Practice prices — not live prices. No orders are placed from here.";
   pill.title=cls==="login"?"Tap to log in to Zerodha on your laptop":"Where prices come from — tap to open price settings";
   pill.setAttribute("aria-label",txt+". "+pill.title);
   const sel=$("#sourceSel");if(sel)sel.value=state.dataSource;
@@ -7308,7 +7344,7 @@ function wlUserLists(){
   const raw=store.get("userWatchlists",dflt);
   const src=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:dflt;
   let known=null;
-  try{known=new Set(["NIFTY","BANKNIFTY","SENSEX",...wlAllSymbols()])}catch(e){}
+  try{known=new Set(["NIFTY","BANKNIFTY","SENSEX",...wlAllSymbols(),...Object.keys(META),...Object.keys(store.get("searchedShares",{})||{})])}catch(e){}
   return{wl5:wlCleanList(src.wl5,known),wl6:wlCleanList(src.wl6,known),
     wl7:wlCleanList(src.wl7,known),wl8:wlCleanList(src.wl8,known)};
 }
@@ -7463,7 +7499,8 @@ function wlAddSymbol(){
   if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){
     toast("Type a share name as on NSE, e.g. CUPID.","warn");return}
   if(!knownSymbol(sym)){
-    toast(sym+" is not a share we track — not added, and no price invented for it. Bring its price file in from Data & backup first, or pick a tracked share.","warn");return}
+    toast(sym+" was not found — search by company name first, then tap + on the result.","warn");return}
+  registerSearched(sym,META[sym]&&META[sym].name);
   let tab=store.get("watchTab","wl1");
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists();const list=user[tab]||[];
@@ -7484,7 +7521,7 @@ $("#wlAddBtn").addEventListener("click",wlAddSymbol);
 $("#wlAddSym").addEventListener("keydown",e=>{if(e.key==="Enter")wlAddSymbol()});
 $("#formulaLink").addEventListener("click",()=>openModal(`
   <h2>How our score is worked out</h2>
-  <p>Worked out from the prices on screen — sample, imported, or replay. Never random, never a promise.</p>
+  <p>Worked out from the prices on screen. Never random, never a promise.</p>
   <ul>
     <li><b>Price direction — 30:</b> price above its 50-day average (12), 20-day average above the 50-day average (10), 20-day average rising over 5 days (8).</li>
     <li><b>Speed — 25:</b> speed meter (RSI) 55–72 scores full; risen-too-fast, middle and weak readings score less.</li>
@@ -7835,7 +7872,7 @@ function corrCard(){
      ${syms.map((a,i)=>`<div class="rh">${a}</div>`+syms.map((b,j)=>
        `<button class="corrCell ${i===j?"diag":""}" style="${cell(m[i][j])}" data-corr="${a}|${b}|${m[i][j]===null?"":m[i][j].toFixed(2)}" aria-label="How much ${a} and ${b} move together: ${m[i][j]===null?"unknown":signedNum(m[i][j],2)}">${i===j?"—":(m[i][j]===null?"·":signedNum(m[i][j],1))}</button>`).join("")).join("")}
    </div></div>
-   <p class="deskNote">Measured from daily price moves. Sample prices give sample answers — bring real price files in before trusting pair choices.</p></div>`;
+   <p class="deskNote">Measured from daily price moves. Answers follow the prices on screen — check them on live prices before trusting pair choices.</p></div>`;
 }
 function renderDesk(){
   const rows=deskRows(),setups=gateSetups(rows);
@@ -8221,7 +8258,7 @@ function paintAnalysis(p){
        <td>${w.confluence?["15m","1h","1D"].map(tf=>w.confluence[tf]?.direction||"—").join(" / ")+(w.confluence.aligned?" ✓":""):"daily prices only"}</td>
        <td>${w.score===null||w.score===undefined?"—":`<button class="scoreBtn" data-an-score="${w.symbol}">${w.score}</button>`}</td>
        <td><span class="verdict ${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"almost":"setup"):"no"}">${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"Almost ready":"Ready"):w.verdict==="WATCH"?"Watch only":"No trade"}</span></td>
-       <td>${esc(({"SAMPLE":"sample prices","B":"good","C":"limited"})[w.quality?.grade]||w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">old prices</span>':""}</td></tr>`).join("")}
+       <td>${esc(({"SAMPLE":"practice prices","B":"good","C":"limited"})[w.quality?.grade]||w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">old prices</span>':""}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="deskNote">Tap our score for its breakdown, tap a share card for the chart with buy/exit/target drawn.
     Outside research still needed before any call: ${(p.outside_research_still_needed||[]).map(esc).join("; ")}.</p></div>`;
@@ -8743,7 +8780,7 @@ const POOL_SEED=[["CUPID","Consumer",410],["BHARTIARTL","Telecom",1650],["ASIANP
 ["APOLLOHOSP","Healthcare",7100],["EICHERMOT","Auto",5650],["HEROMOTOCO","Auto",5450],["TRENT","Consumer",5200],
 ["INDIGO","Aviation",4850],["DLF","Realty",760],["PIDILITIND","Chemicals",2980],["HAVELLS","Consumer",1480],
 ["DIXON","Consumer",14200],["POLYCAB","Consumer",6850],["HINDALCO","Metal",720],["GRASIM","Cement",2750],
-["SHRIRAMFIN","Finance",680],["CHOLAFIN","Finance",1520]];
+["SHRIRAMFIN","Finance",680],["CHOLAFIN","Finance",1520],["INDUSINDBK","Banking",850],["FEDERALBNK","Banking",210],["IDFCFIRSTB","Banking",70],["BANDHANBNK","Banking",180],["PNB","Banking",110],["BANKBARODA","Banking",260],["CANBK","Banking",110],["UNIONBANK","Banking",140],["AUBANK","Banking",750],["RBLBANK","Banking",230],["YESBANK","Banking",22],["JIOFIN","Finance",320],["LICHSGFIN","Finance",600],["PFC","Finance",420],["RECLTD","Finance",380],["IRFC","Finance",130],["MUTHOOTFIN","Finance",2400],["MANAPPURAM","Finance",260],["SBICARD","Finance",900],["HDFCLIFE","Insurance",760],["SBILIFE","Insurance",1800],["ICICIPRULI","Insurance",650],["ICICIGI","Insurance",1900],["LICI","Insurance",900],["LTIM","IT",5600],["MPHASIS","IT",2900],["LTTS","IT",4600],["OFSS","IT",8800],["TATATECH","IT",720],["KPITTECH","IT",1400],["TORNTPHARM","Pharma",3400],["LUPIN","Pharma",2100],["AUROPHARMA","Pharma",1150],["ZYDUSLIFE","Pharma",1000],["MANKIND","Pharma",2400],["MAXHEALTH","Healthcare",1100],["FORTIS","Healthcare",850],["SYNGENE","Pharma",650],["BAJAJ-AUTO","Auto",9200],["M&M","Auto",3400],["TVSMOTOR","Auto",3400],["ASHOKLEY","Auto",160],["BHARATFORG","Auto",1300],["MOTHERSON","Auto",110],["BALKRISHNA","Auto",2400],["APOLLOTYRE","Auto",480],["NESTLEIND","FMCG",2400],["BRITANNIA","FMCG",5800],["TATACONSUM","FMCG",1150],["DABUR","FMCG",520],["MARICO","FMCG",700],["GODREJCP","FMCG",1150],["COLPAL","FMCG",2700],["VBL","FMCG",480],["DMART","Consumer",3900],["ETERNAL","Consumer",320],["NYKAA","Consumer",240],["KALYANKJIL","Consumer",520],["VEDL","Metal",460],["NMDC","Metal",75],["SAIL","Metal",140],["JINDALSTEL","Metal",950],["NATIONALUM","Metal",240],["HINDCOPPER","Metal",320],["BPCL","Energy",340],["IOC","Energy",160],["HPCL","Energy",420],["GAIL","Energy",180],["TATAPOWER","Power",400],["ADANIGREEN","Power",1050],["ADANIPOWER","Power",150],["JSWENERGY","Power",520],["NHPC","Power",85],["SJVN","Power",95],["IREDA","Finance",160],["SUZLON","Power",55],["AMBUJACEM","Cement",560],["ACC","Cement",1900],["DALBHARAT","Cement",1900],["IRCON","Infrastructure",170],["RVNL","Infrastructure",340],["IRCTC","Infrastructure",720],["CONCOR","Infrastructure",560],["GMRAIRPORT","Infrastructure",95],["ADANIENT","Infrastructure",2400],["SRF","Chemicals",2900],["DEEPAKNTR","Chemicals",2100],["TATACHEM","Chemicals",950],["UPL","Chemicals",680],["PIIND","Chemicals",3400],["AARTIIND","Chemicals",430],["IDEA","Telecom",11],["INDUSTOWER","Telecom",360],["ZEEL","Media",110],["GODREJPROP","Realty",2100],["OBEROIRLTY","Realty",1700],["PRESTIGE","Realty",1600],["LODHA","Realty",1350],["HAL","Defence",4600],["BEL","Defence",400],["MAZDOCK","Defence",2600],["COCHINSHIP","Defence",1700],["BDL","Defence",1600],["SIEMENS","Capital Goods",3200],["ABB","Capital Goods",5800],["CUMMINSIND","Capital Goods",3400],["KEI","Consumer",3400],["AMBER","Consumer",7200],["VOLTAS","Consumer",1400],["BLUESTARCO","Consumer",1900],["CROMPTON","Consumer",320],["PAGEIND","Consumer",43000],["MRF","Auto",125000],["SHREECEM","Cement",27000]];
 const POOL_NAMES={CUPID:"Cupid Ltd",BHARTIARTL:"Bharti Airtel",ASIANPAINT:"Asian Paints",
 MARUTI:"Maruti Suzuki",SUNPHARMA:"Sun Pharma",TATASTEEL:"Tata Steel",JSWSTEEL:"JSW Steel",
 HINDUNILVR:"Hindustan Unilever",KOTAKBANK:"Kotak Mahindra Bank",AXISBANK:"Axis Bank",
@@ -8753,7 +8790,7 @@ PERSISTENT:"Persistent Systems",COFORGE:"Coforge",DIVISLAB:"Divi's Laboratories"
 DRREDDY:"Dr Reddy's",CIPLA:"Cipla",APOLLOHOSP:"Apollo Hospitals",EICHERMOT:"Eicher Motors",
 HEROMOTOCO:"Hero MotoCorp",TRENT:"Trent Ltd",INDIGO:"IndiGo",DLF:"DLF",
 PIDILITIND:"Pidilite",HAVELLS:"Havells",DIXON:"Dixon Technologies",POLYCAB:"Polycab",
-HINDALCO:"Hindalco",GRASIM:"Grasim",SHRIRAMFIN:"Shriram Finance",CHOLAFIN:"Cholamandalam"};
+HINDALCO:"Hindalco",GRASIM:"Grasim",SHRIRAMFIN:"Shriram Finance",CHOLAFIN:"Cholamandalam",INDUSINDBK:"IndusInd Bank",FEDERALBNK:"Federal Bank",IDFCFIRSTB:"IDFC First Bank",BANDHANBNK:"Bandhan Bank",PNB:"Punjab National Bank",BANKBARODA:"Bank of Baroda",CANBK:"Canara Bank",UNIONBANK:"Union Bank of India",AUBANK:"AU Small Finance Bank",RBLBANK:"RBL Bank",YESBANK:"Yes Bank",JIOFIN:"Jio Financial Services",LICHSGFIN:"LIC Housing Finance",PFC:"Power Finance Corporation",RECLTD:"REC Ltd",IRFC:"Indian Railway Finance Corporation",MUTHOOTFIN:"Muthoot Finance",MANAPPURAM:"Manappuram Finance",SBICARD:"SBI Cards",HDFCLIFE:"HDFC Life Insurance",SBILIFE:"SBI Life Insurance",ICICIPRULI:"ICICI Prudential Life",ICICIGI:"ICICI Lombard",LICI:"Life Insurance Corporation",LTIM:"LTIMindtree",MPHASIS:"Mphasis",LTTS:"L&T Technology Services",OFSS:"Oracle Financial Services",TATATECH:"Tata Technologies",KPITTECH:"KPIT Technologies",TORNTPHARM:"Torrent Pharmaceuticals",LUPIN:"Lupin",AUROPHARMA:"Aurobindo Pharma",ZYDUSLIFE:"Zydus Lifesciences",MANKIND:"Mankind Pharma",MAXHEALTH:"Max Healthcare",FORTIS:"Fortis Healthcare",SYNGENE:"Syngene International","BAJAJ-AUTO":"Bajaj Auto","M&M":"Mahindra & Mahindra",TVSMOTOR:"TVS Motor Company",ASHOKLEY:"Ashok Leyland",BHARATFORG:"Bharat Forge",MOTHERSON:"Samvardhana Motherson",BALKRISHNA:"Balkrishna Industries",APOLLOTYRE:"Apollo Tyres",NESTLEIND:"Nestle India",BRITANNIA:"Britannia Industries",TATACONSUM:"Tata Consumer Products",DABUR:"Dabur India",MARICO:"Marico",GODREJCP:"Godrej Consumer Products",COLPAL:"Colgate-Palmolive India",VBL:"Varun Beverages",DMART:"Avenue Supermarts (DMart)",ETERNAL:"Eternal (Zomato)",NYKAA:"FSN E-Commerce (Nykaa)",KALYANKJIL:"Kalyan Jewellers",VEDL:"Vedanta",NMDC:"NMDC",SAIL:"Steel Authority of India",JINDALSTEL:"Jindal Steel",NATIONALUM:"National Aluminium",HINDCOPPER:"Hindustan Copper",BPCL:"Bharat Petroleum",IOC:"Indian Oil Corporation",HPCL:"Hindustan Petroleum",GAIL:"GAIL India",TATAPOWER:"Tata Power",ADANIGREEN:"Adani Green Energy",ADANIPOWER:"Adani Power",JSWENERGY:"JSW Energy",NHPC:"NHPC",SJVN:"SJVN",IREDA:"Indian Renewable Energy Development Agency",SUZLON:"Suzlon Energy",AMBUJACEM:"Ambuja Cements",ACC:"ACC Ltd",DALBHARAT:"Dalmia Bharat",IRCON:"IRCON International",RVNL:"Rail Vikas Nigam",IRCTC:"Indian Railway Catering and Tourism",CONCOR:"Container Corporation",GMRAIRPORT:"GMR Airports",ADANIENT:"Adani Enterprises",SRF:"SRF Ltd",DEEPAKNTR:"Deepak Nitrite",TATACHEM:"Tata Chemicals",UPL:"UPL Ltd",PIIND:"PI Industries",AARTIIND:"Aarti Industries",IDEA:"Vodafone Idea",INDUSTOWER:"Indus Towers",ZEEL:"Zee Entertainment",GODREJPROP:"Godrej Properties",OBEROIRLTY:"Oberoi Realty",PRESTIGE:"Prestige Estates",LODHA:"Macrotech Developers (Lodha)",HAL:"Hindustan Aeronautics",BEL:"Bharat Electronics",MAZDOCK:"Mazagon Dock Shipbuilders",COCHINSHIP:"Cochin Shipyard",BDL:"Bharat Dynamics",SIEMENS:"Siemens India",ABB:"ABB India",CUMMINSIND:"Cummins India",KEI:"KEI Industries",AMBER:"Amber Enterprises",VOLTAS:"Voltas",BLUESTARCO:"Blue Star",CROMPTON:"Crompton Greaves Consumer",PAGEIND:"Page Industries",MRF:"MRF Ltd",SHREECEM:"Shree Cement"};
 POOL_SEED.forEach(([sym,sec,base])=>{wlRegister(sym,sec,base);META[sym].name=POOL_NAMES[sym]||sym});
 store.get("myList",[]).forEach(sym=>wlRegister(sym));
 universeState().custom.forEach(sym=>wlRegister(sym));
@@ -8868,7 +8905,7 @@ function paintUniverse(rep){
        <p class="muted" style="font-size:12px;line-height:1.6">${rep.discovery.map(esc).join(" · ")}</p>
        <p class="deskNote">Includes CUPID. A new listing joins this list first and must earn its
        place in the best 20 — listing excitement is not a reason to buy.
-       On sample prices this only shows how ranking works; real ranking
+       On practice prices this only shows how ranking works; real ranking
        needs live prices or your imported file.</p>
        <div class="frow" style="margin-top:10px">
          <div class="field"><label>Add a share (its NSE name, like RELIANCE)</label>
@@ -9015,7 +9052,7 @@ function renderScanner(){
        ${g.pass?`<button class="rbtn" data-paper="${sym}" ${META[sym].flag==="WATCH ONLY"?"disabled":""}>Practice trade</button>`
          :`<button class="rbtn" disabled aria-label="${sym} not ready, practice trade not available">Not ready</button>`}
      </div>`).join("")}
-     <div class="muted" style="font-size:11px">* Buy price is from sample/imported prices, not a live quote.</div>
+     <div class="muted" style="font-size:11px">* Buy price follows the prices on screen — check the live quote before any real trade.</div>
    </div>`;
   $$("#bottomBody tr.clickable").forEach(tr=>tr.addEventListener("click",e=>{
     if(e.target.closest("[data-paper]"))return;loadSymbol(tr.dataset.sym)}));
@@ -9384,7 +9421,7 @@ function renderBacktest(){
         <span class="muted">${c.n} trade${c.n===1?"":"s"}</span></div>`).join("")
       :`<div class="empty"><b>No trades happened</b>Try the other rule, or change the numbers above.</div>`}
       ${mcHtml(r.trades.map(t=>t.pnl),capital,"all shares together")}
-      <p style="margin-top:9px">How this test works: buy only (no short selling), decision at day’s close, buy at next day’s open, Indian charges counted, share count set by risk and limited by cash, and shares that move together are not bought twice. Prices are sample unless you imported real ones. Old days never guarantee future profit.</p>
+      <p style="margin-top:9px">How this test works: buy only (no short selling), decision at day’s close, buy at next day’s open, Indian charges counted, share count set by risk and limited by cash, and shares that move together are not bought twice. Prices are practice unless you imported real ones or live prices are on. Old days never guarantee future profit.</p>
       ${r.trades.length?`<div class="tableScroll" style="max-height:210px;overflow:auto"><table>
         <thead><tr><th>Share</th><th>Bought</th><th>Sold</th><th>Why</th><th>Shares</th><th>Profit/loss ₹</th></tr></thead><tbody>
         ${r.trades.slice(-30).reverse().map(t=>`<tr><td><b>${t.symbol}</b></td>
@@ -9589,7 +9626,7 @@ function renderPaper(full){
          <div class="field"><label>Starting money ₹</label>
            <input id="goalCapital" type="number" step="500" min="1000" value="${state.capital}"></div>
        </div>
-       <p style="margin-top:6px">A goal is only a measuring scale, not a promise. Practice money on sample prices proves discipline, not future profit.</p>
+       <p style="margin-top:6px">A goal is only a measuring scale, not a promise. Practice money proves discipline, not future profit.</p>
      </div>`})()}
      ${mistakeCard()}
    </div>
@@ -9914,19 +9951,19 @@ function ipoStatusDerived(i){
 function ipoSeedSamples(){
   const d=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10);
   return[
-   {id:"sample1",sample:true,name:"SAMPLE — Example Big Company Ltd",segment:"mainboard",
+   {id:"sample1",sample:true,name:"Example — Big Company Ltd",segment:"mainboard",
     open:d(-2),close:d(0),allotment:d(1),listing:d(4),price:500,priceLow:475,lot:30,lots:1,
-    issueSize:1200,subQib:24,subNii:18,subRetail:6,subTotal:16,subAsOf:"sample numbers",
+    issueSize:1200,subQib:24,subNii:18,subRetail:6,subTotal:16,subAsOf:"example numbers",
     gmp:"₹90 (sample)",gmpPct:18,financials:"strong",valuation:"reasonable",
     note:"Sample — replace with researched big-company IPOs",status:"Watching"},
-   {id:"sample2",sample:true,name:"SAMPLE — Weak Demand Industries",segment:"mainboard",
+   {id:"sample2",sample:true,name:"Example — Weak Demand Industries",segment:"mainboard",
     open:d(-1),close:d(1),allotment:d(2),listing:d(5),price:210,priceLow:200,lot:70,lots:1,
-    issueSize:450,subQib:0.4,subNii:0.8,subRetail:1.2,subTotal:0.7,subAsOf:"sample numbers",
-    gmp:"₹2 (sample)",gmpPct:1,financials:"weak",valuation:"expensive",
+    issueSize:450,subQib:0.4,subNii:0.8,subRetail:1.2,subTotal:0.7,subAsOf:"example numbers",
+    gmp:"₹2 (example)",gmpPct:1,financials:"weak",valuation:"expensive",
     note:"Sample weak case — the view should be: do not apply",status:"Watching"},
-   {id:"sample3",sample:true,name:"SAMPLE — Upcoming Quality Corp",segment:"mainboard",
+   {id:"sample3",sample:true,name:"EXAMPLE — Upcoming Quality Corp",segment:"mainboard",
     open:d(3),close:d(5),allotment:d(6),listing:d(9),price:340,priceLow:320,lot:44,lots:1,
-    issueSize:800,subQib:0,subNii:0,subRetail:0,subTotal:0,subAsOf:"not open yet — sample numbers",
+    issueSize:800,subQib:0,subNii:0,subRetail:0,subTotal:0,subAsOf:"not open yet — example numbers",
     gmp:"—",gmpPct:0,financials:"unknown",valuation:"unknown",
     note:"Sample upcoming — check the company before deciding",status:"Watching"}];
 }
@@ -9953,18 +9990,18 @@ function renderIpo(){
    ${closingToday.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);
      const action=i.sample
-       ?"This is a sample to show how this screen works — it is not a real IPO. Do not apply anywhere."
+       ?"This is an example to show how this screen works — it is not a real IPO. Do not apply anywhere."
        :v.verdict==="APPLY"
        ?`Apply for the smallest amount (₹${fmt(lotAmt,0)}) in Kite at the highest price in the range (cut-off), and approve the UPI request before 5:00 PM today. Applying only blocks the money — shares come only if they are given to you.`
        :v.verdict==="DON'T APPLY"
        ?"Do not apply. Your money stays free."
        :"Wait — apply only if full research is done before 5:00 PM today, otherwise skip. No research, no apply.";
      return`<div class="regimeBanner ${v.verdict==="DON'T APPLY"?"def":""}" style="margin-bottom:12px">
-       <div><div class="rl">${i.sample?"SAMPLE — HOW THIS WORKS":"CLOSING TODAY"} · ${esc(i.name)}</div>
+       <div><div class="rl">${i.sample?"EXAMPLE — HOW THIS WORKS":"CLOSING TODAY"} · ${esc(i.name)}</div>
        <p>${v.reasons.map(esc).join(" · ")}</p>
        <p><b>Action:</b> ${action}</p></div>
-       <span class="verdict ${i.sample?"watch":verdictCls(v.verdict)}">${i.sample?"Sample view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"):v.verdict}</span>
-       ${i.sample?'<span class="srcBadge">SAMPLE</span>':""}</div>`}).join("")}
+       <span class="verdict ${i.sample?"watch":verdictCls(v.verdict)}">${i.sample?"Example view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"):v.verdict}</span>
+       ${i.sample?'<span class="srcBadge">EXAMPLE</span>':""}</div>`}).join("")}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:12px">
      <div class="card"><h3>We track</h3><div class="stat"><div class="k">Big-company IPOs</div>
        <div class="v">${list.length}</div></div></div>
@@ -9979,7 +10016,7 @@ function renderIpo(){
      const lotAmt=(+i.lot||0)*(+i.price||0);const d=ipoDaysLeft(i);
      return`<div class="card deskCard setupCard" style="cursor:default">
       <h3>${esc(i.name)}
-        <span class="verdict ${verdictCls(v.verdict)}">${i.sample?"Sample view: ":"Our view: "}${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</span></h3>
+        <span class="verdict ${verdictCls(v.verdict)}">${i.sample?"Example view: ":"Our view: "}${v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</span></h3>
       <div class="lv">
         <div><span>Apply between</span><b>${plainDay(i.open)} → ${plainDay(i.close)}</b></div>
         <div><span>Shares given / first trading day</span><b>${plainDay(i.allotment)} / ${plainDay(i.listing)}</b></div>
@@ -10188,7 +10225,7 @@ function renderAlerts(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
     <div class="card"><h3>New alert · ${state.symbol}</h3>
-      <p>Alerts watch the prices shown here — sample, imported or replay — while this tab stays open.</p>
+      <p>Alerts watch the prices shown here while this tab stays open.</p>
       <div class="frow">
         <div class="field"><label>Alert me when</label><select id="alType">
           <option value="priceAbove">Price goes above ₹</option><option value="priceBelow">Price goes below ₹</option>
@@ -10265,7 +10302,7 @@ function renderAlerts(){
     toast(e.target.checked?"Browser notifications on for alerts in this open tab.":"Browser notifications off.")};
   $("#alTest").onclick=()=>{alertBeep();
     if(state.alertPrefs.notify&&"Notification"in window&&Notification.permission==="granted")
-      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample, imported or replay candles."});
+      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on the prices shown here."});
        toast("Beep + browser notification sent — check your notification tray.")}
     else toast("Beep played. Turn on browser notification above to test that too.")};
   $$("#bottomBody [data-del-alert]").forEach(b=>b.addEventListener("click",()=>{
@@ -10331,13 +10368,13 @@ function renderOptions(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
     <div class="card"><h3>NIFTY options <span class="tagchip watch">practice only</span></h3>
-      <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check shares in one set and prices in Kite before any real trade.</p>
+      <p>Practice prices worked out by a formula from the NIFTY level below. Check shares in one set and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
           <option value="call">Buy a call (up)</option><option value="put">Buy a put (down)</option>
           <option value="bullCall">Two calls — rise, gain capped</option><option value="bearPut">Two puts — fall, gain capped</option>
         </select></div>
-        <div class="field"><label>NIFTY level (sample)</label><input id="opSpot" type="number" step="50" value="${spot0}"></div>
+        <div class="field"><label>NIFTY level</label><input id="opSpot" type="number" step="50" value="${spot0}"></div>
         <div class="field"><label>Price level you buy</label><input id="opStrike" type="number" step="50" value="${spot0}"></div>
         <div class="field"><label>Gap to the sold level</label><input id="opWidth" type="number" step="50" min="50" value="200"></div>
         <div class="field"><label>Days left</label><input id="opDays" type="number" value="5" min="1"></div>
@@ -10600,27 +10637,27 @@ function renderData(){
         ?(liveStatus.login_needed?"Laptop program running · <b>Zerodha login needed</b> · login expires around 6:00 AM IST daily."
           :liveStatus.mode==="mock"?"Laptop program connected in <b>test mode</b> — prices are not real. Add your Kite keys on the laptop for live prices."
           :"Connected · <b>LIVE</b> Kite prices · "+freshnessText()+(liveStatus.token_expires_at?" · login expires "+plainDateTimeIST(liveStatus.token_expires_at):""))
-        :"Laptop program not reachable. Start it on your laptop (<code>start-tradebrain.bat</code>), then connect. Until then everything stays on sample prices, labelled."}</p>
+        :"Laptop program not reachable. Start it on your laptop (<code>start-tradebrain.bat</code>), then connect. Until then everything stays on practice prices, labelled at the top."}</p>
       <div class="field"><label>Laptop program address</label><input id="backendUrlInput" value="${esc(state.backendUrl)}" aria-label="Laptop program address"></div>
       <div class="btnRow">
         <button class="btn primary" id="liveConnectBtn">${state.dataSource==="live"?"Reconnect live prices":"Connect live prices"}</button>
         <button class="btn" id="liveLoginBtn" title="Needs the TradeBrain program running on your laptop">Zerodha login (on your laptop)</button>
       </div>
       <div class="btnRow">
-        <button class="btn" id="liveSampleBtn">Back to sample prices</button>
+        <button class="btn" id="liveSampleBtn">Back to practice prices</button>
         <button class="btn" id="liveLogoutBtn">Disconnect Zerodha</button>
       </div>
       <p style="margin-top:10px">Your Kite keys stay only in a file on your laptop — never in this page, never in chat. The laptop program only reads prices; it cannot place orders. Setup steps are in the laptop setup guide in the laptop pack.</p>
     </div>
     <div class="card"><h3>Where prices come from — the honest picture</h3>
-      <p><b style="color:var(--amber)">Sample prices</b> — made-up practice prices ending today, near realistic levels. For learning and practice and planning.</p>
+      <p><b style="color:var(--amber)">Practice prices</b> — made-up prices near realistic levels, only when live prices are not connected. For learning and planning.</p>
       <p><b style="color:var(--accent)">Imported prices</b> — real past prices from a CSV file (the spreadsheet-style file your broker gives) that you download yourself and bring here. This is the free route to real data.</p>
       <p><b style="color:var(--up)">Live prices</b> — real Kite Connect prices through your laptop program (₹500/month plan, your keys, daily login). <b style="color:var(--amber)">Test prices</b> — the same connection with made-up prices until your keys exist, always labelled. Nothing is taken from free delayed websites.</p>
     </div>
     <div class="card"><h3>Bring real daily prices from a file</h3>
       <p>Drop <b>one combined file</b> — first line <code>symbol,date,open,high,low,close,volume</code> (symbol = share name)
       or <b>one file per share</b> named after it (<code>RELIANCE.csv</code>).
-      Imported prices replace sample prices for that share everywhere — your lists,
+      Imported prices replace practice prices for that share everywhere — your lists,
       analysis and the morning check — and are labelled <b>imported</b> with their date.</p>
       <div class="dropZone" id="csvDrop"><b>Drop price files here</b><br>
         or choose them below · daily prices only · rows that cannot be read are reported, never silently dropped</div>
@@ -10672,7 +10709,7 @@ function renderData(){
         ${importedList.map(([s,v])=>{const q=dataQuality(v.bars);return`<tr><td><b>${esc(s)}</b></td><td>${v.bars.length}</td><td>${esc(v.range)}<br><small>Quality ${q.grade} · missing stretches ${q.gaps} · days with no trading ${q.zeroVol} · sudden jumps over 15% ${q.extreme} · last price ${q.staleDays} days ago</small></td>
           <td><button class="rbtn" data-clear-import="${esc(s)}">Clear</button></td></tr>`}).join("")}
         </tbody></table></div>`
-      :`<div class="empty"><b>Nothing imported yet</b>Every share is on sample prices right now.</div>
+      :`<div class="empty"><b>Nothing imported yet</b>No price file brought in yet.</div>
         <div class="dqGrid">
           <div class="dqItem"><div class="k">What we check</div><div class="v">Grade A–C</div><div class="n">How many days of prices, missing stretches, days with no trading, sudden jumps over 15%, and how old the last price is.</div></div>
           <div class="dqItem"><div class="k">Why it matters</div><div class="v">Bad prices, bad answers</div><div class="n">Find shares and Test old days are only as honest as the prices under them. Grade C means treat every result as practice.</div></div>
@@ -10689,7 +10726,7 @@ function renderData(){
   $("#liveSampleBtn").onclick=()=>{setDataSource("sample");renderData()};
   $("#liveLogoutBtn").onclick=async()=>{try{await backendFetch("/auth/kite/logout",{method:"POST"})}
     catch(e){} liveStatus=null;setDataSource("sample",false);
-    toast("Zerodha disconnected. Back to sample prices.");renderData()};
+    toast("Zerodha disconnected. Back to practice prices.");renderData()};
   $("#tplBtn").onclick=()=>{
     download("tradebrain-import-template.csv",
       "symbol,date,open,high,low,close,volume\n"+
@@ -10722,7 +10759,7 @@ function renderData(){
   $$("#bottomBody [data-clear-import]").forEach(b=>b.addEventListener("click",()=>{
     delete imported[b.dataset.clearImport];store.set("imported",imported);
     Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
-    loadSymbol(state.symbol);renderData();toast("Imported prices cleared for "+b.dataset.clearImport+" — back to sample prices.")}));
+    loadSymbol(state.symbol);renderData();toast("Imported prices cleared for "+b.dataset.clearImport+" — back to practice prices.")}));
 }
 function parseCsv(text){
   const lines=text.trim().split(/\r?\n/);const bars=[];let bad=0;
@@ -11204,7 +11241,7 @@ function weeklyReview(){
 function weeklyCard(){
   const w=weeklyReview();
   return`<div class="card reportCard" style="max-width:900px;margin-bottom:12px"><h3>Your week · last 7 days</h3>
-   <p>Practice trades and decision practice only, on sample or imported prices. The point is simple: follow the checks, keep risk small, and get better at choosing.</p>
+   <p>Practice trades and decision practice only, on the prices shown here. The point is simple: follow the checks, keep risk small, and get better at choosing.</p>
    <div class="weekGrid">${w.days.map((d,i)=>`<div class="weekCell ${d.n?(d.pnl>=0?"pos":"neg"):""} ${d.today?"today":""}" style="animation-delay:${i*40}ms">
      <span>${d.label}</span><b>${d.n?(d.pnl>=0?"+":"")+"₹"+fmt(d.pnl,0):"—"}</b><small>${d.n?d.n+" closed":"no trades"}</small></div>`).join("")}</div>
    <div class="statGrid">
@@ -11246,7 +11283,7 @@ function buildReport(){
   ];
   const text=
 `TradeBrain today's report — ${today}
-Prices: sample or imported prices, not live prices
+Prices: as labelled at the top of the screen
 
 Morning check (best shares, daily prices):
 - Main shares: ${adv} rising, ${dec} falling · average our score ${avgScore.toFixed(0)}/100
@@ -11275,7 +11312,7 @@ Practice book:
 Your week (last 7 days, practice only): finished ${weeklyReview().week.length} · profit/loss ${signedInr(weeklyReview().pnl)} · practice decisions ${weeklyReview().trainCalls} · your marks ${weeklyReview().tags.Ready} Ready / ${weeklyReview().tags.Watching} Watching / ${weeklyReview().tags.Avoid} Avoid.
 Your note on this share: ${noteOf(state.symbol).tag?("["+noteOf(state.symbol).tag+"] "):""}${noteOf(state.symbol).text||"none written."}
 Alerts active: ${state.alerts.length}. Alerts that fired recently: ${state.alertLog.length}.
-Shares that move together (last 60 days, sample or imported prices): most alike ${cm.hi.a} and ${cm.hi.b} — avoid holding both together; least alike ${cm.lo.a} and ${cm.lo.b}.
+Shares that move together (last 60 days, prices as labelled): most alike ${cm.hi.a} and ${cm.hi.b} — avoid holding both together; least alike ${cm.lo.a} and ${cm.lo.b}.
 Practice money goal: started with ₹${fmt(state.capital,0)} · monthly goal ${state.goal.monthlyPct}% (+₹${fmt(state.capital*state.goal.monthlyPct/100,0)}). A goal is only a measuring scale, not a promise.
 IPOs you added yourself: ${state.ipos.length?state.ipos.map(i=>`${i.name} — ${i.status}${i.close?", closes "+plainDay(i.close):""}${i.gmp?", grey-market note "+i.gmp:""}`).join("; "):"none tracked."} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
 Your real trades file (before charges, stays on this device): ${state.realJournal.length?state.realJournal.length+" finished · before charges "+signedInr(state.realJournal.reduce((sum,t)=>sum+t.pnl,0))+" · trades that won "+Math.round(state.realJournal.filter(t=>t.pnl>0).length/state.realJournal.length*100)+"%":"none imported."}
@@ -11311,7 +11348,7 @@ function renderReport(){
 $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h2>TradeBrain Terminal</h2>
   <p><b>Version ${TB_VERSION}</b> — clean Kite-style screens, plain labels, no order is ever placed here.</p>
-  <p>Your free practice and planning screen for the shares you watch. Prices are <b>sample</b> until you add your own price file — the label at the top always says which. Live prices are a later, paid step (Kite Connect ₹500/month) and need your clear yes first.</p>
+  <p>Your free practice and planning screen for the shares you watch. The label at the top always says which prices you are looking at — live Kite prices through your laptop, test prices, or practice prices when the laptop program is off.</p>
   <h3>Start here</h3>
   <ul>
     <li><b>Dashboard</b> is home. Tap any share on the left (or My list on phone) to see its chart.</li>
@@ -11343,11 +11380,11 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>Data &amp; backup opens with the laptop setup checklist (laptop program, price source, price file, your lists, backup). Damaged saved parts are kept aside and TradeBrain starts safely; reset downloads your record + plans first.</li>
     <li>Two-chart view shows a second candle size/share and hides during replay. Notes/tags are per share. Moving exit lines are practice only and never close a trade by themselves.</li>
     <li>Saved chart setups remember share, candle size, indicators and two-chart view. Magnet snaps drawings to candle prices. The busiest-price view shows where visible candles traded most (amber = busiest price).</li>
-    <li>Alert sounds/notifications work only while this tab stays open, on sample/imported/replay candles.</li>
+    <li>Alert sounds/notifications work only while this tab stays open, on the prices shown here.</li>
     <li>Replay can pause itself at decision points (averages crossing, trading volume jumping, speed meter moving, ceiling or floor touched) — toggle “Pause at decision points”, drag the slider to move through candles.</li>
     <li>Find-shares filters (our score, speed meter, strength vs NIFTY, business type, your tag, decision) can be saved with a name.</li>
     <li>Trading charges (Ctrl+K → “charges”) shows gain after charges and the price where you neither gain nor lose, using usual Indian costs. The IPO list holds only your own entries — nothing is copied from websites. Your money goal lives in Practice book.</li>
-    <li>Saving a chart picture writes the share, our score and the sample/imported label into the image.</li>
+    <li>Saving a chart picture writes the share, our score and the price label into the image.</li>
     <li>Test old days can run the best shares together: one shared pot of money, at most 2 trades at once, too-similar shares skipped, plus a luck check that shuffles trade order.</li>
     <li>Data &amp; backup reads your Zerodha trade file on this computer into your real record; mark finished trades in Practice book → Mistakes to learn from to see which habit costs most.</li>
     <li>Share list rows show change + our score at a glance. Press <kbd>F</kbd> for a full-screen chart with no side panels; <kbd>Esc</kbd> comes back.</li>
@@ -11561,7 +11598,7 @@ const PALETTE_ACTIONS=[
  ["Luck check — same trades, shuffled order","montecarlo monte carlo luck",()=>openTab("backtest")],
  ["Add your Zerodha trades","tradebook import zerodha",()=>openTab("data")],
  ["Connect live prices (laptop)","live",()=>setDataSource("live")],
- ["Sample prices","sample mode",()=>setDataSource("sample")],
+ ["Practice prices","practice mode",()=>setDataSource("sample")],
  ["Zerodha login (on your laptop)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
  ["Share tiles on/off","tiles heatmap watchlist",()=>$("#tilesBtn").click()],
@@ -11611,6 +11648,21 @@ function renderPalette(){
   const recents=q?[]:(store.get("recents",[])||[]).filter(s=>META[s])
     .map(s=>({label:s,hint:"Recently viewed · "+META[s].name,run:()=>loadSymbol(s)}));
   paletteItems=q?[...syms,...acts].slice(0,14):[...recents,...acts].slice(0,14);
+  if(q&&state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+    const seq=++liveSearchSeq;
+    clearTimeout(liveSearchTimer);
+    liveSearchTimer=setTimeout(async()=>{
+      const live=await liveSearchShares(q);
+      if(seq!==liveSearchSeq)return;
+      const extra=live.filter(s=>!syms.some(x=>x.label===s))
+        .map(s=>({label:s,hint:META[s].name+" · live prices",run:()=>loadSymbol(s)}));
+      if(extra.length){paletteItems=[...extra,...paletteItems].slice(0,14);
+        paletteSel=clamp(paletteSel,0,Math.max(paletteItems.length-1,0));
+        $("#paletteList").innerHTML=paletteItems.map((it,i)=>
+          `<button data-pi="${i}" class="${i===paletteSel?"sel":""}"><span><b>${it.label}</b></span><span class="hint">${it.hint}</span></button>`).join("");
+        $$("#paletteList button").forEach(b=>b.addEventListener("click",()=>pickPalette(+b.dataset.pi)))}
+    },220);
+  }
   paletteSel=clamp(paletteSel,0,Math.max(paletteItems.length-1,0));
   $("#paletteList").innerHTML=paletteItems.length?paletteItems.map((it,i)=>
     `<button data-pi="${i}" class="${i===paletteSel?"sel":""}"><span><b>${it.label}</b></span><span class="hint">${it.hint}</span></button>`).join("")
@@ -11719,7 +11771,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday153";
+const TB_VERSION="2026.12.27-sunday154";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12241,7 +12293,7 @@ function morningScanHtml(){
         :i<5?`<div class="msPlan">No plan yet — checks not met.</div>`:""}</td>
    </tr>`).join("")||`<tr><td colspan="13">No morning rows — no labelled same-day candles yet.</td></tr>`}
    </tbody></table></div>
-   <h3 style="margin-top:14px">How the morning moved · 9:15 → 9:30 → 10:00 (sample or imported prices)</h3>
+   <h3 style="margin-top:14px">How the morning moved · 9:15 → 9:30 → 10:00</h3>
    <div class="loqGrid">
      ${tlList("Stayed strong",scan.sustained,"Nothing stayed strong into 10:00.")}
      ${tlList("Fell back",scan.faded,"Nothing fell back hard between 9:30 and 10:00.")}
@@ -12495,8 +12547,8 @@ function generateInbox(){
     if(d===null||d<0||d>1||["Listed","Skipped","Applied"].includes(st))return;
     const v=ipoVerdict(i);
     inboxPush({kind:"ipo",severity:i.sample?"info":d===0?"critical":"warn",read:!!i.sample,
-      title:(i.sample?"Sample IPO — not real, ":"IPO ")+(d===0?"closing today":"closing tomorrow")+": "+i.name,
-      body:i.sample?"Sample — not a real IPO, do not apply. This is only to show how the alert looks.":
+      title:(i.sample?"Example IPO — not real, ":"IPO ")+(d===0?"closing today":"closing tomorrow")+": "+i.name,
+      body:i.sample?"Example — not a real IPO, do not apply. This is only to show how the alert looks.":
         "Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")+
         ". If you apply, approve the UPI request in your bank app before 5:00 PM IST on the closing day. Big companies only.",
       dedupeKey:"ipo|"+i.id+"|"+d+"|"+today});
@@ -12650,7 +12702,7 @@ function renderAlerts(){
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0">
         <input type="checkbox" id="alNotify" ${state.alertPrefs.notify?"checked":""}> Browser notification (this tab must stay open)</label>
       <button class="btn" id="alTest" style="width:100%;margin-top:6px">Test beep + notification</button>
-      <p style="margin-top:8px">Honest limit: alerts only work while this tab is open, on the prices shown here. On sample prices no live price is watched. The beep and notification switches above apply to every alert.</p>
+      <p style="margin-top:8px">Honest limit: alerts only work while this tab is open, on the prices shown here. When live prices are off, no live price is watched. The beep and notification switches above apply to every alert.</p>
     </div>
     <div class="card"><h3>Your price alerts</h3>
       ${state.alerts.length?state.alerts.map(a=>{
@@ -12711,7 +12763,7 @@ function renderAlerts(){
     toast(e.target.checked?"Browser notifications on for alerts in this open tab.":"Browser notifications off.")};
   $("#alTest").onclick=()=>{alertBeep();
     if(state.alertPrefs.notify&&"Notification"in window&&Notification.permission==="granted")
-      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on sample, imported or replay candles."});
+      {new Notification("TradeBrain alert test",{body:"Alerts fire in this open tab on the prices shown here."});
        toast("Beep + browser notification sent — check your notification tray.")}
     else toast("Beep played. Turn on browser notification above to test that too.")};
   $$("#bottomBody [data-del-alert]").forEach(b=>b.addEventListener("click",()=>{
@@ -12780,7 +12832,7 @@ async function probeBackendHealth(manual=false){
   }catch(e){
     loqHealth={state:"bad",at:Date.now(),
       detail:"Laptop program not reachable at "+backendBase()+
-        " — start it on your laptop (start-tradebrain.bat), then check again. Sample prices stay labelled meanwhile."};
+        " — start it on your laptop (start-tradebrain.bat), then check again. Practice prices stay labelled meanwhile."};
     if(manual)toast("Laptop program not reachable — start it on your laptop (start-tradebrain.bat), then check again.","warn");
   }
   if(activeTab==="data"){
@@ -13289,8 +13341,8 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
         </div>
         <div class="dashCard wide"><h3>IPO — big companies only <button data-dash="ipo">Bids</button></h3>
           ${ipos.length?`<div class="dashRows" style="border-top:0;margin-top:0">${ipos.map(i=>`
-            <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (sample — not a real IPO)":(" · closes "+plainDay(i.close)+(i.close===today?" · <b>closing today, approve UPI by 5:00 PM IST</b>":""))}</span>
-            <b>${i.sample?"Sample — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")}</div>`
+            <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (example — not a real IPO)":(" · closes "+plainDay(i.close)+(i.close===today?" · <b>closing today, approve UPI by 5:00 PM IST</b>":""))}</span>
+            <b>${i.sample?"Example — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")}</div>`
           :`<p class="dashNote" style="margin:0">No big-company IPO on record. Add researched IPOs in Bids — small-company IPOs are excluded.</p>`}
         </div>
       </div>`;
@@ -13432,6 +13484,8 @@ body.dark .wrowWrap{border-color:var(--kx-line)}
 .wrow.active{background:#fdf3ef}body.dark .wrow.active{background:var(--kx-soft)}
 .wsym{font-size:14px;font-weight:400;white-space:nowrap}
 .wsym small{display:none;color:var(--kx-grey);font-size:11px;font-weight:400}
+.wsym{display:flex;flex-direction:column;min-width:0}
+.kxCoName{display:block;color:var(--kx-grey);font-size:11px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 .kxWchg{color:#888;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;min-width:52px}
 .kxWpct{color:#888;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;min-width:58px}
 .kxWarrow{font-size:11px;width:12px;text-align:center}
@@ -13898,7 +13952,7 @@ renderWatchlist=function(){
      const chg=chgOf(a),up=a.changePct>=0;
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${esc(sym)}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · our score ${a.score} · ${modeLabel()} prices · being in a list does not mean buy it">
-       <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
+       <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small><span class="kxCoName">${esc(META[sym].name)}</span>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
@@ -14033,7 +14087,8 @@ const searchInp=q("#wlAddSym"),searchDrop=q("#kxSearchDrop");
 function addToUserList(sym){
   sym=String(sym||"").trim().toUpperCase();
   if(!knownSymbol(sym)){
-    toast(sym+" is not in the shares we track — not added, and no price invented for it. Bring its price file in from Data & backup first.","warn");return false}
+    toast(sym+" was not found — search by company name first, then tap + on the result.","warn");return false}
+  registerSearched(sym,META[sym]&&META[sym].name);
   let tab=currentTab();
   if(!["wl5","wl6","wl7","wl8"].includes(tab))tab="wl5";
   const user=wlUserLists(),list=user[tab]||[];
@@ -14052,14 +14107,26 @@ function renderSearchDrop(){
   const v=searchInp.value.trim().toUpperCase();
   if(!v){searchDrop.classList.remove("open");searchDrop.innerHTML="";return}
   const pool=[...new Set([...Object.keys(META),...wlAllSymbols()])];
-  const hits=pool.filter(s=>s.includes(v)||(META[s]&&META[s].name.toUpperCase().includes(v))).slice(0,8);
+  let hits=pool.filter(s=>s.includes(v)||(META[s]&&META[s].name.toUpperCase().includes(v))).slice(0,12);
+  const seq=++liveSearchSeq;
+  if(state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+    clearTimeout(liveSearchTimer);
+    liveSearchTimer=setTimeout(async()=>{
+      const live=await liveSearchShares(v);
+      if(seq!==liveSearchSeq||searchInp.value.trim().toUpperCase()!==v)return;
+      const merged=[...new Set([...live,...hits])].slice(0,12);
+      if(merged.join()!==hits.join()){hits=merged;paintSearchDrop(hits,v)}
+    },220);
+  }
+  paintSearchDrop(hits,v);
+}
+function paintSearchDrop(hits,v){
   searchDrop.innerHTML=hits.length?hits.map(s=>{wlRegister(s);const a=analyseSymbol(s);
-    return`<button class="kxSdRow" data-sd="${s}"><span class="${cls(a.changePct)}">${s}</span>
-     <small>${esc(META[s].name)} · NSE</small>
-     <span style="margin-left:auto" class="${cls(a.changePct)}">₹${fmt(a.last.close)}</span>
+    return`<button class="kxSdRow" data-sd="${s}"><span class="${cls(a.changePct)}"><b>${s}</b><br><small>${esc(META[s].name)} · NSE</small></span>
+     <span style="margin-left:auto" class="${cls(a.changePct)}">${state.dataSource==="live"&&liveStatus&&liveStatus.mode!=="mock"&&!liveQuotes[s]&&!liveCache[s+"|1D"]?"Live price…":"₹"+fmt(a.last.close)}</span>
      <span class="kxSdAdd" data-sd-add="${s}" title="Add to my list" role="button" tabindex="0" aria-label="Add ${s} to my list">+</span>
      <span class="kxSdDots" data-sd-menu="${s}" title="${s} actions" role="button" tabindex="0" aria-label="${s} actions">⋮</span></button>`}).join("")
-    :`<div class="kxWlEmpty"><b>No match in the shares we track</b>“${esc(v)}” will not be added and no price will be invented for it. Bring its price file in from Data &amp; backup first, or pick a tracked share.</div>`;
+    :`<div class="kxWlEmpty"><b>No match found</b>“${esc(v)}” — check the spelling, or search by the company name, e.g. IndusInd Bank. In live mode every NSE share can be searched.</div>`;
   searchDrop.classList.add("open");
   searchDrop.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",e=>{
     if(e.target.closest("[data-sd-add],[data-sd-menu]"))return;
@@ -14073,13 +14140,20 @@ function renderSearchDrop(){
   searchDrop.querySelectorAll("[data-sd-menu],[data-sd-add]").forEach(b=>
     b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){
       e.preventDefault();e.stopPropagation();b.click()}}));
+  if(state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+    const missing=hits.filter(s=>!liveQuotes[s]);
+    if(missing.length)backendFetch("/api/quote?symbols="+missing.map(encodeURIComponent).join(","),{timeout:6000})
+      .then(q=>{if(q&&q.quotes&&Object.keys(q.quotes).some(k=>!liveQuotes[k])){Object.assign(liveQuotes,q.quotes);
+        Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+        if(searchDrop.classList.contains("open"))paintSearchDrop(hits,v)}}).catch(()=>{});
+  }
 }
 searchInp.addEventListener("input",renderSearchDrop);
 searchInp.addEventListener("focus",renderSearchDrop);
 searchInp.addEventListener("keydown",e=>{
   if(e.key==="Enter"){const v=searchInp.value.trim().toUpperCase();
     if(!/^[A-Z0-9&.\-]{1,20}$/.test(v)){toast("Type a share name as on NSE, e.g. CUPID.","warn");return}
-    if(!knownSymbol(v)){toast(v+" is not in the shares we track — not added, no price invented. Bring its price file in first.","warn");return}
+    if(!knownSymbol(v)){toast(v+" was not found — pick it from the search results so the right company is added.","warn");return}
     searchDrop.classList.remove("open");searchInp.value="";addToUserList(v)}
   if(e.key==="Escape"){searchDrop.classList.remove("open");searchInp.blur()}});
 document.addEventListener("click",e=>{
@@ -14114,7 +14188,7 @@ function renderDashboardKx(){
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
-   <p class="tbFirstStep">${(typeof currentTab==="function"&&["wl5","wl6","wl7","wl8"].includes(currentTab())&&!(wlUserLists()[currentTab()]||[]).length)?"Your list "+currentTab().slice(2)+" on the left is empty — search there to add shares, or tap 1 below it for the best shares. Practice money on sample prices; no real order is ever placed here.":"Practice money on sample prices — <span class=\"tbDeskOnly\">tap any share on the left</span><span class=\"tbMobOnly\">tap My list below, then any share</span> to see its chart. No real order is ever placed here."}</p>
+   <p class="tbFirstStep">${(typeof currentTab==="function"&&["wl5","wl6","wl7","wl8"].includes(currentTab())&&!(wlUserLists()[currentTab()]||[]).length)?"Your list "+currentTab().slice(2)+" on the left is empty — search there to add shares, or tap 1 below it for the best shares. Practice money on "+modeWords()+"; no real order is ever placed here.":"Practice money on "+modeWords()+" — <span class=\"tbDeskOnly\">tap any share on the left</span><span class=\"tbMobOnly\">tap My list below, then any share</span> to see its chart. No real order is ever placed here."}</p>
    <div class="kxStrip"><span class="kxStripTitle">Morning check</span>
     <span class="kxStripItem">${setups.length?(setups.every(r=>r.gate.netRR<1.8-1e-9)?`<b>${setups.length} share${setups.length===1?"":"s"}</b> almost ready — charges eat the gain at this size · best <b>${top[0].sym}</b>, our score ${top[0].a.score}/100`:`<b>${setups.length} share${setups.length===1?"":"s"}</b> ready today — gain after charges passes · best <b>${top[0].sym}</b>, our score ${top[0].a.score}/100`):`<b>No trade today</b> · no share passes the checks`}</span>
     <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
@@ -14149,8 +14223,8 @@ function renderDashboardKx(){
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
-      <small>${i.sample?"sample — not a real IPO":("last day to apply "+esc(plainDay(i.close))+(i.close===today?" · closing today, apply before 5:00 PM IST":""))}</small></span>
-      <b>${i.sample?"Sample — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
+      <small>${i.sample?"example — not a real IPO":("last day to apply "+esc(plainDay(i.close))+(i.close===today?" · closing today, apply before 5:00 PM IST":""))}</small></span>
+      <b>${i.sample?"Example — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
      :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company IPOs are never taken.</p>`}
    </div>`);
   bindDashCommon();
@@ -14246,7 +14320,7 @@ function renderScreener(){
   const sectors=[...new Set(wlAllSymbols().map(s=>META[s]&&META[s].sector).filter(Boolean))].sort();
   const cell=(r,c)=>{const a=r.a;
     switch(c){
-     case "instrument":return`<td title="${esc(META[r.sym].name)}">${r.sym}</td>`;
+     case "instrument":return`<td title="${esc(META[r.sym].name)}"><b>${r.sym}</b><br><small style="color:var(--kx-grey)">${esc(META[r.sym].name)}</small></td>`;
      case "price":return`<td class="num">${fmt(a.last.close)}</td>`;
      case "change":return`<td class="num ${cls(a.changePct)}">${a.changePct>=0?"+":"−"}${Math.abs(a.changePct).toFixed(2)}%</td>`;
      case "mcap":case "pe":return`<td class="num" style="color:#bbb">—</td>`;
@@ -14629,12 +14703,12 @@ function renderIpoKx(){
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
       return`<tr data-ipo-row="${esc(String(i.id))}"><td>${esc(sym)}
         ${ipoStatusDerived(i)==="Applied"?'<span class="up" style="margin-left:10px;font-size:12.5px;font-weight:600">Applied</span>':""}
-        <span class="kxSub">${esc(i.name)}${i.sample?" · sample":""}</span></td>
+        <span class="kxSub">${esc(i.name)}${i.sample?" · example":""}</span></td>
        <td>${ipoDateRange(i)}</td>
        <td class="num">${fmt(i.priceLow||i.price||0,0)}–${fmt(i.price||0,0)}</td>
        <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
-       <td><b class="${i.sample?"":v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${!i.sample&&v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Sample — do not apply":v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
-       <td><span class="${!i.sample&&status==="Open now"?"up":""}" style="font-weight:600;${i.sample?"color:#999":status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${i.sample?"Sample dates":status}</span></td>
+       <td><b class="${i.sample?"":v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${!i.sample&&v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Example — do not apply":v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
+       <td><span class="${!i.sample&&status==="Open now"?"up":""}" style="font-weight:600;${i.sample?"color:#999":status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${i.sample?"Example dates":status}</span></td>
        <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
      ||`<tr><td colspan="7"><div class="kxEmpty"><b>No big IPOs tracked yet</b>Add one from research. Small-company IPOs are never shown here.</div></td></tr>`}
     </tbody></table></div>
@@ -14653,11 +14727,11 @@ function renderIpoKx(){
     const v=ipoVerdict(ipo);
     kxMenu("kxIpoMenuPop",ipo.name,[
       ["Why this view?",()=>openModal(`<h2>${esc(ipo.name)}</h2>
-        <p><b>${ipo.sample?"Sample — do not apply anywhere":"Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample, not a real IPO":""}</p>
+        <p><b>${ipo.sample?"Example — do not apply anywhere":"Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · example, not a real IPO":""}</p>
         <ul>${v.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
         <p>${esc(ipo.note||"")}</p>
         <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)],
-      ["Mark Applied",()=>{if(ipo.sample){toast("This is a sample — there is nothing real to apply for.","warn");return}
+      ["Mark Applied",()=>{if(ipo.sample){toast("This is an example — there is nothing real to apply for.","warn");return}
         ipo.status="Applied";store.set("ipos",state.ipos);renderIpoKx();
         toast("Marked applied — ₹"+fmt((+ipo.lot||0)*(+ipo.price||0)*(+ipo.lots||1),0)+" stays blocked until shares are given or the money is released.")}],
       ["Mark Skipped",()=>{ipo.status="Skipped";store.set("ipos",state.ipos);renderIpoKx()}],
@@ -14882,7 +14956,7 @@ function renderLegend(bar){
   const chg=bar.close-prev,pct=prev?chg/prev*100:0,up=chg>=0;
   const tfTxt=state.tf==="1D"?"1D":state.tf;
   const ohlc=`<span class="${up?"kxTeal":"down"}">Open ₹${fmt(bar.open)} · High ₹${fmt(bar.high)} · Low ₹${fmt(bar.low)} · Close ₹${fmt(bar.close)} ${signed(chg)} (${pctSigned(pct)})</span>`;
-  q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${tfTxt} · NSE</span>
+  q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${esc((META[state.symbol]||{}).name||state.symbol)} · ${tfTxt} · NSE</span>
     <span class="kxModeDot" title="${modeLabel()} prices">${modeLabel()}</span> ${ohlc}`;
   const indRows=Object.keys(IND_LABELS).filter(k=>state.indicators[k]).map(k=>{
     let [label,col]=IND_LABELS[k];const hidden=kxHiddenInd.has(k);
@@ -14894,7 +14968,7 @@ function renderLegend(bar){
      <span>${label}</span>
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
      <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
-  legend.innerHTML=`<div class="kxLegHead">${esc(state.symbol)} · ${tfTxt} · NSE</div>
+  legend.innerHTML=`<div class="kxLegHead">${esc(state.symbol)} · ${esc((META[state.symbol]||{}).name||state.symbol)} · ${tfTxt} · NSE</div>
     <div class="kxLegOhlc">${ohlc}</div>${indRows}`;
   legend.querySelectorAll("[data-leg-eye]").forEach(b=>b.addEventListener("click",()=>{
     const k=b.dataset.legEye;
@@ -15939,7 +16013,7 @@ function provText(){
   if(mode==="IMPORTED"||imp.length)
     return{mode:"MIXED",text:"Imported: "+imp.join(", ")+" · rest sample"};
   if(mode==="LIVE")return{mode,text:"Live prices"};
-  if(mode==="MOCK")return{mode:"SAMPLE",text:"Test prices · sample"};
+  if(mode==="MOCK")return{mode:"SAMPLE",text:"Test prices · example"};
   return{mode:"SAMPLE",text:"Sample prices"};
 }
 function addChips(root){
@@ -16489,7 +16563,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday153</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16716,7 +16790,7 @@ window.tbKbSel=()=>selSym;
      </div>
      <div class="tbDepthRange"><div class="tbDepthDot" style="left:${pos}%"></div></div>
      <div style="display:flex;justify-content:space-between;color:var(--kx-grey,#888);font-size:11px"><span>Day low</span><span>Day high</span></div>
-     <div class="tbDepthNote">The best 5 buy and sell prices need live prices — they will appear here once live prices are connected on your laptop. Nothing is made up on sample prices.</div>`;
+     <div class="tbDepthNote">The best 5 buy and sell prices need live prices — they will appear here once live prices are connected on your laptop. Nothing is made up here.</div>`;
     panel.classList.add("open");
     panel.querySelector("#tbDepthClose").addEventListener("click",close);
   };
@@ -21725,3 +21799,19 @@ body.dark header #livePill{background:#222735;border-color:#2a2f3d}
 </style>
 </body>
 </html>
+
+<style>
+/* Round 154: header crowding at 1440 (screenshot) — Go to wrapped to two
+   lines and the Apps grid overlapped Dashboard when the live pill is long.
+   Shed SENSEX earlier, never wrap Go to / nav words. */
+.kxDefault{white-space:nowrap;flex:none}
+.kxCentre{flex:none}
+#kiteNav{flex:none}
+#kiteNav button{white-space:nowrap}
+#livePill{white-space:nowrap;flex:none}
+@media(max-width:1540px){
+  header .kxIdx:nth-child(2){display:none!important}
+  #kiteNav button{padding:10px 8px;font-size:13px}
+  header{gap:10px}
+}
+</style>
