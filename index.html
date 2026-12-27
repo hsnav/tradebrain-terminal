@@ -2380,7 +2380,7 @@ const toLine=(bars,vals)=>bars.map((b,i)=>vals[i]===null?null:{time:b.time,value
    Every component is computed from bars; no random numbers anywhere. */
 function analyse(bars){
   const closes=bars.map(b=>b.close),i=bars.length-1,last=bars[i];
-  const e20=emaVals(closes,20),e50=emaVals(closes,50),rsi=rsiVals(closes),
+  const e20=emaVals(closes,20),e50=emaVals(closes,50),sma50v=smaVals(closes,50),rsi=rsiVals(closes),
         macd=macdVals(closes),atr=atrVals(bars);
   const volAvg=smaVals(bars.map(b=>b.volume),20)[i]||last.volume;
   const hi20=Math.max(...bars.slice(-20).map(b=>b.high));
@@ -2413,8 +2413,12 @@ function analyse(bars){
   const setup=score>=65&&trend>=18&&rr>=1.8-1e-9;
   const reason=setup?"Score, trend and gain-vs-risk checks pass":
     score<65?`Our score ${score} is below the 65 mark`:trend<18?"Trend check fails":"Gain-vs-risk check fails";
+  /* Round 151 chase guard: usual daily moves stretched above the
+     50-day average; ~7-8 is the extreme tail (research notes). */
+  const extension=(sma50v[i]&&a)?(last.close-sma50v[i])/a:null;
   return{score,parts:{trend,momentum,macd:macdPts,volume,structure},tags,rsi:r,
-    atr:a,entry,stop,target,rr,setup,reason,last,changePct:(last.close-bars[i-1].close)/bars[i-1].close*100};
+    atr:a,entry,stop,target,rr,setup,reason,last,extension,
+    changePct:(last.close-bars[i-1].close)/bars[i-1].close*100};
 }
 const analysisCache={};
 function analyseSymbol(sym,tf="1D"){
@@ -2487,10 +2491,12 @@ function unifiedGate(sym,a){
   if(META[sym]&&META[sym].flag==="WATCH ONLY")failed.push("this share is too costly for your money, so we only watch it");
   if(regime==="DEFENSIVE"||regime==="NO_TRADE_BIAS")
     failed.push("the overall market looks weak today, so no new buying");
+  if(a.extension!==null&&a.extension!==undefined&&a.extension>7)
+    failed.push("the price has run "+a.extension.toFixed(1)+" usual daily moves above its 50-day average — too stretched to buy here, wait for a dip back");
   if(qty<1)failed.push("even 1 share risks more than your daily limit allows");
   return{pass:!failed.length,failed,qty,minShare:!!m.minShare,netRR,regime,
-    capitalNeeded:qty*a.entry,riskAmount:qty*(a.entry-a.stop),
-    riskPctActual:state.capital?qty*(a.entry-a.stop)/state.capital*100:0};
+    capitalNeeded:m.capitalNeeded,riskAmount:m.maxLoss,
+    riskPctActual:m.riskPctActual};
 }
 function gateSetups(rows){
   return rows.map(r=>({...r,gate:unifiedGate(r.sym,r.a)})).filter(r=>r.gate.pass);
@@ -6614,6 +6620,14 @@ document.addEventListener("fullscreenchange",()=>{
 
 /* position planner */
 let planLines=[], planSide="long";
+function buyCharges(entry,qty){
+  const buy=entry*qty;
+  return buy*0.001+buy*0.00015+buy*0.0000297+buy*0.000001
+    +0.18*(buy*0.0000297+buy*0.000001);
+}
+function trueLoss(entry,stop,qty){
+  return qty<1?0:Math.abs(entry-stop)*qty+equityCharges(entry,stop,qty,"delivery").total;
+}
 function planMaths(side,entry,stop,target,capital,riskPct){
   const riskPerShare=Math.abs(entry-stop), rewardPerShare=Math.abs(target-entry);
   const rr=riskPerShare?rewardPerShare/riskPerShare:0;
@@ -6622,12 +6636,18 @@ function planMaths(side,entry,stop,target,capital,riskPct){
   const qtyRisk=riskPerShare?Math.floor(riskAmt/riskPerShare):0;
   const qtyCap=entry>0?Math.floor(capital/entry):0;
   let qty=Math.min(qtyRisk,qtyCap),minShare=false;
-  /* Minimum 1 share: only when 1 share fits capital AND its full stop
-     risk fits the day-risk limit. Named via minShare, never silent. */
-  if(qty<1&&qtyCap>=1&&riskPerShare>0&&riskPerShare<=dayRiskAmt){qty=1;minShare=true}
+  /* Round 151: share count must fit the risk money AFTER charges.
+     Before this, a ₹100 risk limit could really lose ₹125-137. */
+  while(qty>=1&&trueLoss(entry,stop,qty)>riskAmt)qty--;
+  while(qty>=1&&qty*entry+buyCharges(entry,qty)>capital)qty--;
+  /* Minimum 1 share: only when 1 share fits capital AND its true loss
+     (charges included) fits the day-risk limit. Named, never silent. */
+  if(qty<1&&qtyCap>=1&&riskPerShare>0&&trueLoss(entry,stop,1)<=dayRiskAmt
+     &&entry+buyCharges(entry,1)<=capital){qty=1;minShare=true}
+  const maxLoss=trueLoss(entry,stop,qty);
   return{rr,qty,qtyRisk,qtyCap,minShare,riskPerShare,riskAmt,dayRiskAmt,
-    maxLoss:qty*riskPerShare,capitalNeeded:qty*entry,
-    riskPctActual:capital?qty*riskPerShare/capital*100:0,
+    maxLoss,capitalNeeded:qty*entry+buyCharges(entry,qty),
+    riskPctActual:capital?maxLoss/capital*100:0,
     valid:(side==="long"?(stop<entry&&target>entry):(stop>entry&&target<entry))};
 }
 function openPlanner(side,prefill){
@@ -6687,7 +6707,8 @@ function openPlanner(side,prefill){
     $("#plOut").innerHTML=(warns.length?'<span class="warn">'+warns.join(" ")+'</span><br>':"")+
       `Gain vs risk <b>1 : ${rrTxt}</b> before charges — for every ₹1 you risk, ${rrTxt.startsWith("just")?"just under ₹1.80":m.rr===0?"₹0 possible gain":"₹"+rrTxt+" possible gain"}. ${m.rr>=1.8-1e-9?'<span class="muted">(needs 1.80 or more; after charges is what counts)</span>':'<span class="warn">✗ too low even before charges — needs 1.80 or more, skip this trade</span>'}<br>`+
       (m.qty>=1&&m.valid?(()=>{const nr=netRRDir(side,v.entry,v.stop,v.target,m.qty);
-        return `After charges it is <b>1 : ${nr.toFixed(2)}</b>${nr<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size; charges eat too much, so treat this plan as not ready yet</span>':' <span class="ok">✓ still enough after charges</span>'}<br>`})():"")+
+        return `After charges it is <b>1 : ${nr.toFixed(2)}</b>${nr<1.8-1e-9?' <span class="warn">— below our 1.8 rule at this size; charges eat too much, so treat this plan as not ready yet</span>':' <span class="ok">✓ still enough after charges</span>'}<br>`+
+        (nr>0?`<span class="muted">At this gain vs risk, about ${Math.round(100/(1+nr))} of every 100 such trades must win just to break even after charges.</span><br>`:"")})():"")+
       (m.qty>=1?`${side==="long"?"Shares you can buy":"Shares you can sell short"} <b>${m.qty}</b> · Most you can lose <b>₹${fmt(m.maxLoss,0)}</b> · Money needed <b>₹${fmt(m.capitalNeeded,0)}</b> of ₹${fmt(v.capital,0)}${m.minShare?`<br><span class="warn">Even 1 share risks ₹${fmt(m.maxLoss,0)} (${m.riskPctActual.toFixed(2)}% of your money) — more than your ${v.riskPct}% per-trade risk, but inside your ${state.dayRiskPct}% one-day limit.</span>`:""}`
         :`<span class="warn">${side==="long"?"Shares you can buy":"Shares you can sell short"} <b>0</b> — even 1 share needs ₹${fmt(v.entry,0)} and risks ₹${fmt(m.riskPerShare,0)}. ${v.entry>v.capital&&m.riskPerShare>m.dayRiskAmt?`That is more than your ₹${fmt(v.capital,0)} money and more than your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.`:v.entry>v.capital?`That is more than your ₹${fmt(v.capital,0)} money.`:`The money fits, but the risk is more than your ₹${fmt(m.dayRiskAmt,0)} one-day risk limit.`}</span>`)+
       `<br><span class="muted">This share usually moves about ₹${fmt(a.atr)} a day (${a.atr/v.entry*100<1.5?"calm":a.atr/v.entry*100<3?"normal":"big"} daily movement). Your exit price is ${fmt(Math.abs(v.entry-v.stop)/a.atr,Math.abs(v.entry-v.stop)/a.atr>=100?0:1)} days of movement away. A wider exit distance means fewer shares, so your risk stays the same.</span>`+
@@ -11672,7 +11693,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday150";
+const TB_VERSION="2026.12.27-sunday151";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12811,17 +12832,18 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The boxes are gone. Numbers
-   now stand open on the page —
-   a small label, a big number,
-   a thin line, room to breathe —
-   the way a proper terminal
-   reads. Depth comes from type,
-   spacing, colour and motion,
-   not from empty cards. The
-   gain-after-charges truth
-   still reads the same
-   everywhere.</p>
+   The analysis itself got
+   stricter and more honest:
+   share counts now include
+   charges, so your risk limit
+   is the true most you can
+   lose; every plan shows how
+   many of 100 such trades must
+   win just to break even; and
+   a share that has run too far
+   above its 50-day average is
+   no longer called ready —
+   wait for a dip back.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -16427,7 +16449,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday150</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday151</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
