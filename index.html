@@ -2271,9 +2271,11 @@ function tbPulseReading(bars){
   while(i>0&&pu.score[i]===null)i--;
   if(pu.score[i]===null)return"TradeBrain Pulse: not enough price history yet";
   const sq=squeezeVals(bars);
-  return "TradeBrain Pulse is "+signedNum(pu.score[i])+" ("+pu.zone[i]+"): direction "+
+  return "TradeBrain Pulse is "+signedNum(pu.score[i])+" ("+pu.zone[i]+
+    "; the score is smoothed over the last few candles, so today's parts — direction "+
     signedNum(pu.trend[i])+", speed "+signedNum(pu.momentum[i])+", trading volume "+
     signedNum(pu.volume[i])+", price position "+signedNum(pu.structure[i])+
+    " — will not add up to it exactly)"+
     (sq.on[i]?". Price movement is squeezed tight right now — wait and see which way it breaks.":
      sq.off[i]?". Price movement has opened up after being squeezed — watch which way speed goes.":"")+
     " This is only an observation, not a reason to buy";
@@ -2722,7 +2724,7 @@ function renderCompare(bars){
   s.setData(pts.map(p=>({time:p.time,value:p.value})));overlaySeries.push(s);
   const last=pts[pts.length-1];
   chip.className="open";
-  chip.innerHTML=`<b>${sym}</b><span class="${last.value>=0?"up":"down"}">${last.value>=0?"+":""}${last.value.toFixed(1)}%</span><span class="muted">vs ${state.symbol} ${last.main>=0?"+":""}${last.main.toFixed(1)}%<span class="cmpLong"> · same window · ${DataAdapter.mode(sym).toLowerCase()}</span></span><button id="cmpOff" aria-label="Turn compare off">✕</button>`;
+  chip.innerHTML=`<b>${sym}</b><span class="${Number(last.value.toFixed(1))>0?"up":Number(last.value.toFixed(1))<0?"down":""}">${signedPct(last.value,1)}</span><span class="muted">vs ${state.symbol} ${signedPct(last.main,1)}<span class="cmpLong"> · same window · ${DataAdapter.mode(sym).toLowerCase()}</span></span><button id="cmpOff" aria-label="Turn compare off">✕</button>`;
   $("#cmpOff").onclick=()=>setCompare("");
 }
 function setCompare(sym){state.compare=sym;store.set("compare",sym);
@@ -2947,7 +2949,7 @@ function updateLegend(bar){
     ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})
     :d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"});
   const mob=window.innerWidth<=900, dec=mob?(bar.close>=1000?0:2):2;
-  $("#ohlc").innerHTML=`${when} · O <b>${fmt(bar.open,dec)}</b> H <b>${fmt(bar.high,dec)}</b> L <b>${fmt(bar.low,dec)}</b> C <b>${fmt(bar.close,dec)}</b> <span class="${chg>=0?"up":"down"}">${chg>=0?"+":""}${chg.toFixed(2)}%</span>`;
+  $("#ohlc").innerHTML=`${when} · O <b>${fmt(bar.open,dec)}</b> H <b>${fmt(bar.high,dec)}</b> L <b>${fmt(bar.low,dec)}</b> C <b>${fmt(bar.close,dec)}</b> <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span>`;
 }
 chart.subscribeCrosshairMove(p=>{
   const bar=p&&p.time?state.visibleBars.find(b=>b.time===p.time):null;
@@ -3393,7 +3395,7 @@ function doubleStats(d){
     spanBars:Math.round((d.c.time-d.a.time)/step),
     pos:lastClose===null?"":invalidated
       ?"last close beyond the "+(top?"higher peak":"lower dip")+" — pattern invalidated"
-      :confirmed?"last close through the middle line — confirmed by close (a wick alone would not confirm)"
+      :confirmed?"last close through the middle line — confirmed by the close (a thin spike alone would not confirm)"
       :"not confirmed — no close through the middle line yet, two tests of one level only"};
 }
 /* Round 43: Gann Fan stats — two clicked points: anchor A (a
@@ -5483,105 +5485,105 @@ function drawingLabel(sym,d){
   return nm?`\u201c${nm}\u201d \u00b7 ${base}`:base;
 }
 function drawingLabelBase(sym,d){
-  if(d.kind==="hline")return `H-line @ ${fmt(d.price)}`;
+  if(d.kind==="hline")return `Horizontal line at ₹${fmt(d.price)}`;
   if(d.kind==="regchan"){
     const st=sym===state.symbol?regChanStats(d):null;
-    if(st)return `Best-fit channel · ${st.n} candles · slope ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle · R ${st.pearson.toFixed(2)} · last ${st.z>=0?"+":""}${st.z.toFixed(1)}σ`;
+    if(st)return `Best-fit channel · ${st.n} candles · middle line moves ${signedPct(st.slopePct)} per candle · fit ${Math.abs(st.pearson)>=0.8?"tight":Math.abs(st.pearson)>=0.5?"fair":"loose"} · last close ${signedNum(st.z,1)} usual-movement steps from the middle line`;
     return `Best-fit channel · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
   if(d.kind==="frvp"){
     const st=sym===state.symbol?frvpStats(d):null;
-    if(st)return `Busiest-price view · ${st.n} candles · busiest price ₹${fmt(st.pocPrice)} · busy range ₹${fmt(st.val)}–₹${fmt(st.vah)} · last ${st.pos} (${st.pocDistPct>=0?"+":""}${st.pocDistPct.toFixed(1)}% vs busiest price)`;
+    if(st)return `Busiest-price view · ${st.n} candles · busiest price ₹${fmt(st.pocPrice)} · busy range ₹${fmt(st.val)}–₹${fmt(st.vah)} · last ${st.pos} (${signedPct(st.pocDistPct,1)} from the busiest price)`;
     return `Busiest-price view · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
   if(d.kind==="gann"&&d.b){
     const st=gannStats(d);
-    if(st)return `${st.type} · start ₹${fmt(d.a.price)} · 1x1 line rises ${st.slope>=0?"+":""}${fmt(st.slope)} per candle (${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle over ${st.spanBars} candles) · at latest candle 2x1 ${fmt(st.twoNow)} · 1x1 ${fmt(st.oneNow)} · 1x2 ${fmt(st.halfNow)}${st.flags.length?" · flag: "+st.flags.join(", "):""} · ${st.pos} · your clicked slope, not a fixed 45°`;
-    return `Gann fan start ${fmt(d.a.price)} · scale point ${fmt(d.b.price)}`}
+    if(st)return `${st.type} · start ₹${fmt(d.a.price)} · middle fan line moves ${signedPct(st.slopePct)} per candle over ${st.spanBars} candles · at the latest candle the fast line is ₹${fmt(st.twoNow)}, the middle line ₹${fmt(st.oneNow)}, the slow line ₹${fmt(st.halfNow)}${st.flags.length?" · note: "+st.flags.join(", "):""} · ${st.pos} · drawn from your two clicked points`;
+    return `Gann fan start ₹${fmt(d.a.price)} · second point ₹${fmt(d.b.price)}`}
   if(d.kind==="flagmark"){
     const st=flagStats(d);
-    if(st)return `Flag mark ⚑ @ ${fmt(d.a.price)} · ${st.where} · ${Math.round(Math.abs(st.barsAgo))} candles ${st.barsAgo>=0?"ago":"ahead"} · ${st.distPct>=0?"+":""}${st.distPct.toFixed(1)}% from last close · ${st.flags.length?"note: "+st.flags.join(", "):"no warning"} · ${st.pos} · marking only — no order`;
-    return `Flag mark ⚑ @ ${fmt(d.a.price)}`}
+    if(st)return `Flag mark ⚑ at ₹${fmt(d.a.price)} · ${st.where} · ${Math.round(Math.abs(st.barsAgo))} candles ${st.barsAgo>=0?"ago":"ahead"} · ${signedPct(st.distPct,1)} from last close · ${st.flags.length?"note: "+st.flags.join(", "):"no warning"} · ${st.pos} · marking only — no order`;
+    return `Flag mark ⚑ at ₹${fmt(d.a.price)}`}
   if(d.kind==="callout"&&d.b){
     const st=calloutStats(d);
-    if(st)return `Callout “${d.text||"Note"}” → ${fmt(d.a.price)} · label ${st.where} (${Math.round(Math.abs(st.spanBars))} candles, ${st.pct>=0?"+":""}${st.pct.toFixed(1)}%)${st.targetDistPct!==null?" · target "+(st.targetDistPct>=0?"+":"")+st.targetDistPct.toFixed(1)+"% from last close":""} · ${st.flags.length?"note: "+st.flags.join(", "):"clean callout"} · ${st.pos} · marking only — no order`;
-    return `Callout “${d.text||"Note"}” → ${fmt(d.a.price)}`}
+    if(st)return `Callout “${d.text||"Note"}” pointing at ₹${fmt(d.a.price)} · label ${st.where} (${Math.round(Math.abs(st.spanBars))} candles away, ${signedPct(st.pct,1)})${st.targetDistPct!==null?" · pointed price is "+signedPct(st.targetDistPct,1)+" from last close":""} · ${st.flags.length?"note: "+st.flags.join(", "):"looks fine"} · ${st.pos} · marking only — no order`;
+    return `Callout “${d.text||"Note"}” pointing at ₹${fmt(d.a.price)}`}
   if(d.kind==="arrow"&&d.b){
     const st=arrowStats(d);
-    if(st)return `${st.type} · tail ${fmt(d.a.price)} → tip ${fmt(d.b.price)} (${st.pct>=0?"+":""}${st.pct.toFixed(2)}% over ${Math.round(Math.abs(st.spanBars))} candles${st.slopePct!==null?", "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle":""})${st.tipDistPct!==null?" · tip "+(st.tipDistPct>=0?"+":"")+st.tipDistPct.toFixed(1)+"% from last close":""} · ${st.flags.length?"note: "+st.flags.join(", "):"clean arrow"} · ${st.pos} · marking only — no order`;
-    return `Arrow ${fmt(d.a.price)} → ${fmt(d.b.price)}`}
+    if(st)return `${st.type} · from ₹${fmt(d.a.price)} to ₹${fmt(d.b.price)} (${signedPct(st.pct)} over ${Math.round(Math.abs(st.spanBars))} candles${st.slopePct!==null?", "+signedPct(st.slopePct)+" per candle":""})${st.tipDistPct!==null?" · tip is "+signedPct(st.tipDistPct,1)+" from last close":""} · ${st.flags.length?"note: "+st.flags.join(", "):"looks fine"} · ${st.pos} · marking only — no order`;
+    return `Arrow from ₹${fmt(d.a.price)} to ₹${fmt(d.b.price)}`}
   if(d.kind==="highlighter"&&d.pts){
     const st=highlighterStats(d);
-    if(st)return `Highlighter · ${st.n} points · highlighted range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall, centre ${fmt(st.centre)}) · span ~${Math.round(st.spanBars)} candles · covers ${st.covered} of ${st.barsInSpan} candles in span${st.coveragePct!==null?" ("+Math.round(st.coveragePct)+"% touched the band)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"open sweep"} · ${st.pos} · see-through band, marking only — no order`;
+    if(st)return `Highlighter · ${st.n} points · highlighted range ₹${fmt(st.lo)} – ₹${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall, centre ₹${fmt(st.centre)}) · spans about ${Math.round(st.spanBars)} candles · covers ${st.covered} of ${st.barsInSpan} candles${st.coveragePct!==null?" ("+Math.round(st.coveragePct)+"% touched the band)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"open sweep"} · ${st.pos} · see-through band, marking only — no order`;
     return `Highlighter · ${(d.pts||[]).length} points`}
   if(d.kind==="brush"&&d.pts){
     const st=brushStats(d);
-    if(st)return `Brush line · ${st.n} points · drawn range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall) · span ~${Math.round(st.spanBars)} candles · start ${fmt(st.start)} → end ${fmt(st.end)} (${st.changePct>=0?"+":""}${st.changePct.toFixed(1)}%) · ${st.flags.length?"note: "+st.flags.join(", "):"open line"} · ${st.pos} · marking only — no order`;
+    if(st)return `Brush line · ${st.n} points · drawn range ₹${fmt(st.lo)} – ₹${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall) · spans about ${Math.round(st.spanBars)} candles · start ₹${fmt(st.start)} → end ₹${fmt(st.end)} (${signedPct(st.changePct,1)}) · ${st.flags.length?"note: "+st.flags.join(", "):"open line"} · ${st.pos} · marking only — no order`;
     return `Brush line · ${(d.pts||[]).length} points`}
   if(d.kind==="disjoint"&&d.d){
     const st=disjointStats(d);
-    if(st)return `${st.type} · edge 1 ${st.slopePct1>=0?"+":""}${st.slopePct1.toFixed(2)}% per candle, edge 2 ${st.slopePct2>=0?"+":""}${st.slopePct2.toFixed(2)}% per candle · width ${fmt(st.widthStart)} → ${fmt(st.widthEnd)} across the overlap, now ${fmt(st.widthNow)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · edge 1 now ${fmt(st.e1Now)} · edge 2 now ${fmt(st.e2Now)} · ${st.converging?(st.barsToApex>=0?"edge lines meet in about "+Math.round(st.barsToApex)+" candles away":"edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago"):st.diverging?"spreading apart (width growing)":"almost same width"} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
-    return `Two-line channel A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · D ${fmt(d.d.price)}`}
+    if(st)return `${st.type} · first edge line moves ${signedPct(st.slopePct1)} per candle, second ${signedPct(st.slopePct2)} per candle · gap between them ₹${fmt(st.widthStart)} → ₹${fmt(st.widthEnd)}, now ₹${fmt(st.widthNow)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · edge lines now at ₹${fmt(st.e1Now)} and ₹${fmt(st.e2Now)} · ${st.converging?(st.barsToApex>=0?"edge lines meet in about "+Math.round(st.barsToApex)+" candles away":"edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago"):st.diverging?"spreading apart (width growing)":"almost same width"} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · guide lines only`;
+    return `Two-line channel · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}`}
   if(d.kind==="flatchan"&&d.c){
     const st=flatChanStats(d);
-    if(st)return `${st.type} · flat ${fmt(st.flat)} · sloped ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle over ${Math.round(st.spanBars)} candles · sloped now ${fmt(st.slopedNow)} · width now ${fmt(st.heightNow)}${st.heightPctNow!==null?" ("+st.heightPctNow.toFixed(1)+"%)":""} · height at A ${fmt(st.heightStart)}${st.measured!==null?" · measured beyond flat "+fmt(st.measured):""} · ${st.converging?(st.barsToApex>=0?"edge lines meet in about "+Math.round(st.barsToApex)+" candles away":"edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago"):st.diverging?"spreading apart (width growing)":"same width"} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
-    return `Flat channel A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · flat ${fmt(d.c.price)}`}
+    if(st)return `${st.type} · flat line ₹${fmt(st.flat)} · sloped line moves ${signedPct(st.slopePct)} per candle over ${Math.round(st.spanBars)} candles, now at ₹${fmt(st.slopedNow)} · gap now ₹${fmt(st.heightNow)}${st.heightPctNow!==null?" ("+st.heightPctNow.toFixed(1)+"%)":""}, gap at the start ₹${fmt(st.heightStart)}${st.measured!==null?" · same-size move past the flat line would reach ₹"+fmt(st.measured):""} · ${st.converging?(st.barsToApex>=0?"edge lines meet in about "+Math.round(st.barsToApex)+" candles away":"edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago"):st.diverging?"spreading apart (width growing)":"same width"} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · guide lines only`;
+    return `Flat channel · points at ₹${fmt(d.a.price)} and ₹${fmt(d.b.price)} · flat line ₹${fmt(d.c.price)}`}
   if(d.kind==="ewabc"&&d.d){
     const st=ewabcStats(d);
-    if(st)return `${st.type} · B came back ${(st.rB*100).toFixed(1)}% of A · C is ${st.rC.toFixed(3)}× A · targets from B end: 0.618 ${fmt(st.t618)} / C=A ${fmt(st.t100)}${st.distPct!==null?" ("+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+"% from last close)":""} / 1.618 ${fmt(st.t1618)} · ${st.flags.length?"note: "+st.flags.join(", "):"levels match the usual pattern"} · ${st.pos} · invalid beyond ${fmt(st.invalid)} (start of A) · wave counting is a matter of opinion, levels only`;
-    return `Elliott correction ABC 0 ${fmt(d.a.price)} · A ${fmt(d.b.price)} · B ${fmt(d.c.price)} · C ${fmt(d.d.price)}`}
+    if(st)return `${st.type} · second move came back ${(st.rB*100).toFixed(1)}% of the first · third move is ${st.rC.toFixed(2)} times the first · guide levels from the second move's end: ₹${fmt(st.t618)}, ₹${fmt(st.t100)}${st.distPct!==null?" ("+signedPct(st.distPct,1)+" from last close)":""} and ₹${fmt(st.t1618)} · ${st.flags.length?"note: "+st.flags.join(", "):"levels match the usual pattern"} · ${st.pos} · cancelled beyond ₹${fmt(st.invalid)} (the start) · counting waves is a matter of opinion — guide lines only`;
+    return `Elliott correction ABC · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}`}
   if(d.kind==="xabcd"&&d.d){
     const st=xabcdStats(d);
-    if(st)return `${st.type} · B came back ${(st.rB*100).toFixed(1)}% of XA · C came back ${(st.rC*100).toFixed(1)}% of AB · D/PRZ ${fmt(st.przLo)}–${fmt(st.przHi)} (D ${fmt(st.dPrice)} at ${st.fam.dRatio} of XA${st.distPct!==null?", "+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+"% from last close":""}) · AB=CD alt ${fmt(st.dAbcd)}${st.crab>0?" · Crab deep other possible D "+fmt(st.crab):""} · turn-back targets 0.382 ${fmt(st.t1)} / 0.618 ${fmt(st.t2)} of AD · D time-symmetric ${st.barsToProj>=0?"in ~"+st.barsToProj+" candles":"~"+Math.abs(st.barsToProj)+" candles ago"} · ${st.flags.length?"note: "+st.flags.join(", "):"levels match the usual pattern"} · ${st.pos} · invalid beyond ${fmt(st.invalid)}`;
-    return `XABCD X ${fmt(d.a.price)} · A ${fmt(d.b.price)} · B ${fmt(d.c.price)} · C ${fmt(d.d.price)}`}
+    if(st)return `${st.type} · turn-back zone ₹${fmt(st.przLo)}–₹${fmt(st.przHi)} (middle ₹${fmt(st.dPrice)}${st.distPct!==null?", "+signedPct(st.distPct,1)+" from last close":""}) · matching-move other point ₹${fmt(st.dAbcd)}${st.crab>0?" · deeper other possible point ₹"+fmt(st.crab):""} · turn-back guide levels ₹${fmt(st.t1)} and ₹${fmt(st.t2)} · the last point lines up in time ${st.barsToProj>=0?"in about "+st.barsToProj+" candles":"about "+Math.abs(st.barsToProj)+" candles ago"} · ${st.flags.length?"note: "+st.flags.join(", "):"levels match the usual pattern"} · ${st.pos} · cancelled beyond ₹${fmt(st.invalid)}`;
+    return `XABCD pattern · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}`}
   if(d.kind==="double"&&d.c){
     const st=doubleStats(d);
-    if(st)return `${st.type} · ${st.top?"peaks":"troughs"} ${fmt(d.a.price)} / ${fmt(d.c.price)} (${st.diffPct.toFixed(1)}% apart${st.flags.length?", flag: "+st.flags.join(", ")+" — over the classic ~3% equality":""}) · middle line ${fmt(st.neck)} · height ${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · height-based target ${fmt(st.target)} · invalidation beyond ${fmt(st.invalidation)} · span ${st.spanBars} bars · ${st.pos}`;
-    return `Double top/bottom A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)}`}
+    if(st)return `${st.type} · ${st.top?"two peaks":"two dips"} at ₹${fmt(d.a.price)} and ₹${fmt(d.c.price)} (${st.diffPct.toFixed(1)}% apart${st.flags.length?", note: "+st.flags.join(", ")+" — more than the usual near-equal 3%":""}) · middle line ₹${fmt(st.neck)} · height ₹${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · height-based guide level ₹${fmt(st.target)} · cancelled beyond ₹${fmt(st.invalidation)} · spans ${st.spanBars} candles · ${st.pos}`;
+    return `Double top/bottom · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}`}
   if(d.kind==="abcd"&&d.c){
     const st=abcdStats(d);
-    if(st)return `${st.type} · C came back ${(st.r*100).toFixed(1)}% of AB (${st.ideal?"classic 61.8–78.6% zone":"outside classic zone"}, ${st.pair}, CD/BC ${st.cdBc.toFixed(2)}) · D (AB=CD) ${fmt(st.dPrice)}${st.distPct!==null?" ("+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+"% from last close)":""} · 1.272 ext ${fmt(st.d127)} · 1.618 ext ${fmt(st.d1618)} · turn-back targets 0.382 ${fmt(st.t1)} / 0.618 ${fmt(st.t2)} · AB ${st.abBars} candles, BC ${st.bcBars} candles, D time-symmetric ${st.barsToProj>=0?"in ~"+st.barsToProj+" candles":"~"+Math.abs(st.barsToProj)+" candles ago"} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · invalid beyond 1.272 extension ${fmt(st.d127)}`;
-    return `ABCD A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)}`}
+    if(st)return `${st.type} · the dip back was ${(st.r*100).toFixed(1)}% of the first move (${st.ideal?"inside the usual 61.8–78.6% zone":"outside the usual zone"}) · matching-move finish point ₹${fmt(st.dPrice)}${st.distPct!==null?" ("+signedPct(st.distPct,1)+" from last close)":""} · further guide levels ₹${fmt(st.d127)} and ₹${fmt(st.d1618)} · turn-back guide levels ₹${fmt(st.t1)} and ₹${fmt(st.t2)} · first move ${st.abBars} candles, dip back ${st.bcBars} candles, finish lines up in time ${st.barsToProj>=0?"in about "+st.barsToProj+" candles":"about "+Math.abs(st.barsToProj)+" candles ago"} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · cancelled beyond ₹${fmt(st.d127)}`;
+    return `ABCD pattern · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}`}
   if(d.kind==="wedge"&&d.c&&d.d){
     const st=wedgeStats(d);
-    if(st)return `${st.type} · ${st.bias} · height ${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · squeezed ${st.compressionPct.toFixed(0)}%${st.barsToApex!==null?(st.barsToApex>=0?" · edge lines meet in about "+st.barsToApex+" candles ("+st.progress.toFixed(0)+"% there)":" · edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):""} · break edge line now ${fmt(st.breakNow)} · height-based target ${fmt(st.target)} · wedge start ${fmt(st.startLevel)} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · invalid beyond opposite swing ${fmt(st.invalidPrice)}`;
-    return `Wedge A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · D ${fmt(d.d.price)}`}
+    if(st)return `${st.type} · ${st.bias} · height ₹${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · squeezed ${st.compressionPct.toFixed(0)}% narrower${st.barsToApex!==null?(st.barsToApex>=0?" · edge lines meet in about "+st.barsToApex+" candles ("+st.progress.toFixed(0)+"% there)":" · edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):""} · break-out edge line now ₹${fmt(st.breakNow)} · height-based guide level ₹${fmt(st.target)} · wedge start ₹${fmt(st.startLevel)} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · cancelled beyond the opposite turning point ₹${fmt(st.invalidPrice)}`;
+    return `Wedge · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}`}
   if(d.kind==="triangle"&&d.c&&d.d){
     const st=triStats(d);
-    if(st)return `${st.type} · height ${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · measured up ${fmt(st.targetUp)} · down ${fmt(st.targetDn)}${st.barsToApex!==null?(st.barsToApex>=0?" · edge lines meet in about "+st.barsToApex+" candles ("+st.progress.toFixed(0)+"% there)":" · edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):""} · last ${st.pos}`;
-    return `Triangle pattern A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · D ${fmt(d.d.price)}`}
+    if(st)return `${st.type} · height ₹${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · same height up would reach ₹${fmt(st.targetUp)}, down ₹${fmt(st.targetDn)}${st.barsToApex!==null?(st.barsToApex>=0?" · edge lines meet in about "+st.barsToApex+" candles ("+st.progress.toFixed(0)+"% there)":" · edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):""} · last ${st.pos}`;
+    return `Triangle pattern · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}`}
   if(d.kind==="elliott"&&d.c&&d.d&&d.e&&d.f){
     const st=elliottStats(d);
-    if(st)return `Elliott impulse ${st.direction} 0-1-2-3-4-5 · wave 2 came back ${st.w2RetracePct.toFixed(0)}% of W1 · W3 ${st.w3xW1.toFixed(2)}x W1 · wave 4 came back ${st.w4RetracePct.toFixed(0)}% of W3 · W5 ${st.w5xW1.toFixed(2)}x W1 · ${st.broken.length?"rule "+st.broken.join(", ")+" broken":"all 4 wave rules pass"} · invalid ${st.dir>0?"below":"above"} 0 at ${fmt(st.invalidPrice)}`;
-    return `Elliott impulse 0 ${fmt(d.a.price)} · 1 ${fmt(d.b.price)} · 2 ${fmt(d.c.price)} · 3 ${fmt(d.d.price)} · 4 ${fmt(d.e.price)} · 5 ${fmt(d.f.price)}`}
+    if(st)return `Elliott impulse ${st.direction} · wave 2 came back ${st.w2RetracePct.toFixed(0)}% of wave 1 · wave 3 is ${st.w3xW1.toFixed(2)} times wave 1 · wave 4 came back ${st.w4RetracePct.toFixed(0)}% of wave 3 · wave 5 is ${st.w5xW1.toFixed(2)} times wave 1 · ${st.broken.length?"broken rule: "+st.broken.join(", "):"all 4 wave rules pass"} · cancelled ${st.dir>0?"below":"above"} the start at ₹${fmt(st.invalidPrice)}`;
+    return `Elliott impulse · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}, ₹${fmt(d.d.price)}, ₹${fmt(d.e.price)}, ₹${fmt(d.f.price)}`}
   if(d.kind==="hs"&&d.c&&d.d&&d.e){
     const st=hsStats(d);
-    if(st)return `${st.type} · height ${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · ${st.neckKind} middle line now ${fmt(st.neckNow)} · height-based target ${fmt(st.target)} · shoulders differ ${st.shoulderDiffPct.toFixed(0)}% of height · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · invalid beyond RS ${fmt(st.invalidPrice)}`;
-    return `Head and shoulders LS ${fmt(d.a.price)} · neck ${fmt(d.b.price)} · H ${fmt(d.c.price)} · neck ${fmt(d.d.price)} · RS ${fmt(d.e.price)}`}
+    if(st)return `${st.type} · height ₹${fmt(st.height)} (${st.heightPct.toFixed(1)}%) · ${st.neckKind} middle line now ₹${fmt(st.neckNow)} · height-based guide level ₹${fmt(st.target)} · the two shoulders differ by ${st.shoulderDiffPct.toFixed(0)}% of the height · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · cancelled beyond the right shoulder ₹${fmt(st.invalidPrice)}`;
+    return `Head and shoulders · left shoulder ₹${fmt(d.a.price)} · head ₹${fmt(d.c.price)} · right shoulder ₹${fmt(d.e.price)}`}
   if(d.kind==="fibext"&&d.c){const lv=r=>fmt(d.c.price+r*(d.b.price-d.a.price));
-    return `Fibonacci levels ahead A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · 100% ${lv(1)} · 161.8% ${lv(1.618)}`}
-  if(d.kind==="fib")return `Fibonacci ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
-  if(d.kind==="trend")return `Trend ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
-  if(d.kind==="hray")return `Horizontal ray @ ${fmt(d.a.price)}`;
-  if(d.kind==="ray")return `Ray ${fmt(d.a.price)} → ${fmt(d.b.price)}`;
-  if(d.kind==="cross")return `Cross @ ${fmt(d.a.price)} · ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
-  if(d.kind==="vline")return `V-line @ ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
-  if(d.kind==="rect")return `Zone ${fmt(Math.min(d.a.price,d.b.price))} – ${fmt(Math.max(d.a.price,d.b.price))}`;
+    return `Fibonacci levels ahead · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)} · same-size level ₹${lv(1)} · further level ₹${lv(1.618)}`}
+  if(d.kind==="fib")return `Fibonacci levels from ₹${fmt(d.a.price)} to ₹${fmt(d.b.price)}`;
+  if(d.kind==="trend")return `Trend line from ₹${fmt(d.a.price)} to ₹${fmt(d.b.price)}`;
+  if(d.kind==="hray")return `Horizontal ray at ₹${fmt(d.a.price)}`;
+  if(d.kind==="ray")return `Ray from ₹${fmt(d.a.price)} through ₹${fmt(d.b.price)}`;
+  if(d.kind==="cross")return `Cross at ₹${fmt(d.a.price)} · ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
+  if(d.kind==="vline")return `Vertical line at ${new Date(d.a.time*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})}`;
+  if(d.kind==="rect")return `Zone box ₹${fmt(Math.min(d.a.price,d.b.price))} – ₹${fmt(Math.max(d.a.price,d.b.price))}`;
   if(d.kind==="channel"&&d.c){const dt=d.b.time-d.a.time,slope=dt?(d.b.price-d.a.price)/dt:0;
     const off=d.c.price-(d.a.price+slope*(d.c.time-d.a.time));
-    return `Parallel channel ${fmt(d.a.price)} → ${fmt(d.b.price)} · width ${(Math.abs(off)/d.a.price*100).toFixed(1)}%`}
+    return `Parallel channel from ₹${fmt(d.a.price)} to ₹${fmt(d.b.price)} · gap between the lines ${(Math.abs(off)/d.a.price*100).toFixed(1)}%`}
   if(d.kind==="modschiff"&&d.c){
     const st=modSchiffStats(d);
-    if(st)return `${st.type} · anchor ${fmt(st.anchor.price)} (halfway point of A–B, time + price) · median ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% of Andrews slope)":""} · middle line now ${fmt(st.medianNow)} · side lines now ${fmt(st.loNow)} – ${fmt(st.hiNow)} · width ${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
-    return `Modified Schiff pitchfork A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)}`}
+    if(st)return `${st.type} · start point ₹${fmt(st.anchor.price)} (halfway between the first two points) · middle line moves ${signedPct(st.slopePct)} per candle${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% as steep as the Andrews version)":""}, now at ₹${fmt(st.medianNow)} · side lines now ₹${fmt(st.loNow)} – ₹${fmt(st.hiNow)} · gap ₹${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · guide lines only`;
+    return `Modified Schiff pitchfork · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}`}
   if(d.kind==="schiff"&&d.c){
     const st=schiffStats(d);
-    if(st)return `${st.type} · anchor ${fmt(st.anchor.price)} (A's bar, halfway to B) · median ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% of Andrews slope)":""} · middle line now ${fmt(st.medianNow)} · side lines now ${fmt(st.loNow)} – ${fmt(st.hiNow)} · width ${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"clean shape"} · ${st.pos} · levels only`;
-    return `Schiff pitchfork A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)}`}
+    if(st)return `${st.type} · start point ₹${fmt(st.anchor.price)} (first point's candle, halfway in price to the second) · middle line moves ${signedPct(st.slopePct)} per candle${st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+"% as steep as the Andrews version)":""}, now at ₹${fmt(st.medianNow)} · side lines now ₹${fmt(st.loNow)} – ₹${fmt(st.hiNow)} · gap ₹${fmt(st.width)}${st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":""} · ${st.flags.length?"note: "+st.flags.join(", "):"shape looks fine"} · ${st.pos} · guide lines only`;
+    return `Schiff pitchfork · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)}`}
   if(d.kind==="pitchfork"&&d.c){const mp=(d.b.price+d.c.price)/2;
-    return `Pitchfork A ${fmt(d.a.price)} · B ${fmt(d.b.price)} · C ${fmt(d.c.price)} · median mid ${fmt(mp)}`}
-  if(d.kind==="ellipse")return `Oval ${fmt(Math.min(d.a.price,d.b.price))} – ${fmt(Math.max(d.a.price,d.b.price))}`;
-  if(d.kind==="text")return `Text “${d.text||"Note"}” @ ${fmt(d.a.price)}`;
+    return `Pitchfork · points at ₹${fmt(d.a.price)}, ₹${fmt(d.b.price)}, ₹${fmt(d.c.price)} · middle line starts near ₹${fmt(mp)}`}
+  if(d.kind==="ellipse")return `Oval ₹${fmt(Math.min(d.a.price,d.b.price))} – ₹${fmt(Math.max(d.a.price,d.b.price))}`;
+  if(d.kind==="text")return `Text “${d.text||"Note"}” at ₹${fmt(d.a.price)}`;
   if(d.kind==="measure"){const pct=(d.b.price/d.a.price-1)*100;
-    return `Measure ${fmt(d.a.price)} → ${fmt(d.b.price)} (${pct>=0?"+":""}${pct.toFixed(2)}%)`}
+    return `Measure ₹${fmt(d.a.price)} → ₹${fmt(d.b.price)} (${signedPct(pct)})`}
   return d.kind;
 }
 function safeDrawingLabel(sym,d){
@@ -6457,9 +6459,9 @@ chart.subscribeClick(param=>{
               " of AD. "+
               (st.flags.length?("Flag: "+st.flags.join(", ")+
                 " — drawing saved, treat with care. "):"Levels match the usual pattern. ")+
-              (st.beyond?"Last close is beyond invalidation — pattern broken. "
+              (st.beyond?"Last close is beyond the cancel level — pattern broken. "
                 :st.inPrz?"Last close is inside the turn-back zone — watch for a reversal reaction, the zone alone is not a signal. "
-                :st.reached?"Last close is past the PRZ but not beyond invalidation — deep completion. "
+                :st.reached?"Last close is past the turn-back zone but not beyond the cancel level — a deep finish. "
                 :st.backPastC?"Last close is back beyond C — CD move has not started yet. "
                 :"Not complete until price reaches the PRZ. ")+
               "Invalid beyond "+fmt(st.invalid)+
@@ -6495,7 +6497,7 @@ chart.subscribeClick(param=>{
               (st.invalidated?"Last close is beyond the "+
                   (st.top?"higher peak":"lower dip")+" — pattern invalidated. "
                 :st.confirmed?"Last close is through the middle line — confirmed by close. "
-                :"Not confirmed — confirmation needs a close through the middle line, a wick is not enough. ")+
+                :"Not confirmed — confirmation needs a close through the middle line — a thin spike through it is not enough. ")+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Double top/bottom saved."})()
         :kind==="abcd"?(()=>{const st=abcdStats(d);
@@ -6820,7 +6822,7 @@ function renderSplit(){
   if(bars.length>n)chart2.timeScale().setVisibleLogicalRange({from:bars.length-n,to:bars.length+2});
   else chart2.timeScale().fitContent();
   const a=analyse(bars),chg=bars.length>1?(bars[bars.length-1].close/bars[bars.length-2].close-1)*100:0;
-  $("#splitMeta").innerHTML=`<b>${sym}</b> · ${tf} · ${fmt(a.last.close)} <span class="${chg>=0?"up":"down"}">${chg>=0?"+":""}${chg.toFixed(2)}%</span> · Score ${a.score} · ${DataAdapter.mode(sym).toLowerCase()} bars`;
+  $("#splitMeta").innerHTML=`<b>${sym}</b> · ${tf} · ${fmt(a.last.close)} <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span> · Score ${a.score} · ${DataAdapter.mode(sym).toLowerCase()} bars`;
 }
 /* ===== Aur Better 6 Pass 1: saved layouts + volume profile ===== */
 /* Round 73: saved-layout integrity. Probe73 proved corrupt saved layouts
@@ -6907,7 +6909,7 @@ function layoutSnapshot(name){
     indSettings:{...state.indSettings}});
 }
 const BUILTIN_LAYOUTS=[
- {name:"Swing view",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{ema20:true,ema50:true,sma50:true,volume:true},osc:"rsi",oscVisible:true,compare:"",showLevels:true,showVP:true,split:{on:true,sym:"SAME",tf:"15m"},layoutMode:"2stack",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}},
+ {name:"Few-days view",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{ema20:true,ema50:true,sma50:true,volume:true},osc:"rsi",oscVisible:true,compare:"",showLevels:true,showVP:true,split:{on:true,sym:"SAME",tf:"15m"},layoutMode:"2stack",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}},
  {name:"Same-day watch",symbol:"NIFTY",tf:"15m",type:"candles",indicators:{ema20:true,bollinger:true,vwap:true,volume:true},osc:"macd",oscVisible:true,compare:"",showLevels:true,showVP:false,split:{on:true,sym:"SAME",tf:"1h"},layoutMode:"2stack",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}},
  {name:"Clean chart",symbol:"RELIANCE",tf:"1D",type:"candles",indicators:{volume:true},osc:"rsi",oscVisible:true,compare:"",showLevels:false,showVP:false,split:{on:false,sym:"SAME",tf:"15m"},layoutMode:"1",sync:{symbol:true,timeframe:false,crosshair:true},indSettings:{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}}];
 function applyLayout(rawLayout){
@@ -7978,7 +7980,7 @@ function localAnalysisPack(){
        data_date:new Date(v.bars.at(-1).time*1000).toISOString().slice(0,10)}]))},
     holidays:store.get("holidays",[]),
     outside_research_still_needed:["news and result dates for any share",
-      "big-investor money flow and world market news","options buying/selling pressure for index context",
+      "big-investor money flow and world market news","options buying/selling pressure for the big market picture",
       "company announcements before buying"]};
 }
 function briefMarkdown(p){
@@ -8038,7 +8040,7 @@ function briefMarkdown(p){
    "","## 9. Outside research Muse must fill before any call",
    "[RESEARCH: news and results dates for every candidate]",
    "[RESEARCH: big-investor money flow + world market news]",
-   "[RESEARCH: options buying/selling pressure for index context]",
+   "[RESEARCH: options buying/selling pressure for the big market picture]",
    "[RESEARCH: company announcements near the buy price]","",
    "Muse places no orders. You approve and place any order yourself in Kite. No profit is promised; NO TRADE is a valid verdict.");
   return L.join("\n")+"\n";
@@ -8059,33 +8061,33 @@ function localAttribution(){
         win_rate_pct:Math.round(1000*rows.filter(r=>r.pnl>0).length/rows.length)/10,
         total_pnl:rows.reduce((a,r)=>a+r.pnl,0),
         expectancy_r:rs.length?Math.round(1000*rs.reduce((a,b)=>a+b,0)/rs.length)/1000:null,
-        sample_warning:rows.length<10?"small sample — under 10 trades, treat as noise":null}]}))};
+        sample_warning:rows.length<10?"few trades — under 10, too few to trust":null}]}))};
   const byEngine=group(r=>r.engine||"unknown");
   const ranked=Object.keys(byEngine).filter(k=>byEngine[k].expectancy_r!==null)
     .sort((a,b)=>byEngine[b].expectancy_r-byEngine[a].expectancy_r);
   return{trades:closed.length,by_engine:byEngine,
     by_sector:group(r=>r.sector||"unknown"),by_regime:group(r=>r.regime||"unknown"),
     calibration_score_band:group(r=>band(r.score)),
-    verdict:!closed.length?"No closed trades yet — this record starts after the first reviewed exits."
-      :ranked.length?`Best measured plan type so far: ${ranked[0]} (average result ${byEngine[ranked[0]].expectancy_r} times the planned risk, ${byEngine[ranked[0]].trades} trades). Under 10 trades in a group is noise, not proof.`
+    verdict:!closed.length?"No finished trades yet — this record starts after the first reviewed exits."
+      :ranked.length?`Best measured plan type so far: ${engineLabel(ranked[0])} (average result ${signedNum(byEngine[ranked[0]].expectancy_r,2)} times the planned risk, ${byEngine[ranked[0]].trades} trades). Under 10 trades in a group is too few to trust, not proof.`
       :"Trades were recorded without planned risk — average result needs the planned risk for each trade."};
 }
 function attributionHtml(attr,src){
   if(!attr)return"";
   const table=(title,obj)=>`<div class="card deskCard"><h3>${title} <span class="srcBadge">${esc(src)}</span></h3>
     ${Object.keys(obj||{}).length?`<div class="anTableWrap"><table><thead><tr><th>Group</th><th>Trades</th><th>Trades that won</th><th>Average result</th><th>Profit / loss</th></tr></thead>
-    <tbody>${Object.entries(obj).map(([k,v])=>`<tr><td><b>${esc(k)}</b>${v.sample_warning?`<div style="font-size:10px;color:var(--amber)">${esc(v.sample_warning)}</div>`:""}</td>
-      <td>${v.trades}</td><td>${v.win_rate_pct??"—"}</td>
-      <td>${v.expectancy_r===null||v.expectancy_r===undefined?"—":v.expectancy_r+"R"}</td>
-      <td class="${(v.total_pnl||0)>=0?"up":"down"}">${v.total_pnl===undefined?"—":"₹"+fmt(v.total_pnl,0)}</td></tr>`).join("")}</tbody></table></div>`
+    <tbody>${Object.entries(obj).map(([k,v])=>`<tr><td><b>${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO_TRADE_BIAS":"No-trade market","RISK_ON":"Market supporting buys","RISK_OFF":"Market against buys","unknown":"Not recorded","manual":"Made by hand"}[k]||(engineLabel(k)==="plan"?k:engineLabel(k)))}</b>${v.sample_warning?`<div style="font-size:10px;color:var(--amber)">${esc(v.sample_warning)}</div>`:""}</td>
+      <td>${v.trades}</td><td>${v.win_rate_pct===undefined||v.win_rate_pct===null?"—":v.win_rate_pct+"%"}</td>
+      <td>${v.expectancy_r===null||v.expectancy_r===undefined?"—":signedNum(v.expectancy_r,2)+"× risk"}</td>
+      <td class="${(v.total_pnl||0)>0?"up":(v.total_pnl||0)<0?"down":""}">${v.total_pnl===undefined?"—":signedInr(v.total_pnl)}</td></tr>`).join("")}</tbody></table></div>`
     :`<div class="empty"><b>No data yet</b>Close and review trades to fill this.</div>`}</div>`;
   const cal=attr.calibration_score_band||{};
   const calHtml=`<div class="card deskCard"><h3>Does a higher score win more often? <span class="srcBadge">${esc(src)}</span></h3>
     ${["<60","60-69","70-79","80+","unknown"].filter(b=>cal[b]).map(b=>`
       <div class="calBar"><span style="width:52px"><b>${b}</b></span>
       <span class="cb"><i style="width:${clamp(cal[b].win_rate_pct||0,0,100)}%"></i></span>
-      <span>${cal[b].win_rate_pct}% win · ${cal[b].trades} trades</span></div>`).join("")
-      ||`<div class="empty"><b>No scored trades yet</b>This needs closed trades with scores.</div>`}
+      <span>${cal[b].win_rate_pct}% won · ${cal[b].trades} trades</span></div>`).join("")
+      ||`<div class="empty"><b>No scored trades yet</b>This needs finished trades with scores.</div>`}
     <p class="deskNote">${esc(attr.verdict||"")}</p></div>`;
   return`<h3 style="margin:14px 0 10px">Which kinds of plan actually worked <span class="srcBadge">${esc(src)}</span></h3>
     <div class="attrGrid">${table("By plan type",attr.by_engine)}${table("By business type",attr.by_sector)}
@@ -8248,7 +8250,7 @@ function paintAnalysis(p){
 async function renderAnalysis(){
   if(state.dataSource==="live"){
     $("#bottomBody").innerHTML=`<div class="empty"><b>Loading laptop analysis…</b>
-      Market mood, setup types, checks and price freshness from your laptop.</div>`;
+      Market mood, plan types, checks and how fresh the prices are, from your laptop.</div>`;
     try{const p=await fetchBackendPack();if(activeTab==="analysis")paintAnalysis(p);return}
     catch(e){toast("Laptop analysis did not answer — showing analysis from this device, labelled.","warn")}
   }
@@ -8734,11 +8736,11 @@ function localRotation(){
     const avgVal=bars.slice(-20).reduce((x,b)=>x+b.close*b.volume,0)/20;
     const rs20=(periodReturn(bars,20)??0)-(periodReturn(nifty,20)??0);
     const rejects=[];
-    if(st.caution[sym])rejects.push("caution flag: "+st.caution[sym]);
-    if(avgVal<1e7)rejects.push("illiquid: avg value below ₹1 cr/day");
-    if(a.last.close<20)rejects.push("penny/operator risk below ₹20");
+    if(st.caution[sym])rejects.push("caution note: "+st.caution[sym]);
+    if(avgVal<1e7)rejects.push("hard to buy and sell — average traded value below ₹1 crore a day");
+    if(a.last.close<20)rejects.push("price below ₹20 — very cheap shares are easy to push around");
     const ret5=periodReturn(bars,5)??0;
-    if(a.rsi>75||ret5>15)rejects.push(`extended/chase risk: RSI ${a.rsi.toFixed(0)}, 5-day ${ret5.toFixed(1)}% — top gainer today is not a buy today`);
+    if(a.rsi>75||ret5>15)rejects.push(`risen too fast to chase: speed meter (RSI) ${a.rsi.toFixed(0)}, ${signedPct(ret5,1)} in 5 days — a top riser today is not a buy today`);
     const liq=avgVal>=5e8?25:avgVal>=1e8?20:avgVal>=2e7?14:8;
     const trend=Math.round(a.parts.trend/30*25);
     const rs=clamp(10+rs20*.7,0,20);
@@ -8766,10 +8768,10 @@ function localRotation(){
   eligible.forEach(r=>{if(chosen.length<20&&!chosen.find(c=>c.sym===r.sym))take(r)});
   const chosenSyms=new Set(chosen.map(c=>c.sym));
   const promoted=chosen.filter(c=>!incumbents.has(c.sym))
-    .map(c=>({symbol:c.sym,score:c.score,why:c.reasons.join("; ")||"ranked into Active Best"}));
+    .map(c=>({symbol:c.sym,score:c.score,why:c.reasons.join("; ")||"ranked into the best 20"}));
   const demoted=[...incumbents.keys()].filter(s=>!chosenSyms.has(s)).map(sym=>{
     const row=ranked.find(r=>r.sym===sym);
-    const why=(row?.rejects||[]).join("; ")||`score ${row?.score??0} fell below the cut`;
+    const why=(row?.rejects||[]).join("; ")||`list score ${row?.score??0} was below the best-20 line this time`;
     if(!core.includes(sym))st.bench[sym]={reason:why,at:Date.now()};
     return{symbol:sym,score:row?.score??0,why}});
   chosen.forEach(c=>delete st.bench[c.sym]);
@@ -9502,8 +9504,8 @@ function renderPaper(full){
        <div class="statGrid">
          <div class="stat"><div class="k">Finished trades</div><div class="v">${closed.length}</div></div>
          <div class="stat"><div class="k">Trades that won</div><div class="v">${closed.length?Math.round(wins.length/closed.length*100)+"%":"—"}</div></div>
-         <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>0?"up":expectancy<0?"down":""}">${closed.length?(expectancy>0?"+":"")+"₹"+fmt(expectancy,0):"—"}</div></div>
-         <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>0?"up":closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)<0?"down":""}">₹${fmt(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0),0)}</div></div>
+         <div class="stat"><div class="k">Average per trade</div><div class="v ${expectancy>0?"up":expectancy<0?"down":""}">${closed.length?signedInr(expectancy):"—"}</div></div>
+         <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>0?"up":closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)<0?"down":""}">${signedInr(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0))}</div></div>
        </div>
        <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record file</button></div>
        <p style="margin-top:8px">Practice record only — sample/imported prices, no real trades or charges.</p>
@@ -9534,8 +9536,8 @@ function renderPaper(full){
        <div class="muted" style="font-size:12px">Started with ₹${fmt(state.capital,0)} → practice money now <b style="color:var(--text)">₹${fmt(equity,0)}</b>
          (${equity>state.capital?"+₹":equity<state.capital?"−₹":"₹"}${fmt(Math.abs(equity-state.capital),0)} booked + still open, sample prices)</div>
        <div class="goalBar"><i class="${progress<0?"neg":""}" style="width:${Math.abs(progress)}%"></i></div>
-       <div class="muted" style="font-size:12px">${Math.round(progress)}% of this month's target (+₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
-         Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${dd===0?"0%":(Math.round(dd*100)/100).toFixed(2)+"%"}</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
+       <div class="muted" style="font-size:12px">${progress<0?"Behind this month's target by "+Math.abs(Math.round(progress))+"%":Math.round(progress)+"% of this month's target reached"} (target +₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
+         Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${signedPct(dd)}</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
        <div class="frow" style="margin-top:9px">
          <div class="field"><label>Monthly goal %</label>
            <input id="goalPct" type="number" step="0.5" min="0.5" max="25" value="${state.goal.monthlyPct}"></div>
@@ -9551,17 +9553,17 @@ function renderPaper(full){
      <th>Price now</th><th>Profit/loss ₹</th><th>Status</th><th></th></tr></thead><tbody>
      ${rows.map(p=>{const now=p.status==="open"?currentPrice(p.symbol):p.exit;
        const pnl=(p.side==="long"?now-p.entry:p.entry-now)*p.qty;
-       return`<tr><td><b>${p.symbol}</b> <span class="tagchip">${p.mode}</span>${p.intraday?' <span class="tagchip watch">SAME-DAY PRACTICE</span>':""}</td>
+       return`<tr><td><b>${p.symbol}</b> <span class="tagchip">${p.mode==="paper"?"practice":p.mode}</span>${p.intraday?' <span class="tagchip watch">Same-day practice</span>':""}</td>
        <td class="${p.side==="long"?"up":"down"}">${p.side==="long"?"Bought":"Sold short"}</td><td>${p.qty}</td>
        <td>${fmt(p.entry)}</td><td>${fmt(p.stop)}</td><td>${fmt(p.target)}</td><td>${fmt(now)}</td>
-       <td class="${Math.round(pnl*100)>=0?"up":"down"}">${Math.round(pnl*100)>0?"+":""}${Math.round(pnl*100)===0?"0.00":fmt(Math.round(pnl*100)/100)}</td>
-       <td>${p.status==="open"?"Open":"Closed"}${p.note?` · ${p.note}`:""}${p.status==="closed"?`<div style="margin-top:4px">${mistakeSel(p.mistake,`data-mistake-paper="${p.id}"`)}</div>`:""}${p.status==="open"?(()=>{
+       <td class="${Math.round(pnl*100)>0?"up":Math.round(pnl*100)<0?"down":""}">${signedInr(Math.round(pnl*100)/100,2)}</td>
+       <td>${p.status==="open"?"Open":"Finished"}${p.note?` · ${p.note}`:""}${p.status==="closed"?`<div style="margin-top:4px">${mistakeSel(p.mistake,`data-mistake-paper="${p.id}"`)}</div>`:""}${p.status==="open"?(()=>{
          const ti=trailInfo(p,now);
          return `<div class="trailInfo"><label>Moving exit
            <select class="trailSel" data-trail="${p.id}" aria-label="Moving exit for ${p.symbol}">
              <option value="0" ${!p.trailMult?"selected":""}>Off</option>
              ${[1,1.5,2,3].map(m=>`<option value="${m}" ${p.trailMult===m?"selected":""}>${m}× daily movement</option>`).join("")}
-           </select></label>${ti?`<br>Moving exit ${fmt(ti.trail)} · exit now ${fmt(ti.eff)} · profit locked ${ti.locked>=0?"+":""}₹${fmt(ti.locked,0)}${ti.hit?' · <span class="trailHit">EXIT REACHED</span>':""}`:""}</div>`})():""}</td>
+           </select></label>${ti?`<br>Moving exit ₹${fmt(ti.trail)} · exit now ₹${fmt(ti.eff)} · profit locked ${signedInr(ti.locked)}${ti.hit?' · <span class="trailHit">EXIT REACHED</span>':""}`:""}</div>`})():""}</td>
        <td>${p.status==="open"?`<button class="rbtn" data-close="${p.id}">${trailInfo(p,now)?.hit?"Close — exit reached":"Close"}</button>`:""}</td></tr>`}).join("")}
      </tbody></table></div>`
    :`<div class="empty"><b>No practice trades yet</b>Use the buy/sell plan on the chart, or “Practice” in Find shares.</div>`}`;
@@ -9600,11 +9602,11 @@ function renderPaper(full){
      if(t){t.mistake=sel.value;store.set("realJournal",state.realJournal);renderPaper(true);
        toast(sel.value?`Tagged ${t.symbol} as “${sel.value}”.`:`Review tag cleared for ${t.symbol}.`)}}));
    const rc=$("#realJournalClear");if(rc)rc.onclick=()=>{
-     if(!confirm("Clear the imported real journal from this browser? Your Zerodha file is untouched."))return;
+     if(!confirm("Clear the imported real record from this browser? Your Zerodha file is untouched."))return;
      state.realJournal=[];store.set("realJournal",[]);renderPaper(true);
-     toast("Imported journal cleared from this browser.")};}
+     toast("Imported real record cleared from this browser.")};}
   const jc=$("#journalCsv");if(jc)jc.onclick=()=>{
-    const csv="symbol,side,qty,entry,stop,target,exit,pnl,mode,opened,closed,tag,note\n"+
+    const csv="share,buy or sell,shares,bought at,exit if wrong,target,exit price,profit or loss (₹),practice or real,opened,finished,same-day practice,note\n"+
       closed.map(p=>[p.symbol,p.side,p.qty,p.entry.toFixed(2),p.stop.toFixed(2),p.target.toFixed(2),
         (p.exit??"").toString(),paperPnl(p,p.exit).toFixed(2),p.mode,p.openedAt||"",p.closedAt||"",p.intraday?"intraday-paper":"",`"${p.note||""}"`].join(",")).join("\n");
     download("tradebrain-paper-journal.csv",csv);toast("Practice record saved as a file (sample/imported prices).")};
@@ -9640,14 +9642,14 @@ function mistakeCard(){
   const sum=a=>a.reduce((s,r)=>s+r.pnl,0);
   const worst=by.find(([k])=>k!=="Clean trade"&&k!=="Untagged");
   return`<div class="card"><h3>Mistakes to learn from · practice + real</h3>
-   <div class="muted" style="font-size:12px;margin-bottom:8px">${rows.length} finished · ${clean.length} clean (${clean.length?(sum(clean)>=0?"+":"")+"₹"+fmt(sum(clean),0):"—"}) ·
-   ${tagged.length} marked as mistakes (${tagged.length?(sum(tagged)>=0?"+":"")+"₹"+fmt(sum(tagged),0):"—"}) ·
+   <div class="muted" style="font-size:12px;margin-bottom:8px">${rows.length} finished · ${clean.length} clean (${clean.length?signedInr(sum(clean)):"—"}) ·
+   ${tagged.length} marked as mistakes (${tagged.length?signedInr(sum(tagged)):"—"}) ·
    ${rows.filter(r=>!r.mistake).length} not marked. Marking honestly is the review — an unmarked loss teaches nothing.</div>
    ${by.map(([k,v])=>`<div class="contribRow" style="grid-template-columns:1fr 84px 52px">
      <span>${k==="Untagged"?'<span class="muted">Not marked</span>':"<b>"+mistakeLabel(k)+"</b>"}</span>
      <span class="${v.pnl>0?"up":v.pnl<0?"down":""}" style="text-align:right;font-weight:700">${signedInr(v.pnl)}</span>
      <span class="muted">${v.n} · ${Math.round(v.wins/v.n*100)}% won</span></div>`).join("")}
-   ${worst&&worst[1].pnl<0?`<p style="margin-top:8px">Costliest habit so far: <b class="down">${mistakeLabel(worst[0])}</b> (${worst[1].n} trades, ${signedInr(worst[1].pnl)}). Fix that one first — not everything at once.</p>`:""}
+   ${worst&&worst[1].pnl<0?`<p style="margin-top:8px">Costliest habit so far: <b class="down">${mistakeLabel(worst[0])}</b> (${worst[1].n} ${worst[1].n===1?"trade":"trades"}, ${signedInr(worst[1].pnl)}). Fix that one first — not everything at once.</p>`:""}
   </div>`;
 }
 /* ---- Zerodha tradebook import: parsed locally, FIFO-paired into a journal ----
@@ -11653,7 +11655,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday137";
+const TB_VERSION="2026.12.27-sunday138";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12792,17 +12794,17 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The share details panel now speaks
-   plainly — price direction, trading
-   volume, floor and ceiling with ₹,
-   and all five score parts shown so
-   they add up to the score. Our score
-   is called the same everywhere. IPO
-   applied numbers no longer say
-   sample prices, and practice trades
-   left today reads clearly. The
-   gain-after-charges truth still
-   reads the same everywhere.</p>
+   Drawing labels now speak plainly —
+   no slope, R, sigma or fan-line
+   codes, prices carry ₹ and minus
+   signs are proper. TradeBrain Pulse
+   explains why its parts do not add
+   up exactly. Practice-record money
+   no longer shows ₹-200, and the
+   plan-type table uses plain names
+   with signed rupees. The gain-after-
+   charges truth still reads the same
+   everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12957,9 +12959,9 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   mk("Saved chart setups",()=>$("#layoutBtn").click());
   mk("Note for this share",()=>$("#noteBtn").click());
   mk("Two charts",()=>$("#splitBtn").click());
-  mk("Replay old candles",()=>$("#replayBtn").click());
+  mk("Replay past candles",()=>$("#replayBtn").click());
   mk("Trend on bigger candle sizes",()=>document.body.classList.toggle("confOn"));
-  mk("Focus chart",()=>$("#fsBtn").click());
+  mk("Full-screen chart",()=>$("#fsBtn").click());
   toolsBtn.addEventListener("click",e=>{e.stopPropagation();menu.classList.toggle("open")});
   document.addEventListener("click",e=>{if(!wrap.contains(e.target))menu.classList.remove("open")});
   wrap.appendChild(toolsBtn);wrap.appendChild(menu);
@@ -14441,7 +14443,7 @@ function renderOrders(){
      <td>${esc(String(p.openedAt||"").slice(0,10))}</td>
      <td class="num"><button class="kxDots" data-row-menu="${esc(p.symbol)}" aria-label="${esc(p.symbol)} actions">⋮</button></td></tr>`).join("")}
    ${plans.map(p=>`<tr data-sym-go="${esc(p.symbol)}"><td>${esc(p.symbol)}<span class="kxSub">my plan · score ${p.score??"—"}/100</span></td>
-     <td>${p.category==="INTRADAY"?"Same day":"Swing (few days)"}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
+     <td>${p.category==="INTRADAY"?"Same day":"Few days"}</td><td class="num">${fmt(p.entry)}</td><td class="num">${fmt(p.stop)}</td>
      <td class="num">${fmt(p.target1)}</td><td class="num">${p.qty||0}</td>
      <td><span class="kxChip ${p.state==="ACTIVE"?"open":p.state==="APPROVED"?"upcoming":""}">${({IDEA:"Idea",APPROVED:"Ready",ACTIVE:"Running",EXITED:"Finished"})[p.state]||esc(p.state)}</span></td>
      <td>${esc(String(p.created_at||"").slice(0,10))}</td>
@@ -15060,7 +15062,7 @@ function openIndicators(){
      <input id="kxIndSearch" placeholder="Search indicators" aria-label="Search indicators"></div>
    <p class="kxNote" style="margin:0 0 14px"><b style="color:var(--kx-text)">What the chart is saying:</b> ${esc(indicatorReading(bars))}</p>
    <div class="tbTplRow" aria-label="Ready-made indicator sets"><span>Ready-made sets</span>
-     ${[["swing","Swing"],["intraday","Same-day"],["minimal","Minimal"],["full","Full"]].map(([k,l])=>
+     ${[["swing","Few-days"],["intraday","Same-day"],["minimal","Minimal"],["full","Full"]].map(([k,l])=>
        `<button class="kxPill" data-tpl="${k}">${l}</button>`).join("")}
      ${tbIndTemplates().map((t,i)=>
        `<button class="kxPill" data-tpl-custom="${i}">${esc(t.name)}</button><button class="kxPill" data-tpl-del="${i}" aria-label="Delete saved set ${esc(t.name)}" title="Delete saved set ${esc(t.name)}" style="min-width:38px;min-height:38px">✕</button>`).join("")}
@@ -15231,7 +15233,7 @@ function openAlertsPanel(){
       const log=state.alertLog||[];
       body.innerHTML=log.length?log.slice(0,15).map(l=>
         `<div class="kxQRow"><span>${esc(l)}</span></div>`).join("")
-        :`<div class="kxEmpty"><b>Nothing fired yet</b>Triggered alerts collect here with time and price.</div>`;
+        :`<div class="kxEmpty"><b>Nothing fired yet</b>Fired alerts collect here with time and price.</div>`;
     }};
   qa("#modalBox [data-atab]").forEach(b=>b.addEventListener("click",()=>paint(b.dataset.atab)));
   paint("alerts");
@@ -16406,7 +16408,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday137</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday138</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
