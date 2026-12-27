@@ -1,0 +1,1376 @@
+"""TradeBrain Terminal local backend — 127.0.0.1 only, read-only data.
+
+Run:  python server.py            (mock mode until Kite keys are configured)
+The terminal talks to: /health /api/status /api/bars /api/quote
+/api/holdings /api/stream (SSE) /auth/kite/login /auth/kite/callback
+No order endpoints exist. Secrets never leave this process.
+"""
+from __future__ import annotations
+
+import json
+import queue
+import threading
+import time
+import urllib.parse
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from core import (IST, SYMBOLS, TF_SECONDS, BarBuilder, BarCache, Config,
+                  MockFeed, TokenStore, in_session, mock_bars)
+from kite import KiteClient, KiteError, KiteTicker, parse_instruments, resolve_tokens
+import analysis as analysis_engine
+import lifecycle as lifecycle_engine
+import universe as universe_engine
+import realdata as realdata_engine
+import intraday as intraday_engine
+import updater as updater_engine
+
+ROOT = Path(__file__).parent
+APP_ROOT = ROOT.parent
+TERMINAL = APP_ROOT / "index.html"
+
+
+class Backend:
+    def __init__(self, config: Config):
+        self.cfg = config
+        self.cfg.data_dir.mkdir(parents=True, exist_ok=True)
+        self.cache = BarCache(self.cfg.data_dir / "bars.sqlite3")
+        self.tokens_store = TokenStore(self.cfg.data_dir / "token.json")
+        self.builder = BarBuilder()
+        self.subscribers: list[queue.Queue] = []
+        self.sub_lock = threading.Lock()
+        self.last_tick_at: float | None = None
+        self.ticker_connected = False
+        self.ticker_note = ""
+        self.instrument_tokens: dict[str, int] = {}
+        self.instruments: list[dict] = []  # full NSE equity master (round 154)
+        self.kite: KiteClient | None = None
+        self.ticker: KiteTicker | None = None
+        self.mock_feed: MockFeed | None = None
+        self._stop = threading.Event()
+        self.alert_store = analysis_engine.AlertStore(
+            self.cfg.data_dir / "analysis.sqlite3")
+        self._analysis_cache = {}
+        self._mock_cache = {}
+        self.open_plans = []
+        self.lifecycle_store = lifecycle_engine.LifecycleStore(
+            self.cfg.data_dir / "lifecycle.sqlite3")
+        self.universe_store = universe_engine.UniverseStore(
+            self.cfg.data_dir / "universe.json")
+        self.import_store = realdata_engine.ImportStore(
+            self.cfg.data_dir / "imported.sqlite3")
+        self.alert_inbox = intraday_engine.AlertInboxStore(
+            self.cfg.data_dir / "alerts.sqlite3")
+        for sym in self.import_store.status()["symbols"]:
+            self.register_symbol(sym)
+        self.universe = self.universe_store.load()
+        # register discovery pool so bars/quote/mock cover it; sample base
+        # prices only, labelled MOCK/SAMPLE by every layer above
+        for sym, (_sector, base) in universe_engine.DISCOVERY_SEED.items():
+            self.register_symbol(sym, float(base))
+        for sym in self.universe.get("custom", {}):
+            self.register_symbol(sym)
+        if not self.cfg.mock and self.cfg.configured:
+            saved = self.tokens_store.load()
+            self.kite = KiteClient(self.cfg.api_key, self.cfg.api_secret,
+                                   saved["access_token"] if saved else "")
+            if saved:
+                self._start_live()
+
+    def register_symbol(self, symbol, base_price=1000.0):
+        """Make any NSE symbol (discovery pool / user-added custom) work in
+        bars, quote and the mock stream immediately, not only at startup.
+        Live instrument resolution happens in _start_live / on add."""
+        symbol = str(symbol).strip().upper()
+        SYMBOLS.setdefault(symbol, ("NSE", float(base_price), None))
+        if self.mock_feed is not None and symbol not in self.mock_feed.prices:
+            last = mock_bars(symbol, "1D")[-1]
+            self.mock_feed.add_symbol(symbol, last["close"])
+            for tf in TF_SECONDS:
+                self.builder.seed(symbol, tf, mock_bars(symbol, tf)[-1])
+        return symbol
+
+    # -- state ---------------------------------------------------------
+    @property
+    def mode(self) -> str:
+        return "mock" if self.cfg.mock else "live"
+
+    @property
+    def connected(self) -> bool:
+        if self.cfg.mock:
+            return True
+        return bool(self.kite and self.kite.access_token
+                    and self.tokens_store.load())
+
+    def status(self) -> dict:
+        saved = self.tokens_store.load() if not self.cfg.mock else None
+        stale = (self.last_tick_at is not None
+                 and time.time() - self.last_tick_at > 20
+                 and in_session(time.time()))
+        return {
+            "mode": self.mode, "configured": self.cfg.configured,
+            "connected": self.connected,
+            "login_needed": (not self.cfg.mock and not self.connected),
+            "token_expires_at": saved["expires_at"] if saved else None,
+            "ticker_connected": self.ticker_connected if not self.cfg.mock else True,
+            "ticker_note": self.ticker_note,
+            "last_tick_at": self.last_tick_at,
+            "stale": bool(stale),
+            "market_open": in_session(time.time()),
+            "instruments_resolved": len(self.instrument_tokens),
+            "instruments_count": len(self.instruments),
+            "symbols": list(SYMBOLS),
+            "orders": "off — no order can be placed from here",
+            "update": updater_engine.status_info(APP_ROOT),
+            "imported": self.import_store.status(),
+            "holidays": self.import_store.holidays(),
+        }
+
+    # -- live wiring ---------------------------------------------------
+    def _start_live(self):
+        try:
+            cache_file = self.cfg.data_dir / "instruments.csv"
+            if cache_file.exists() and time.time() - cache_file.stat().st_mtime < 86400:
+                instruments = parse_instruments(cache_file.read_bytes())
+            else:
+                instruments = self.kite.fetch_instruments(cache_file)
+            self.instruments = [r for r in instruments
+                                if r.get("exchange") == "NSE"
+                                and r.get("segment") == "NSE"
+                                and r.get("instrument_type") == "EQ"
+                                and r.get("tradingsymbol")]
+            wanted = list(dict.fromkeys(
+                list(SYMBOLS) + self.universe["discovery"]
+                + list(self.universe.get("custom", {}))))
+            self.instrument_tokens = resolve_tokens(instruments, wanted)
+        except Exception as e:  # keep serving; status shows the gap
+            self.ticker_note = ("share list could not be loaded from Zerodha — "
+                                "live prices may not start; try login again")
+            return
+        token_to_symbol = {v: k for k, v in self.instrument_tokens.items()}
+        self._token_to_symbol = token_to_symbol
+
+        def on_tick(tick):
+            sym = token_to_symbol.get(tick["token"])
+            if not sym:
+                return
+            self.last_tick_at = time.time()
+            epoch = tick.get("exchange_time") or self.last_tick_at
+            for ev in self.builder.on_tick(sym, tick["ltp"], epoch,
+                                           tick.get("cum_volume")):
+                self.broadcast({"type": "bar", "mode": "live", **ev})
+            self.broadcast({"type": "tick", "mode": "live", "symbol": sym,
+                            "ltp": tick["ltp"], "time": epoch})
+
+        def on_state(ok, note):
+            self.ticker_connected = ok
+            self.ticker_note = note
+            self.broadcast({"type": "status", **self.status()})
+
+        if self.ticker:
+            self.ticker.stop()
+        self.ticker = KiteTicker(self.cfg.api_key, self.kite.access_token,
+                                 list(self.instrument_tokens.values()),
+                                 on_tick, on_state)
+        self.ticker.start()
+
+    def complete_login(self, request_token: str) -> dict:
+        if self.cfg.mock or not self.kite:
+            raise KiteError("test prices are on — add your Kite keys on the laptop first", status=400)
+        data = self.kite.exchange_token(request_token)
+        self.tokens_store.save(data["access_token"], data.get("user_id", ""))
+        self._start_live()
+        return {"connected": True, "user_id": data.get("user_id", "")}
+
+    def disconnect(self):
+        if self.ticker:
+            self.ticker.stop()
+            self.ticker = None
+        if self.kite:
+            self.kite.logout()
+        self.tokens_store.clear()
+        self.ticker_connected = False
+
+    # -- data ----------------------------------------------------------
+
+    # -- full-universe search (round 154) ------------------------------
+    def _instrument_rows(self):
+        """NSE equity master rows; from cache file if login has not
+        refreshed it yet this run."""
+        if self.instruments:
+            return self.instruments
+        cache_file = self.cfg.data_dir / "instruments.csv"
+        if cache_file.exists():
+            try:
+                rows = parse_instruments(cache_file.read_bytes())
+                self.instruments = [r for r in rows
+                                    if r.get("exchange") == "NSE"
+                                    and r.get("segment") == "NSE"
+                                    and r.get("instrument_type") == "EQ"
+                                    and r.get("tradingsymbol")]
+            except Exception:
+                pass
+        return self.instruments
+
+    def search_shares(self, query, limit=20):
+        """Search every NSE share by code or company name. Live mode
+        uses the Zerodha instrument master; test mode searches the
+        built-in big-name sample list, labelled as such."""
+        q = str(query or "").strip().upper()
+        if len(q) < 1:
+            return {"mode": self.mode, "results": []}
+        rows = []
+        if not self.cfg.mock:
+            master = self._instrument_rows()
+            if not master:
+                raise KiteError("Zerodha login needed first — after login "
+                                "every NSE share can be searched",
+                                status=401, error_type="login_needed")
+            seen = set()
+            for r in master:
+                sym = r["tradingsymbol"].strip().upper()
+                if sym in seen:
+                    continue
+                seen.add(sym)
+                nm = universe_engine.NAMES.get(sym) or (
+                    (r.get("name") or sym).title()
+                    if (r.get("name") or "").isupper()
+                    else (r.get("name") or sym))
+                rows.append((sym, nm))
+        else:
+            names = universe_engine.NAMES
+            rows = [(s, names.get(s, s)) for s in dict.fromkeys(
+                    list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
+        def rank(item):
+            sym, name = item
+            n = name.upper()
+            if sym == q: return 0
+            if sym.startswith(q): return 1
+            if n.startswith(q): return 2
+            if q in sym: return 3
+            if all(t in n or t in sym for t in q.split()): return 4
+            return 9
+        hits = [x for x in rows if rank(x) < 9]
+        hits.sort(key=lambda x: (rank(x), len(x[0]), x[0]))
+        return {"mode": self.mode, "total": len(rows),
+                "results": [{"symbol": s, "name": n, "exchange": "NSE"}
+                            for s, n in hits[:max(1, min(limit, 50))]]}
+
+    def ensure_symbol(self, symbol):
+        """Make any NSE share from the master work in bars/quote,
+        even if it was never tracked before."""
+        symbol = str(symbol or "").strip().upper()
+        if symbol in SYMBOLS and symbol in self.instrument_tokens:
+            return symbol
+        for r in self._instrument_rows():
+            if r["tradingsymbol"].strip().upper() == symbol:
+                self.register_symbol(symbol)
+                try:
+                    self.instrument_tokens[symbol] = int(r["instrument_token"])
+                except (KeyError, ValueError):
+                    pass
+                return symbol
+        if symbol in SYMBOLS or symbol in universe_engine.DISCOVERY_SEED:
+            self.register_symbol(symbol)
+            return symbol
+        return None
+
+    def bars(self, symbol: str, tf: str) -> list[dict]:
+        if tf not in TF_SECONDS:
+            raise KiteError("that candle size is not known here", status=400)
+        if symbol not in SYMBOLS:
+            self.ensure_symbol(symbol)
+        if symbol not in SYMBOLS:
+            # imported-only symbol (not in seed universe) still serves bars
+            imported = self.import_store.bars(symbol)
+            if imported and tf in ("1D", "1W"):
+                self.register_symbol(symbol, imported[-1]["close"])
+            else:
+                raise KiteError("that share or candle size is not known here", status=400)
+        if tf in ("1D", "1W") and not (not self.cfg.mock and self.connected):
+            imported = self.import_store.bars(symbol)
+            if imported:
+                from core import aggregate_weekly
+                return imported if tf == "1D" else aggregate_weekly(imported)
+        if self.cfg.mock:
+            cache_key = (symbol, tf, int(time.time() // 60))
+            if cache_key not in self._mock_cache:
+                self._mock_cache = {cache_key: mock_bars(symbol, tf)}
+            bars = [dict(b) for b in self._mock_cache[cache_key]]
+            forming = self.builder.bars.get((symbol, tf))
+            if forming and bars and forming["time"] == bars[-1]["time"]:
+                bars[-1] = dict(forming)
+            elif forming and bars and forming["time"] > bars[-1]["time"]:
+                bars.append(dict(forming))
+            return bars
+        if not self.connected:
+            raise KiteError("login needed", status=401, error_type="login_needed")
+        token = self.instrument_tokens.get(symbol)
+        if not token:
+            raise KiteError(f"could not find {symbol} in the Zerodha share list", status=502)
+        cached = self.cache.get(symbol, tf)
+        fresh_enough = cached and (time.time() - cached[-1]["time"]
+                                   < TF_SECONDS[tf] * 2)
+        if fresh_enough and not in_session(time.time()):
+            bars = cached
+        else:
+            bars = self.kite.historical(token, tf)
+            self.cache.put(symbol, tf, bars, "kite")
+        forming = self.builder.bars.get((symbol, tf))
+        if forming and bars:
+            if forming["time"] == bars[-1]["time"]:
+                bars[-1] = dict(forming)
+            elif forming["time"] > bars[-1]["time"]:
+                bars.append(dict(forming))
+        return bars
+
+    def quote(self, symbols: list[str]) -> dict:
+        symbols = [s for s in symbols if self.ensure_symbol(s)]
+        if self.cfg.mock:
+            out = {}
+            for s in symbols:
+                imported = self.import_store.bars(s)
+                if imported and len(imported) >= 2:
+                    last, prev = imported[-1], imported[-2]
+                    out[s] = {"ltp": round(last["close"], 2),
+                              "ohlc": {"open": last["open"], "high": last["high"],
+                                       "low": last["low"], "close": prev["close"]},
+                              "volume": last["volume"], "depth": None,
+                              "mock": False, "imported": True,
+                              "data_date": realdata_engine.datetime.fromtimestamp(
+                                  last["time"], tz=realdata_engine.timezone.utc
+                              ).date().isoformat()}
+                    continue
+                daily = mock_bars(s, "1D")
+                last, prev = daily[-1], daily[-2]
+                ltp = (self.mock_feed.prices.get(s, last["close"])
+                       if self.mock_feed else last["close"])
+                out[s] = {"ltp": round(ltp, 2),
+                          "ohlc": {"open": last["open"], "high": last["high"],
+                                   "low": last["low"], "close": prev["close"]},
+                          "volume": last["volume"], "depth": None, "mock": True}
+            return out
+        if not self.connected:
+            raise KiteError("login needed", status=401, error_type="login_needed")
+        return self.kite.quote(symbols)
+
+    def holdings(self):
+        if self.cfg.mock:
+            return {"mock": True, "holdings": []}
+        if not self.connected:
+            raise KiteError("login needed", status=401, error_type="login_needed")
+        rows = self.kite.holdings()
+        keep = ("tradingsymbol", "exchange", "quantity", "average_price",
+                "last_price", "pnl", "day_change_percentage")
+        return {"mock": False,
+                "holdings": [{k: r.get(k) for k in keep} for r in rows]}
+
+    # -- analysis ------------------------------------------------------
+    def _all_bars(self, symbols=None):
+        symbols = symbols or list(analysis_engine.UNIVERSE13)
+        daily = {s: self.bars(s, "1D") for s in symbols + ["NIFTY", "BANKNIFTY"]}
+        by_tf = {s: {tf: self.bars(s, tf) for tf in ("15m", "1h", "1D")}
+                 for s in symbols}
+        return daily, by_tf
+
+    def rotate_universe(self, capital=10000):
+        pool = list(dict.fromkeys(universe_engine.CORE
+                                  + self.universe["discovery"]))
+        daily = {s: self.bars(s, "1D") for s in pool + ["NIFTY"]}
+        self.universe, report = universe_engine.rotate(
+            self.universe, daily, capital)
+        self.universe_store.save(self.universe)
+        self._analysis_cache = {}
+        self._mock_cache = {}
+        return report
+
+    # -- lifecycle -----------------------------------------------------
+    def _latest_prices(self, symbols, daily=None):
+        prices = {}
+        for sym in symbols:
+            bars = (daily or {}).get(sym)
+            if bars:
+                prices[sym] = bars[-1]["close"]
+                continue
+            if sym in SYMBOLS:
+                try:
+                    q = self.quote([sym]).get(sym) or {}
+                    if q.get("ltp"):
+                        prices[sym] = q["ltp"]
+                except Exception:
+                    pass  # live login needed: mark stays absent, never invented
+        return prices
+
+    def lifecycle_view(self, prices=None, regime_label=None, atr_by_symbol=None,
+                       day_pnl=None):
+        """Plans marked to latest available close + risk desk + reviews."""
+        store = self.lifecycle_store
+        plans, events, settings = (store.load_plans(), store.load_events(),
+                                   store.load_settings())
+        if prices is None:
+            prices = self._latest_prices(
+                sorted({p["symbol"] for p in plans if p.get("state") == "ACTIVE"}))
+        marked, instructions = [], []
+        for plan in plans:
+            view = dict(plan)
+            price = prices.get(plan["symbol"])
+            if plan.get("state") == "ACTIVE" and price:
+                held = plan.get("sessions_held") or 0
+                if plan.get("activated_at"):
+                    held = max(held, lifecycle_engine.sessions_between(
+                        lifecycle_engine._now_dt(plan["activated_at"]).date(),
+                        datetime.now(IST).date()))
+                mark = lifecycle_engine.mark_plan(
+                    plan, price, atr=(atr_by_symbol or {}).get(plan["symbol"]),
+                    sessions_held=held, regime_label=regime_label)
+                updated = mark.pop("plan")
+                if (updated.get("best_price") != plan.get("best_price")
+                        or updated.get("effective_stop")
+                        != plan.get("effective_stop")):
+                    store.save_plan(updated)  # trailing stop only ever tightens
+                view = {**updated, "mark": mark}
+                if mark["exit_instruction"]:
+                    instructions.append({"plan_id": plan["id"],
+                                         "symbol": plan["symbol"],
+                                         **mark["exit_instruction"]})
+            view["call_card_text"] = lifecycle_engine.call_card_text(plan)
+            view["event_risk_detail"] = lifecycle_engine.event_risk_for(
+                plan["symbol"], events,
+                blackout_sessions=settings["blackout_sessions"])
+            marked.append(view)
+        desk = lifecycle_engine.risk_desk(
+            settings["capital"], settings["risk_pct"],
+            settings["day_loss_limit_pct"],
+            settings["day_pnl"] if day_pnl is None else day_pnl, marked,
+            week_pnl=settings["week_pnl"],
+            week_drawdown_limit_pct=settings["week_drawdown_limit_pct"],
+            goal=settings.get("goal"))
+        return {"mode": self.mode, "plans": marked, "events": events,
+                "settings": settings, "risk_desk": desk,
+                "exit_instructions": instructions,
+                "upcoming_events": lifecycle_engine.upcoming_events(events, days=14),
+                "weekly_review": lifecycle_engine.weekly_review(
+                    plans, self.alert_store.load_journal()),
+                "reviews": store.reviews(),
+                "orders": "disabled — approval records Vansh's manual yes; "
+                          "he orders in Kite himself"}
+
+    def lifecycle_create_plan(self, body):
+        setup = body.get("setup")
+        if not isinstance(setup, dict):
+            raise ValueError("a checked plan is needed first")
+        settings = self.lifecycle_store.load_settings()
+        setup = dict(setup)
+        detail = lifecycle_engine.event_risk_for(
+            setup.get("symbol"), self.lifecycle_store.load_events(),
+            blackout_sessions=settings["blackout_sessions"])
+        setup["event_risk"] = detail["detail"]
+        plan = lifecycle_engine.create_call_card(
+            setup, regime_label=body.get("regime") or body.get("regime_label"),
+            source=body.get("source") or self.mode,
+            valid_sessions=int(body.get("valid_sessions") or 3))
+        plan["event_risk_detail"] = detail
+        self.lifecycle_store.save_plan(plan)
+        self._analysis_cache = {}
+        return {"plan": plan,
+                "call_card_text": lifecycle_engine.call_card_text(plan)}
+
+    def lifecycle_transition(self, body):
+        plan = self.lifecycle_store.get_plan(body.get("id") or "")
+        if plan is None:
+            raise ValueError("that plan was not found")
+        kw = {k: v for k, v in body.items()
+              if k not in ("id", "action", "plan")}
+        updated = lifecycle_engine.transition(plan, body.get("action"), **kw)
+        self.lifecycle_store.save_plan(updated)
+        self._analysis_cache = {}
+        return {"plan": updated,
+                "call_card_text": lifecycle_engine.call_card_text(updated),
+                "lifecycle": self.lifecycle_view()}
+
+    # -- IPO (mainboard only, manual/research-fed, no orders) ----------
+    def ipo_view(self):
+        section = lifecycle_engine.ipo_pack_section(
+            self.lifecycle_store.load_ipos())
+        rows = [lifecycle_engine.ipo_summary(i)
+                for i in self.lifecycle_store.load_ipos()]
+        return {"mode": self.mode, "mainboard_only": True,
+                "ipos": rows,
+                "closing_today": section["closing_today"],
+                "open": section["open"], "upcoming": section["upcoming"],
+                "applied": section["applied"],
+                "capital_blocked": section["capital_blocked"],
+                "note": section["note"]}
+
+    def ipo_save(self, body):
+        ipo = body.get("ipo") if isinstance(body, dict) else None
+        saved = self.lifecycle_store.save_ipo(
+            ipo if isinstance(ipo, dict) else body)
+        self._analysis_cache = {}
+        return {"ipo": lifecycle_engine.ipo_summary(saved),
+                "ipo_view": self.ipo_view()}
+
+    def ipo_delete(self, body):
+        deleted = self.lifecycle_store.delete_ipo(body.get("id") or "")
+        self._analysis_cache = {}
+        return {"deleted": deleted, "ipo_view": self.ipo_view()}
+
+    def ipo_seed_samples(self):
+        seeded = self.lifecycle_store.seed_samples()
+        self._analysis_cache = {}
+        return {"seeded": len(seeded),
+                "note": ("SAMPLE entries inserted (fictional, labelled)"
+                         if seeded else
+                         "IPO list not empty — samples not inserted"),
+                "ipo_view": self.ipo_view()}
+
+    # -- intraday paper layer + alert inbox + backup -------------------
+    def intraday_view(self, symbol, capital=10000, risk_pct=1.0,
+                      trades_today=0, max_trades=2):
+        """Paper-only intraday view from the latest session's 5m bars
+        (mock bars in mock mode, labelled; live bars when connected)."""
+        if not (capital == capital and abs(capital) != float("inf")) or capital <= 0:
+            raise ValueError("money must be above zero")
+        if not (risk_pct == risk_pct and abs(risk_pct) != float("inf")) or not (0 < risk_pct <= 10):
+            raise ValueError("risk per trade must be between 0 and 10 percent")
+        symbol = str(symbol or "RELIANCE").strip().upper()
+        bars_all = self.bars(symbol, "5m")  # raises on unknown symbol
+        day = datetime.fromtimestamp(bars_all[-1]["time"], IST).date() \
+            if bars_all else datetime.now(IST).date()
+        day_bars = [b for b in bars_all
+                    if datetime.fromtimestamp(b["time"], IST).date() == day]
+        phase = intraday_engine.session_phase()
+        result = intraday_engine.intraday_setups(
+            symbol, day_bars, capital=capital, risk_pct=risk_pct,
+            phase=phase, trades_today=trades_today, max_trades=max_trades)
+        today = datetime.now(IST).date()
+        return {"symbol": symbol, "mode": self.mode,
+                "source": "mock" if self.cfg.mock else "live",
+                "mock": bool(self.cfg.mock), "paper_only": True,
+                "label": intraday_engine.PAPER_LABEL,
+                "phase": phase, "date": day.isoformat(),
+                "bars": day_bars,
+                "opening_range": intraday_engine.opening_range(day_bars),
+                "vwap": intraday_engine.vwap(day_bars),
+                "day_stats": intraday_engine.day_stats(day_bars),
+                "setups": result["setups"], "watch": result["watch"],
+                "no_trade_reasons": result["no_trade_reasons"],
+                "trades_today": int(trades_today),
+                "max_trades": int(max_trades),
+                "note": ("Test 5-minute candles prove the working only — no call "
+                         "may be given from them. " if self.cfg.mock else "")
+                        + ("" if day == today else
+                           f"Latest market day available is {day.strftime('%d %b %Y')}, "
+                           "not today. ")
+                        + "Practice only; close by 3:15 PM IST."}
+
+    def morning_scan(self, snapshot="09:30", capital=10000, risk_pct=1.0):
+        """Morning Running Scan over every watchlist/universe name.
+
+        Same 5m bars sliced at each snapshot up to the requested one, so
+        the timeline never peeks past the requested snapshot. Mock bars in
+        mock mode (deterministic, labelled); live bars when connected.
+        Paper only — plans are triggers to watch, never orders."""
+        if not (capital == capital and abs(capital) != float("inf")) or capital <= 0:
+            raise ValueError("money must be above zero")
+        if not (risk_pct == risk_pct and abs(risk_pct) != float("inf")) or not (0 < risk_pct <= 10):
+            raise ValueError("risk per trade must be between 0 and 10 percent")
+        snapshot = str(snapshot or "09:30").strip()
+        if len(snapshot) == 4:  # accept 9:30
+            snapshot = "0" + snapshot
+        if snapshot not in intraday_engine.SCAN_SNAPSHOTS:
+            raise ValueError(
+                "pick a scan time: "
+                + " or ".join(intraday_engine.SCAN_SNAPSHOTS))
+        symbols = [s for s in dict.fromkeys(
+            universe_engine.CORE + self.universe["discovery"]
+            + list(self.universe.get("custom", {}))
+            + [e["symbol"] for e in self.universe["active_best"]])
+            if s not in ("NIFTY", "BANKNIFTY") and s in SYMBOLS]
+        rows_input, errors, dates = [], [], []
+        for sym in symbols:
+            try:
+                bars_all = self.bars(sym, "5m")
+                daily = self.bars(sym, "1D")
+            except Exception as e:  # live login / unresolved: name the gap
+                errors.append({"symbol": sym, "error": str(e)})
+                continue
+            if not bars_all:
+                errors.append({"symbol": sym, "error": "no same-day candles for this share yet"})
+                continue
+            day = datetime.fromtimestamp(bars_all[-1]["time"], IST).date()
+            dates.append(day)
+            day_bars = [b for b in bars_all
+                        if datetime.fromtimestamp(b["time"], IST).date()
+                        == day]
+            before = [b for b in daily
+                      if datetime.fromtimestamp(b["time"], IST).date() < day]
+            pool = (before or daily[:-1])[-20:]
+            # Prefer prior intraday sessions for the volume/value averages:
+            # same bar scale as today's volume (mock daily and mock 5m
+            # volumes are generated on different scales), up to 20 sessions.
+            sessions = {}
+            for b in bars_all:
+                d = datetime.fromtimestamp(b["time"], IST).date()
+                if d < day:
+                    sessions.setdefault(d, []).append(b)
+            prior = [sessions[d] for d in sorted(sessions)[-20:]
+                     if len(sessions[d]) >= 20]
+            if len(prior) >= 3:
+                avg_vol = sum(sum(b["volume"] for b in s)
+                              for s in prior) / len(prior)
+                avg_value = sum(sum(b["close"] * b["volume"] for b in s)
+                                for s in prior) / len(prior)
+                avg_source = f"last {len(prior)} market days"
+            elif pool:
+                avg_vol = sum(b["volume"] for b in pool) / len(pool)
+                avg_value = (sum(b["close"] * b["volume"] for b in pool)
+                             / len(pool))
+                avg_source = "daily candles"
+            else:
+                avg_vol = avg_value = None
+                avg_source = "not available"
+            rows_input.append({
+                "symbol": sym,
+                "sector": universe_engine.sector_of(sym, self.universe),
+                "prev_close": pool[-1]["close"] if pool else None,
+                "bars": day_bars,
+                "avg_volume_20d": avg_vol,
+                "avg_daily_value": avg_value,
+                "avg_source": avg_source,
+            })
+        if not rows_input and errors:
+            raise KiteError(errors[0]["error"], status=401,
+                            error_type="login_needed")
+        upto = intraday_engine.SCAN_SNAPSHOTS[
+            :intraday_engine.SCAN_SNAPSHOTS.index(snapshot) + 1]
+        scans = {snap: intraday_engine.running_scan(
+            rows_input, snap, capital=capital, risk_pct=risk_pct)
+            for snap in upto}
+        compare = intraday_engine.snapshot_compare(
+            scans.get("09:15"), scans.get("09:30"), scans.get("10:00"))
+        rows = scans[snapshot]
+        today = datetime.now(IST).date()
+        scan_date = max(dates) if dates else today
+        return {
+            "snapshot": snapshot,
+            "generated_at": datetime.now(IST).isoformat(),
+            "date": scan_date.isoformat(),
+            "source": "mock" if self.cfg.mock else "live",
+            "mode": self.mode, "mock": bool(self.cfg.mock),
+            "paper_only": True, "label": intraday_engine.PAPER_LABEL,
+            "rows": rows,
+            "timeline": {k: [d["symbol"] for d in compare[k]]
+                         for k in ("sustained", "faded", "new", "dropped")},
+            "timeline_detail": compare["rows"],
+            "errors": errors,
+            "note": ("Test candles prove the working only — no call may be "
+                     "given from them. " if self.cfg.mock else "")
+                    + ("" if scan_date == today else
+                       f"Latest market day available is "
+                       f"{scan_date.strftime('%d %b %Y')}, not today. ")
+                    + "The running score rewards real trading, price holding up and "
+                      "staying near the day high — not just a big day percent. "
+                      "Trap-like shares rank below every clean name. "
+                      "Practice only; close by 3:15 PM IST.",
+        }
+
+    def alerts_inbox(self, state=None):
+        return {"mode": self.mode,
+                "unread": self.alert_inbox.unread_count(),
+                "alerts": self.alert_inbox.list_alerts(state=state),
+                "kinds": list(intraday_engine.ALERT_KINDS)}
+
+    def alert_ack(self, body):
+        alert = self.alert_inbox.ack(body.get("id"))
+        if alert is None:
+            raise KiteError("that alert was not found", status=404)
+        return {"alert": alert, "unread": self.alert_inbox.unread_count()}
+
+    def alert_snooze(self, body):
+        alert = self.alert_inbox.snooze(body.get("id"),
+                                        body.get("minutes") or 30)
+        if alert is None:
+            raise KiteError("that alert was not found", status=404)
+        return {"alert": alert, "unread": self.alert_inbox.unread_count()}
+
+    def backup_export(self):
+        return intraday_engine.export_state(
+            alert_store=self.alert_inbox,
+            lifecycle_store=self.lifecycle_store,
+            import_store=self.import_store)
+
+    def backup_import(self, body):
+        payload = body.get("backup") if isinstance(body, dict) else None
+        report = intraday_engine.import_state(
+            payload if isinstance(payload, dict) else body,
+            alert_store=self.alert_inbox,
+            lifecycle_store=self.lifecycle_store,
+            import_store=self.import_store)
+        self._analysis_cache = {}
+        return report
+
+    def analysis_pack(self, opts=None):
+        opts = opts or {}
+        capital = float(opts.get("capital") or 10000)
+        risk_pct = float(opts.get("risk_pct") or 1.0)
+        if not (capital == capital and abs(capital) != float("inf")) or capital <= 0:
+            raise ValueError("money must be above zero")
+        if not (risk_pct == risk_pct and abs(risk_pct) != float("inf")) or not (0 < risk_pct <= 10):
+            raise ValueError("risk per trade must be between 0 and 10 percent")
+        # lifecycle state is part of the pack, so it is part of the cache key
+        key = (self.mode, capital, risk_pct, int(time.time() // 60),
+               json.dumps(opts.get("open_positions") or [], sort_keys=True),
+               len(opts.get("journal") or []),
+               float(opts.get("day_risk_pct") or 2.0),
+               float(opts.get("day_pnl") or 0.0),
+               opts.get("event_override_reason") or "",
+               self.lifecycle_store.state_hash(),
+               self.lifecycle_store.ipo_state_hash(),
+               json.dumps(self.import_store.status(), sort_keys=True),
+               json.dumps(self.import_store.holidays(), sort_keys=True),
+               self.alert_inbox.unread_count(),
+               (self.alert_inbox.list_alerts(limit=1) or [{}])[0].get("id"))
+        if key in self._analysis_cache:
+            return self._analysis_cache[key]
+        if not self.universe["active_best"]:
+            self.rotate_universe(capital)
+        symbols = list(dict.fromkeys(
+            universe_engine.CORE
+            + [e["symbol"] for e in self.universe["active_best"]]))
+        daily, by_tf = self._all_bars(symbols)
+        journal = opts.get("journal")
+        if journal is None:
+            journal = self.alert_store.load_journal()
+        open_positions = opts.get("open_positions")
+        if open_positions is None:  # lifecycle ACTIVE plans occupy the slots
+            open_positions = [{"symbol": p["symbol"], "status": "open"}
+                              for p in self.lifecycle_store.load_plans()
+                              if p.get("state") == "ACTIVE"]
+        imported_status = self.import_store.status()["symbols"]
+        imported_syms = [s for s in symbols if s in imported_status]
+        source_label = (("imported" if len(imported_syms) == len(symbols)
+                         else "mixed imported+" + self.mode)
+                        if imported_syms and self.cfg.mock else self.mode)
+        pack = analysis_engine.build_analysis(
+            daily, by_tf, source=source_label, capital=capital, risk_pct=risk_pct,
+            day_risk_pct=float(opts.get("day_risk_pct") or 2.0),
+            day_pnl=float(opts.get("day_pnl") or 0.0),
+            open_positions=open_positions,
+            journal=journal, symbols=symbols,
+            include_backtest=opts.get("include_backtest", True),
+            universe_state=universe_engine.universe_summary(self.universe))
+        pack["pack_version"] = 2
+        # event calendar enrichment + blackout gate (never invented events)
+        settings = self.lifecycle_store.load_settings()
+        events = self.lifecycle_store.load_events()
+        override = str(opts.get("event_override_reason") or "").strip()
+        pack["event_overrides"] = []
+        for setup in pack["setups_passing_gates"] + pack["watch_setups"]:
+            detail = lifecycle_engine.event_risk_for(
+                setup["symbol"], events,
+                blackout_sessions=settings["blackout_sessions"])
+            setup["event_risk"] = detail["detail"]
+            setup["event_risk_detail"] = detail
+            if detail["status"] == "blackout":
+                if override and setup["verdict"] == "SETUP":
+                    setup["event_override_reason"] = override
+                    pack["event_overrides"].append(
+                        {"symbol": setup["symbol"], "reason": override,
+                         "event": detail["next_event"]})
+                else:
+                    setup["verdict"] = "WATCH"
+                    if "event_blackout" not in setup["failed_gates"]:
+                        setup["failed_gates"].append("event_blackout")
+                    setup["gates"].append(
+                        {"name": "event_blackout", "pass": False,
+                         "detail": detail["detail"]})
+        passing = [s for s in pack["setups_passing_gates"]
+                   if s["verdict"] == "SETUP"]
+        demoted = [s for s in pack["setups_passing_gates"]
+                   if s["verdict"] != "SETUP"]
+        pack["setups_passing_gates"] = passing
+        pack["watch_setups"] = demoted + pack["watch_setups"]
+        pack["verdict"] = "SETUPS_AVAILABLE" if passing else "NO_TRADE"
+        if not passing and demoted:
+            pack["no_trade_reasons"] = (
+                ["event_blackout gate failed — results/board meeting inside "
+                 "the blackout window"] + pack["no_trade_reasons"])
+        # lifecycle section, marked on the same bars as the analysis
+        analyses = {s: analysis_engine.analyse_symbol(s, daily[s], daily.get("NIFTY"))
+                    for s in symbols if len(daily[s]) >= 30}
+        prices = {s: daily[s][-1]["close"] for s in daily if daily[s]}
+        view = self.lifecycle_view(
+            prices=prices, regime_label=pack["regime"]["label"],
+            atr_by_symbol={s: a["atr14"] for s, a in analyses.items()},
+            day_pnl=(float(opts["day_pnl"]) if opts.get("day_pnl") is not None
+                     else None))
+        pack["lifecycle"] = {k: view[k] for k in (
+            "plans", "risk_desk", "exit_instructions", "upcoming_events",
+            "weekly_review", "settings")}
+        pack["ipo"] = lifecycle_engine.ipo_pack_section(
+            self.lifecycle_store.load_ipos())
+        pack["imported"] = {"symbols": imported_status,
+                            "instructions": realdata_engine.IMPORT_INSTRUCTIONS}
+        for row in pack["watchlist"]:
+            st = imported_status.get(row["symbol"])
+            if st:
+                row["source"] = "IMPORTED"
+                row["data_date"] = st["data_date"]
+        pack["holidays"] = self.import_store.holidays()
+        pack["attribution"] = realdata_engine.attribution(
+            journal, pack.get("engine_backtest"),
+            sector_of=lambda s: universe_engine.sector_of(s, self.universe))
+        # server-side alerts evaluate on the same bars; log-only, no messaging
+        setups = pack["setups_passing_gates"] + pack["watch_setups"]
+        fired = analysis_engine.evaluate_alerts(
+            daily, analyses, setups, self.open_plans, self.alert_store)
+        today = datetime.now(IST).strftime("%Y%m%d")
+        for ins in view["exit_instructions"]:
+            kind = f"LIFECYCLE_{ins['action']}_{ins['reason']}".upper()
+            bar_time = (daily.get(ins["symbol"]) or [{}])[-1].get(
+                "time", int(time.time()))
+            if self.alert_store.add(
+                    f"{ins['symbol']}|{kind}|{ins['plan_id']}|{today}",
+                    ins["symbol"], kind, ins["text"], bar_time):
+                fired.append({"symbol": ins["symbol"], "kind": kind,
+                              "message": ins["text"], "bar_time": bar_time})
+        pack["alerts_fired_now"] = fired
+        # intraday phase at pack generation time + alert inbox summary
+        pack["intraday"] = {
+            "phase": intraday_engine.session_phase(
+                datetime.fromisoformat(pack["generated_at_ist"])),
+            "paper_only": True, "label": intraday_engine.PAPER_LABEL,
+            "note": "Same-day is practice only; open the Same-day screen for "
+                    "share-by-share detail"}
+        pack["alerts"] = {"unread": self.alert_inbox.unread_count(),
+                          "latest": self.alert_inbox.list_alerts(limit=5)}
+        try:
+            scan = self.morning_scan("09:30", capital=capital,
+                                     risk_pct=risk_pct)
+            pack["morning_scan"] = {
+                "snapshot": scan["snapshot"],
+                "top": [r["symbol"] for r in scan["rows"]
+                        if r["verdict"] == "CANDIDATE"][:5],
+                "traps": [r["symbol"] for r in scan["rows"]
+                          if r["trap_flags"]],
+                "paper_only": True}
+        except Exception as e:  # pack must survive a scan data gap
+            pack["morning_scan"] = {"snapshot": "09:30", "top": [],
+                                    "traps": [], "paper_only": True,
+                                    "error": str(e)}
+        self._analysis_cache = {key: pack}
+        return pack
+
+    # -- real data without API -----------------------------------------
+    def import_files(self, files):
+        merged, report = realdata_engine.merge_import(files)
+        for sym, bars in merged.items():
+            self.register_symbol(sym, bars[-1]["close"])
+            if sym not in self.universe["discovery"] and sym not in universe_engine.CORE:
+                self.universe, _msg = universe_engine.add_symbol(self.universe, sym)
+        self.universe_store.save(self.universe)
+        status = self.import_store.save_bars(merged)
+        self._analysis_cache = {}
+        self._mock_cache = {}
+        return {"report": report, "status": status}
+
+    def brief_markdown(self, opts=None):
+        return realdata_engine.brief_markdown(self.analysis_pack(opts))
+
+    # -- streaming -----------------------------------------------------
+    def broadcast(self, event: dict):
+        with self.sub_lock:
+            subs = list(self.subscribers)
+        for q in subs:
+            try:
+                q.put_nowait(event)
+            except queue.Full:
+                pass
+
+    def start_mock(self):
+        prices = {s: mock_bars(s, "1D")[-1]["close"] for s in SYMBOLS}
+        self.mock_feed = MockFeed(prices)
+        for sym in SYMBOLS:
+            for tf in TF_SECONDS:
+                self.builder.seed(sym, tf, mock_bars(sym, tf)[-1])
+
+        def loop():
+            while not self._stop.is_set():
+                for tick in self.mock_feed.tick():
+                    self.last_tick_at = tick["time"]
+                    for ev in self.builder.on_tick(
+                            tick["symbol"], tick["ltp"], tick["time"],
+                            tick["cum_volume"]):
+                        self.broadcast({"type": "bar", "mode": "mock", **ev})
+                    self.broadcast({"type": "tick", "mode": "mock",
+                                    "symbol": tick["symbol"],
+                                    "ltp": tick["ltp"], "time": tick["time"]})
+                self._stop.wait(1.0)
+
+        threading.Thread(target=loop, daemon=True, name="mock-feed").start()
+
+
+def make_handler(backend: Backend):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, fmt, *args):  # never log query strings (tokens)
+            path = self.path.split("?")[0]
+            print(f"{self.command} {path}", flush=True)
+
+        # helpers
+        def _cors(self):
+            origin = self.headers.get("Origin", "")
+            host = urllib.parse.urlparse(origin).hostname if origin else None
+            if host in ("127.0.0.1", "localhost") or origin in ("null", "file://"):
+                self.send_header("Access-Control-Allow-Origin", origin or "null")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+        def _json(self, obj, status=200):
+            body = json.dumps(obj).encode()
+            self.send_response(status)
+            self._cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _text(self, text, content_type="text/plain; charset=utf-8"):
+            body = text.encode()
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _error(self, e: KiteError):
+            self._json({"error": str(e), "error_type": e.error_type}, e.status)
+
+        def _method_not_allowed(self):
+            return self._json({"error": "that action is not allowed here"}, 405)
+        do_PUT = do_PATCH = do_DELETE = _method_not_allowed
+        def do_HEAD(self):
+            body = b""
+            self.send_response(405)
+            self._cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._cors()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            path, qs = parsed.path, urllib.parse.parse_qs(parsed.query)
+            try:
+                if path == "/favicon.ico":
+                    self.send_response(204)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                if path in ("/", "/index.html"):
+                    return self._terminal()
+                if path == "/health":
+                    return self._json({"ok": True, "mode": backend.mode,
+                                       "time_ist": datetime.now(IST).isoformat()})
+                if path == "/api/status":
+                    return self._json(backend.status())
+                if path == "/api/bars":
+                    sym = (qs.get("symbol") or [""])[0].upper()
+                    tf = (qs.get("tf") or ["1D"])[0]
+                    bars = backend.bars(sym, tf)
+                    return self._json({"symbol": sym, "tf": tf,
+                                       "mode": backend.mode, "bars": bars,
+                                       "as_of": time.time()})
+                if path == "/api/quote":
+                    syms = [x for x in (qs.get("symbols") or [""])[0].upper().split(",") if x]
+                    if not syms:
+                        return self._json({"error": "name at least one share first"}, 400)
+                    for x in syms:
+                        universe_engine.validate_symbol(x)
+                    return self._json({"mode": backend.mode,
+                                       "quotes": backend.quote(syms)})
+                if path == "/api/search":
+                    q = (qs.get("q") or [""])[0]
+                    return self._json(backend.search_shares(q))
+                if path == "/api/holdings":
+                    return self._json(backend.holdings())
+                if path == "/api/instruments/status":
+                    return self._json({
+                        "mode": backend.mode,
+                        "resolved": backend.instrument_tokens,
+                        "missing": [s for s in SYMBOLS
+                                    if s not in backend.instrument_tokens]
+                        if not backend.cfg.mock else []})
+                if path == "/api/analysis":
+                    opts = {k: (qs.get(k) or [None])[0]
+                            for k in ("capital", "risk_pct", "day_risk_pct", "day_pnl")}
+                    return self._json(backend.analysis_pack(
+                        {k: v for k, v in opts.items() if v is not None}))
+                if path == "/api/analysis.md":
+                    pack = backend.analysis_pack()
+                    body = analysis_engine.analysis_markdown(pack).encode()
+                    self.send_response(200)
+                    self._cors()
+                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                if path == "/api/import/status":
+                    return self._json({"mode": backend.mode,
+                                       **backend.import_store.status(),
+                                       "instructions": realdata_engine.IMPORT_INSTRUCTIONS})
+                if path == "/api/import/template.csv":
+                    return self._text(realdata_engine.TEMPLATE_CSV,
+                                      "text/csv; charset=utf-8")
+                if path == "/api/brief.md":
+                    return self._text(backend.brief_markdown(),
+                                      "text/markdown; charset=utf-8")
+                if path == "/api/holidays":
+                    return self._json({"holidays": backend.import_store.holidays(),
+                                       "note": "Manual/research-fed only; empty means "
+                                               "weekends only, holidays unknown."})
+                if path == "/api/attribution":
+                    pack = backend.analysis_pack()
+                    return self._json({"mode": backend.mode,
+                                       **pack["attribution"]})
+                if path == "/api/lifecycle":
+                    return self._json(backend.lifecycle_view())
+                if path == "/api/ipo":
+                    return self._json(backend.ipo_view())
+                if path == "/api/version":
+                    return self._json({
+                        "version": intraday_engine.VERSION,
+                        "features": intraday_engine.FEATURES,
+                        "mode": backend.mode, "paper_only_intraday": True,
+                        "orders": "disabled — no order endpoints exist"})
+                if path == "/api/intraday":
+                    return self._json(backend.intraday_view(
+                        (qs.get("symbol") or ["RELIANCE"])[0],
+                        capital=float((qs.get("capital") or [10000])[0]),
+                        risk_pct=float((qs.get("risk_pct") or [1.0])[0]),
+                        trades_today=int((qs.get("trades_today") or [0])[0]),
+                        max_trades=int((qs.get("max_trades") or [2])[0])))
+                if path == "/api/morning-scan":
+                    return self._json(backend.morning_scan(
+                        snapshot=(qs.get("snapshot") or ["09:30"])[0],
+                        capital=float((qs.get("capital") or [10000])[0]),
+                        risk_pct=float((qs.get("risk_pct") or [1.0])[0])))
+                if path == "/api/alerts/inbox":
+                    return self._json(backend.alerts_inbox(
+                        state=(qs.get("state") or [None])[0]))
+                if path == "/api/backup/export":
+                    return self._json(backend.backup_export())
+                if path == "/api/alerts":
+                    backend.analysis_pack()  # evaluate on current bars first
+                    return self._json({"mode": backend.mode,
+                                       "alerts": backend.alert_store.list()})
+                if path == "/api/journal/analytics":
+                    entries = backend.alert_store.load_journal()
+                    return self._json({"mode": backend.mode,
+                                       **analysis_engine.journal_analytics(entries)})
+                if path == "/api/backtest/engines":
+                    pack = backend.analysis_pack()
+                    return self._json({"mode": backend.mode,
+                                       **pack["engine_backtest"]})
+                if path == "/api/universe":
+                    return self._json({"mode": backend.mode,
+                        **universe_engine.universe_summary(backend.universe)})
+                if path == "/api/universe/discovery":
+                    report = backend.rotate_universe()
+                    return self._json({"mode": backend.mode, **report,
+                        "note": "Ranked from the prices available; sample or test "
+                                "prices prove the working only."})
+                if path == "/api/stream":
+                    return self._stream()
+                if path == "/auth/kite/login":
+                    if backend.cfg.mock or not backend.kite:
+                        return self._json(
+                            {"error": "test prices are on — add your Kite keys "
+                                      "on the laptop first"}, 400)
+                    self.send_response(302)
+                    self.send_header("Location", backend.kite.login_url())
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                if path == "/auth/kite/callback":
+                    token = (qs.get("request_token") or [""])[0]
+                    if (qs.get("status") or [""])[0] != "success" or not token:
+                        return self._page("Login failed",
+                                          "Zerodha login did not finish. "
+                                          "Close this tab and try again from TradeBrain.")
+                    result = backend.complete_login(token)
+                    return self._page(
+                        "TradeBrain connected",
+                        f"Logged in as {result['user_id']}. Live prices are flowing "
+                        "to TradeBrain. Close this tab. Login stays valid till "
+                        "about 6:00 AM IST tomorrow — one login tap each morning.")
+                return self._json({"error": "that page was not found"}, 404)
+            except KiteError as e:
+                return self._error(e)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception:
+                return self._json({"error": "something went wrong on the laptop program"}, 500)
+
+        def do_POST(self):
+            path = urllib.parse.urlparse(self.path).path
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._json({"error": "that request could not be read"}, 400)
+            if length > 20 * 1024 * 1024:
+                return self._json({"error": "that file is too big (20 MB at most)"}, 413)
+            raw = self.rfile.read(length) if length else b""
+            try:
+                body = json.loads(raw) if raw else {}
+            except ValueError:
+                return self._json({"error": "that request could not be read"}, 400)
+            if not isinstance(body, dict):
+                return self._json({"error": "that request could not be read"}, 400)
+            try:
+                if path == "/auth/kite/logout":
+                    backend.disconnect()
+                    return self._json({"connected": False})
+                if path == "/api/analysis":
+                    return self._json(backend.analysis_pack(body))
+                if path == "/api/journal":
+                    entries = body.get("entries") or []
+                    backend.alert_store.save_journal(entries)
+                    if body.get("open_plans") is not None:
+                        backend.open_plans = body["open_plans"]
+                    return self._json({"saved": len(entries),
+                                       **analysis_engine.journal_analytics(entries)})
+                if path == "/api/universe/add":
+                    backend.universe, msg = universe_engine.add_symbol(
+                        backend.universe, body.get("symbol"),
+                        body.get("sector", "Other"))
+                    sym = universe_engine.validate_symbol(body.get("symbol"))
+                    backend.register_symbol(sym)
+                    backend.universe_store.save(backend.universe)
+                    if not backend.cfg.mock and backend.connected \
+                            and sym not in backend.instrument_tokens:
+                        backend._start_live()  # resolve + subscribe the new name
+                    return self._json({"message": msg,
+                        **universe_engine.universe_summary(backend.universe)})
+                if path == "/api/universe/remove":
+                    backend.universe = universe_engine.remove_symbol(
+                        backend.universe, body.get("symbol"),
+                        body.get("reason", "removed by user"))
+                    backend.universe_store.save(backend.universe)
+                    return self._json(universe_engine.universe_summary(
+                        backend.universe))
+                if path == "/api/universe/caution":
+                    sym = universe_engine.validate_symbol(body.get("symbol"))
+                    note = str(body.get("note") or "").strip()
+                    if note:
+                        backend.universe["caution"][sym] = note
+                    else:
+                        backend.universe["caution"].pop(sym, None)
+                    backend.universe_store.save(backend.universe)
+                    return self._json({"caution": backend.universe["caution"]})
+                if path == "/api/universe/rotate":
+                    report = backend.rotate_universe(
+                        float(body.get("capital") or 10000))
+                    return self._json({"mode": backend.mode, **report})
+                if path == "/api/lifecycle/plan":
+                    return self._json(backend.lifecycle_create_plan(body))
+                if path == "/api/lifecycle/transition":
+                    return self._json(backend.lifecycle_transition(body))
+                if path == "/api/lifecycle/event":
+                    event = backend.lifecycle_store.save_event(
+                        body.get("event") or body)
+                    backend._analysis_cache = {}
+                    return self._json({"event": event,
+                                       "lifecycle": backend.lifecycle_view()})
+                if path == "/api/lifecycle/event/delete":
+                    deleted = backend.lifecycle_store.delete_event(
+                        body.get("id") or "")
+                    backend._analysis_cache = {}
+                    return self._json({"deleted": deleted,
+                                       "lifecycle": backend.lifecycle_view()})
+                if path == "/api/lifecycle/settings":
+                    settings = backend.lifecycle_store.save_settings(
+                        body.get("settings") or body)
+                    backend._analysis_cache = {}
+                    return self._json({"settings": settings,
+                                       "lifecycle": backend.lifecycle_view()})
+                if path == "/api/lifecycle/whatif":
+                    settings = backend.lifecycle_store.load_settings()
+                    return self._json(lifecycle_engine.what_if(
+                        body.get("entry"), body.get("stop"), body.get("target"),
+                        body.get("capital") or settings["capital"],
+                        body.get("risk_pct") or settings["risk_pct"],
+                        body.get("entry_shift_pct") or 0))
+                if path == "/api/ipo":
+                    return self._json(backend.ipo_save(body))
+                if path == "/api/ipo/delete":
+                    return self._json(backend.ipo_delete(body))
+                if path == "/api/ipo/seed-samples":
+                    return self._json(backend.ipo_seed_samples())
+                if path == "/api/import":
+                    files = body.get("files") or []
+                    if not files and body.get("text"):
+                        files = [{"name": body.get("name", "import.csv"),
+                                  "text": body["text"],
+                                  "symbol": body.get("symbol")}]
+                    if not files:
+                        return self._json({"error": "choose a file first"}, 400)
+                    return self._json(backend.import_files(files))
+                if path == "/api/import/clear":
+                    status = backend.import_store.clear(
+                        (body.get("symbol") or "").upper() or None)
+                    backend._analysis_cache = {}
+                    return self._json({"status": status})
+                if path == "/api/holidays":
+                    holidays = backend.import_store.save_holiday(
+                        body.get("holiday") or body)
+                    backend._analysis_cache = {}
+                    return self._json({"holidays": holidays})
+                if path == "/api/holidays/delete":
+                    holidays = backend.import_store.delete_holiday(
+                        body.get("date") or "")
+                    backend._analysis_cache = {}
+                    return self._json({"holidays": holidays})
+                if path == "/api/brief":
+                    return self._json({"markdown": backend.brief_markdown(body)})
+                if path == "/api/alerts/ack":
+                    return self._json(backend.alert_ack(body))
+                if path == "/api/alerts/snooze":
+                    return self._json(backend.alert_snooze(body))
+                if path == "/api/backup/import":
+                    return self._json(backend.backup_import(body))
+                if path == "/api/update/check":
+                    result = updater_engine.check_and_apply(
+                        APP_ROOT, log=lambda m: print(m, flush=True))
+                    if result.get("updated") and result.get("backend_changed"):
+                        state = updater_engine.read_state(APP_ROOT)
+                        state["restart_needed"] = True
+                        state["applied_message"] = (
+                            "A newer TradeBrain is ready. Close and reopen "
+                            "the laptop program once to finish updating — "
+                            "no zip needed.")
+                        updater_engine._write_state(APP_ROOT, state)
+                        result["restart_needed"] = True
+                        result["message"] = state["applied_message"]
+                    return self._json(result)
+                if path == "/api/plans":
+                    backend.open_plans = body.get("open_plans") or []
+                    return self._json({"open_plans": len(backend.open_plans)})
+                return self._json({"error": "that page was not found"}, 404)
+            except KiteError as e:
+                return self._error(e)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception:
+                return self._json({"error": "something went wrong on the laptop program"}, 500)
+
+        def _terminal(self):
+            if not TERMINAL.exists():
+                return self._json({"error": "TradeBrain page was not found on the laptop"}, 404)
+            body = TERMINAL.read_bytes()
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _page(self, title, text):
+            body = (f"<!doctype html><meta charset=utf-8><title>{title}</title>"
+                    f"<body style='font-family:system-ui;background:#0b0e0d;"
+                    f"color:#e9edea;padding:48px'><h1>{title}</h1><p>{text}</p>"
+                    ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _stream(self):
+            q: queue.Queue = queue.Queue(maxsize=500)
+            with backend.sub_lock:
+                backend.subscribers.append(q)
+            try:
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                self.wfile.write(b"event: status\ndata: "
+                                 + json.dumps(backend.status()).encode() + b"\n\n")
+                self.wfile.flush()
+                while True:
+                    try:
+                        event = q.get(timeout=15)
+                        payload = json.dumps(event).encode()
+                        self.wfile.write(b"data: " + payload + b"\n\n")
+                    except queue.Empty:
+                        self.wfile.write(b": heartbeat\n\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                with backend.sub_lock:
+                    if q in backend.subscribers:
+                        backend.subscribers.remove(q)
+
+    return Handler
+
+
+def main():
+    # Round 155: bring in a newer TradeBrain by itself, before serving,
+    # so Vansh never downloads a zip or changes folders again. Any
+    # failure (no internet, site down) just keeps this version running.
+    import os as _os
+    if _os.environ.get("TB_UPDATE_RESTARTED") != "1":
+        result = updater_engine.check_and_apply(
+            APP_ROOT, log=lambda m: print(m, flush=True))
+        if result.get("updated") and result.get("backend_changed"):
+            print("Finishing the update — restarting the laptop program "
+                  "once, by itself...", flush=True)
+            import subprocess
+            import sys as _sys
+            env = dict(_os.environ, TB_UPDATE_RESTARTED="1")
+            raise SystemExit(subprocess.call(
+                [_sys.executable, str(Path(__file__).resolve())], env=env))
+    cfg = Config.load()
+    backend = Backend(cfg)
+    if cfg.mock:
+        backend.start_mock()
+    server = ThreadingHTTPServer(("127.0.0.1", cfg.port), make_handler(backend))
+    prices = ("test prices (not real)" if backend.mode == "mock"
+              else "live prices" if backend.connected else "waiting for login")
+    print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
+    print(f"Prices: {prices}.")
+    print("Open the address above in your browser. No orders can be placed from here.")
+    print("Updates: TradeBrain checks for a newer version by itself — "
+          "no zip to download, ever.")
+    updater_engine.start_periodic(
+        APP_ROOT, log=lambda m: print(m, flush=True))
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
