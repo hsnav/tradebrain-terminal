@@ -1642,13 +1642,13 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" data-tool="hs" aria-label="Head and shoulders pattern"><em>H&amp;S</em><span class="tip">Head and shoulders — 5 clicks: left shoulder, middle line dip/peak, head, middle line dip/peak, right shoulder; middle line + height-based target, top or upside-down (Alt+Q)</span></button>
       <button class="railBtn" data-tool="wedge" aria-label="Wedge pattern"><em>Wedge</em><span class="tip">Wedge — 4 turning-point clicks A, B, C, D; both edge lines slope the same way and come together (rising leans down, falling leans up); break edge line and height-based target (Alt+O)</span></button>
       <button class="railBtn" data-tool="abcd" aria-label="ABCD harmonic pattern"><em>ABCD</em><span class="tip">ABCD pattern — 3 turning-point clicks A, B, C; C must dip back 38.2–88.6% of AB, then D completes where CD = AB (1.272 and 1.618 levels ahead, plus turn-back targets) (Alt+Z)</span></button>
-      <button class="railBtn" data-tool="double" aria-label="Double top / double bottom pattern"><em>Double</em><span class="tip">Double top / bottom — 3 turning-point clicks: peak/trough, middle-line turning point, second peak or low; middle line, height-based target and cancel level drawn ahead (Shift+Alt+T)</span></button>
+      <button class="railBtn" data-tool="double" aria-label="Double top / double bottom pattern"><em>Double</em><span class="tip">Double top / bottom — 3 turning-point clicks: peak or dip, middle-line turning point, second peak or low; middle line, height-based target and cancel level drawn ahead (Shift+Alt+T)</span></button>
       <button class="railBtn" data-tool="gann" aria-label="Gann fan"><em>Gann</em><span class="tip">Gann fan — 2 clicks: turning point, then a point the 1x1 ray passes through (that sets how much the 1x1 line rises per candle); nine rays, 1x8 to 8x1, as moving ceiling and floor lines (Shift+Alt+G)</span></button>
       <button class="railBtn" data-tool="xabcd" aria-label="XABCD harmonic pattern"><em>XABCD</em><span class="tip">XABCD harmonic — 4 turning-point clicks X, A, B, C; how deep B goes names Gartley, Bat or Butterfly (Crab is the deep alternative); the possible turn-back zone at D is drawn ahead (Shift+Alt+X)</span></button>
       <button class="railBtn" data-tool="ewabc" aria-label="Elliott correction wave ABC"><em>Elliott ABC</em><span class="tip">Elliott correction ABC — 4 clicks: start 0, then ends of waves A, B, C against the move before it; how far B dips back names zigzag, flat or wider flat; C targets 0.618, C=A and 1.618 are drawn ahead from the end of B (Shift+Alt+M)</span></button>
       <button class="railBtn" data-tool="flatchan" aria-label="Flat top bottom channel"><em>Flat</em><span class="tip">Flat top / bottom channel — 3 clicks: two points on the sloping edge line, third click sets the horizontal flat edge line (only its price matters); flat top = rising lows under flat ceiling, flat bottom = falling highs over flat floor; where the edge lines meet, width now and the measured level drawn ahead (Shift+Alt+F)</span></button>
       <button class="railBtn" data-tool="disjoint" aria-label="Two-line channel"><em>Two-line</em><span class="tip">Two-line channel — 4 clicks: two points on the first edge line, two on the second; each edge line slopes its own way, so the channel can widen or narrow — width, where they meet and where the last close sits are worked out (Shift+Alt+D)</span></button>
-      <button class="railBtn" data-tool="brush" aria-label="Brush — draw freehand"><em>Brush</em><span class="tip">Brush freehand — press, drag and release to draw on the chart (circle a pattern, mark a zone, draw your expected path); the stroke is saved as price-and-time points, magnet snapping does not move it (Shift+Alt+B)</span></button>
+      <button class="railBtn" data-tool="brush" aria-label="Brush — draw freehand"><em>Brush</em><span class="tip">Brush freehand — press, drag and release to draw on the chart (circle a pattern, mark a zone, draw your expected path); the line is saved as price-and-time points, magnet snapping does not move it (Shift+Alt+B)</span></button>
       <button class="railBtn" data-tool="highlighter" aria-label="Highlighter — see-through marker"><em>Highlight</em><span class="tip">Highlighter — press, drag and release to sweep a wide see-through yellow band over a group of candles or a zone; candles stay visible under it, magnet snapping does not move it (Ctrl+Alt+B)</span></button>
       <button class="railBtn" data-tool="arrow" aria-label="Arrow"><em>Arrow</em><span class="tip">Arrow — 2 clicks: tail first, then the tip pointing at a candle, level or expected path; direction, % move and candles counted (Shift+Alt+A)</span></button>
       <button class="railBtn" data-tool="callout" aria-label="Callout note with joining line"><em>Callout</em><span class="tip">Callout — click the candle or level the note is about, then click where the text label should sit; a joining line joins them and you type the note (Ctrl+Alt+A)</span></button>
@@ -1726,7 +1726,7 @@ body.dark .dashVerdict{color:var(--text)}
       </div>
       <div id="oscWrap">
         <div id="oscTabs">
-          <button data-osc="rsi" class="active">RSI 14</button>
+          <button data-osc="rsi" class="active">Speed meter (RSI 14)</button>
           <button data-osc="macd">MACD</button>
           <button data-osc="stoch">Stochastic</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="mfi">MFI</button><button data-osc="cmf">CMF</button><button data-osc="squeeze">Squeeze</button><button data-osc="adx">ADX</button><button data-osc="atr">ATR</button><button data-osc="obv">OBV</button><button data-osc="cci">CCI</button><button data-osc="williams">Williams %R</button><button data-osc="aroon">Aroon</button><button data-osc="trend">Trend</button><button data-osc="momentum">Speed</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Movement size</button><button data-osc="scoreline">Our score</button><button id="oscToggle" aria-label="Hide lower chart">▾</button>
         </div>
@@ -2222,7 +2222,7 @@ function squeezeVals(bars,p=20){ /* BB(20,2) inside KC(20,1.5) = compression */
    of candles, 1D) and zones order monotonically there. Sample bars are
    synthetic (regime drift built in) — this is stability evidence, NOT a
    real-market edge claim. Zones: >=40 strong up, 15..40 up, -15..15
-   neutral, -40..-15 down, <=-40 strong down. Observation, not a signal. */
+   neutral, -40..-15 down, <=-40 strong down. Observation, not a reason to act. */
 function tbPulseVals(bars){
   const closes=bars.map(b=>b.close),e20=emaVals(closes,20),e50=emaVals(closes,50),
         e200=emaVals(closes,200),rsi=rsiVals(closes),hist=macdVals(closes).hist,
@@ -2817,7 +2817,7 @@ function renderChart(fit=true){
       marks.push({time:bars[d.index].time,
         position:d.kind==="bullish"?"belowBar":"aboveBar",
         color:"#e0b34c",shape:d.kind==="bullish"?"arrowUp":"arrowDown",
-        text:d.kind==="bullish"?"Div ↑":"Div ↓"})})}
+        text:d.kind==="bullish"?"Speed mismatch ↑":"Speed mismatch ↓"})})}
     if(state.indicators.tbpulse){const pu=tbPulseVals(bars);let lastMark=-99;
       for(let i=1;i<bars.length;i++){if(pu.score[i]===null||pu.score[i-1]===null)continue;
         if(i-lastMark<10)continue;
@@ -3172,9 +3172,9 @@ function hsStats(d){
   const neckKind=Math.abs(neckDiff)<=0.05*height?"flat"
     :neckDiff>0?"rising":"falling";
   const flags=[];
-  if(!headBeyond)flags.push("head");
-  if(shoulderDiffPct>50)flags.push("shoulders");
-  if(Math.abs(neckDiff)>0.5*height)flags.push("middle line");
+  if(!headBeyond)flags.push("head not clear of the shoulders");
+  if(shoulderDiffPct>50)flags.push("shoulders very uneven");
+  if(Math.abs(neckDiff)>0.5*height)flags.push("middle line very sloped");
   const broken=lastClose!==null&&side*(neckNow-lastClose)>0;
   return{side,top:side>0,
     type:side>0?"Head and shoulders top":"Upside-down head and shoulders",
@@ -3249,10 +3249,10 @@ function wedgeStats(d){
   const apexPassed=apexT!==null&&lastT>apexT;
   const progress=apexT!==null?Math.max(0,Math.min(100,(lastT-t0)/(apexT-t0)*100)):null;
   const flags=[];
-  if(compressionPct<25)flags.push("weak-convergence");
-  if(Math.abs(upper.dPct)<0.75||Math.abs(lower.dPct)<0.75)flags.push("flat-boundary");
-  if(apexPassed)flags.push("meeting-point passed");
-  else if(progress!==null&&progress>75)flags.push("late-stage");
+  if(compressionPct<25)flags.push("edge lines barely coming together");
+  if(Math.abs(upper.dPct)<0.75||Math.abs(lower.dPct)<0.75)flags.push("one edge line almost flat");
+  if(apexPassed)flags.push("edge lines already met");
+  else if(progress!==null&&progress>75)flags.push("edge lines meet very soon");
   const broken=lastClose!==null&&!apexPassed&&
     (rising?lastClose<loLast:lastClose>upLast);
   const wrongSide=lastClose!==null&&!apexPassed&&
@@ -3323,10 +3323,10 @@ function abcdStats(d){
   const pair=Math.abs(r-0.618)<=Math.abs(r-0.786)
     ?"0.618 C / 1.618 BC pair":"0.786 C / 1.272 BC pair";
   const flags=[];
-  if(r<0.5)flags.push("shallow-c");
-  if(r>0.786)flags.push("deep-c");
-  if(bcBars>2*Math.max(1,abBars))flags.push("slow-retracement");
-  if(projTime<lastT)flags.push("d-time-past");
+  if(r<0.5)flags.push("third point came back only a little");
+  if(r>0.786)flags.push("third point came back a lot");
+  if(bcBars>2*Math.max(1,abBars))flags.push("dip back took very long");
+  if(projTime<lastT)flags.push("finish point time already past");
   const beyond=lastClose!==null&&(bullish?lastClose<=d127:lastClose>=d127);
   const inZone=lastClose!==null&&!beyond&&
     (bullish?lastClose<=dPrice:lastClose>=dPrice);
@@ -3355,12 +3355,12 @@ function abcdStats(d){
    CLOSE below the middle line, never a wick; a double bottom is
    the mirror, two similar troughs with the bounce high as
    middle line, confirmed by a close above it; classic guides
-   accept the second peak/trough within about 3% of the first;
+   accept the second peak or dip within about 3% of the first;
    the height-based target is the pattern height drawn ahead
    beyond the middle line; invalidation is beyond the higher peak
    / lower dip). Here height uses the AVERAGE of the two
    peaks/troughs minus/plus the middle line, so one slightly
-   higher peak does not inflate the target; a peak/trough
+   higher peak does not inflate the target; a peak or dip
    difference over 3% is saved and flagged, not rejected.
    Invalid geometry (out of time order, span <5 candles, B not
    the opposite high or low so the swings do not alternate,
@@ -3386,7 +3386,7 @@ function doubleStats(d){
   const heightPct=height/neck*100;
   const diffPct=Math.abs(d.a.price-d.c.price)/avg*100;
   const flags=[];
-  if(diffPct>3)flags.push(top?"unequal-peaks":"unequal-troughs");
+  if(diffPct>3)flags.push(top?"peaks not near-equal":"dips not near-equal");
   const lastT=last?last.time:d.c.time,lastClose=last?last.close:null;
   const invalidated=lastClose!==null&&(top?lastClose>invalidation:lastClose<invalidation);
   const confirmed=lastClose!==null&&!invalidated&&(top?lastClose<neck:lastClose>neck);
@@ -3444,8 +3444,8 @@ function gannStats(d){
     priceNow:at(ratio,lastT),priceAtB:at(ratio,d.b.time)}));
   const one=rays[4].priceNow,two=rays[5].priceNow,half=rays[3].priceNow;
   const flags=[];
-  if(Math.abs(slopePct)>1.5)flags.push("steep-scale");
-  if(spanBars<10)flags.push("short-scale");
+  if(Math.abs(slopePct)>1.5)flags.push("fan very steep");
+  if(spanBars<10)flags.push("fan drawn over few candles");
   const strong=v=>lastClose!==null&&dir*(lastClose-v)>0;
   const pos=lastClose===null?""
     :strong(two)?"last close beyond the fast fan line on the strong side — fastest line still holding"
@@ -3523,11 +3523,11 @@ function xabcdStats(d){
   const projTime=d.d.time+(d.c.time-d.b.time);
   const lastT=last?last.time:d.d.time,lastClose=last?last.close:null;
   const flags=[];
-  if(rB<fam.bLo||rB>fam.bHi)flags.push("b-off-ratio");
-  if(rC<0.5)flags.push("shallow-c");
-  if(rC>0.786)flags.push("deep-c");
-  if((przHi-przLo)/dPrice>0.03)flags.push("wide-prz");
-  if(projTime<lastT)flags.push("d-time-past");
+  if(rB<fam.bLo||rB>fam.bHi)flags.push("second point size off the usual pattern");
+  if(rC<0.5)flags.push("third point came back only a little");
+  if(rC>0.786)flags.push("third point came back a lot");
+  if((przHi-przLo)/dPrice>0.03)flags.push("turn-back zone very wide");
+  if(projTime<lastT)flags.push("finish point time already past");
   const beyond=lastClose!==null&&(bullish?lastClose<invalid:lastClose>invalid);
   const inPrz=lastClose!==null&&!beyond&&lastClose>=przLo&&lastClose<=przHi;
   const reached=lastClose!==null&&!beyond&&!inPrz&&
@@ -3598,12 +3598,12 @@ function ewabcStats(d){
   const type="ABC "+kindName+" correction "+(down?"down":"up");
   const invalid=d.a.price;
   const flags=[];
-  if(rB<0.382)flags.push("shallow-b");
-  if(rB>0.786&&rB<0.90)flags.push("deep-b");
-  if(rB>=0.90&&rB<=1.0)flags.push("flat-b");
-  if(rB>1.0)flags.push("expanded-flat");
-  if(down?d.d.price>d.b.price:d.d.price<d.b.price)flags.push("truncated-c");
-  if(rC>1.272)flags.push("extended-c");
+  if(rB<0.382)flags.push("second point came back only a little");
+  if(rB>0.786&&rB<0.90)flags.push("second point came back a lot");
+  if(rB>=0.90&&rB<=1.0)flags.push("second point came back almost fully");
+  if(rB>1.0)flags.push("second point went beyond the start");
+  if(down?d.d.price>d.b.price:d.d.price<d.b.price)flags.push("third point fell short");
+  if(rC>1.272)flags.push("third point went very far");
   const lastT=last?last.time:d.d.time,lastClose=last?last.close:null;
   const beyondStart=lastClose!==null&&(down?lastClose>invalid:lastClose<invalid);
   const extending=lastClose!==null&&!beyondStart&&
@@ -3684,10 +3684,10 @@ function flatChanStats(d){
   const flags=[];
   if(Math.abs(d.b.price/d.a.price-1)*100<0.75)flags.push("sloping line almost flat");
   if(diverging)flags.push("spreading apart");
-  if(apexPassed)flags.push("meeting-point passed");
+  if(apexPassed)flags.push("edge lines already met");
   if(crossedNow)flags.push("edge lines crossed");
   if(slopedNow<=0)flags.push("sloping line below zero");
-  if(measured===null)flags.push("measured-below-zero");
+  if(measured===null)flags.push("same-size level below zero");
   const lo=Math.min(flat,slopedNow),hi=Math.max(flat,slopedNow);
   const stateNow=lastClose===null?"":lastClose>hi?"above":lastClose<lo?"below":"inside";
   return{top,type,flat,slope,slopePerBar,slopePct,spanBars,step,
@@ -3778,8 +3778,8 @@ function disjointStats(d){
   const flags=[];
   if(nearParallel)flags.push("almost parallel");
   if((ovEnd-ovStart)/step<5)flags.push("short overlap");
-  if(apexPassed)flags.push("meeting-point passed");
-  if(crossedNow)flags.push("crossed-edges");
+  if(apexPassed)flags.push("edge lines already met");
+  if(crossedNow)flags.push("edge lines crossed");
   if(e1Now<=0||e2Now<=0)flags.push("edge line below zero");
   const lo=Math.min(e1Now,e2Now),hi=Math.max(e1Now,e2Now);
   const stateNow=lastClose===null?"":lastClose>hi?"above":lastClose<lo?"below":"inside";
@@ -3851,7 +3851,7 @@ function brushStats(d){
     Math.abs(end-start)<=height*0.2;
   const flags=[];
   if(closed)flags.push("closed loop");
-  if(back>0)flags.push("backtracking");
+  if(back>0)flags.push("line goes back in time");
   const lastClose=last?last.close:null;
   const stateNow=lastClose===null?"unknown"
     :lastClose>hi?"above":lastClose<lo?"below":"inside";
@@ -3978,7 +3978,7 @@ function openCalloutModal(d,list){
       window.tbRound53Stats.last="callout:done"}
     const st=calloutStats(d);
     toast("Callout “"+d.text+"” placed and saved ("+
-      DataAdapter.mode(state.symbol).toLowerCase()+" candles) — label "+
+      priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — label "+
       (st?st.where:"")+", pointing at "+fmt(d.a.price)+
       (st&&st.targetDistPct!==null?" ("+(st.targetDistPct>=0?"+":"")+
         st.targetDistPct.toFixed(1)+"% from last close)":"")+
@@ -4076,7 +4076,7 @@ function arrowStats(d){
    from a press-drag-release, but it is a different tool: a
    wide see-through band swept over price action so the
    candles stay visible underneath, where the brush is a
-   thin solid sketch line. Pattern, public-web text read
+   thin solid drawn line. Pattern, public-web text read
    26 Dec 2026, own code: TradingView highlighter support
    page — freely draw semi-transparent strokes, click-hold-
    drag-release, emphasise price action / candlestick
@@ -4130,7 +4130,7 @@ function highlighterStats(d){
     Math.abs(end-start)<=Math.max(height*0.2,centre*0.002);
   const flags=[];
   if(closed)flags.push("closed loop");
-  if(back>0)flags.push("backtracking");
+  if(back>0)flags.push("line goes back in time");
   if(heightPct>15)flags.push("wide band");
   const lastClose=last?last.close:null;
   const stateNow=lastClose===null?"unknown"
@@ -4208,10 +4208,10 @@ function schiffStats(d){
   const loNow=Math.min(tineBNow,tineCNow),hiNow=Math.max(tineBNow,tineCNow);
   const widthPctNow=medianNow>0?width/medianNow*100:null;
   const flags=[];
-  if(rising?d.c.price<d.a.price:d.c.price>d.a.price)flags.push("c-beyond-a");
-  if(slope&&Math.sign(slope)!==Math.sign(leg1))flags.push("median-against-leg");
-  if(Math.abs(slopePct)<0.01)flags.push("near-flat-median");
-  if(loNow<=0)flags.push("tine-below-zero");
+  if(rising?d.c.price<d.a.price:d.c.price>d.a.price)flags.push("third point beyond the first");
+  if(slope&&Math.sign(slope)!==Math.sign(leg1))flags.push("middle line against the move");
+  if(Math.abs(slopePct)<0.01)flags.push("middle line almost flat");
+  if(loNow<=0)flags.push("side line below zero");
   const stateNow=lastClose===null?"":lastClose>hiNow?"above"
     :lastClose<loNow?"below":"inside";
   const vsMedian=lastClose===null?"":lastClose>medianNow?"above the median"
@@ -4293,10 +4293,10 @@ function modSchiffStats(d){
   const loNow=Math.min(tineBNow,tineCNow),hiNow=Math.max(tineBNow,tineCNow);
   const widthPctNow=medianNow>0?width/medianNow*100:null;
   const flags=[];
-  if(rising?d.c.price<d.a.price:d.c.price>d.a.price)flags.push("c-beyond-a");
-  if(slope&&Math.sign(slope)!==Math.sign(leg1))flags.push("median-against-leg");
-  if(Math.abs(slopePct)<0.01)flags.push("near-flat-median");
-  if(loNow<=0)flags.push("tine-below-zero");
+  if(rising?d.c.price<d.a.price:d.c.price>d.a.price)flags.push("third point beyond the first");
+  if(slope&&Math.sign(slope)!==Math.sign(leg1))flags.push("middle line against the move");
+  if(Math.abs(slopePct)<0.01)flags.push("middle line almost flat");
+  if(loNow<=0)flags.push("side line below zero");
   const stateNow=lastClose===null?"":lastClose>hiNow?"above"
     :lastClose<loNow?"below":"inside";
   const vsMedian=lastClose===null?"":lastClose>medianNow?"above the median"
@@ -5412,7 +5412,7 @@ function setTool(tool){
   else if(tool==="hs"){hint.textContent="Head and shoulders: click the left shoulder (first peak, or first dip for the upside-down pattern) — then middle line point, head, middle line point, right shoulder · Esc to cancel";hint.classList.add("open")}
   else if(tool==="wedge"){hint.textContent="Wedge: click turning point A (first high or low) — four turning points taking turns A, B, C, D, both edge lines sloping the same way and coming together · Esc to cancel";hint.classList.add("open")}
   else if(tool==="abcd"){hint.textContent="ABCD pattern: click turning point A (start of the strong move) — then B (end of the strong move), then C (end of the dip back, 38.2–88.6% of AB); D completes where CD = AB · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="double"){hint.textContent="Double top / bottom: click the first peak or dip — then the middle line swing between them, then the second peak or dip near the first · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="double"){hint.textContent="Double top / bottom: click the first peak or dip — then the middle turning point between them, then the second peak or dip near the first · Esc to cancel";hint.classList.add("open")}
   else if(tool==="gann"){hint.textContent="Gann fan: click the turning point (low for a rising fan, high for a falling fan) — then click a point the 1x1 ray should pass through, that sets how much the 1x1 line rises per candle · Esc to cancel";hint.classList.add("open")}
   else if(tool==="xabcd"){hint.textContent="XABCD harmonic: click turning point X (start of the XA move) — then A, B (how deep B dips names Gartley / Bat / Butterfly), then C; D turn-back zone draws ahead from those dip sizes · Esc to cancel";hint.classList.add("open")}
   else if(tool==="ewabc"){hint.textContent="Elliott correction ABC: click point 0 (start of wave A, against the earlier price direction) — then A end, B end (B coming-back size names zigzag / flat / wider flat), then C end; C=A target draws ahead from B end · Esc to cancel";hint.classList.add("open")}
@@ -5420,7 +5420,7 @@ function setTool(tool){
   else if(tool==="disjoint"){hint.textContent="Two-line channel: click the first point on the first edge line — then a second point on it, then two points on the second edge line; each edge line slopes on its own (widening or coming together) · Esc to cancel";hint.classList.add("open")}
   else if(tool==="brush"){hint.textContent="Brush freehand: press on the chart, drag to draw (circle a pattern, mark a zone, draw your expected path), release to save — snap-to-candle does not move the stroke · Esc to cancel";hint.classList.add("open")}
   else if(tool==="highlighter"){hint.textContent="Highlighter: press on the chart, drag to sweep a wide see-through band over a group of candles or a zone (candles stay visible under it), release to save — magnet snapping does not move it · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="arrow"){hint.textContent="Arrow: click the tail first, then click the tip — point at a break-out candle, a level or your expected path · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="arrow"){hint.textContent="Arrow: click the tail first, then click the tip — point at a strong candle, a level or your expected path · Esc to cancel";hint.classList.add("open")}
   else if(tool==="callout"){hint.textContent="Callout: click the candle or level the note is about first, then click where the text label should sit — you type the note after · Esc to cancel";hint.classList.add("open")}
   else if(tool==="flagmark"){hint.textContent="Flag mark: click once on the candle or level to mark it — no typing, distance from last close calculated · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click turning point A (start of the move) · Esc to cancel";hint.classList.add("open")}
@@ -6280,62 +6280,60 @@ chart.subscribeClick(param=>{
       renderDrawings();
       if(kind==="callout"){openCalloutModal(d,list)}
       else if(kind==="measure"){const m=measureStats(d);
-        toast(`Measured ₹${fmt(d.a.price)} → ₹${fmt(d.b.price)} · ${signedNum(m.pct,2)}%${m.bars!==null?" · "+Math.abs(m.bars)+" candle"+(Math.abs(m.bars)===1?"":"s"):""}${m.r!==null?" · "+m.r.toFixed(2)+" times the risk, exit 1.5× the usual daily movement away":""} (${DataAdapter.mode(state.symbol).toLowerCase()} candles).`)}
+        toast(`Measured ₹${fmt(d.a.price)} → ₹${fmt(d.b.price)} · ${signedNum(m.pct,2)}%${m.bars!==null?" · "+Math.abs(m.bars)+" candle"+(Math.abs(m.bars)===1?"":"s"):""}${m.r!==null?" · "+m.r.toFixed(2)+" times the risk, exit 1.5× the usual daily movement away":""} (${priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()}).`)}
       else toast(kind==="fib"?"Fibonacci levels drawn and saved."
         :kind==="ray"?"Ray drawn and saved — extends to the right edge."
         :kind==="rect"?"Zone box drawn and saved"+(squared?" — perfect square, equal width and height.":".")
         :kind==="ellipse"?"Oval drawn and saved"+(squared?" — perfect circle, equal width and height.":".")
         :kind==="pitchfork"?(()=>{const mp=(d.b.price+d.c.price)/2;
             if(window.tbRound33Stats){window.tbRound33Stats.drawn++;window.tbRound33Stats.last="pitchfork:done"}
-            return "Andrews pitchfork drawn and saved — middle line from A through the halfway point of B–C ("+fmt(mp)+"), side lines run alongside through B and C. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
+            return "Andrews pitchfork drawn and saved — middle line from A through the halfway point of B–C (₹"+fmt(mp)+"), side lines run alongside through B and C. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
         :kind==="modschiff"?(()=>{const st=modSchiffStats(d);
             if(window.tbRound50Stats){window.tbRound50Stats.drawn++;window.tbRound50Stats.last="modschiff:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" prices) — start ₹"+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — start ₹"+
               fmt(st.anchor.price)+" at the halfway point of A–B (halfway in time and price), middle line "+
               (st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle"+
               (st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+
-                "% of the Andrews slope on the same turning points)":"")+
-              ", median now "+fmt(st.medianNow)+", side lines now "+fmt(st.loNow)+
-              " – "+fmt(st.hiNow)+", width "+fmt(st.width)+
+                "% as steep as the Andrews version)":"")+
+              ", middle line now ₹"+fmt(st.medianNow)+", side lines now ₹"+fmt(st.loNow)+
+              " – ₹"+fmt(st.hiNow)+", gap ₹"+fmt(st.width)+
               (st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":"")+". "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+". ":"")+
-              "Middle line runs alongside A–C and the C side line is that line extended — gentlest fork for a weak price direction; wait for clean touches before trusting it. "+
+              "Middle line runs alongside A–C and the C side line is that line extended — gentlest pitchfork for a weak price direction; wait for clear touches before trusting it. "+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Modified Schiff pitchfork saved."})()
         :kind==="schiff"?(()=>{const st=schiffStats(d);
             if(window.tbRound49Stats){window.tbRound49Stats.drawn++;window.tbRound49Stats.last="schiff:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" prices) — start ₹"+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — start ₹"+
               fmt(st.anchor.price)+" on A's candle (halfway in price to B), middle line "+
               (st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle"+
               (st.flatRatio!==null?" ("+Math.round(st.flatRatio*100)+
-                "% of the Andrews slope on the same turning points)":"")+
-              ", median now "+fmt(st.medianNow)+", side lines now "+fmt(st.loNow)+
-              " – "+fmt(st.hiNow)+", width "+fmt(st.width)+
+                "% as steep as the Andrews version)":"")+
+              ", middle line now ₹"+fmt(st.medianNow)+", side lines now ₹"+fmt(st.loNow)+
+              " – ₹"+fmt(st.hiNow)+", gap ₹"+fmt(st.width)+
               (st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":"")+". "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+". ":"")+
-              "Flatter fork for a steep A–B move — wait for clean touches on the side lines before trusting it. "+
+              "Flatter pitchfork for a steep A–B move — wait for clear touches on the side lines before trusting it. "+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Schiff pitchfork saved."})()
         :kind==="fibext"?(()=>{const lv=r=>fmt(d.c.price+r*(d.b.price-d.a.price));
             if(window.tbRound34Stats){window.tbRound34Stats.drawn++;window.tbRound34Stats.last="fibext:done"}
-            return "Fibonacci levels ahead drawn and saved — from C: 61.8% "+lv(.618)+", 100% "+lv(1)+", 161.8% "+lv(1.618)+". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
+            return "Fibonacci levels ahead drawn and saved — from C: 61.8% ₹"+lv(.618)+", 100% ₹"+lv(1)+", 161.8% ₹"+lv(1.618)+". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
         :kind==="regchan"?(()=>{const st=regChanStats(d);
             if(window.tbRound35Stats){window.tbRound35Stats.drawn++;window.tbRound35Stats.last="regchan:done"}
-            return st?("Best-fit channel on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
-              " candles — moving "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, usual movement ₹"+fmt(st.sigma)+
+            return st?("Best-fit channel on "+st.n+" candles ("+priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — moving "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, usual movement ₹"+fmt(st.sigma)+
               ", last close is "+Math.abs(st.z).toFixed(1)+" usual moves "+(st.z>=0?"above":"below")+
               " the middle line. Dashed lines carry the channel to the latest candle. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Best-fit channel saved."})()
         :kind==="frvp"?(()=>{const st=frvpStats(d);
             if(window.tbRound36Stats){window.tbRound36Stats.drawn++;window.tbRound36Stats.last="frvp:done"}
-            return st?("Busiest-price view on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
-              " candles — busiest price ₹"+fmt(st.pocPrice)+", busy range ₹"+fmt(st.val)+"–₹"+fmt(st.vah)+
+            return st?("Busiest-price view on "+st.n+" candles ("+priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — busiest price ₹"+fmt(st.pocPrice)+", busy range ₹"+fmt(st.val)+"–₹"+fmt(st.vah)+
               " ("+st.vaShare.toFixed(0)+"% of the trading in this range), last close "+st.pos+
               " ("+(st.pocDistPct>=0?"+":"")+st.pocDistPct.toFixed(1)+"% vs busiest price). "+
               "Trading spread across each candle's high–low — a close guess, not every single trade. "+
@@ -6344,85 +6342,84 @@ chart.subscribeClick(param=>{
         :kind==="hs"?(()=>{const st=hsStats(d);
             if(window.tbRound39Stats){window.tbRound39Stats.drawn++;window.tbRound39Stats.last="hs:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — height "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — height ₹"+
               fmt(st.height)+" ("+st.heightPct.toFixed(1)+"%), "+st.neckKind+
-              " middle line now "+fmt(st.neckNow)+", height-based target "+fmt(st.target)+
+              " middle line now ₹"+fmt(st.neckNow)+", height-based guide level ₹"+fmt(st.target)+
               ", shoulders differ "+st.shoulderDiffPct.toFixed(0)+"% of height. "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.broken?"Last close is through the middle line — pattern complete on a close. "
                 :"Not complete until a close through the middle line. ")+
-              "Invalid beyond the right shoulder at "+fmt(st.invalidPrice)+
+              "Cancelled beyond the right shoulder at ₹"+fmt(st.invalidPrice)+
               ". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Head and shoulders saved."})()
         :kind==="elliott"?(()=>{const st=elliottStats(d);
             if(window.tbRound38Stats){window.tbRound38Stats.drawn++;window.tbRound38Stats.last="elliott:done"}
             return st?("Elliott impulse "+st.direction+" 0-1-2-3-4-5 drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — wave 2 came back "+
-              st.w2RetracePct.toFixed(0)+"% of W1, W3 "+st.w3xW1.toFixed(2)+"x W1, wave 4 came back "+
-              st.w4RetracePct.toFixed(0)+"% of W3, W5 "+st.w5xW1.toFixed(2)+"x W1"+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — wave 2 came back "+
+              st.w2RetracePct.toFixed(0)+"% of the first move, third move "+st.w3xW1.toFixed(2)+" times the first, wave 4 came back "+
+              st.w4RetracePct.toFixed(0)+"% of the third move, fifth move "+st.w5xW1.toFixed(2)+" times the first"+
               (st.wave5Beyond?", wave 5 beyond wave 3 end":", wave 5 short of wave 3 end")+". "+
               (st.broken.length?"Wave rule "+st.broken.join(", ")+" broken — count saved and flagged, recount or treat with care."
                 :"All 4 wave rules pass.")+
-              " Invalid if price crosses wave 0 at "+fmt(st.invalidPrice)+
-              ". Subjective count — marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              " Cancelled if price crosses the start (wave 0) at ₹"+fmt(st.invalidPrice)+
+              ". Counting waves is a matter of opinion — marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Elliott impulse saved."})()
         :kind==="disjoint"?(()=>{const st=disjointStats(d);
             if(window.tbRound47Stats){window.tbRound47Stats.drawn++;window.tbRound47Stats.last="disjoint:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — edge 1 "+
-              (st.slopePct1>=0?"+":"")+st.slopePct1.toFixed(2)+"% per candle, edge 2 "+
-              (st.slopePct2>=0?"+":"")+st.slopePct2.toFixed(2)+"% per candle. Width "+
-              fmt(st.widthStart)+" → "+fmt(st.widthEnd)+" across the overlap, now "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — first edge line moves "+
+              (st.slopePct1>=0?"+":"")+st.slopePct1.toFixed(2)+"% per candle, second "+
+              (st.slopePct2>=0?"+":"")+st.slopePct2.toFixed(2)+" candles. Gap ₹"+
+              fmt(st.widthStart)+" → ₹"+fmt(st.widthEnd)+" across the overlap, now ₹"+
               fmt(st.widthNow)+(st.widthPctNow!==null?" ("+st.widthPctNow.toFixed(1)+"%)":"")+
-              "; edge 1 now "+fmt(st.e1Now)+", edge 2 now "+fmt(st.e2Now)+". "+
+              "; edge lines now at ₹"+fmt(st.e1Now)+" and ₹"+fmt(st.e2Now)+". "+
               (st.converging?(st.barsToApex>=0
                   ?"Edge lines come together — they meet in about "+Math.round(st.barsToApex)+" candles away. "
                   :"Edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago. ")
                 :st.diverging?"Edge lines spread apart — width is growing, they do not meet ahead. "
-                :"Edge lines run almost alongside each other — that is a parallel channel shape. ")+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+                :"Edge lines run almost alongside each other — that is a same-width channel shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.stateNow==="inside"?"Last close is inside the channel. "
                 :st.stateNow==="above"?"Last close is above both edges. "
                 :st.stateNow==="below"?"Last close is below both edges. ":"")+
-              "Both edges are hand-fitted — require clean touches on each before trusting it. "+
+              "Both edge lines are drawn by hand — wait for clear touches on each before trusting it. "+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Two-line channel saved."})()
         :kind==="arrow"?(()=>{const st=arrowStats(d);
             if(window.tbRound52Stats){window.tbRound52Stats.drawn++;window.tbRound52Stats.last="arrow:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — tail "+
-              fmt(d.a.price)+" → tip "+fmt(d.b.price)+" ("+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — tail ₹"+
+              fmt(d.a.price)+" → tip ₹"+fmt(d.b.price)+" ("+
               (st.pct>=0?"+":"")+st.pct.toFixed(2)+"% over "+
               Math.round(Math.abs(st.spanBars))+" candles"+
               (st.slopePct!==null?", "+(st.slopePct>=0?"+":"")+
                 st.slopePct.toFixed(2)+"% per candle":"")+"). "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean arrow. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Arrow looks fine. ")+
               (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+
                 (st.tipDistPct!==null?" (tip "+(st.tipDistPct>=0?"+":"")+
                   st.tipDistPct.toFixed(1)+"% from last close)":"")+". ":"")+
-              "Marking only — point at a candle or level for your record; "+
-              "marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+              "Marking only — point at a candle or level for your record; no order is placed. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Arrow saved."})()
         :kind==="flatchan"?(()=>{const st=flatChanStats(d);
             if(window.tbRound46Stats){window.tbRound46Stats.drawn++;window.tbRound46Stats.last="flatchan:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — flat level "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — flat level ₹"+
               fmt(st.flat)+", sloping edge line "+(st.slopePct>=0?"+":"")+
               st.slopePct.toFixed(2)+"% per candle over "+Math.round(st.spanBars)+
-              " candles, now "+fmt(st.slopedNow)+". Width now "+fmt(st.heightNow)+
+              " candles, now at ₹"+fmt(st.slopedNow)+". Gap now ₹"+fmt(st.heightNow)+
               (st.heightPctNow!==null?" ("+st.heightPctNow.toFixed(1)+"%)":"")+
-              ", height at A "+fmt(st.heightStart)+
-              (st.measured!==null?", measured level beyond flat "+fmt(st.measured):"")+
+              ", gap at the start ₹"+fmt(st.heightStart)+
+              (st.measured!==null?", same-size level past the flat line ₹"+fmt(st.measured):"")+
               ". "+(st.converging?(st.barsToApex>=0
                   ?"Edge lines come together — they meet in about "+Math.round(st.barsToApex)+" candles away. "
                   :"Edge lines met about "+Math.abs(Math.round(st.barsToApex))+" candles ago. ")
                 :st.diverging?"Edge lines spread apart — width is growing, they do not meet ahead. "
                 :"Sloped line runs alongside the flat line — width stays the same. ")+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.stateNow==="inside"?"Last close is inside the channel. "
                 :st.stateNow==="above"?"Last close is above both edge lines. "
                 :st.stateNow==="below"?"Last close is below both edge lines. ":"")+
@@ -6431,134 +6428,134 @@ chart.subscribeClick(param=>{
         :kind==="ewabc"?(()=>{const st=ewabcStats(d);
             if(window.tbRound45Stats){window.tbRound45Stats.drawn++;window.tbRound45Stats.last="ewabc:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — B came back "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — B came back "+
               (st.rB*100).toFixed(1)+"% of A, C is "+st.rC.toFixed(3)+"× A. "+
-              "Targets from B end: 0.618 at "+fmt(st.t618)+", C=A at "+fmt(st.t100)+
+              "Guide levels from the second move's end: ₹"+fmt(st.t618)+", ₹"+fmt(st.t100)+" (same size as the first move)"+
               (st.distPct!==null?" ("+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+
-                "% from last close)":"")+", 1.618 at "+fmt(st.t1618)+". "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
+                "% from last close)":"")+", and ₹"+fmt(st.t1618)+". "+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
                 " — drawing saved, treat with care. "):"Levels match the usual pattern. ")+
               (st.beyondStart?"Last close is back beyond the start of A — correction cancelled. "
-                :st.extending?"Last close is beyond the C end, deeper in the correction direction — C still extending. "
+                :st.extending?"Last close is beyond the third move's end — the third move is still going. "
                 :st.backBeyondB?"Last close is back beyond the B end toward the start of A — correction may be over. "
                 :"Last close is between the B end and C end — inside the C move range. ")+
-              "Invalid beyond "+fmt(st.invalid)+" (start of A). Counts are subjective. "+
+              "Cancelled beyond ₹"+fmt(st.invalid)+" (the start). Counting waves is a matter of opinion. "+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Elliott correction ABC saved."})()
         :kind==="xabcd"?(()=>{const st=xabcdStats(d);
             if(window.tbRound44Stats){window.tbRound44Stats.drawn++;window.tbRound44Stats.last="xabcd:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — B came back "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — B came back "+
               (st.rB*100).toFixed(1)+"% of XA, C came back "+(st.rC*100).toFixed(1)+
-              "% of AB. D/PRZ "+fmt(st.przLo)+"–"+fmt(st.przHi)+" (D "+fmt(st.dPrice)+
-              " at "+st.fam.dRatio+" of XA"+
+              "% of AB. Turn-back zone ₹"+fmt(st.przLo)+"–₹"+fmt(st.przHi)+" (middle ₹"+fmt(st.dPrice)+
+              " at "+st.fam.dRatio+" of the first move"+
               (st.distPct!==null?", "+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+
-                "% from last close":"")+"); AB=CD other possible D "+fmt(st.dAbcd)+
-              (st.crab>0?", Crab deep other possible D "+fmt(st.crab):"")+
-              ". Reversal targets from D: 0.382 at "+fmt(st.t1)+", 0.618 at "+fmt(st.t2)+
-              " of AD. "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
+                "% from last close":"")+"); matching-move other possible finish point ₹"+fmt(st.dAbcd)+
+              (st.crab>0?", deeper other possible finish point ₹"+fmt(st.crab):"")+
+              ". Turn-back guide levels ₹"+fmt(st.t1)+" and ₹"+fmt(st.t2)+
+              ". "+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
                 " — drawing saved, treat with care. "):"Levels match the usual pattern. ")+
               (st.beyond?"Last close is beyond the cancel level — pattern broken. "
-                :st.inPrz?"Last close is inside the turn-back zone — watch for a reversal reaction, the zone alone is not a signal. "
+                :st.inPrz?"Last close is inside the turn-back zone — watch whether price turns back; the zone alone is not a reason to act. "
                 :st.reached?"Last close is past the turn-back zone but not beyond the cancel level — a deep finish. "
                 :st.backPastC?"Last close is back beyond C — CD move has not started yet. "
-                :"Not complete until price reaches the PRZ. ")+
-              "Invalid beyond "+fmt(st.invalid)+
+                :"Not complete until price reaches the turn-back zone. ")+
+              "Cancelled beyond ₹"+fmt(st.invalid)+
               ". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"XABCD harmonic saved."})()
         :kind==="gann"?(()=>{const st=gannStats(d);
             if(window.tbRound43Stats){window.tbRound43Stats.drawn++;window.tbRound43Stats.last="gann:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" prices) — start ₹"+
-              fmt(d.a.price)+", middle line rises "+(st.slope>=0?"+":"")+fmt(st.slope)+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — start ₹"+
+              fmt(d.a.price)+", middle line moves "+signedInr(st.slope)+
               " per candle ("+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+
               "% per candle over "+st.spanBars+" candles). Nine fan lines, slowest to fastest; at the "+
               "latest candle the fast line is ₹"+fmt(st.twoNow)+", the middle line is ₹"+fmt(st.oneNow)+
               ", the slow line is ₹"+fmt(st.halfNow)+". "+
               (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+". ":"")+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — scale saved, treat the lines with care. "):"")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — fan saved, treat the lines with care. "):"")+
               "The middle line uses your clicked rise per candle, not a fixed 45° on screen — zoom changes the angle, the rise per candle stays. "+
               "Lines only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Gann fan saved."})()
         :kind==="double"?(()=>{const st=doubleStats(d);
             if(window.tbRound42Stats){window.tbRound42Stats.drawn++;window.tbRound42Stats.last="double:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — "+
-              (st.top?"peaks ":"troughs ")+fmt(d.a.price)+" / "+fmt(d.c.price)+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — "+
+              (st.top?"peaks ₹":"dips ₹")+fmt(d.a.price)+" / ₹"+fmt(d.c.price)+
               " ("+st.diffPct.toFixed(1)+"% apart"+
-              (st.flags.length?(", flag: "+st.flags.join(", ")+
-                " — over the classic ~3% equality, drawing saved, treat with care"):"")+
-              "). Neckline "+fmt(st.neck)+", height "+fmt(st.height)+
-              " ("+st.heightPct.toFixed(1)+"%), height-based target "+fmt(st.target)+
-              " (height drawn ahead beyond the middle line), invalidation beyond "+
+              (st.flags.length?(", note: "+st.flags.join(", ")+
+                " — more than the usual near-equal 3%, drawing saved, treat with care"):"")+
+              "). Middle line ₹"+fmt(st.neck)+", height ₹"+fmt(st.height)+
+              " ("+st.heightPct.toFixed(1)+"%), height-based guide level ₹"+fmt(st.target)+
+              " (height drawn ahead beyond the middle line), cancelled beyond ₹"+
               fmt(st.invalidation)+". "+
               (st.invalidated?"Last close is beyond the "+
                   (st.top?"higher peak":"lower dip")+" — pattern cancelled. "
-                :st.confirmed?"Last close is through the middle line — confirmed by close. "
-                :"Not confirmed — confirmation needs a close through the middle line — a thin spike through it is not enough. ")+
+                :st.confirmed?"Last close is through the middle line — shape complete on a close. "
+                :"Not complete — needs a close through the middle line; a thin spike through it is not enough. ")+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Double top/bottom saved."})()
         :kind==="abcd"?(()=>{const st=abcdStats(d);
             if(window.tbRound41Stats){window.tbRound41Stats.drawn++;window.tbRound41Stats.last="abcd:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — C came back "+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — C came back "+
               (st.r*100).toFixed(1)+"% of AB ("+
-              (st.ideal?"classic 61.8–78.6% zone":"outside the classic zone")+", "+
-              st.pair+"). D completes where CD = AB at "+fmt(st.dPrice)+
+              (st.ideal?"usual 61.8–78.6% zone":"outside the usual zone")+", "+
+              st.pair+"). Finish point, where the last move matches the first, at ₹"+fmt(st.dPrice)+
               (st.distPct!==null?" ("+(st.distPct>=0?"+":"")+st.distPct.toFixed(1)+
                 "% from last close)":"")+
-              "; 1.272 extension "+fmt(st.d127)+", 1.618 extension "+fmt(st.d1618)+
-              ". Reversal targets from D: 0.382 at "+fmt(st.t1)+", 0.618 at "+fmt(st.t2)+
+              "; further guide levels ₹"+fmt(st.d127)+" and ₹"+fmt(st.d1618)+
+              ". Turn-back guide levels ₹"+fmt(st.t1)+" and ₹"+fmt(st.t2)+
               ". AB took "+st.abBars+" candles, BC "+st.bcBars+
-              " candles — time-symmetric D "+(st.barsToProj>=0?"in ~"+st.barsToProj+" candles"
+              " candles — finish point lines up in time "+(st.barsToProj>=0?"in ~"+st.barsToProj+" candles"
                 :"was ~"+Math.abs(st.barsToProj)+" candles ago")+". "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
               (st.beyond?"Last close is beyond the further level — the move went too far. "
                 :st.inZone?"Last close is inside the finish zone — watch whether price turns back; the last point alone is not a reason to act. "
                 :st.backPastC?"Last close is back beyond C — CD move has not started yet. "
-                :"Not complete until price reaches D. ")+
-              "Invalid beyond the 1.272 extension at "+fmt(st.d127)+
+                :"Not complete until price reaches the finish point. ")+
+              "Cancelled beyond the further guide level at ₹"+fmt(st.d127)+
               ". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"ABCD saved."})()
         :kind==="wedge"?(()=>{const st=wedgeStats(d);
             if(window.tbRound40Stats){window.tbRound40Stats.drawn++;window.tbRound40Stats.last="wedge:done"}
             return st?(st.type+" drawn and saved ("+
-              DataAdapter.mode(state.symbol).toLowerCase()+" candles) — "+st.bias+
+              priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+") — "+st.bias+
               ", height "+fmt(st.height)+" ("+st.heightPct.toFixed(1)+
-              "%), squeezed "+st.compressionPct.toFixed(0)+"%"+
+              "%), narrowed "+st.compressionPct.toFixed(0)+"%"+
               (st.barsToApex!==null?(st.barsToApex>=0?", edge lines meet in about "+st.barsToApex+
                 " candles away ("+st.progress.toFixed(0)+"% of the way there)"
                 :", edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):"")+
-              ". Break edge line now "+fmt(st.breakNow)+
-              ", height-based target "+fmt(st.target)+
-              " (widest height drawn ahead from the break), wedge start "+
+              ". Break-out edge line now ₹"+fmt(st.breakNow)+
+              ", height-based guide level ₹"+fmt(st.target)+
+              " (widest height drawn ahead from the break-out), wedge start ₹"+
               fmt(st.startLevel)+". "+
-              (st.flags.length?("Flag: "+st.flags.join(", ")+
-                " — drawing saved, treat with care. "):"Clean shape. ")+
-              (st.broken?"Last close confirms the break. "
-                :st.wrongSide?"Last close is beyond the opposite edge line — wedge failed. "
+              (st.flags.length?("Note: "+st.flags.join(", ")+
+                " — drawing saved, treat with care. "):"Shape looks fine. ")+
+              (st.broken?"Last close is through the break-out edge line. "
+                :st.wrongSide?"Last close is beyond the opposite edge line — shape failed. "
                 :st.apexPassed?"Edge lines already met — draw again on newer turning points. "
-                :"Not complete until a close through the break edge line. ")+
-              "Pattern fails beyond the opposite turning point at "+fmt(st.invalidPrice)+
+                :"Not complete until a close through the break-out edge line. ")+
+              "Cancelled beyond the opposite turning point at ₹"+fmt(st.invalidPrice)+
               ". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Wedge saved."})()
         :kind==="triangle"?(()=>{const st=triStats(d);
             if(window.tbRound37Stats){window.tbRound37Stats.drawn++;window.tbRound37Stats.last="triangle:done"}
-            return st?(st.type+" drawn and saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
-              " candles) — height "+fmt(st.height)+" ("+st.heightPct.toFixed(1)+"%), height-based targets up "+
-              fmt(st.targetUp)+" / down "+fmt(st.targetDn)+
+            return st?(st.type+" drawn and saved ("+priceSourceLabel(DataAdapter.mode(state.symbol)).toLowerCase()+
+              ") — height ₹"+fmt(st.height)+" ("+st.heightPct.toFixed(1)+"%), height-based guide levels up ₹"+
+              fmt(st.targetUp)+" / down ₹"+fmt(st.targetDn)+
               (st.barsToApex!==null?(st.barsToApex>=0?", edge lines meet in about "+st.barsToApex+" candles away ("+st.progress.toFixed(0)+"% of the way there)":", edge lines met about "+Math.abs(st.barsToApex)+" candles ago"):", edge lines not coming together to a meeting point")+
               ", last close "+st.pos+". Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Triangle pattern saved."})()
         :kind==="channel"?(()=>{const dt=d.b.time-d.a.time,sl=dt?(d.b.price-d.a.price)/dt:0;
             const off=d.c.price-(d.a.price+sl*(d.c.time-d.a.time));
             if(window.tbRound31Stats){window.tbRound31Stats.drawn++;window.tbRound31Stats.last="channel:done"}
-            return "Parallel channel drawn and saved — width "+(Math.abs(off)/d.a.price*100).toFixed(1)+"% of price, midline dashed. Delete removes it, Ctrl+Z undoes."})()
+            return "Parallel channel drawn and saved — gap "+(Math.abs(off)/d.a.price*100).toFixed(1)+"% of price, dashed middle line. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
         :(kind==="trend"?"Trend line":"Ray")+" drawn and saved"+
-          (snapped?" — Shift-snapped horizontal / 45°.":"."));
+          (snapped?" — snapped level / 45°.":"."));
       setTool("cursor");}
   }
 });
@@ -6573,7 +6570,7 @@ $("#clearDraw").addEventListener("click",()=>{
   const otherModeN=cur.filter(d=>!d.locked&&!d.hidden&&d.mode&&d.mode!==modeNow).length;
   const invisNote=(hiddenN?" "+hiddenN+" of them hidden (not on the chart).":"")+
     (otherModeN?" "+otherModeN+" drawn on "+(modeNow==="SAMPLE"?"imported":"sample")+
-     " prices, not visible in "+modeNow+" mode.":"");
+     " prices, not visible with "+priceSourceLabel(modeNow).toLowerCase()+".":"");
   if(!confirm("Clear "+freeN+" drawing"+(freeN>1?"s":"")+" on "+state.symbol+"?"+invisNote+(lockedN?" "+lockedN+" locked "+drawingWord(lockedN)+" will stay.":"")+" Ctrl+Z brings them back."))return;
   pushDrawHistory();
   state.drawings[state.symbol]=cur.filter(d=>d.locked);store.set("drawings",state.drawings);
@@ -8976,7 +8973,7 @@ function renderScanner(){
        <div class="scanTop"><b>${sym}</b>${META[sym].flag?'<span class="tagchip watch">Watch only</span>':""}
          <span class="verdict ${g.pass?(g.netRR<1.8-1e-9?"almost":"setup"):"no"}">${g.pass?(g.netRR<1.8-1e-9?"Almost ready":"Ready"):"Not ready"}</span>
          <span class="scanScore">${a.score}<span class="muted" style="font-size:11px">/100</span></span></div>
-       <div class="scanSetup">${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · RSI ${a.rsi.toFixed(0)} · ${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):"Passed every check, charges included"):esc(g.failed.join("; "))}</div>
+       <div class="scanSetup">${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} · speed meter (RSI) ${a.rsi.toFixed(0)} · ${g.pass?(g.netRR<1.8-1e-9?"Passes checks before charges, but "+netShortText(g.netRR):"Passed every check, charges included"):esc(g.failed.join("; "))}</div>
        <div class="scanGrid">
          <span><span class="k">Buy near*</span><span class="v">₹${fmt(a.entry)}</span></span>
          <span><span class="k">Exit if wrong</span><span class="v down">₹${fmt(a.stop)}</span></span>
@@ -9354,7 +9351,7 @@ function renderBacktest(){
         <span class="${c.pnl>0?"up":c.pnl<0?"down":""}" style="text-align:right;font-weight:700">${signedInr(c.pnl)}</span>
         <span class="muted">${c.n} trade${c.n===1?"":"s"}</span></div>`).join("")
       :`<div class="empty"><b>No trades happened</b>Try the other rule, or change the numbers above.</div>`}
-      ${mcHtml(r.trades.map(t=>t.pnl),capital,"portfolio trades")}
+      ${mcHtml(r.trades.map(t=>t.pnl),capital,"all shares together")}
       <p style="margin-top:9px">How this test works: buy only (no short selling), decision at day’s close, buy at next day’s open, Indian charges counted, share count set by risk and limited by cash, and shares that move together are not bought twice. Prices are sample unless you imported real ones. Old days never guarantee future profit.</p>
       ${r.trades.length?`<div class="tableScroll" style="max-height:210px;overflow:auto"><table>
         <thead><tr><th>Share</th><th>Bought</th><th>Sold</th><th>Why</th><th>Shares</th><th>Profit/loss ₹</th></tr></thead><tbody>
@@ -10556,7 +10553,7 @@ function renderData(){
       <p id="liveStatusText">${liveStatus
         ?(liveStatus.login_needed?"Laptop program running · <b>Zerodha login needed</b> · login expires around 6:00 AM IST daily."
           :liveStatus.mode==="mock"?"Laptop program connected in <b>test mode</b> — prices are not real. Add your Kite keys on the laptop for live prices."
-          :"Connected · <b>LIVE</b> Kite prices · "+freshnessText()+(liveStatus.token_expires_at?" · login expires "+new Date(liveStatus.token_expires_at).toLocaleString("en-IN"):""))
+          :"Connected · <b>LIVE</b> Kite prices · "+freshnessText()+(liveStatus.token_expires_at?" · login expires "+plainDateTimeIST(liveStatus.token_expires_at):""))
         :"Laptop program not reachable. Start it on your laptop (<code>start-tradebrain.bat</code>), then connect. Until then everything stays on sample prices, labelled."}</p>
       <div class="field"><label>Laptop program address</label><input id="backendUrlInput" value="${esc(state.backendUrl)}" aria-label="Laptop program address"></div>
       <div class="btnRow">
@@ -10601,7 +10598,7 @@ function renderData(){
         <button class="btn primary" id="shotBtn">Choose screenshot</button></div>
       ${shots().length?`<div class="tableScroll"><table><thead><tr><th>Share</th><th>Candle size</th><th>Saved</th><th></th></tr></thead>
         <tbody>${shots().map(sh=>`<tr><td><b>${esc(sh.symbol)}</b></td><td>${esc(sh.timeframe)}</td>
-          <td>${new Date(sh.at).toLocaleString("en-IN")}</td>
+          <td>${plainDateTimeIST(sh.at)}</td>
           <td><button class="rbtn" data-shot-open="${sh.id}">Open beside chart</button>
           <button class="rbtn" data-shot-del="${sh.id}">Delete</button></td></tr>`).join("")}</tbody></table></div>`
         :`<div class="empty"><b>No screenshots yet</b>Drop your first Kite chart picture here.</div>`}
@@ -10779,7 +10776,7 @@ function parseBulkCsv(text,filename,defaultSymbol){
 }
 async function importCsvFiles(fileList){
   const files=[...fileList].filter(f=>/\.csv$/i.test(f.name)||f.type.includes("csv"));
-  if(!files.length){toast("That is not a CSV file — drop a .csv file with daily prices.","warn");return}
+  if(!files.length){toast("That is not a price file — drop a .csv file (the spreadsheet-style file) with daily prices.","warn");return}
   const reports=[];let totalBars=0;const touched=[];
   for(const file of files){
     if(file.size>16*1024*1024){reports.push({file:file.name,
@@ -10840,7 +10837,7 @@ function openShot(shot){
    then type the levels you see into the planner.</p>
    <div class="shotGrid">
      <div><img src="${shot.dataUrl}" alt="${esc(shot.symbol)} chart screenshot">
-       <p class="muted">${esc(shot.name||"screenshot")} · ${new Date(shot.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</p></div>
+       <p class="muted">${esc(shot.name||"screenshot")} · ${plainDateTimeIST(shot.at)}</p></div>
      <div>${a?`<p><b>Here:</b> ${shot.symbol} close ₹${fmt(a.last.close)} · our score ${a.score}/100 ·
        speed meter (RSI) ${a.rsi.toFixed(0)} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} <span class="srcBadge">${priceSourceLabel(DataAdapter.mode(shot.symbol))}</span></p>
        <p>Draft levels from the prices here: buy near ₹${fmt(a.entry)} · exit if wrong ₹${fmt(a.stop)} · target ₹${fmt(a.target)}</p>`
@@ -11092,7 +11089,7 @@ $("#wsFile").addEventListener("change",e=>{
     const sourceEntry=entries.find(x=>x.key==="dataSource");
     const lines=[
       `Restore ${entries.length} recognized saved ${sectionWord(entries.length)}?`,
-      `Backup: ${exportedDate?exportedDate.toLocaleString("en-IN"):"date unknown"}${appVersion?" · "+appVersion:""} · file ${tbWsSize(file.size)}`,
+      `Backup: ${exportedDate?plainDateTimeIST(exportedDate):"date unknown"}${appVersion?" · "+appVersion:""} · file ${tbWsSize(file.size)}`,
       ignored.length?`Ignored: ${ignored.length} unknown/internal ${sectionWord(ignored.length)} will not be restored.`:"",
       adjusted.length?`Adjusted for safety: ${adjusted.join(", ")}.`:"",
       backendEntry||sourceEntry
@@ -11285,7 +11282,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>F</kbd> full-screen chart on/off · the <b>✕ Exit full-screen</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning check · <kbd>N</kbd> Same-day · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> search box</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next share · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
-    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> candle details (exact open/high/low/close + indicator values where your pointer is) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log price scale (equal percent steps) · <kbd>Alt+P</kbd> percent price scale · <kbd>Alt+I</kbd> flip price scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into your record/Telegram; downloads if copying is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to your list · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone box · <kbd>Alt+C</kbd> cross line (price and date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a turning point, goes right only — full width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy the selected drawing (or the last one if none is selected) · <kbd>Ctrl+V</kbd> paste a copy 1% higher, selected on arrival (parallel level without redrawing; text copy and paste works as usual) · <kbd>Ctrl</kbd>+drag a drawing = copy it, original untouched · trend line / ray second click with <kbd>Shift</kbd> held = snap level / 45° · zone box second click with <kbd>Shift</kbd> held = perfect square zone · oval (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the first line, third sets the side-line distance · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 turning-point clicks A, B, C — middle line from A through the middle of B–C with parallel side lines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci levels ahead (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of the dip back) — 61.8 / 100 / 161.8 / 200 / 261.8% levels drawn ahead from C, price-axis labels show each level · <kbd>Alt+B</kbd> best-fit channel (Lines flyout) = 2 clicks pick the candle range — best-fit line through the closes with usual-movement bands, dashed line ahead to the latest candle; message and drawing list show rise or fall % per candle, how well the line fits and how far the last close sits from the middle line · <kbd>Alt+U</kbd> busiest-price view (Lines flyout) = 2 clicks pick the candle range — shows where trading happened by price, the busiest price, and where 70% of trading happened to the latest candle; message and drawing list say whether the last close is above, inside or below the busy range (trading spread across each candle high to low, a rough working-out) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 turning-point clicks A, B, C, D on highs and lows taking turns — upper and lower edge lines extended to where they meet, type named (rising / falling / even), height-based targets (pattern height drawn ahead from each edge line) on the price axis; message and drawing list show height, distance to where the edge lines meet and whether the last close is inside or outside the edge lines · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 direction taking turns — main and dip-back legs, 0 to 5 markers, dashed channel through the ends of waves 2 and 4, break line at wave 0; message and drawing list show wave sizes (W2 and W4 dips back, W3/W5 size comparisons) and flag any of the 4 wave rules broken (wave counting is a matter of opinion — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, middle line point, head, middle line point, right shoulder (top or upside-down found for you) — middle line extended to the latest candle, height measured at the head, height-based target and right-shoulder break level on the price axis; message and drawing list show height, middle line slope, how even the shoulders are, quality notes and whether the last close has closed through the middle line (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 turning-point clicks taking turns A, B, C, D with both edge lines sloping the same way and coming together — rising wedge (lower line steeper, leaning down) or falling wedge (upper line steeper, leaning up), named for you; where the edge lines meet, break edge line, height-based target (widest height from the break) and opposite turning-point break level on the price axis; message and drawing list show narrowing %, distance to where the edge lines meet, quality notes and whether the last close has broken out, failed the wrong way or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 turning-point clicks A, B, C where C dips back 38.2–88.6% of AB (classic 61.8% / 78.6%) — D is drawn ahead where CD = AB, with the finish zone to the 1.272 level, the 1.618 level, 0.382 / 0.618 turn-back targets and same-time D date on the chart; message and drawing list show how big C is, matching pair (0.618↔1.618, 0.786↔1.272), distance to D, quality notes and whether the last close has reached the zone, gone past it or not reached it yet (levels only; D is a watch zone, not a signal) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 turning-point clicks: first peak or low, middle-line turning point, second peak or low (top or bottom found for you; Alt+T stays the trend line) — middle line extended to the latest candle, height-based target (average-peak height drawn ahead beyond the middle line) and higher-peak or lower-low break level on the price axis; message and drawing list show height and %, peak and low difference % (noted when over about 3%), and whether the last close confirmed through the middle line, has not confirmed, or cancelled beyond the peak/trough (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: turning point (low = rising fan, high = falling fan), then a point the middle fan line passes through — that price change over the candles sets the rise per candle and nine fan lines, from slowest to fastest, run to the latest candle as moving ceiling and floor lines, each labelled, middle-line value at the latest candle on the price axis; message and drawing list show the rise per candle, the fast, middle and slow fan-line values at the latest candle and which gap between lines the last close sits in (Alt+G stays go-to-date; the middle line uses your clicked rise per candle, not a fixed 45° — screen angle changes with zoom, lines only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 turning-point clicks X, A, B, C with moves taking turns — how deep B goes, compared with XA, names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must dip back 38.2–88.6% of AB; D projects as the possible turn-back zone ( Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA grouped with the BC level drawn ahead; Crab 1.618 is the deep alternative when B fits it), with AB=CD as the alternative, 0.382 / 0.618 AD turn-back targets and break level on the price axis; message and drawing list show B and C sizes, turn-back zone range, distance to D, quality notes and whether the last close is inside the turn-back zone, past it, cancelled or not reached it yet (levels only; the turn-back zone is a watch zone, not a signal; Alt+X stays Fibonacci levels ahead) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A, against the move before it), then ends of waves A, B, C with B opposite A and C with A — how deep B goes names the type (38.2–78.6% zigzag, about 90–100% flat, beyond the start of A to 138.2% wider flat; deeper is rejected), C is commonly 61.8–100% of A from the end of B, and 161.8% when it runs long, short C (not past A end) and long C noted; 0.618 / C=A / 1.618 targets from B end and break line at the start of A on the price axis; message and drawing list show how far B dips back, C/A size, targets, notes and whether the last close cancelled the correction, is going beyond C, back beyond B, or inside the C leg (levels only; wave counting is a matter of opinion; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloping edge line (at least 5 candles apart), then a click whose price places the horizontal flat edge line (above the sloped line = flat top, rising lows under flat ceiling; below = flat bottom, falling highs over flat floor; crossing inside the clicked span is rejected, near-flat sloped line / spreading apart / meeting-point passed saved and flagged) — both edge lines + dashed middle line extended to the latest candle, flat level, sloping edge line now and measured level (height at A beyond the flat line) on the price axis; message and drawing list show flat level, rise or fall % per candle, width now, distance to where the edge lines meet and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> two-line channel (Lines flyout) = 4 clicks: two points on the first edge line, two on the second (each edge at least 5 candles, overlapping in time and not already crossed inside the overlap; almost parallel / short overlap / meeting-point passed saved and flagged) — each edge line slopes its own way, so the channel widens or narrows, dashed middle line to the latest candle, edge 1, edge 2 and middle on the price axis; message and drawing list show both rises or falls % per candle, width across the overlap and now, distance to where the edge lines meet and whether the last close is inside, above or below (levels only; Alt+D stays candle details) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to draw on the chart — circle a pattern, mark a zone or draw your expected path; the stroke is saved as price-and-time points (magnet snapping does not move it, a tap or too-short drag is rejected and stays ready, Esc mid-stroke cancels it), sketched-range high/low on the price axis; message and drawing list show point count, range height %, span in candles, start-to-end change, closed-shape and going-back notes and whether the last close is inside, above or below the drawn range (marking only — no order; Alt+B stays best-fit channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 turning-point clicks A, B, C like Andrews, but the middle line starts on A's candle at the price halfway to B and runs through the halfway point of B–C, so it is flatter than the Andrews middle line on the same turning points; side lines run alongside through B and C, dashed joining line shows the start-point shift, Schiff middle/high/low on the price axis; message and drawing list show the start point, middle-line rise or fall % per candle and % of Andrews slope, width, notes (C beyond A, middle line against the leg) and whether the last close is inside the side lines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 turning-point clicks A, B, C like Andrews, but the middle line starts at the middle of A–B — halfway in time and halfway in price — and runs through the middle of B–C, so it is parallel to the A–C line and the side line through C is that line extended; dashed A–B line shows the start point, Modified Schiff middle/high/low on the price axis; message and drawing list show the start point, middle-line rise or fall % per candle and % of Andrews slope, width, notes and whether the last close is inside the side lines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide see-through yellow band over a group of candles or a zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin solid sketch line; Alt+B stays best-fit channel); the sweep is saved as price-and-time points, magnet snapping does not move it, a tap or too-short drag is rejected and stays ready, Esc mid-sweep cancels it, highlighted-range high/low on the price axis; message and drawing list show point count, range height %, centre, span in candles, how many candles in the span touched the band and whether the last close is inside, above or below the highlighted range (marking only — no order) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a break-out candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays ready), tip level on the price axis; message and drawing list show direction, % move over candles, rise or fall % per candle, tip distance from last close and very-short/steep/flat/vertical flags (marking only — no order; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays ready), joining line joins the label to the point, target level on the price axis; message and drawing list show label position, joining-line length and target distance from last close (marking only — no order) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to mark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; message and drawing list show inside/above/below that candle, candles since and distance from last close (mark only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
+    <li><kbd>E</kbd> indicators · <kbd>Alt+D</kbd> candle details (exact open/high/low/close + indicator values where your pointer is) · <kbd>Alt+G</kbd> go to date on chart · <kbd>Alt+L</kbd> log price scale (equal percent steps) · <kbd>Alt+P</kbd> percent price scale · <kbd>Alt+I</kbd> flip price scale · <kbd>Ctrl+Alt+H</kbd> hide/show drawings · <kbd>Alt+A</kbd> alerts · right-click chart = add alert at that price · <kbd>Alt+H</kbd> horizontal line · <kbd>Alt+T</kbd> trend line · <kbd>Alt+F</kbd> Fibonacci · <kbd>Alt+S</kbd> copy chart image (paste into your record/Telegram; downloads if copying is blocked) · <kbd>Alt+R</kbd> reset chart view · <kbd>Alt+W</kbd> add current share to your list · <kbd>Alt+V</kbd> vertical line · <kbd>Alt+J</kbd> ray · <kbd>Shift+Alt+R</kbd> zone box · <kbd>Alt+C</kbd> cross line (price and date in one) · <kbd>Shift+Alt+H</kbd> horizontal ray (level from a turning point, goes right only — full width is Alt+H) · <kbd>Delete</kbd> remove last drawing on this chart (Ctrl+Z brings it back) · <kbd>Ctrl+C</kbd> copy the selected drawing (or the last one if none is selected) · <kbd>Ctrl+V</kbd> paste a copy 1% higher, selected on arrival (parallel level without redrawing; text copy and paste works as usual) · <kbd>Ctrl</kbd>+drag a drawing = copy it, original untouched · trend line / ray second click with <kbd>Shift</kbd> held = snap level / 45° · zone box second click with <kbd>Shift</kbd> held = perfect square zone · oval (Shapes flyout) second click with <kbd>Shift</kbd> held = perfect circle · parallel channel (Lines flyout) = 3 clicks: two for the first line, third sets the side-line distance · <kbd>Alt+E</kbd> eraser — click any drawing to remove just that one (stays on for more, <kbd>Esc</kbd> stops, Ctrl+Z brings it back) · <kbd>Alt+Y</kbd> Andrews pitchfork (Lines flyout) = 3 turning-point clicks A, B, C — middle line from A through the middle of B–C with parallel side lines through B and C, extended right · <kbd>Alt+X</kbd> Fibonacci levels ahead (Fibonacci flyout) = 3 clicks A (start), B (end of move), C (end of the dip back) — 61.8 / 100 / 161.8 / 200 / 261.8% levels drawn ahead from C, price-axis labels show each level · <kbd>Alt+B</kbd> best-fit channel (Lines flyout) = 2 clicks pick the candle range — best-fit line through the closes with usual-movement bands, dashed line ahead to the latest candle; message and drawing list show rise or fall % per candle, how well the line fits and how far the last close sits from the middle line · <kbd>Alt+U</kbd> busiest-price view (Lines flyout) = 2 clicks pick the candle range — shows where trading happened by price, the busiest price, and where 70% of trading happened to the latest candle; message and drawing list say whether the last close is above, inside or below the busy range (trading spread across each candle high to low, a rough working-out) · <kbd>Alt+K</kbd> triangle pattern (Lines flyout) = 4 turning-point clicks A, B, C, D on highs and lows taking turns — upper and lower edge lines extended to where they meet, type named (rising / falling / even), height-based guide levels (pattern height drawn ahead from each edge line) on the price axis; message and drawing list show height, distance to where the edge lines meet and whether the last close is inside or outside the edge lines · <kbd>Alt+M</kbd> Elliott impulse wave (Lines flyout) = 6 clicks: wave 0 start, then ends of waves 1-2-3-4-5 direction taking turns — main and dip-back moves, 0 to 5 markers, dashed channel through the ends of waves 2 and 4, cancel line at the start (wave 0); message and drawing list show wave sizes (how far waves 2 and 4 came back, wave 3/5 size comparisons) and flag any of the 4 wave rules broken (wave counting is a matter of opinion — levels only) · <kbd>Alt+Q</kbd> head and shoulders (Lines flyout) = 5 clicks: left shoulder, middle line point, head, middle line point, right shoulder (top or upside-down found for you) — middle line extended to the latest candle, height measured at the head, height-based guide level and right-shoulder cancel level on the price axis; message and drawing list show height, how steep the middle line is, how even the shoulders are, quality notes and whether the last close has closed through the middle line (levels only) · <kbd>Alt+O</kbd> wedge pattern (Lines flyout) = 4 turning-point clicks taking turns A, B, C, D with both edge lines sloping the same way and coming together — rising wedge (lower line steeper, leaning down) or falling wedge (upper line steeper, leaning up), named for you; where the edge lines meet, break-out edge line, height-based guide level (widest height from the break-out) and opposite turning-point cancel level on the price axis; message and drawing list show narrowing %, distance to where the edge lines meet, quality notes and whether the last close has broken out, failed the wrong way or is still inside (levels only; opposite slopes are a triangle — Alt+K) · <kbd>Alt+Z</kbd> ABCD pattern (Lines flyout) = 3 turning-point clicks A, B, C where C dips back 38.2–88.6% of AB (classic 61.8% / 78.6%) — D is drawn ahead where CD = AB, with the finish zone to the 1.272 level, the 1.618 level, 0.382 / 0.618 turn-back targets and same-time D date on the chart; message and drawing list show how big C is, matching pair (0.618↔1.618, 0.786↔1.272), distance to D, quality notes and whether the last close has reached the zone, gone past it or not reached it yet (levels only; D is a watch zone, not a reason to act) · <kbd>Shift+Alt+T</kbd> double top / bottom (Lines flyout) = 3 turning-point clicks: first peak or low, middle-line turning point, second peak or low (top or bottom found for you; Alt+T stays the trend line) — middle line extended to the latest candle, height-based target (average-peak height drawn ahead beyond the middle line) and higher-peak or lower-dip cancel level on the price axis; message and drawing list show height and %, peak and low difference % (noted when over about 3%), and whether the last close confirmed through the middle line, has not confirmed, or cancelled beyond the peak or dip (levels only) · <kbd>Shift+Alt+G</kbd> Gann fan (Lines flyout) = 2 clicks: turning point (low = rising fan, high = falling fan), then a point the middle fan line passes through — that price change over the candles sets the rise per candle and nine fan lines, from slowest to fastest, run to the latest candle as moving ceiling and floor lines, each labelled, middle-line value at the latest candle on the price axis; message and drawing list show the rise per candle, the fast, middle and slow fan-line values at the latest candle and which gap between lines the last close sits in (Alt+G stays go-to-date; the middle line uses your clicked rise per candle, not a fixed 45° — screen angle changes with zoom, lines only) · <kbd>Shift+Alt+X</kbd> XABCD harmonic (Lines flyout) = 4 turning-point clicks X, A, B, C with moves taking turns — how deep B goes, compared with XA, names the pattern (38.2–50% Bat, 61.8% Gartley, 78.6% Butterfly) and C must dip back 38.2–88.6% of AB; the finish point draws ahead as the possible turn-back zone (Gartley 0.786 / Bat 0.886 / Butterfly 1.272 of XA grouped with the BC level drawn ahead; the deeper 1.618 finish is the alternative when B fits it), with the matching-move finish as the alternative, turn-back guide levels and cancel level on the price axis; message and drawing list show B and C sizes, turn-back zone range, distance to D, quality notes and whether the last close is inside the turn-back zone, past it, cancelled or not reached it yet (levels only; the turn-back zone is a watch zone, not a reason to act; Alt+X stays Fibonacci levels ahead) · <kbd>Shift+Alt+M</kbd> Elliott correction ABC (Lines flyout) = 4 clicks: point 0 (start of wave A, against the move before it), then ends of waves A, B, C with B opposite A and C with A — how deep B goes names the type (38.2–78.6% zigzag, about 90–100% flat, beyond the start of A to 138.2% wider flat; deeper is rejected), C is commonly 61.8–100% of A from the end of B, and 161.8% when it runs long, short C (not past A end) and long C noted; 0.618 / C=A / 1.618 targets from B end and break line at the start of A on the price axis; message and drawing list show how far B dips back, C/A size, targets, notes and whether the last close cancelled the correction, is going beyond C, back beyond B, or inside the third move (levels only; wave counting is a matter of opinion; Alt+M stays Elliott impulse) · <kbd>Shift+Alt+F</kbd> flat top / bottom channel (Lines flyout) = 3 clicks: two points on the sloping edge line (at least 5 candles apart), then a click whose price places the horizontal flat edge line (above the sloped line = flat top, rising lows under flat ceiling; below = flat bottom, falling highs over flat floor; crossing inside the clicked span is rejected, near-flat sloped line / spreading apart / meeting-point passed saved and flagged) — both edge lines + dashed middle line extended to the latest candle, flat level, sloping edge line now and measured level (height at A beyond the flat line) on the price axis; message and drawing list show flat level, rise or fall % per candle, width now, distance to where the edge lines meet and whether the last close is inside, above or below (levels only; Alt+F stays Fibonacci) · <kbd>Shift+Alt+D</kbd> two-line channel (Lines flyout) = 4 clicks: two points on the first edge line, two on the second (each edge at least 5 candles, overlapping in time and not already crossed inside the overlap; almost parallel / short overlap / meeting-point passed saved and flagged) — each edge line slopes its own way, so the channel widens or narrows, dashed middle line to the latest candle, edge 1, edge 2 and middle on the price axis; message and drawing list show both rises or falls % per candle, width across the overlap and now, distance to where the edge lines meet and whether the last close is inside, above or below (levels only; Alt+D stays candle details) · <kbd>Shift+Alt+B</kbd> brush freehand (Lines flyout) = press, drag and release to draw on the chart — circle a pattern, mark a zone or draw your expected path; the line is saved as price-and-time points (magnet snapping does not move it, a tap or too-short drag is rejected and stays ready, Esc while drawing cancels it), sketched-range high/low on the price axis; message and drawing list show point count, range height %, span in candles, start-to-end change, closed-shape and going-back notes and whether the last close is inside, above or below the drawn range (marking only — no order; Alt+B stays best-fit channel) · <kbd>Shift+Alt+Y</kbd> Schiff pitchfork (Lines flyout) = 3 turning-point clicks A, B, C like Andrews, but the middle line starts on A's candle at the price halfway to B and runs through the halfway point of B–C, so it is flatter than the Andrews middle line on the same turning points; side lines run alongside through B and C, dashed joining line shows the start-point shift, Schiff middle/high/low on the price axis; message and drawing list show the start point, middle-line rise or fall % per candle and % of Andrews slope, width, notes (C beyond A, middle line against the move) and whether the last close is inside the side lines (levels only; Alt+Y stays Andrews pitchfork) · <kbd>Ctrl+Alt+Y</kbd> Modified Schiff pitchfork (Lines flyout) = 3 turning-point clicks A, B, C like Andrews, but the middle line starts at the middle of A–B — halfway in time and halfway in price — and runs through the middle of B–C, so it is parallel to the A–C line and the side line through C is that line extended; dashed A–B line shows the start point, Modified Schiff middle/high/low on the price axis; message and drawing list show the start point, middle-line rise or fall % per candle and % of Andrews slope, width, notes and whether the last close is inside the side lines (levels only; Alt+Y Andrews and Shift+Alt+Y Schiff unchanged) · <kbd>Ctrl+Alt+B</kbd> highlighter (Lines flyout) = press, drag and release to sweep a wide see-through yellow band over a group of candles or a zone — candles stay visible under it (the brush, Shift+Alt+B, is the thin solid drawn line; Alt+B stays best-fit channel); the sweep is saved as price-and-time points, magnet snapping does not move it, a tap or too-short drag is rejected and stays ready, Esc while sweeping cancels it, highlighted-range high/low on the price axis; message and drawing list show point count, range height %, centre, span in candles, how many candles in the span touched the band and whether the last close is inside, above or below the highlighted range (marking only — no order) · <kbd>Shift+Alt+A</kbd> arrow (Lines flyout) = 2 clicks: tail first, then the tip pointing at a strong candle, a level or your expected path (flat, vertical and backwards-in-time arrows are fine; tail = tip is rejected and stays ready), tip level on the price axis; message and drawing list show direction, % move over candles, rise or fall % per candle, tip distance from last close and very-short/steep/flat/vertical flags (marking only — no order; Alt+A stays alerts) · <kbd>Ctrl+Alt+A</kbd> callout (Shapes &amp; text flyout) = click the candle or level the note is about, then click where the text label should sit and type the note (Cancel removes it; label on the target is rejected and stays ready), joining line joins the label to the point, target level on the price axis; message and drawing list show label position, joining-line length and target distance from last close (marking only — no order) · <kbd>Ctrl+Alt+F</kbd> flag mark (Shapes &amp; text flyout) = one click plants a ⚑ flag on a candle or level to mark it, no typing (flags carry no text — pair with a callout note if the reason matters, clean old flags up), flag level on the price axis; message and drawing list show inside/above/below that candle, candles since and distance from last close (mark only; Alt+F stays Fibonacci, Shift+Alt+F stays flat channel)</li>
     <li><kbd>←</kbd>/<kbd>→</kbd> move chart 1 candle · <kbd>Ctrl+←</kbd>/<kbd>Ctrl+→</kbd> move 10 candles · <kbd>Alt+Shift+←</kbd>/<kbd>Alt+Shift+→</kbd> first / latest candles · <kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> zoom chart in / out (in replay, <kbd>←</kbd>/<kbd>→</kbd> still step candle by candle)</li>
     <li><kbd>J</kbd>/<kbd>K</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move in the share list · <kbd>Home</kbd>/<kbd>End</kbd> first/last share · <kbd>Enter</kbd>/<kbd>C</kbd> open chart · <kbd>Ctrl+Shift+1</kbd>–<kbd>8</kbd> switch list (Kite pattern) · <kbd>Shift+W</kbd> next list · <kbd>Alt+Shift+W</kbd> previous list · <kbd>Alt+N</kbd> note &amp; tag for current share · <kbd>Alt+Enter</kbd> flag / unflag selected share (last colour remembered) · <kbd>Ctrl+Alt+W</kbd> add share to a list you choose (tick lists 5–8)</li>
   </ul>
@@ -11540,8 +11537,8 @@ function exportChartPng(){
     const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
-    ctx.fillText("TradeBrain Terminal · "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})
-      +" IST · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
+    ctx.fillText("TradeBrain Terminal · "+plainDateTimeIST(new Date())
+      +" · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
       16,headH+shot.height+21);
     out.toBlob(blob=>{const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);link.download="tradebrain-"+state.symbol+"-"+state.tf+".png";link.click();
@@ -11624,10 +11621,10 @@ function syncIndSettings(){
   if($("#setStMult"))$("#setStMult").value=state.indSettings.stMult||3;
   if($("#setCci"))$("#setCci").value=state.indSettings.cciPeriod||20;
   const rsiBtn=document.querySelector('#oscTabs [data-osc="rsi"]');
-  if(rsiBtn)rsiBtn.textContent="RSI "+state.indSettings.rsi;
+  if(rsiBtn)rsiBtn.textContent="Speed meter (RSI "+state.indSettings.rsi+")";
   const cciBtn=document.querySelector('#oscTabs [data-osc="cci"]');
   if(cciBtn)cciBtn.textContent="CCI "+(state.indSettings.cciPeriod||20);
-  const labels={ema20:"EMA "+state.indSettings.emaFast,ema50:"EMA "+state.indSettings.emaSlow,
+  const labels={ema20:"Average "+state.indSettings.emaFast+" days",ema50:"Average "+state.indSettings.emaSlow+" days",
     supertrend:"Supertrend ("+(state.indSettings.stPeriod||10)+", "+(state.indSettings.stMult||3)+")"};
   $$("#indList label").forEach(l=>{const inp=l.querySelector("input");
     if(inp&&labels[inp.dataset.ind])l.childNodes[1].textContent=" "+labels[inp.dataset.ind]+" ";});
@@ -11642,7 +11639,7 @@ syncIndSettings();
   state.indSettings={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
   store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
   if(window.tbRound71Stats)window.tbRound71Stats.resets++;
-  toast("Indicator settings reset — EMA 20/50, RSI 14, Supertrend (10, 3), CCI 20.");});}
+  toast("Indicator settings reset — average 20/50 days, speed meter (RSI) 14, Supertrend (10, 3), CCI 20.");});}
 {const el=$("#setStMult");if(el)el.addEventListener("change",e=>{
   state.indSettings.stMult=Math.min(8,Math.max(1,+e.target.value||3));
   store.set("indSettings",state.indSettings);syncIndSettings();renderChart(false);
@@ -11673,7 +11670,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday143";
+const TB_VERSION="2026.12.27-sunday144";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12812,20 +12809,18 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Drawing messages now speak
-   plainly: the flag mark, measure
-   tool, brush, highlighter and
-   callout say marking only, with
-   ₹ prices and proper minus
-   signs, and no repeated words.
-   The quick search opens
-   Drawings on this chart, the
-   list chooser says List, and
-   laptop alerts name the floor
-   or ceiling instead of code
-   words. The gain-after-charges
-   truth still reads the same
-   everywhere.</p>
+   Saved-drawing messages now
+   speak plainly too: cancelled
+   beyond a ₹ price instead of
+   code words, note instead of
+   flag codes, and every price
+   carries ₹. Dates and times
+   read the same plain way
+   everywhere, the speed meter
+   keeps its full name, and list
+   messages say list. The
+   gain-after-charges truth still
+   reads the same everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13966,7 +13961,7 @@ q("#kxNewGroup").addEventListener("click",()=>{
   if(["wl5","wl6","wl7","wl8"].includes(tab)){q("#wlAddSym").focus();
     toast("Search a share and tap + to add it to "+wlNames()[tab]+".")}
   else{setTab("wl5");q("#wlAddSym").focus();
-    toast("Lists 1–4 are ranked automatically — your own shares go in Watchlist 5 ("+wlNames().wl5+").")}});
+    toast("Lists 1–4 are ranked automatically — your own shares go in your own list ("+wlNames().wl5+").")}});
 q("#kxWlFilter").addEventListener("click",sortMenu);
 q("#kxCtrlK").addEventListener("click",()=>{
   document.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}))});
@@ -14368,7 +14363,7 @@ function rowMenu(sym,anchor,opts){
       const on=cur.includes(sym);
       all[tab]=on?cur.filter(x=>x!==sym):[sym,...cur];
       store.set("pinnedSymbols",all);
-      toast(sym+(on?" unpinned.":" pinned to top of Watchlist "+tab.slice(2)+"."));
+      toast(sym+(on?" unpinned from list "+tab.slice(2)+".":" pinned to top of list "+tab.slice(2)+"."));
       renderWatchlist()}
     else if(act==="remove"&&opts.removeTab){
       const user=wlUserLists(),tab=opts.removeTab;
@@ -15969,9 +15964,9 @@ updateLegend=function(bar){
     const head=q("#kxLegend .kxLegOhlc");
     if(head&&rsi!==null&&rsi!==undefined&&!head.querySelector(".tbRsi")){
       const sp=document.createElement("span");sp.className="tbRsi";
-      sp.textContent=" · RSI "+state.indSettings.rsi+" "+rsi.toFixed(0);head.appendChild(sp);
+      sp.textContent=" · speed meter (RSI "+state.indSettings.rsi+") "+rsi.toFixed(0);head.appendChild(sp);
     }else if(head&&head.querySelector(".tbRsi")&&rsi!=null){
-      head.querySelector(".tbRsi").textContent=" · RSI "+state.indSettings.rsi+" "+rsi.toFixed(0);
+      head.querySelector(".tbRsi").textContent=" · speed meter (RSI "+state.indSettings.rsi+") "+rsi.toFixed(0);
     }
   }catch(e){}
 };
@@ -16431,7 +16426,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday143</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday144</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17058,8 +17053,8 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
-    ctx.fillText("TradeBrain Terminal · "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})
-      +" IST · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
+    ctx.fillText("TradeBrain Terminal · "+plainDateTimeIST(new Date())
+      +" · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
       16,headH+shot.height+21);
     return out;
   }
@@ -18201,9 +18196,9 @@ document.addEventListener("keydown",e=>{
    flyout, static rail, mobile Draw sheet, Ctrl+K palette and
    Alt+M — 6 clicks 0-5 in time order (span >=5 candles, alternating
    direction, zero-length wave rejected with a hint; rule breaks
-   saved and flagged, not rejected), main and dip-back legs, 0-5
+   saved and flagged, not rejected), main and dip-back moves, 0-5
    markers, dashed channel through wave-2/4 ends + parallel
-   through wave-3 end, break line at wave 0, ratios and
+   through wave-3 end, cancel line at the start (wave 0), ratios and
    rule verdict in toast + object tree. Normal drawing: persists,
    Delete removes, Ctrl+Z undoes, Ctrl+C/V pastes all six points
    1% higher, Esc cancels mid-draw, Alt+E eraser distance covers
@@ -18362,7 +18357,7 @@ document.addEventListener("keydown",e=>{
    alternating / out-of-order / zero-height rejected with a
    hint and stays ready; peak difference over 3% saved and
    flagged), top/bottom auto-detected, middle line extended to
-   the latest candle, height from the average peak/trough,
+   the latest candle, height from the average peak or dip,
    target + invalidation on the axis, confirmed / not
    confirmed / invalidated state in toast + object tree.
    Normal drawing: persists, Delete removes, Ctrl+Z undoes,
@@ -18627,7 +18622,7 @@ document.addEventListener("keydown",e=>{
    {time,price} points (continuous time interpolated between
    bars so the sketch sits where drawn, magnet never snaps
    it), tap/too-short drag rejected with a hint and stays
-   armed, Esc mid-stroke cancels, pointer-cancel discards.
+   armed, Esc while drawing cancels, pointer-cancel discards.
    Render splits the path into monotonic runs (a circled
    pattern backtracks in time; line series need ascending
    times). Normal drawing: persists, Delete removes,
@@ -18644,7 +18639,7 @@ window.tbRound48Stats=stats;
 const wrap=document.getElementById("chartWrap");
 if(!wrap)return;
 let stroke=null,preview=null;
-/* touch-action/cursor while armed; disarming mid-stroke
+/* touch-action/cursor while armed; disarming while drawing
    discards the unfinished stroke (never half-saves) */
 const origSetTool=setTool;
 setTool=function(tool){
@@ -18897,7 +18892,7 @@ document.addEventListener("keydown",e=>{
    cancels the unfinished stroke. Pattern/attribution
    only, no code copied, no video frame-by-frame). Gap
    here (grep-confirmed): no highlighter — the round-48
-   brush is a thin near-opaque sketch line, so sweeping a
+   brush is a thin near-opaque drawn line, so sweeping a
    see-through band over a consolidation/cluster (candles
    visible underneath) was impossible. Adopted:
    highlighter in Lines flyout, static rail, mobile Draw
@@ -18908,7 +18903,7 @@ document.addEventListener("keydown",e=>{
    points (continuous time interpolated between bars so
    the band sits where swept, magnet never snaps it),
    tap/too-short drag rejected with a hint and stays
-   armed, Esc mid-sweep cancels, pointer-cancel discards.
+   armed, Esc while sweeping cancels, pointer-cancel discards.
    Render splits the path into monotonic runs like the
    brush. Normal drawing: persists, Delete removes,
    Ctrl+Z/Y undo/redo, Ctrl+C/V pastes every point 1%
@@ -18924,7 +18919,7 @@ window.tbRound51Stats=stats;
 const wrap=document.getElementById("chartWrap");
 if(!wrap)return;
 let stroke=null,preview=null;
-/* touch-action/cursor while armed; disarming mid-stroke
+/* touch-action/cursor while armed; disarming while drawing
    discards the unfinished sweep (never half-saves) */
 const origSetTool=setTool;
 setTool=function(tool){
