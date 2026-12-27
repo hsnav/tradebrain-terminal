@@ -13,7 +13,7 @@
   Apache-2.0) · 4 data adapters (sample/imported) · 5 indicator maths ·
   6 Trade Score + scanner · 7 chart + drawings + replay · 8 bottom-panel
   tools (backtest/paper/alerts/options/report) · 9 persistence + boot.
-  No orders are placed from this terminal. Sample data is labelled everywhere.
+  No orders are placed from this terminal. Sample prices are labelled everywhere.
 -->
 <style>
 :root{
@@ -1616,7 +1616,7 @@ body.dark .dashVerdict{color:var(--text)}
     <div class="market"><div class="st" id="marketState"><span class="dot"></span>—</div><div class="ck" id="istClock">IST —</div></div>
     <button id="mSearchBtn" aria-label="Search shares and actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <select id="sourceSel" aria-label="Data source"><option value="sample">Sample</option><option value="live">Live prices (laptop)</option></select>
-    <button class="livePill off" id="livePill" title="Where prices come from — tap for data settings">Sample prices</button>
+    <button class="livePill off" id="livePill" title="Where prices come from — tap to open price settings">Sample prices</button>
     <div class="badge" id="dataBadge">SAMPLE DATA</div>
     <button class="hbtn primary" id="importBtn">Add prices from file</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
@@ -2995,7 +2995,7 @@ function frvpStats(d){
     max,poc,vaLo,vaHi,vaShare:acc/total*100,pocPrice,vah,val,
     lastTime:last.time,lastClose:last.close,
     pocDistPct:pocPrice?(last.close/pocPrice-1)*100:0,
-    pos:last.close>vah?"above value area":last.close<val?"below value area":"inside value area"};
+    pos:last.close>vah?"above the busy range":last.close<val?"below the busy range":"inside the busy range"};
 }
 /* Round 37: triangle pattern stats — four swing points A, B, C, D
    on alternating highs/lows (pattern: TradingView Triangle Pattern
@@ -5936,9 +5936,9 @@ chart.subscribeClick(param=>{
         :kind==="pitchfork"
         ?"Now click swing point B (the opposite extreme) · Esc to cancel"
         :kind==="frvp"
-        ?"Now click the last bar of the range — POC + 70% value area (VAH/VAL) build from the volume between · Esc to cancel"
+        ?"Now click the last candle of the range — the busiest-price view builds from the trading between · Esc to cancel"
         :kind==="regchan"
-        ?"Now click the last bar of the stretch — least-squares line + ±1σ/±2σ bands fit the closes between · Esc to cancel"
+        ?"Now click the last candle of the stretch — best-fit line with usual-movement bands · Esc to cancel"
         :kind==="channel"
         ?"Now click the second point of the base line · Esc to cancel"
         :(kind==="trend"||kind==="ray")
@@ -6286,10 +6286,10 @@ chart.subscribeClick(param=>{
             return "Fibonacci extension drawn and saved — from C: 61.8% "+lv(.618)+", 100% "+lv(1)+", 161.8% "+lv(1.618)+". Levels only, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it."})()
         :kind==="regchan"?(()=>{const st=regChanStats(d);
             if(window.tbRound35Stats){window.tbRound35Stats.drawn++;window.tbRound35Stats.last="regchan:done"}
-            return st?("Regression channel fitted on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
-              " candles — slope "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, Pearson R "+st.pearson.toFixed(2)+
-              ", σ "+fmt(st.sigma)+", last close "+(st.z>=0?"+":"")+st.z.toFixed(1)+
-              "σ from midline. Bands ±1σ/±2σ, dashed = extension to latest candle. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
+            return st?("Best-fit channel on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
+              " candles — moving "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, usual movement ₹"+fmt(st.sigma)+
+              ", last close is "+Math.abs(st.z).toFixed(1)+" usual moves "+(st.z>=0?"above":"below")+
+              " the middle line. Dashed lines carry the channel to the latest candle. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Regression channel saved."})()
         :kind==="frvp"?(()=>{const st=frvpStats(d);
             if(window.tbRound36Stats){window.tbRound36Stats.drawn++;window.tbRound36Stats.last="frvp:done"}
@@ -6988,7 +6988,7 @@ function renderVolProfile(bars){
   for(const[v,i]of order){va.add(i);acc+=v;if(acc>=total*0.7)break}
   const pocPrice=lo+(poc+0.5)/N*(hi-lo);
   el.className="open";
-  el.innerHTML=`<span class="vpLbl">VOLUME PROFILE · POC ${fmt(pocPrice,0)}</span>`+
+  el.innerHTML=`<span class="vpLbl">BUSIEST PRICE ₹${fmt(pocPrice,0)}</span>`+
     bins.map((v,i)=>`<div class="vpRow ${i===poc?"poc":va.has(i)?"va":""}"><div class="vpBar" style="width:${Math.max(2,v/max*100).toFixed(0)}%"></div></div>`).reverse().join("");
 }
 let vpTimer=null;
@@ -11396,7 +11396,7 @@ const PALETTE_ACTIONS=[
  ["Modified Schiff pitchfork drawing","modified schiff pitchfork median midpoint anchor time price tines swing channel",()=>setTool("modschiff")],
  ["Fibonacci extension drawing","fib extension projection trend based abc levels target",()=>setTool("fibext")],
  ["Regression channel drawing","regression channel trend least squares sigma bands deviation pearson",()=>setTool("regchan")],
- ["Fixed-range volume profile drawing","fixed range volume profile poc vah val value area frvp anchored",()=>setTool("frvp")],
+ ["Busiest-price view drawing","fixed range volume profile poc vah val value area frvp anchored busiest",()=>setTool("frvp")],
  ["Triangle pattern drawing","triangle pattern ascending descending symmetrical breakout apex measured move consolidation",()=>setTool("triangle")],
  ["Elliott impulse wave drawing","elliott impulse wave 12345 count motive corrective rules channel",()=>setTool("elliott")],
  ["Head and shoulders pattern drawing","head shoulders inverse neckline measured target reversal top bottom",()=>setTool("hs")],
@@ -11583,7 +11583,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday123";
+const TB_VERSION="2026.12.27-sunday124";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12722,12 +12722,13 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   List names now read plainly everywhere (Best
-   risers, Ready to check — no doubled Watchlist
-   names), notifications say sample prices like
-   every other screen, and drawing-tool help uses
-   candles, not bars. The gain-after-charges
-   truth still reads the same everywhere.</p>
+   The top label now says sample prices like
+   every other screen, the market open/closed
+   label is always readable (no lone coloured
+   dot), and drawing tools say busiest price
+   and best-fit channel in plain words. The
+   gain-after-charges truth still reads the
+   same everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -14800,7 +14801,7 @@ renderChart=function(fit){
 /* drawing rail: grouped tools, flyouts, last-used per group persisted */
 const RAIL_GROUPS=[
  {id:"cursor",icon:"⌖",label:"Cursor",tools:[["cursor","Cursor","⌖"],["eraser","Eraser — click a drawing to remove it","⌫"]]},
- {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Regression channel ±σ bands","≣"],["frvp","Fixed-range volume profile POC/VA","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["disjoint","Disjoint channel megaphone","⧉"],["brush","Brush freehand sketch","✎"],["highlighter","Highlighter translucent band","🖍"],["arrow","Arrow annotation tail to tip","➤"],["pitchfork","Andrews pitchfork","⑂"],["schiff","Schiff pitchfork flatter median","⑂"],["modschiff","Modified Schiff pitchfork A–B midpoint anchor","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
+ {id:"lines",icon:"╱",label:"Lines",tools:[["trend","Trend line","╱"],["channel","Parallel channel","⫽"],["regchan","Best-fit channel bands","≣"],["frvp","Busiest-price view (chosen range)","▤"],["triangle","Triangle pattern A-B-C-D","△"],["elliott","Elliott impulse 0-1-2-3-4-5","∿"],["hs","Head and shoulders LS-H-RS","⛰"],["wedge","Wedge pattern A-B-C-D","◁"],["abcd","ABCD pattern A-B-C, D projected","⋈"],["double","Double top / bottom, neckline + target","M"],["gann","Gann fan 1x8–8x1 lanes","⋔"],["xabcd","XABCD harmonic Gartley/Bat/Butterfly PRZ","✕"],["ewabc","Elliott correction ABC zigzag/flat","W"],["flatchan","Flat top/bottom channel","⊔"],["disjoint","Disjoint channel megaphone","⧉"],["brush","Brush freehand sketch","✎"],["highlighter","Highlighter translucent band","🖍"],["arrow","Arrow annotation tail to tip","➤"],["pitchfork","Andrews pitchfork","⑂"],["schiff","Schiff pitchfork flatter median","⑂"],["modschiff","Modified Schiff pitchfork A–B midpoint anchor","⑂"],["ray","Ray","↗"],["hline","Horizontal line","─"],["hray","Horizontal ray","⇥"],["vline","Vertical line","│"],["cross","Cross line","✛"]]},
  {id:"shapes",icon:"▭",label:"Shapes & text",tools:[["rect","Zone rectangle","▭"],["ellipse","Ellipse","⬭"],["text","Text note","T"],["callout","Callout label + leader line","💬"],["flagmark","Flag mark bookmark","⚑"]]},
  {id:"fib",icon:"≋",label:"Fibonacci",tools:[["fib","Fibonacci levels","≋"],["fibext","Fibonacci extension (3-point)","≋"]]},
  {id:"measure",icon:"↔",label:"Measure",tools:[["measure","Measure move","↔"]]},
@@ -15582,12 +15583,12 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
    No orders, sample/mock always labelled. See RESEARCH-REPOS.md. */
 (function(){
   "use strict";
-  const MAP={LIVE:["LIVE","#089981","Live prices from your laptop"],
-    MOCK:["Practice feed","#e0a100","Practice feed — not market prices"],
-    SAMPLE:["Sample data","#e0a100","Sample practice prices — not market prices"],
-    IMPORTED:["Imported data","#387ed1","Your imported CSV prices, stored on this device"],
-    STALE:["Old data","#df514c","Laptop off — showing the last saved prices"],
-    DELAYED:["Delayed data","#e0a100","Delayed prices"]};
+  const MAP={LIVE:["Live prices","#089981","Live prices from your laptop"],
+    MOCK:["Test prices","#e0a100","Test prices from the laptop — not real prices"],
+    SAMPLE:["Sample prices","#e0a100","Sample prices for practice — not market prices"],
+    IMPORTED:["Imported prices","#387ed1","Prices from your price file, stored on this device"],
+    STALE:["Old prices","#df514c","Laptop off — showing the last saved prices"],
+    DELAYED:["Delayed prices","#e0a100","Delayed prices — not the latest price"]};
   function chip(){
     let el=document.getElementById("tbProv");
     if(!el){
@@ -15603,8 +15604,8 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
     const asof=last?new Date(last.time*1000).toLocaleDateString("en-IN",
       {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
     const scope=mode==="IMPORTED"?state.symbol+" imported · rest sample":label;
-    el.title=tip+(mode==="IMPORTED"?" — only "+state.symbol+" is imported; indices and other symbols stay sample":"")
-      +(asof?" · last bar "+asof:"")+" · no order is placed from this terminal";
+    el.title=tip+(mode==="IMPORTED"?" — only "+state.symbol+" is from your price file; indices and other shares stay sample":"")
+      +(asof?" · last candle "+asof:"")+" · no order is placed from this terminal";
     el.innerHTML='<i style="background:'+col+'"></i>'+scope+
       (asof?' <small>'+asof+'</small>':"");
     el.dataset.mode=mode;
@@ -15780,7 +15781,7 @@ function provText(){
   if(mode==="IMPORTED"||imp.length)
     return{mode:"MIXED",text:"Imported: "+imp.join(", ")+" · rest sample"};
   if(mode==="LIVE")return{mode,text:"Live prices"};
-  if(mode==="MOCK")return{mode:"SAMPLE",text:"Practice feed · sample"};
+  if(mode==="MOCK")return{mode:"SAMPLE",text:"Test prices · sample"};
   return{mode:"SAMPLE",text:"Sample prices"};
 }
 function addChips(root){
@@ -16330,7 +16331,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday123</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday124</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16767,20 +16768,20 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     ist=ist||istNow();
     const mins=ist.getHours()*60+ist.getMinutes(),iso=isoOf(ist),hol=holidayName(iso);
     const clock="IST "+ist.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",hour12:true});
-    const note="Holidays count only when recorded in Data > holiday calendar (manual, never invented).";
+    const note="Holidays count only when you add them in Data & backup (added by hand, never made up).";
     if(hol)return{state:"holiday",label:"Holiday",col:"#888",
       tip:clock+" · "+hol+" — market closed today. "+note};
     if(trading(iso)&&mins>=540&&mins<555)
       return{state:"preopen",label:"Pre-open",col:"#e0a100",
-        tip:clock+" · Pre-open session, regular market opens 9:15 AM IST. Observe first, no order before trigger."};
+        tip:clock+" · Market opens 9:15 AM IST. Watch first — wait for your price, do not rush."};
     if(trading(iso)&&mins>=555&&mins<930){
       const left=930-mins,h=Math.floor(left/60),m=left%60;
-      return{state:"open",label:"Open · 3:30",col:"#089981",
+      return{state:"open",label:"Open · closes 3:30",col:"#089981",
         tip:clock+" · NSE open, closes 3:30 PM IST ("+(h?h+"h ":"")+m+"m left)."};
     }
     const nx=nextOpen(ist);
     return{state:"closed",label:"Closed"+(nx?" · "+nx.day+" 9:15":""),col:"#df514c",
-      tip:clock+" · Market closed"+(nx?", next session "+nx.day+" "+nx.iso+" 9:15 AM IST":"")+". "+note};
+      tip:clock+" · Market closed"+(nx?", next open "+nx.day+" "+new Date(nx.iso+"T00:00:00Z").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})+" 9:15 AM IST":"")+". "+note};
   }
   function chip(){
     let el=document.getElementById("tbMkt");
@@ -16800,7 +16801,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     "border-radius:99px;padding:3px 9px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.06)}"+
     "#tbMkt i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}"+
     "body.dark #tbMkt{border-color:#2a2f3d;background:rgba(28,32,43,.92)}"+
-    "@media(max-width:1550px){#tbMkt span{display:none}#tbMkt{padding:3px 6px}}"+
+    "@media(max-width:1550px){#tbMkt{padding:3px 7px}}"+
     "@media(max-width:900px){header{gap:8px!important}header .idxStrip{gap:8px!important;margin-left:0!important}header .srcBadge,header .kxSampleTag{display:none!important}#tbProv{font-size:8px!important;padding:2px 5px!important;letter-spacing:.03em}#tbMkt{margin-left:0;padding:3px 5px}}";
   document.head.appendChild(st);
   chip();setInterval(chip,20000);
