@@ -3268,7 +3268,7 @@ function wedgeStats(d){
       ?"edge lines already met and crossed — draw again on newer turning points"
       :broken?(rising?"last close below the lower edge line (break confirmed on a close)"
                      :"last close above the upper edge line (break confirmed on a close)")
-      :wrongSide?"last close beyond the opposite edge line (wrong-side close — wedge failed)"
+      :wrongSide?"last close beyond the opposite edge line — the wedge shape is cancelled"
       :"last close still inside the wedge (price has not closed outside yet)"};
 }
 /* Round 41: ABCD (AB=CD) harmonic pattern stats — three clicked
@@ -3339,10 +3339,10 @@ function abcdStats(d){
     barsToProj:Math.round((projTime-lastT)/step),
     ideal:r>=0.618&&r<=0.786,
     pos:lastClose===null?"":beyond
-      ?"last close beyond the 1.272 extension — classic AB=CD overshot, treat D as failed/extended"
-      :inZone?"last close inside the finish zone (between AB=CD and the 1.272 extension) — watch for a reversal reaction, D alone is not a signal"
-      :backPastC?"last close back beyond C — CD move has not started, pattern is old until price turns again"
-      :"last close has not reached D yet ("+(distPct>=0?"+":"")+distPct.toFixed(1)+"% to the AB=CD finish point)"};
+      ?"last close beyond the further level — the move went too far, treat the last point as cancelled"
+      :inZone?"last close inside the finish zone — watch whether price turns back; the last point alone is not a reason to act"
+      :backPastC?"last close back beyond the third point — the last move has not started, this shape is old until price turns again"
+      :"last close has not reached the finish point yet ("+signedNum(distPct,1)+"% to go)"};
 }
 /* Round 42: Double Top / Double Bottom stats — three clicked
    turning points A, B, C (pattern, public-web text read 25 Dec
@@ -3540,11 +3540,11 @@ function xabcdStats(d){
     projTime,step,lastT,lastClose,distPct,flags,beyond,inPrz,reached,backPastC,
     barsToProj:Math.round((projTime-lastT)/step),
     pos:lastClose===null?"":beyond
-      ?"last close beyond the cancel level — pattern broken, draw again on newer turning points"
-      :inPrz?"last close inside the turn-back zone — watch for a reversal reaction, the zone alone is not a signal"
+      ?"last close beyond the cancel level — this shape is cancelled, draw again on newer turning points"
+      :inPrz?"last close inside the turn-back zone — watch whether price turns back; the zone alone is not a reason to act"
       :reached?"last close past the turn-back zone but not yet beyond the cancel level — deep finish, treat with care"
-      :backPastC?"last close back beyond C — CD move has not started, pattern is old until price turns again"
-      :"last close has not reached the turn-back zone yet ("+(distPct>=0?"+":"")+distPct.toFixed(1)+"% to D)"};
+      :backPastC?"last close back beyond the third point — the last move has not started, this shape is old until price turns again"
+      :"last close has not reached the turn-back zone yet ("+signedNum(distPct,1)+"% to go)"};
 }
 /* Round 45: Elliott correction wave (A-B-C) stats — four
    clicked points stored a=start (0), b=A end, c=B end, d=C
@@ -3949,11 +3949,11 @@ function calloutStats(d){
   const pct=(b.price/a.price-1)*100;
   if(spanBars===0&&Math.abs(pct)<0.05)return null;
   const vert=Math.abs(pct)<0.05?"level with":pct>0?"above":"below";
-  const horiz=spanBars===0?"the same bar":spanBars>0?"right of":"left of";
+  const horiz=spanBars===0?"the same candle":spanBars>0?"right of":"left of";
   const where=vert==="level with"&&spanBars===0?"on the target"
     :vert+" and "+horiz+" the target";
   const flags=[];
-  if(Math.abs(spanBars)<2&&Math.abs(pct)<0.5)flags.push("very short leader");
+  if(Math.abs(spanBars)<2&&Math.abs(pct)<0.5)flags.push("very short joining line");
   if(Math.abs(spanBars)>60||Math.abs(pct)>15)flags.push("label far from target");
   const lastClose=last?last.close:null;
   const targetDistPct=lastClose?(a.price/lastClose-1)*100:null;
@@ -3982,7 +3982,7 @@ function openCalloutModal(d,list){
       (st?st.where:"")+", pointing at "+fmt(d.a.price)+
       (st&&st.targetDistPct!==null?" ("+(st.targetDistPct>=0?"+":"")+
         st.targetDistPct.toFixed(1)+"% from last close)":"")+
-      ". Annotation only — marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");};
+      ". Marking only — no order is placed. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");};
   $("#calloutSave").onclick=save;
   $("#calloutTextIn").addEventListener("keydown",e=>{
     if(e.key==="Enter"){e.preventDefault();save()}});
@@ -5424,7 +5424,7 @@ function setTool(tool){
   else if(tool==="callout"){hint.textContent="Callout: click the candle or level the note is about first, then click where the text label should sit — you type the note after · Esc to cancel";hint.classList.add("open")}
   else if(tool==="flagmark"){hint.textContent="Flag mark: click once on the candle or level to mark it — no typing, distance from last close calculated · Esc to cancel";hint.classList.add("open")}
   else if(tool==="pitchfork"){hint.textContent="Pitchfork: click turning point A (start of the move) · Esc to cancel";hint.classList.add("open")}
-  else if(tool==="schiff"){hint.textContent="Schiff pitchfork: click turning point A (start of the move) — middle line will start at A's bar, halfway in price to B, so it runs flatter than Andrews · Esc to cancel";hint.classList.add("open")}
+  else if(tool==="schiff"){hint.textContent="Schiff pitchfork: click turning point A (start of the move) — middle line will start at A's candle, halfway in price to B, so it runs flatter than Andrews · Esc to cancel";hint.classList.add("open")}
   else if(tool==="modschiff"){hint.textContent="Modified Schiff pitchfork: click turning point A (start of the move) — middle line will start at the midpoint of A–B in time and price, running alongside A–C · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fib"){hint.textContent="Click the turning point where the move started, for Fibonacci levels · Esc to cancel";hint.classList.add("open")}
   else if(tool==="fibext"){hint.textContent="Fibonacci levels ahead: click turning point A (start of the move) · Esc to cancel";hint.classList.add("open")}
@@ -5892,13 +5892,13 @@ chart.subscribeClick(param=>{
     if(window.tbRound54Stats){window.tbRound54Stats.drawn++;
       window.tbRound54Stats.last="flagmark:done"}
     const st=flagStats(d);
-    toast("Flag ⚑ planted at "+fmt(price)+" ("+
-      DataAdapter.mode(state.symbol).toLowerCase()+" bars)"+
+    toast("Flag ⚑ planted at ₹"+fmt(price)+" ("+
+      DataAdapter.mode(state.symbol).toLowerCase()+" prices)"+
       (st?" — "+st.where+", "+Math.round(Math.abs(st.barsAgo))+
         " candles "+(st.barsAgo>=0?"ago":"ahead")+", "+
-        (st.distPct>=0?"+":"")+st.distPct.toFixed(1)+
-        "% from last close":"")+
-      ". Bookmark only — marking only — no order, no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");
+        signedNum(st.distPct,1)+
+        "% from the last close":"")+
+      ". Marking only — no order is placed. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");
     setTool("cursor");
   }else if(state.tool==="text"){
     const at={time,price};
@@ -6280,7 +6280,7 @@ chart.subscribeClick(param=>{
       renderDrawings();
       if(kind==="callout"){openCalloutModal(d,list)}
       else if(kind==="measure"){const m=measureStats(d);
-        toast(`Measured ${fmt(d.a.price)} → ${fmt(d.b.price)} · ${m.pct>=0?"+":""}${m.pct.toFixed(2)}%${m.bars!==null?" · "+m.bars+" candles":""}${m.r!==null?" · "+m.r.toFixed(2)+"times the risk, exit 1.5× the usual daily movement away":""} (${DataAdapter.mode(state.symbol).toLowerCase()} candles).`)}
+        toast(`Measured ₹${fmt(d.a.price)} → ₹${fmt(d.b.price)} · ${signedNum(m.pct,2)}%${m.bars!==null?" · "+Math.abs(m.bars)+" candle"+(Math.abs(m.bars)===1?"":"s"):""}${m.r!==null?" · "+m.r.toFixed(2)+" times the risk, exit 1.5× the usual daily movement away":""} (${DataAdapter.mode(state.symbol).toLowerCase()} candles).`)}
       else toast(kind==="fib"?"Fibonacci levels drawn and saved."
         :kind==="ray"?"Ray drawn and saved — extends to the right edge."
         :kind==="rect"?"Zone box drawn and saved"+(squared?" — perfect square, equal width and height.":".")
@@ -6403,7 +6403,7 @@ chart.subscribeClick(param=>{
               (st.pos?st.pos.charAt(0).toUpperCase()+st.pos.slice(1)+
                 (st.tipDistPct!==null?" (tip "+(st.tipDistPct>=0?"+":"")+
                   st.tipDistPct.toFixed(1)+"% from last close)":"")+". ":"")+
-              "Annotation only — point at a candle or level for your journal; "+
+              "Marking only — point at a candle or level for your record; "+
               "marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Arrow saved."})()
         :kind==="flatchan"?(()=>{const st=flatChanStats(d);
@@ -6516,8 +6516,8 @@ chart.subscribeClick(param=>{
                 :"was ~"+Math.abs(st.barsToProj)+" candles ago")+". "+
               (st.flags.length?("Flag: "+st.flags.join(", ")+
                 " — drawing saved, treat with care. "):"Clean shape. ")+
-              (st.beyond?"Last close is beyond the 1.272 extension — classic AB=CD overshot. "
-                :st.inZone?"Last close is inside the finish zone — watch for a reversal reaction, D alone is not a signal. "
+              (st.beyond?"Last close is beyond the further level — the move went too far. "
+                :st.inZone?"Last close is inside the finish zone — watch whether price turns back; the last point alone is not a reason to act. "
                 :st.backPastC?"Last close is back beyond C — CD move has not started yet. "
                 :"Not complete until price reaches D. ")+
               "Invalid beyond the 1.272 extension at "+fmt(st.d127)+
@@ -6972,7 +6972,7 @@ function openLayouts(){
     ${builtin?"":`<button class="btn" style="min-height:38px" data-layout-del="${i}" aria-label="Delete setup ${esc(l.name)}">Delete</button>`}</div>`).join("");
   openModal(`<h2>Saved chart setups</h2>
    <p>A saved setup remembers the share, candle size, chart type, indicators and their settings, lower chart, compare share, ceiling/floor levels, busiest-price marks and whether you had one chart or two. Drawings, practice trades and alerts stay untouched. Saving the same name updates that setup.</p>
-   <div class="btnRow" style="margin:12px 0"><input id="layoutName" type="text" maxlength="40" placeholder="Name this setup — e.g. Morning swing"
+   <div class="btnRow" style="margin:12px 0"><input id="layoutName" type="text" maxlength="40" placeholder="Name this setup — e.g. Morning check"
      style="flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text)" aria-label="Setup name">
      <button class="btn primary" id="layoutSave">Save this setup</button></div>
    <h3>Your saved setups</h3>
@@ -8040,11 +8040,11 @@ function briefMarkdown(p){
   L.push("","## 8. Yesterday / week review",
    `- Finished this week: ${wr.closed_7d??"—"} · trades that won ${wr.win_rate_pct??"—"}% · total result ${wr.total_r??"—"} times the planned risk · costliest habit: ${wr.costliest_habit||"none recorded yet"}`,
    "","## 9. Outside research Muse must fill before any call",
-   "[RESEARCH: news and results dates for every candidate]",
+   "[RESEARCH: news and results dates for every share above]",
    "[RESEARCH: big-investor money flow + world market news]",
    "[RESEARCH: options buying/selling pressure for the big market picture]",
    "[RESEARCH: company announcements near the buy price]","",
-   "Muse places no orders. You approve and place any order yourself in Kite. No profit is promised; NO TRADE is a valid verdict.");
+   "Muse places no orders. You approve and place any order yourself in Kite. No profit is promised; no trade is a proper answer.");
   return L.join("\n")+"\n";
 }
 function packMarkdown(p){return briefMarkdown(p)}
@@ -8108,7 +8108,7 @@ async function fetchBackendPack(){
         day_risk_pct:state.dayRiskPct,
         open_positions:state.paper.filter(p=>p.status==="open"),
         journal})});
-    if(!r.ok)throw new Error("backend "+r.status);
+    if(!r.ok)throw new Error("laptop program answered with an error ("+r.status+")");
     return await r.json();
   }finally{clearTimeout(timer)}
 }
@@ -10809,7 +10809,7 @@ async function importCsvFiles(fileList){
   window.__lastBulkImport={reports,touched:[...new Set(touched)],totalBars};
   if(touched.length){
     loadSymbol(touched.includes(state.symbol)?state.symbol:touched[0],"1D");
-    toast(`Imported ${totalBars} days of prices for ${[...new Set(touched)].join(", ")} — these real prices now show in the watchlist, best shares and morning check.`);
+    toast(`Imported ${totalBars} days of prices for ${[...new Set(touched)].join(", ")} — these real prices now show in your lists, best shares and morning check.`);
   }else toast("Nothing was imported — the file needs at least 10 days of correct prices. The report below says why.","err");
   if(activeTab==="data")renderData();else openTab("data");
   const repEl=document.querySelector(".importReport");
@@ -11472,7 +11472,7 @@ const PALETTE_ACTIONS=[
  ["Split chart on/off","split",()=>setSplit(!state.split.on)],
  ["Show getting-started guide","guide",()=>showGuide(0)],
  ["Note and tag for this share","note",()=>openNoteEditor()],
- ["Add current share to a watchlist…","watchlist add choose list",()=>{if(window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser()}],
+ ["Add current share to one of your lists…","watchlist add choose list",()=>{if(window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser()}],
  ["Money at risk in open trades","heat",()=>openTab("paper")],
  ["Weekly review","weekly",()=>openTab("report")],
  ["Saved chart setups","layouts",()=>openLayouts()],
@@ -11673,7 +11673,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday142";
+const TB_VERSION="2026.12.27-sunday143";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12812,21 +12812,20 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Every score now says which
-   score it is: our score on this
-   screen (needs 65), setup score
-   from the laptop (needs 60),
-   list score for the best-20 list
-   and morning score for same-day
-   practice — the dashboard, Plan
-   checks, copied brief and saved
-   plans included. The phone tab
-   is now called My list, like
-   everywhere else, and a far-away
-   exit price shows a readable
-   number of days. The
-   gain-after-charges truth still
-   reads the same everywhere.</p>
+   Drawing messages now speak
+   plainly: the flag mark, measure
+   tool, brush, highlighter and
+   callout say marking only, with
+   ₹ prices and proper minus
+   signs, and no repeated words.
+   The quick search opens
+   Drawings on this chart, the
+   list chooser says List, and
+   laptop alerts name the floor
+   or ceiling instead of code
+   words. The gain-after-charges
+   truth still reads the same
+   everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13191,7 +13190,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     const top=setups.slice(0,3);
     $("#dashboard").innerHTML=`
       <h2 class="dashHi">Hi, Vansh</h2>
-      <p class="dashSub">TradeBrain dashboard · ${mode.toLowerCase()} data · no orders are placed from here. Click any share in the watchlist to open its chart.</p>
+      <p class="dashSub">TradeBrain dashboard · ${mode.toLowerCase()} data · no orders are placed from here. Click any share in your list to open its chart.</p>
       <div class="dashGrid">
         <div class="dashCard"><h3>Equity <button data-dash="funds">Funds</button></h3>
           <div class="dashBig">${inr(state.capital)} <small>capital</small></div>
@@ -14242,7 +14241,7 @@ function renderScreener(){
      <th></th></tr></thead><tbody>
      ${slice.map(r=>{const inWl=(wlUserLists()[["wl5","wl6","wl7","wl8"].includes(currentTab())?currentTab():"wl5"]||[]).includes(r.sym);
        return`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
-       <td class="num"><button class="kxStar ${inWl?"on":""}" data-star="${r.sym}" title="${inWl?r.sym+" is in your watchlist":"Star "+r.sym+" into your watchlist"}" aria-label="Star ${r.sym} to watchlist">${inWl?"★":"☆"}</button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`}).join("")
+       <td class="num"><button class="kxStar ${inWl?"on":""}" data-star="${r.sym}" title="${inWl?r.sym+" is in your list":"Star "+r.sym+" into your list"}" aria-label="Star ${r.sym} to your list">${inWl?"★":"☆"}</button><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`}).join("")
        ||`<tr><td colspan="${cols.length+1}"><div class="kxEmpty"><b>No share matches this search</b>Remove a filter — or accept no trade today.</div></td></tr>`}
    </tbody></table></div>
    <div class="kxTableFoot"><span>Showing ${rows.length?(kxScr.page-1)*per+1:0}–${Math.min(kxScr.page*per,rows.length)} of ${rows.length}</span>
@@ -14324,7 +14323,7 @@ function rowMenu(sym,anchor,opts){
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
     items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
-  if(opts.removeTab)items.push(["remove","Remove from watchlist"]);
+  if(opts.removeTab)items.push(["remove","Remove from this list"]);
   const curFlag=tbFlagOf(sym);
   m.innerHTML=items.map(([k,l])=>`<button data-rm="${k}" role="menuitem">${l}</button>`).join("")+
     `<div class="kxFlagRow"><span>Flag</span>${TB_FLAGS.map(([k,hex])=>
@@ -14554,7 +14553,7 @@ function renderIpoKx(){
     ["corp","Corporate actions"],["sse","SSE IPO"]];
   const emptyNote={govt:"Government securities are not tracked in TradeBrain — your IPO money stays for big-company IPOs.",
     auctions:"No auctions here. TradeBrain tracks big-company IPOs only.",
-    corp:"Company events for your watchlist shares are checked in research, not listed here. If results or a big meeting are near, we still block new buying.",
+    corp:"Company events for shares in your lists are checked in research, not listed here. If results or a big meeting are near, we still block new buying.",
     sse:"Social Stock Exchange IPOs are not tracked here — only big-company IPOs."};
   dash.innerHTML=`<div class="kxTabs">${tabs.map(([k,l])=>
     `<button data-ipotab="${k}" class="${kxIpoTab===k?"active":""}">${l}</button>`).join("")}</div>
@@ -15433,17 +15432,17 @@ chartWrap.addEventListener("contextmenu",e=>{
   try{const cr=q("#chart").getBoundingClientRect();
     if(priceSeries)clickPrice=priceSeries.coordinateToPrice(e.clientY-cr.top);}catch(err){}
   const alertItem=(clickPrice!==null&&isFinite(clickPrice)&&clickPrice>0&&last)
-    ?["Add alert at "+fmt(Math.round(clickPrice/0.05)*0.05)+"…",()=>tbAlertAtPrice(clickPrice)]
+    ?["Add alert at ₹"+fmt(Math.round(clickPrice/0.05)*0.05)+"…",()=>tbAlertAtPrice(clickPrice)]
     :["Add alert…",()=>openTab("alerts",true)];
   kxMenu("kxChartCtx","Chart",[alertItem,
     ["Reset chart view",()=>{try{chart.timeScale().fitContent()}catch(err){}setRange(kxRange)}],
     ["Refresh chart",()=>renderChart(false)],
-    ["Copy price "+(last?fmt(last.close):""),()=>{
+    ["Copy price "+(last?"₹"+fmt(last.close):""),()=>{
       if(navigator.clipboard&&last)navigator.clipboard.writeText(String(last.close));
-      toast("Price copied: "+(last?fmt(last.close):""))}],
+      toast("Price copied: "+(last?"₹"+fmt(last.close):""))}],
     ["Remove "+Object.keys(state.indicators).filter(k=>state.indicators[k]&&k!=="volume").length+" "+indicatorWord(Object.keys(state.indicators).filter(k=>state.indicators[k]&&k!=="volume").length),()=>{Object.keys(state.indicators).forEach(k=>state.indicators[k]=false);
       state.indicators.volume=true;store.set("indicators",state.indicators);renderChart(false)}],
-    ["Object Tree…",()=>openDrawingList()],
+    ["Drawings on this chart…",()=>openDrawingList()],
     ["Settings…",()=>openIndicators()]],
     {getBoundingClientRect:()=>({bottom:e.clientY,left:e.clientX,right:e.clientX})});
 });
@@ -16432,7 +16431,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday142</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday143</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17544,13 +17543,13 @@ function openChooser(sym){
   stats.open++;stats.lastSym=sym;
   function render(focusTab){
     const user=wlUserLists(),names=wlNames();
-    openModal(`<h2>Add ${esc(sym)} to a watchlist</h2>
+    openModal(`<h2>Add ${esc(sym)} to one of your lists</h2>
      <p>Tick your own lists (5–8) — tick adds, untick removes. Lists 1–4 are ranked automatically, so they are not editable here. Being in a list is just for organising, not a reason to buy.</p>
      ${OWN.map(tab=>{const list=user[tab]||[],on=list.includes(sym);
        return`<button class="tbWlPick" data-wl-pick="${tab}" aria-pressed="${on}"
-         aria-label="${on?"Remove":"Add"} ${esc(sym)} ${on?"from":"to"} Watchlist ${tab.slice(2)} ${esc(names[tab])}">
+         aria-label="${on?"Remove":"Add"} ${esc(sym)} ${on?"from":"to"} list ${tab.slice(2)} ${esc(names[tab])}">
          <span class="tbWlCheck">${on?"✓":""}</span>
-         <span class="tbWlPickName">Watchlist ${tab.slice(2)} · ${esc(names[tab])}</span>
+         <span class="tbWlPickName">List ${tab.slice(2)} · ${esc(names[tab])}</span>
          <span class="tbWlPickCount">${list.length} / 250${on?" · added":""}</span></button>`}).join("")}
      <div class="btnRow"><button class="btn primary" onclick="closeModal()">Done</button></div>`);
     document.querySelectorAll("[data-wl-pick]").forEach(b=>
@@ -18775,7 +18774,7 @@ function finishStroke(e){
   store.set("drawings",state.drawings);
   renderDrawings();
   stats.drawn++;stats.last="brush:done";
-  toast("Brush freehand saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
+  toast("Brush line saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
     " candles) — "+st.n+" points, drawn range "+fmt(st.lo)+" – "+fmt(st.hi)+
     " ("+st.heightPct.toFixed(1)+"% tall) over ~"+Math.round(st.spanBars)+
     " candles, start "+fmt(st.start)+" → end "+fmt(st.end)+" ("+
@@ -18785,7 +18784,7 @@ function finishStroke(e){
     (st.stateNow==="inside"?"Last close is inside the drawn range. "
       :st.stateNow==="above"?"Last close is above the drawn range. "
       :st.stateNow==="below"?"Last close is below the drawn range. ":"")+
-    "Annotation only, marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");
+    "Marking only — no order is placed. Delete removes it, Ctrl+Z undoes, Alt+E erases it.");
   setTool("cursor");
 }
 wrap.addEventListener("pointerup",finishStroke,true);
@@ -19055,7 +19054,7 @@ function finishStroke(e){
   store.set("drawings",state.drawings);
   renderDrawings();
   stats.drawn++;stats.last="highlighter:done";
-  toast("Highlighter saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
+  toast("Highlighter band saved ("+DataAdapter.mode(state.symbol).toLowerCase()+
     " candles) — "+st.n+" points, highlighted range "+fmt(st.lo)+" – "+fmt(st.hi)+
     " ("+st.heightPct.toFixed(1)+"% tall, centre "+fmt(st.centre)+") over ~"+
     Math.round(st.spanBars)+" candles, covers "+st.covered+" of "+st.barsInSpan+
