@@ -2006,6 +2006,7 @@ let imported=sanitizeImported(store.get("imported",{}));   // {SYM:{bars:[...],r
    over REST + SSE; secrets never reach this page. MOCK is labelled MOCK. */
 const liveCache={};            // "SYM|tf" -> bars from backend
 let liveStatus=null;           // /api/status payload
+let liveQuotes={};             // SYM -> {ltp,ohlc} from /api/quote + ticks
 let liveLastTick=0;
 const DataAdapter={
   mode(symbol,tf){
@@ -2430,7 +2431,13 @@ function analyseSymbol(sym,tf="1D"){
     if(Object.keys(analysisCache).length>500)
       Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     analysisCache[key]=analyse(DataAdapter.getBars(sym,tf));}
-  return analysisCache[key];
+  const a=analysisCache[key],q=state.dataSource==="live"?liveQuotes[sym]:null;
+  if(q&&q.ltp>0&&tf==="1D"){
+    const prev=q.ohlc&&q.ohlc.close>0?q.ohlc.close:a.last.close;
+    return {...a,last:{...a.last,close:q.ltp},
+      changePct:prev?(q.ltp-prev)/prev*100:a.changePct};
+  }
+  return a;
 }
 
 
@@ -7213,14 +7220,16 @@ function freshnessText(){
 function updateLivePill(){
   const pill=$("#livePill");if(!pill)return;
   let cls="off",txt="Laptop off";
-  if(state.dataSource!=="live"){cls="off";txt="Sample prices"}
-  else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed"}
+  if(state.dataSource!=="live"){cls="off";txt="Sample prices — tap for live"}
+  else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed — tap"}
   else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="Test prices"}
   else if(liveStatus&&liveStatus.connected){
     const stale=liveLastTick&&Date.now()-liveLastTick>20000&&liveStatus.market_open;
     cls=stale?"login":"live";txt=stale?"Live · old prices":"Live · "+freshnessText();
   }
   pill.className="livePill "+cls;pill.textContent=txt;
+  pill.title=cls==="login"?"Tap to log in to Zerodha on your laptop":"Where prices come from — tap to open price settings";
+  pill.setAttribute("aria-label",txt+". "+pill.title);
   const sel=$("#sourceSel");if(sel)sel.value=state.dataSource;
 }
 
@@ -10509,12 +10518,23 @@ async function connectLive(announce=true){
     return false;
   }
   try{
-    await Promise.all(UNIVERSE.map(([sym])=>fetchLiveBars(sym,"1D").catch(()=>null)));
+    const allSyms=[...new Set([...UNIVERSE.map(([sym])=>sym),"SENSEX",
+      ...(typeof wlAllSymbols==="function"?wlAllSymbols():[])])];
+    try{
+      const q=await backendFetch("/api/quote?symbols="+allSyms.join(","),{timeout:8000});
+      if(q&&q.quotes)liveQuotes=q.quotes;
+    }catch(e){/* bars neeche phir bhi aayenge */}
+    await Promise.all([...UNIVERSE.map(([sym])=>sym),"SENSEX"]
+      .map(sym=>fetchLiveBars(sym,"1D").catch(()=>null)));
     await Promise.all(["5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
   }catch(e){/* per-symbol failures leave that symbol labelled sample */}
   Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
   startLiveStream();
   loadSymbol(state.symbol,state.tf);
+  renderWatchlist();
+  if(window.showPage&&document.body.classList.contains("dashOn"))showPage("dashboard");
+  else{const d=document.querySelector("#dashboard");if(d)d.innerHTML=""}
+  const wt=document.querySelector("#watchTiles");if(wt)wt.innerHTML=""
   if(announce)toast(liveStatus.mode==="mock"
     ?"Connected to the laptop — test prices, not real prices."
     :"Connected — live Kite prices through your laptop.");
@@ -10525,7 +10545,9 @@ function startLiveStream(){
   liveES=new EventSource(backendBase()+"/api/stream");
   liveES.onmessage=e=>{
     let ev;try{ev=JSON.parse(e.data)}catch(err){return}
-    if(ev.type==="tick"){liveLastTick=Date.now();updateLivePill();return}
+    if(ev.type==="tick"){liveLastTick=Date.now();
+      if(ev.symbol&&ev.ltp>0)liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
+      updateLivePill();return}
     if(ev.type!=="bar")return;
     liveLastTick=Date.now();
     const key=ev.symbol+"|"+ev.tf,arr=liveCache[key];
@@ -10554,17 +10576,18 @@ function startLiveStream(){
 }
 function setDataSource(src,announce=true){
   state.dataSource=src;store.set("dataSource",src);
+  store.set("dataSourcePickedByUser",src==="sample");
   if(src==="live"){connectLive(announce)}
   else{
     if(liveES){liveES.close();liveES=null}
-    liveStatus=null;
+    liveStatus=null;liveQuotes={};
     Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     loadSymbol(state.symbol,state.tf);
     if(announce)toast("Sample prices — practice only, clearly labelled. No live prices.");
   }
   updateLivePill();
 }
-function openLiveSettings(){openTab("data");
+function openLiveSettings(){openTab("data",true);
   if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
 setInterval(()=>{if(state.dataSource==="live")updateLivePill()},5000);
 
@@ -11696,7 +11719,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday152";
+const TB_VERSION="2026.12.27-sunday153";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12936,7 +12959,22 @@ $("#livePill").addEventListener("click",()=>{
     window.open(backendBase()+"/auth/kite/login","_blank");
   else openLiveSettings()});
 loadSymbol(state.symbol,state.tf);
-if(state.dataSource==="live")connectLive(false);
+/* Round 153: laptop program chal raha ho toh page khud live ho jaye —
+   user ko Connect button dhundhna na pade. Backend band ho toh Sample
+   prices imaandaari se rahe. User ne khud sample chuna ho toh wohi rahe. */
+async function autoDetectLive(){
+  if(state.dataSource==="live"){connectLive(false);return}
+  if(store.get("dataSourcePickedByUser",false))return;
+  try{
+    const st=await backendFetch("/api/status",{timeout:2500});
+    if(st&&(st.connected||st.login_needed||st.mode==="mock"||st.mode==="live")){
+      state.dataSource="live";store.set("dataSource","live");
+      liveStatus=st;updateLivePill();updateDataBadge();
+      connectLive(false);
+    }
+  }catch(e){/* laptop program band hai — Sample prices, labelled */}
+}
+autoDetectLive();
 updateLivePill();
 if(!store.get("seenGuide",false))setTimeout(()=>showGuide(0),450);
 updateBadges();
@@ -16451,7 +16489,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday152</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday153</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -21664,6 +21702,26 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* Round 153: price pill saaf clickable — asal pill dikhe, duplicate span nahi */
+#tbProv{display:none!important}
+header #livePill{display:inline-flex!important;align-items:center;gap:6px;flex:none;
+  cursor:pointer;border:1px solid var(--tb-edge,#e3e6ec);background:var(--tb-surface,#fff);
+  color:var(--amber,#b7791f);font-size:11px;font-weight:700;letter-spacing:.02em;
+  padding:7px 12px;min-height:34px;border-radius:999px;white-space:nowrap;
+  transition:transform .14s ease,border-color .14s ease,background .14s ease,color .14s ease}
+header #livePill::before{content:"";width:7px;height:7px;border-radius:50%;
+  background:currentColor;flex:none}
+header #livePill:hover{border-color:var(--kx-orange,#ff5722);color:var(--kx-orange,#ff5722);
+  transform:translateY(-1px)}
+header #livePill:active{transform:translateY(0) scale(.97)}
+header #livePill:focus-visible{outline:2px solid var(--kx-blue,#387ed1);outline-offset:2px}
+header #livePill.live{color:#089981;border-color:rgba(8,153,129,.45)}
+header #livePill.login{color:#df514c;border-color:rgba(223,81,76,.5)}
+header #livePill.mock{color:var(--amber,#b7791f)}
+body.dark header #livePill{background:#222735;border-color:#2a2f3d}
+@media(max-width:900px){header #livePill{font-size:10px;padding:6px 9px;min-height:32px}}
+@media(prefers-reduced-motion:reduce){header #livePill{transition:none}}
 </style>
 </body>
 </html>
