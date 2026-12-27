@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday154</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday155</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2707,6 +2707,22 @@ function toast(msg,kind=""){const box=$("#toasts");
   while(box.children.length>=2)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
+/* Round 155: the laptop program updates TradeBrain by itself.
+   Say so once, in plain words; never nag, never mention a zip. */
+function showUpdateNotice(st){
+  try{
+    const u=st&&st.update;if(!u||!u.applied_version)return;
+    const key=u.applied_version+"|"+(u.restart_needed?"restart":"done");
+    if(store.get("updateSeen","")===key)return;
+    store.set("updateSeen",key);
+    if(u.restart_needed)
+      toast("A newer TradeBrain is ready. Close and reopen the laptop program once to finish updating — no zip needed.","warn");
+    else if(u.applied_version!==TB_VERSION)
+      toast("A newer TradeBrain is ready on this laptop — refresh this page to use it. No zip needed.");
+    else
+      toast(u.message||"TradeBrain updated itself to the newest version. No zip needed — your keys and saved data were not touched.");
+  }catch(e){}
+}
 let tbModalOpener=null;
 function tbFocusables(box){return [...box.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')]
   .filter(e=>!e.disabled&&e.tabIndex>=0&&e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden")}
@@ -10544,6 +10560,7 @@ function refreshLiveView(){
 async function connectLive(announce=true){
   try{
     liveStatus=await backendFetch("/api/status",{timeout:3000});
+    showUpdateNotice(liveStatus);
   }catch(e){
     liveStatus=null;updateDataBadge();
     if(announce)toast("Live prices not reachable — start the laptop program (start-tradebrain.bat) on this computer. Showing sample prices, labelled.","err");
@@ -11771,7 +11788,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday154";
+const TB_VERSION="2026.12.27-sunday155";
+/* TB-BACKEND:2026.12.27-sunday155 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12910,17 +12928,20 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The last round was seen
-   through your eyes: the
-   phone chart no longer cuts
-   the Analyse button, the
-   Holdings search lost its
-   double box, the first screen
-   and Dashboard breathe
-   better, and every screen
-   was walked like a first-time
-   user — what caught, got
-   fixed on the spot.</p>
+   TradeBrain now updates
+   itself. When a newer
+   version is ready, the
+   laptop program brings it
+   in on its own when it
+   starts — no zip to
+   download, no folder to
+   change, and your keys
+   and saved data are never
+   touched. No internet?
+   The version you have
+   simply keeps working.
+   </p>
+   <div class="btnRow"><button class="btn" data-loq="update">Check for update now</button></div>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12947,6 +12968,14 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("[data-loq]");
   if(!b)return;
   if(b.dataset.loq==="health")probeBackendHealth(true);
+  else if(b.dataset.loq==="update"){
+    b.disabled=true;b.textContent="Checking…";
+    backendFetch("/api/update/check",{method:"POST",timeout:30000})
+      .then(r=>{toast(r&&r.message?r.message:"TradeBrain is already on the newest version.");
+        if(r&&r.updated&&!r.restart_needed)setTimeout(()=>location.reload(),1600)})
+      .catch(()=>toast("Could not check just now — start the laptop program first. This version keeps working.","warn"))
+      .finally(()=>{b.disabled=false;b.textContent="Check for update now"});
+  }
   else if(b.dataset.loq==="export")exportWorkspace();
   else if(b.dataset.loq==="journal")exportJournalPlans();
   else if(b.dataset.loq==="reset")safeReset();
@@ -13021,13 +13050,17 @@ async function autoDetectLive(){
     const st=await backendFetch("/api/status",{timeout:2500});
     if(st&&(st.connected||st.login_needed||st.mode==="mock"||st.mode==="live")){
       state.dataSource="live";store.set("dataSource","live");
-      liveStatus=st;updateLivePill();updateDataBadge();
+      liveStatus=st;showUpdateNotice(st);updateLivePill();updateDataBadge();
       connectLive(false);
     }
   }catch(e){/* laptop program band hai — Sample prices, labelled */}
 }
 autoDetectLive();
 updateLivePill();
+setInterval(async()=>{if(state.dataSource!=="live")return;
+  try{const st=await backendFetch("/api/status",{timeout:3000});
+    if(st){liveStatus=st;showUpdateNotice(st);updateLivePill()}}catch(e){}
+},10*60000);
 if(!store.get("seenGuide",false))setTimeout(()=>showGuide(0),450);
 updateBadges();
 checkAlerts();
@@ -21797,9 +21830,6 @@ body.dark header #livePill{background:#222735;border-color:#2a2f3d}
 @media(max-width:900px){header #livePill{font-size:10px;padding:6px 9px;min-height:32px}}
 @media(prefers-reduced-motion:reduce){header #livePill{transition:none}}
 </style>
-</body>
-</html>
-
 <style>
 /* Round 154: header crowding at 1440 (screenshot) — Go to wrapped to two
    lines and the Apps grid overlapped Dashboard when the live pill is long.
@@ -21815,3 +21845,5 @@ body.dark header #livePill{background:#222735;border-color:#2a2f3d}
   header{gap:10px}
 }
 </style>
+</body>
+</html>

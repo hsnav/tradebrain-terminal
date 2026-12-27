@@ -1,0 +1,87 @@
+{
+  "app": "TradeBrain Terminal",
+  "version": "2026.12.27-sunday155",
+  "backend_version": "2026.12.27-sunday155",
+  "files": [
+    {
+      "path": "index.html",
+      "size": 1670045,
+      "sha256": "50e2b82ce26021c11b91ca09eb4ea3a651c7d44422c89a902b9102b071556a03"
+    },
+    {
+      "path": "app-src.html",
+      "size": 1506527,
+      "sha256": "cf957933b2741927dd58e2a5379af81d622408934f822bcd3990ccda33ce0874"
+    },
+    {
+      "path": "start-tradebrain.bat",
+      "size": 494,
+      "sha256": "cdc199e064c603cd46c49c63d21ca84b4ea7234f53613df173c9cac89e633688"
+    },
+    {
+      "path": "tradebrain-icon.png",
+      "size": 48831,
+      "sha256": "56d2f0c2f6ff2ba85db0e649aceeee0d20a4cf94e1f1f2b98e19b616aa3f5cee"
+    },
+    {
+      "path": "backend/server.py",
+      "size": 69778,
+      "sha256": "7e859c588a2a0bf07f4d3f00a2a2fccb52bbb74f73b9060ab63ce94d9fb67fa8"
+    },
+    {
+      "path": "backend/core.py",
+      "size": 14615,
+      "sha256": "222498326812598f480052f46dfd02c57fa8cfa2037d17e4ccf2c74e1b74274c"
+    },
+    {
+      "path": "backend/kite.py",
+      "size": 14183,
+      "sha256": "e55297bdd542a3c892229325c7a76749758abe96f619415ca3489cb4107a7369"
+    },
+    {
+      "path": "backend/analysis.py",
+      "size": 59301,
+      "sha256": "eb2242dc08a483535ee78ae5c9bd0ae43b651102ccfca5edd135adae84a8727c"
+    },
+    {
+      "path": "backend/universe.py",
+      "size": 24008,
+      "sha256": "99a296b3b9763eb96baffa2c49fe9776a34ea56b981d2b7477ee020c337917d2"
+    },
+    {
+      "path": "backend/lifecycle.py",
+      "size": 67382,
+      "sha256": "7b3f6e6e659e5daa77e463ee281987dfbfc7ebd1c30dcbfe860463be429f50fd"
+    },
+    {
+      "path": "backend/realdata.py",
+      "size": 26923,
+      "sha256": "f2efa796b3eb38477b78c6e4728dbfbfd000cac2e92c8097daf760fe07810583"
+    },
+    {
+      "path": "backend/intraday.py",
+      "size": 54207,
+      "sha256": "16a0ab1aa565d2ca4a57ba128a63db5321c27fd46b0413c99584265e730a1874"
+    },
+    {
+      "path": "backend/indicators.py",
+      "size": 13093,
+      "sha256": "bb667737a9eef4a8069c6512828818cbdac5266b1989440d7042addaa0091582"
+    },
+    {
+      "path": "backend/updater.py",
+      "size": 16750,
+      "sha256": "9badebd79f9510dde5721b612a7043cef924334ed62bdebd0dc21033d273f8c9"
+    },
+    {
+      "path": "backend/start.bat",
+      "size": 391,
+      "sha256": "284005946a5be577f87323130f21cd4d949983e1a1c70f42980233f2966ccc44"
+    },
+    {
+      "path": "backend/start.ps1",
+      "size": 354,
+      "sha256": "5a2308d63dea9dba837d190d9b18a26dcd758090338f64a17a582eaed2bbc9cc"
+    }
+  ]
+}
