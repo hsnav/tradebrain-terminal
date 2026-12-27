@@ -1599,7 +1599,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div id="gateBack" role="dialog" aria-modal="true" aria-label="Password required">
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
-    <p>This terminal is private. Enter the password to continue. Unlock lasts for this tab session only — a new tab asks again.</p>
+    <p>This terminal is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -6748,7 +6748,7 @@ function openPlanner(side,prefill){
     renderDrawings();toast("Plan lines shown on the chart: "+(side==="long"?"buy":"sell")+", exit, target.")};
   $("#plCopy").onclick=async()=>{const{v,m}=update();
     const nrCopy=m.qty>=1&&m.valid?netRRDir(side,v.entry,v.stop,v.target,m.qty):null;
-    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\n${side==="long"?"Buy":"Sell"} at ${fmt(v.entry)} · Exit if wrong ${fmt(v.stop)} · Target ${fmt(v.target)}\nGain vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
+    const text=`${state.symbol} ${side==="long"?"buy":"sell-short"} plan (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices, only a plan)\n${side==="long"?"Buy":"Sell"} at ₹${fmt(v.entry)} · Exit if wrong ₹${fmt(v.stop)} · Target ₹${fmt(v.target)}\nGain vs risk 1:${m.rr.toFixed(2)} before charges${nrCopy!==null?` · 1:${nrCopy.toFixed(2)} after charges${nrCopy<1.8?" (below our 1.8 rule — not ready yet)":""}`:""} · Shares ${m.qty} · Most you can lose ₹${fmt(m.maxLoss,0)} · Money needed ₹${fmt(m.capitalNeeded,0)}\nNo order placed — check the live price in Kite first.`;
     try{await navigator.clipboard.writeText(text);toast("Trade plan copied.")}
     catch(e){try{const blob=new Blob([text],{type:"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="trade-plan.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Copy did not work here, so the plan was saved as trade-plan.txt.")}catch(e2){toast("Copy is not available here.","warn")}}};
   $("#plPaper").onclick=()=>{const{v,m,checks}=update();
@@ -7937,7 +7937,7 @@ function localAnalysisPack(){
   const failCounts={};
   setups.forEach(s=>s.failed_gates.forEach(g=>failCounts[g]=(failCounts[g]||0)+1));
   const mode=DataAdapter.mode(state.symbol).toLowerCase();
-  return{generated_at_ist:new Date().toISOString(),source:mode,
+  return{generated_at_ist:new Date(Date.now()+19800000).toISOString().replace("Z","+05:30"),source:mode,
     honesty:`Levels use ${mode} prices in this tab. `+
       (mode==="sample"?"Sample prices only test the maths — do not trade from this screen.":
        "Verify live price in Kite before any order; Muse places no orders."),
@@ -7983,13 +7983,17 @@ function localAnalysisPack(){
 }
 function briefMarkdown(p){
   const today=istToday();
-  const L=[`# TradeBrain morning brief — ${today}`,"",
-   `Generated ${p.generated_at_ist} · source: **${p.source}**`,`> ${p.honesty}`,"",
+  const gen=new Date(p.generated_at_ist);
+  const genTxt=isNaN(gen)?p.generated_at_ist:gen.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"})+" IST";
+  const srcTxt=({sample:"Sample prices",mock:"Test prices",imported:"Imported prices",live:"Live prices",stale:"Old prices"})[p.source]||p.source;
+  const moodTxt=({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"})[String(p.regime.label).replaceAll("_"," ")]||p.regime.label;
+  const L=[`# TradeBrain morning brief — ${plainDay(today)}`,"",
+   `Made ${genTxt} · prices: **${srcTxt}**`,`> ${p.honesty}`,"",
    "## 1. Market mood",
-   `**${p.regime.label}** — ${p.regime.permits}`,
+   `**${moodTxt}** — ${p.regime.permits}`,
    `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · NIFTY and SENSEX supporting ${p.regime.index_points}.`,
    "","[RESEARCH: world market news / GIFT Nifty / overnight US-Asia — Muse fills from outside research]",
-   "[RESEARCH: FII/DII flows yesterday — Muse fills, never auto-invented]",""];
+   "[RESEARCH: big-investor money flow yesterday — Muse fills, never auto-invented]",""];
   const rd=p.lifecycle?.risk_desk;
   if(rd){const can=rd.can_take_new_trade??rd.can_trade;
     L.push("## 2. Money safety limits",
@@ -7998,44 +8002,44 @@ function briefMarkdown(p){
   const exits=p.lifecycle?.exit_instructions||[];
   const plans=(p.lifecycle?.plans||[]).filter(pl=>pl.state==="ACTIVE");
   L.push("## 3. Open plans — exits first");
-  exits.forEach(x=>L.push(`- **EXIT/ACTION:** ${x.text||x.reason}`));
+  exits.forEach(x=>L.push(`- **Do this first:** ${x.text||x.reason}`));
   plans.forEach(pl=>L.push(`- ${pl.symbol} running · buy near ₹${fmt(pl.fill_price||pl.entry)} · exit if wrong ₹${fmt(pl.stop)} · first target ₹${fmt(pl.target1)} · shares ${pl.qty}`));
   if(!exits.length&&!plans.length)L.push("- No open plans. Nothing to exit.");
   L.push("","## 4. Shares that pass the checks");
   if(p.setups_passing_gates?.length){p.setups_passing_gates.forEach(s=>L.push(
-     `### ${s.symbol} · ${s.engine} · score ${s.score}/100`,
+     `### ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · score ${s.score}/100`,
      `- Buy near ₹${fmt(s.entry)} (only if price reaches ₹${fmt(s.trigger||s.entry)}) · Exit if wrong ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
      `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Max risk ₹${fmt(s.risk_amount,0)}`,
-     `- Why: ${s.reason}`,`- Plan fails if: ${s.invalidation}`,
+     `- Why: ${String(s.reason||"").replace(/^Why:\s*/,"")}`,`- Plan fails if: ${s.invalidation}`,
      `- Event risk: ${s.event_risk||"unknown — still to check"}`,
-     "[RESEARCH: news/results for this symbol before approving]",""));}
-  else{L.push("**Verdict: NO TRADE.** No setup passes every gate.");
+     "[RESEARCH: news/results for this share before approving]",""));}
+  else{L.push("**Verdict: NO TRADE.** No share passes every check.");
     (p.no_trade_reasons||["No plan pattern found."]).forEach(r=>L.push("- "+r));L.push("");}
-  L.push("## 5. Watch triggers (not entries yet)");
+  L.push("## 5. Shares to watch (not ready to buy yet)");
   if(p.watch_setups?.length)p.watch_setups.forEach(s=>L.push(
-    `- ${s.symbol} ${s.engine} score ${s.score} · trigger ₹${fmt(s.trigger||s.entry)} · failed: ${(s.failed_gates||[]).join(", ")||"watch category"}`));
-  else L.push("- Nothing near a trigger.");
-  L.push("","## 6. IPO — mainboard only");
+    `- ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · score ${s.score} · buy near ₹${fmt(s.trigger||s.entry)} · not passing: ${(s.failed_gates||[]).join(", ")||"watch only for now"}`));
+  else L.push("- Nothing close to passing.");
+  L.push("","## 6. IPO — big companies only");
   const closing=p.ipo?.closing_today||[];
   if(closing.length)closing.forEach(i=>{L.push(
     i.sample?`- Sample IPO entry closing today: ${i.name} — not a real IPO, do not apply.`:
     `- **CLOSING TODAY: ${i.name}** — our view ${i.verdict} · approve UPI by ${i.mandate_deadline||"5:00 PM IST"}`);
     (i.reasons||[]).forEach(r=>L.push("  - "+r));});
-  else L.push("- No mainboard IPO closing today on record.");
+  else L.push("- No big-company IPO closing today on record.");
   if(p.ipo?.capital_blocked)L.push(`- Money blocked in IPOs you applied for: ₹${fmt(p.ipo.capital_blocked,0)}`);
   const soon=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
   const events=(p.lifecycle?.upcoming_events||[]).filter(e=>String(e.date)<=soon);
-  L.push("","## 7. Events today / next 2 sessions");
-  if(events.length)events.forEach(e=>L.push(`- ${e.symbol} ${e.type} ${e.date}`));
-  else L.push("- No events on calendar — event risk stays **unknown**, verify results/news in research.");
+  L.push("","## 7. Company events today / next 2 market days");
+  if(events.length)events.forEach(e=>L.push(`- ${e.symbol} · ${e.type} · ${plainDay(e.date)}`));
+  else L.push("- No company events on the calendar — results/news dates stay **unknown**, check them in research.");
   const wr=p.lifecycle?.weekly_review||{};
   L.push("","## 8. Yesterday / week review",
-   `- Closed this week: ${wr.closed_7d??"—"} · win rate ${wr.win_rate_pct??"—"}% · total R ${wr.total_r??"—"} · costliest habit: ${wr.costliest_habit||"none recorded yet"}`,
+   `- Finished this week: ${wr.closed_7d??"—"} · trades that won ${wr.win_rate_pct??"—"}% · total result ${wr.total_r??"—"} times the planned risk · costliest habit: ${wr.costliest_habit||"none recorded yet"}`,
    "","## 9. Outside research Muse must fill before any call",
    "[RESEARCH: news and results dates for every candidate]",
-   "[RESEARCH: FII/DII + global cues]",
-   "[RESEARCH: option-chain OI / PCR for index context]",
-   "[RESEARCH: corporate actions near entry]","",
+   "[RESEARCH: big-investor money flow + world market news]",
+   "[RESEARCH: options buying/selling pressure for index context]",
+   "[RESEARCH: company announcements near the buy price]","",
    "Muse places no orders. You approve and place any order yourself in Kite. No profit is promised; NO TRADE is a valid verdict.");
   return L.join("\n")+"\n";
 }
@@ -8104,10 +8108,11 @@ async function fetchBackendPack(){
     return await r.json();
   }finally{clearTimeout(timer)}
 }
+const ENGINE_PLAIN={"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"moving above its recent high"};
 function setupCard(s,src){
   return`<div class="card deskCard setupCard" data-an-sym="${s.symbol}" role="button" tabindex="0"
     aria-label="Open ${s.symbol} chart with plan levels">
-   <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, neckline broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"trend pullback","BREAKOUT":"moving above its recent high"}[s.engine]||s.engine)}</span>
+   <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${ENGINE_PLAIN[s.engine]||s.engine}</span>
      <span class="verdict ${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
      <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
    <div class="lv">
@@ -8201,13 +8206,13 @@ function paintAnalysis(p){
     const s=findSetup(sym),w=p.watchlist.find(x=>x.symbol===sym);
     const parts=s?.score_parts||w?.score_parts||{};
     openModal(`<h2>${sym} · score ${s?.score??w?.score??"—"}/100</h2>
-     <p>${esc(src)} prices. How the score is made: price direction 25 · buy setup 25 ·
-     gain vs risk 20 · easy to buy and sell 15 · past record 15. The laptop score can
-     differ a little from the one worked out on this screen.</p>
-     ${Object.entries(parts).map(([k,v])=>`<div class="partRow"><span>${esc(k)}</span>
+     <p>${esc(src)} prices. How the score is made: price direction, speed,
+     trend speed, trading volume and price structure — the parts are below.
+     The laptop score can differ a little from the one worked out on this screen.</p>
+     ${Object.entries(parts).map(([k,v])=>`<div class="partRow"><span>${esc(({trend:"Price direction",momentum:"Speed",macd:"Trend speed",volume:"Trading volume",structure:"Price structure"})[k]||k)}</span>
        <span class="partBar"><i style="width:${clamp(v/25*100,0,100)}%"></i></span>
        <span class="num"><b>${v}</b></span></div>`).join("")}
-     ${s?`<p><b>${s.engine}</b> — ${esc(s.reason)}</p>
+     ${s?`<p><b>${esc(ENGINE_PLAIN[s.engine]||s.engine)}</b> — ${esc(String(s.reason||"").replace(/^Why:\s*/,""))}</p>
      <p>Checks not passed: ${(s.failed_gates||[]).join(", ")||"none"} · Gain vs risk after charges 1:${s.net_rr.toFixed(2)}.</p>`:""}
      <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)}));
   $$("#bottomBody [data-an-chart]").forEach(b=>b.addEventListener("click",e=>{
@@ -11161,7 +11166,8 @@ function buildReport(){
   const wins=closed.filter(p=>paperPnl(p,p.exit)>0);
   const expectancy=closed.length?closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)/closed.length:0;
   const today=new Date(Date.now()+19800000).toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
-  const lvl=(label,l)=>l?`${label} ${fmt(l.price)} (${((l.price/a.last.close-1)*100>=0?"+":"")}${((l.price/a.last.close-1)*100).toFixed(2)}%, ${l.touches} touches)`:`${label} — none in window`;
+  const spct=(v,d=2)=>{const r=Number(v.toFixed(d));return (r>0?"+":r<0?"−":"")+Math.abs(r).toFixed(d)+"%"};
+  const lvl=(label,l)=>l?`${label} ₹${fmt(l.price)} (${spct((l.price/a.last.close-1)*100)}, ${l.touches} touches)`:`${label} — none in the days loaded`;
   const checks=[
     [a.score>=65,`Score ${a.score}/100 — ${a.score>=65?"65 or more, good":"below 65, too weak"}`],
     [a.parts.trend>=18,`Price direction ${a.parts.trend}/30 — ${a.parts.trend>=18?"strong enough":"too weak"}`],
@@ -11176,36 +11182,36 @@ Prices: sample or imported prices, not live prices
 
 Morning check (best shares, daily prices):
 - Main shares: ${adv} rising, ${dec} falling · average score ${avgScore.toFixed(0)}/100
-- NIFTY ${fmt(nifty.last.close,0)} (${nifty.changePct>=0?"+":""}${nifty.changePct.toFixed(2)}%, score ${nifty.score}) · BANKNIFTY ${fmt(bank.last.close,0)} (${bank.changePct>=0?"+":""}${bank.changePct.toFixed(2)}%, score ${bank.score})
-- Doing better than NIFTY in the last 20 days: ${leaders.map(r=>`${r.sym} ${r.rs.rs20===null?"—":(r.rs.rs20>=0?"+":"")+r.rs.rs20.toFixed(1)+"% more"}`).join(", ")}
+- NIFTY ${fmt(nifty.last.close,0)} (${spct(nifty.changePct)}, score ${nifty.score}) · BANKNIFTY ${fmt(bank.last.close,0)} (${spct(bank.changePct)}, score ${bank.score})
+- Doing better than NIFTY in the last 20 days: ${leaders.map(r=>`${r.sym} ${r.rs.rs20===null?"—":spct(r.rs.rs20,1)+" more"}`).join(", ")}
 
 Best scores today:
-${rows.slice(0,5).map(({sym,a:sa})=>`- ${sym}: score ${sa.score}/100 · ${sa.tags.map(t=>({"UPTREND":"price going up","WEAK TREND":"price direction weak","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[t]||t.toLowerCase())).join(", ")} · speed meter (RSI) ${sa.rsi.toFixed(0)} · vs NIFTY in 20 days ${rows.find(r=>r.sym===sym).rs.rs20===null?"—":(rows.find(r=>r.sym===sym).rs.rs20>=0?"+":"")+rows.find(r=>r.sym===sym).rs.rs20.toFixed(1)+"% more"}`).join("\n")}
+${rows.slice(0,5).map(({sym,a:sa})=>`- ${sym}: score ${sa.score}/100 · ${sa.tags.map(t=>({"UPTREND":"price going up","WEAK TREND":"price direction weak","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[t]||t.toLowerCase())).join(", ")} · speed meter (RSI) ${sa.rsi.toFixed(0)} · vs NIFTY in 20 days ${rows.find(r=>r.sym===sym).rs.rs20===null?"—":spct(rows.find(r=>r.sym===sym).rs.rs20,1)+" more"}`).join("\n")}
 
-Shares passing the score and price checks before charges: ${setups.length?setups.map(({sym,a:sa})=>`${sym} (buy near ${fmt(sa.entry)}, exit if wrong ${fmt(sa.stop)}, target ${fmt(sa.target)})`).join("; "):"none — no trade today is a fine answer."} Charges can still eat the gain at this size — check the gain after charges on screen before any practice trade.
+Shares passing the score and price checks before charges: ${setups.length?setups.map(({sym,a:sa})=>`${sym} (buy near ₹${fmt(sa.entry)}, exit if wrong ₹${fmt(sa.stop)}, target ₹${fmt(sa.target)})`).join("; "):"none — no trade today is a fine answer."} Charges can still eat the gain at this size — check the gain after charges on screen before any practice trade.
 
 Share you are looking at — ${state.symbol} (${META[state.symbol].name}, ${META[state.symbol].sector}):
-- Last price ${fmt(a.last.close)} · score ${a.score}/100 · speed meter (RSI) ${a.rsi.toFixed(0)} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")}
+- Last price ₹${fmt(a.last.close)} · score ${a.score}/100 · speed meter (RSI) ${a.rsi.toFixed(0)} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")}
 - Price where it may stop rising: ${lvl("first",lv.resistance[0])} · ${lvl("second",lv.resistance[1])}
 - Price where it may stop falling: ${lvl("first",lv.support[0])} · ${lvl("second",lv.support[1])}
-- Price range in the ${ws.bars} days loaded: ${fmt(ws.lo)} to ${fmt(ws.hi)} · ${ws.fromHi.toFixed(1)}% below the highest price loaded
+- Price range in the ${ws.bars} days loaded: ₹${fmt(ws.lo)} to ₹${fmt(ws.hi)} · ${spct(ws.fromHi,1)} from the highest price loaded
 - Shape of the last candles: ${pats.length?pats.map(p=>p.name).join("; "):"no named shape"} (shape only, it does not predict the next move)
 
 Checks before any trade (${state.symbol}):
 ${checks.map(([ok,label])=>`- [${ok?"x":" "}] ${label}`).join("\n")}
 
 Practice book:
-- Open practice trades: ${open.length?open.map(p=>`${p.symbol} ${p.qty} ${shareWord(p.qty)} at ${fmt(p.entry)} (exit if wrong ${fmt(p.stop)}, target ${fmt(p.target)})`).join("; "):"none open."}
-- Finished: ${closed.length} · trades that won ${closed.length?Math.round(wins.length/closed.length*100):0}% · average ${signedInr(expectancy)} per trade
+- Open practice trades: ${open.length?open.map(p=>`${p.symbol} ${p.qty} ${shareWord(p.qty)} at ₹${fmt(p.entry)} (exit if wrong ₹${fmt(p.stop)}, target ₹${fmt(p.target)})`).join("; "):"none open."}
+- Finished: ${closed.length} · trades that won ${closed.length?Math.round(wins.length/closed.length*100):0}% · average ${closed.length?signedInr(expectancy):"—"} per trade
 - Today's safety limit: finished today ${signedInr(todayPnl)} · daily loss limit ₹${fmt(dayLimit,0)} (${state.dayRiskPct}% of ₹${fmt(state.capital,0)})
 Your week (last 7 days, practice only): finished ${weeklyReview().week.length} · profit/loss ${signedInr(weeklyReview().pnl)} · practice decisions ${weeklyReview().trainCalls} · your marks ${weeklyReview().tags.Ready} Ready / ${weeklyReview().tags.Watching} Watching / ${weeklyReview().tags.Avoid} Avoid.
 Your note on this share: ${noteOf(state.symbol).tag?("["+noteOf(state.symbol).tag+"] "):""}${noteOf(state.symbol).text||"none written."}
-Alerts active: ${state.alerts.length}. Triggered recently: ${state.alertLog.length}.
+Alerts active: ${state.alerts.length}. Alerts that fired recently: ${state.alertLog.length}.
 Shares that move together (last 60 days, sample or imported prices): most alike ${cm.hi.a} and ${cm.hi.b} — avoid holding both together; least alike ${cm.lo.a} and ${cm.lo.b}.
 Practice money goal: started with ₹${fmt(state.capital,0)} · monthly goal ${state.goal.monthlyPct}% (+₹${fmt(state.capital*state.goal.monthlyPct/100,0)}). A goal is only a measuring scale, not a promise.
 IPOs you added yourself: ${state.ipos.length?state.ipos.map(i=>`${i.name} — ${i.status}${i.close?", closes "+plainDay(i.close):""}${i.gmp?", grey-market note "+i.gmp:""}`).join("; "):"none tracked."} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
 Your real trades file (before charges, stays on this device): ${state.realJournal.length?state.realJournal.length+" finished · before charges "+signedInr(state.realJournal.reduce((sum,t)=>sum+t.pnl,0))+" · trades that won "+Math.round(state.realJournal.filter(t=>t.pnl>0).length/state.realJournal.length*100)+"%":"none imported."}
-Mistakes to learn from: ${(()=>{const ms=mistakeStats();return ms.rows.length?ms.by.map(([k,v])=>k+" "+v.n+" ("+(v.pnl>=0?"+":"")+"₹"+fmt(v.pnl,0)+")").join(" · "):"no closed trades tagged yet."})()}
+Mistakes to learn from: ${(()=>{const ms=mistakeStats();return ms.rows.length?ms.by.map(([k,v])=>k+" "+v.n+" ("+signedInr(v.pnl)+")").join(" · "):"no closed trades tagged yet."})()}
 Decision practice (old days, practice only): ${tr.log.length} decisions · ${tr.trades.length} trades · trades that won ${tr.trades.length?Math.round(tr.wins/tr.trades.length*100):0}% · good skips ${tr.goodSkips} of ${tr.skips.length}.
 
 Reminder: orders are placed by you yourself in Kite after checking live prices. This report is a draft; it sends nothing.`;
@@ -11643,7 +11649,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday127";
+const TB_VERSION="2026.12.27-sunday128";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12766,7 +12772,7 @@ function loqChecklistHtml(){
       lastBackup?"Done":"To do",lastBackup?"done":"todo",
       lastBackup?"Last backup "+esc(new Date(lastBackup).toLocaleString("en-IN"))+
           " — includes drawings, practice record, plans, alerts and imported prices."
-        :"No backup yet. One file holds everything saved here — download it before your first live session.",
+        :"No backup yet. One file holds everything saved here — download it before your first live day.",
       `<div class="btnRow"><button class="btn" data-loq="export">Download backup file</button></div>`)}
     ${item("Saved data check",
       corrupt.length?"Recovered":quarantine?"Kept aside":"All good",
@@ -12780,16 +12786,15 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   My plans now speaks plainly — running,
-   approved and finished plans, buy and
-   exit-if-wrong prices, and honest signed
-   rupees instead of code words. Morning
-   check numbers use the same proper minus
-   as every other screen, a same-day plan
-   whose price was reached no longer calls
-   itself ready when its checks fail, and
-   trying different money and risk no
-   longer invents a loss for zero shares.
+   The copied morning brief, today's
+   report and plan now speak plainly too —
+   plain dates and market mood, buy and
+   exit-if-wrong prices with rupee signs,
+   the same proper minus as every screen,
+   and no average invented when no trade
+   has finished. The score box names its
+   parts in plain words, and indicator
+   groups say Speed and Price movement.
    The gain-after-charges truth still reads
    the same everywhere.</p>
   </div>`;
@@ -14996,8 +15001,8 @@ function setRange(r){
 }
 /* indicators catalog */
 const IND_CATS=[["Trend",["ema20","ema50","sma20","sma50","hma","ribbon","supertrend","ichimoku","psar"]],
- ["Momentum",["divergence"]],["Volume",["volume","vwap","vwapBands","avwap"]],
- ["Volatility",["bollinger","atrBands","donchian","keltner"]],
+ ["Speed",["divergence"]],["Volume",["volume","vwap","vwapBands","avwap"]],
+ ["Price movement",["bollinger","atrBands","donchian","keltner"]],
  ["Levels",["pivots","swingMarks","chandelier"]],["Our composites",["tbpulse"]]];
 let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
 /* Round 72: template integrity — a saved template must carry its indicator
@@ -15063,8 +15068,8 @@ function openIndicators(){
       ["mfi","Money flow 14"],["cmf","Buying/selling pressure 20"],["squeeze","Tight-range pressure"],
       ["adx","Trend strength (ADX 14)"],["atr","Usual daily movement (ATR 14)"],
       ["obv","Volume balance"],["cci","Price stretch (CCI "+(state.indSettings.cciPeriod||20)+")"],["williams","Price position (Williams %R)"],["aroon","Trend age (Aroon 25)"],
-      ["trend","Trend strength"],["momentum","Momentum"],["volpress","Volume pressure"],
-      ["volatility","Volatility"],["scoreline","Score line"]]
+      ["trend","Trend strength"],["momentum","Speed"],["volpress","Volume pressure"],
+      ["volatility","Price movement"],["scoreline","Score line"]]
      .map(([k,l])=>`<div class="kxIndRow" data-ind-row="osc-${k}">
        <span class="kxLegDot" style="background:#387ed1"></span><span class="kxIndName">${l}</span>
        <button class="kxBtn" style="padding:5px 12px" data-osc-pick="${k}">${state.osc===k?"Shown":"Show"}</button></div>`).join("")}
@@ -15165,7 +15170,7 @@ function renderDetails(){
    <div class="kxDetSub">${esc(META[sym].name)} · ${esc(META[sym].sector)} · ${modeLabel()}</div>
    <div class="kxDetScore">${a.score}<small>/100 Trade Score</small></div>
    <div class="kxDetVerdict ${unifiedGate(sym,a).pass&&unifiedGate(sym,a).netRR>=1.8-1e-9?"up":""}">${unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"ALMOST READY — "+netShortText(unifiedGate(sym,a).netRR):"READY — passes every check, charges included"):"NO TRADE — "+esc(unifiedGate(sym,a).failed.join("; "))}</div>
-   ${[["Trend",a.parts.trend+"/30"],["Momentum",a.parts.momentum+"/25 · RSI "+a.rsi.toFixed(0)],
+   ${[["Trend",a.parts.trend+"/30"],["Speed",a.parts.momentum+"/25 · RSI "+a.rsi.toFixed(0)],
       ["Volume",a.parts.volume+"/15"],["Structure",a.parts.structure+"/15"],
       ["RS vs NIFTY 20d",rs],
       ["Support",lv.support&&lv.support[0]?fmt(lv.support[0].price):"—"],
@@ -16394,7 +16399,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday127</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday128</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
