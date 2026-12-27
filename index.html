@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday156</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday157</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1620,7 +1620,7 @@ body.dark .dashVerdict{color:var(--text)}
     <div class="market"><div class="st" id="marketState"><span class="dot"></span>—</div><div class="ck" id="istClock">IST —</div></div>
     <button id="mSearchBtn" aria-label="Search shares and actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <select id="sourceSel" aria-label="Where prices come from"><option value="sample">Sample</option><option value="live">Live prices (laptop)</option></select>
-    <button class="livePill off" id="livePill" title="Where prices come from — tap to open price settings">Sample prices</button>
+    <button class="livePill off" id="livePill" title="Where prices come from — tap to open price settings">Checking live prices…</button>
     <div class="badge" id="dataBadge">Sample prices</div>
     <button class="hbtn primary" id="importBtn">Add prices from file</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
@@ -7273,7 +7273,9 @@ function freshnessText(){
 function updateLivePill(){
   const pill=$("#livePill");if(!pill)return;
   let cls="off",txt="Laptop off";
-  if(state.dataSource!=="live"){cls="off";txt="Sample prices — tap for live"}
+  if(state.dataSource!=="live"){cls="off";
+    txt=(window.tbDetectPending&&!store.get("dataSourcePickedByUser",false))
+      ?"Checking live prices…":"Sample prices — tap for live"}
   else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed — tap"}
   else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="Test prices"}
   else if(liveStatus&&liveStatus.connected){
@@ -11831,8 +11833,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday156";
-/* TB-BACKEND:2026.12.27-sunday156 */
+const TB_VERSION="2026.12.27-sunday157";
+/* TB-BACKEND:2026.12.27-sunday157 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13086,6 +13088,7 @@ loadSymbol(state.symbol,state.tf);
 /* Round 153: laptop program chal raha ho toh page khud live ho jaye —
    user ko Connect button dhundhna na pade. Backend band ho toh Sample
    prices imaandaari se rahe. User ne khud sample chuna ho toh wohi rahe. */
+window.tbDetectPending=true;
 async function autoDetectLive(){
   if(state.dataSource==="live"){connectLive(false);return}
   if(store.get("dataSourcePickedByUser",false))return;
@@ -13098,12 +13101,40 @@ async function autoDetectLive(){
     }
   }catch(e){/* laptop program band hai — Sample prices, labelled */}
 }
-autoDetectLive();
+autoDetectLive().finally(()=>{window.tbDetectPending=false;updateLivePill()});
 updateLivePill();
-setInterval(async()=>{if(state.dataSource!=="live")return;
-  try{const st=await backendFetch("/api/status",{timeout:3000});
-    if(st){liveStatus=st;showUpdateNotice(st);updateLivePill()}}catch(e){}
-},10*60000);
+/* Round 157: token subah ~6 baje khatm hota hai aur laptop program
+   beech mein band bhi ho sakta hai — pill kabhi jhootha Live na dikhaye.
+   Har 30s status jaanch, tab par wapas aane par turant, 2 baar jawab
+   na mile toh Laptop off, login chahiye ho toh pill turant badle. */
+let tbStatusFails=0,tbLoginToastShown=false;
+async function tbPollStatus(){
+  if(state.dataSource!=="live")return;
+  try{
+    const st=await backendFetch("/api/status",{timeout:3000});
+    if(!st)return;
+    const wasDown=tbStatusFails>=2||!liveStatus;
+    tbStatusFails=0;liveStatus=st;showUpdateNotice(st);
+    if(st.login_needed){
+      updateLivePill();updateDataBadge();
+      if(!tbLoginToastShown){tbLoginToastShown=true;
+        toast("Your Zerodha login has ended — tap Login needed at the top and log in again. Prices are old until then.","warn")}
+      return;
+    }
+    tbLoginToastShown=false;
+    updateLivePill();
+    if(wasDown&&st.connected)connectLive(false);
+  }catch(e){
+    tbStatusFails++;
+    if(tbStatusFails>=2&&liveStatus){
+      liveStatus=null;updateLivePill();updateDataBadge();
+      toast("The laptop program is not answering — prices may be old. Check start-tradebrain.bat is still running.","warn");
+    }
+  }
+}
+setInterval(tbPollStatus,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tbPollStatus()});
+window.addEventListener("focus",tbPollStatus);
 if(!store.get("seenGuide",false))setTimeout(()=>showGuide(0),450);
 updateBadges();
 checkAlerts();
