@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday155</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday156</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2526,13 +2526,18 @@ let liveSearchTimer=null,liveSearchSeq=0;
 async function liveSearchShares(q){
   if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return[];
   try{
-    const data=await backendFetch("/api/search?q="+encodeURIComponent(q),{timeout:6000});
+    const data=await backendFetch("/api/search?q="+encodeURIComponent(q),{timeout:20000});
+    if(data.total)shareTotal=data.total;
     return (data.results||[]).map(r=>{
       const sym=String(r.symbol||"").toUpperCase();
       if(sym&&!META[sym])META[sym]={name:r.name||sym,base:1000,flag:"",sector:"Other"};
       else if(sym&&r.name&&META[sym].name===sym)META[sym].name=r.name;
       return sym}).filter(Boolean);
-  }catch(e){return[]}
+  }catch(e){
+    if(!liveQuoteErrShown){liveQuoteErrShown=true;
+      toast("Share search could not load the full list from Zerodha — "+
+        "check the internet and tap Reconnect in Data & backup.","err")}
+    return[]}
 }
 function registerSearched(sym,name){
   if(!META[sym])META[sym]={name:name||sym,base:1000,flag:"",sector:"Other"};
@@ -7457,7 +7462,7 @@ function renderWatchlist(){
       <span class="wmeta"><span class="tagchip ${a.setup?"hot":a.tags[0]==="WEAK TREND"||a.tags[0]==="OVERBOUGHT"?"weak":""}">${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0])}</span>
         ${sparkSvg(sym,a)}
         <span class="scoreNum"><b>${a.score}</b></span></span></span>
-      <span class="wright"><span class="wpx">${fmt(a.last.close)}</span>
+      <span class="wright"><span class="wpx">${state.dataSource==="live"&&liveStatus&&liveStatus.mode!=="mock"&&!liveQuotes[sym]&&!liveCache[sym+"|1D"]?"…":fmt(a.last.close)}</span>
       <span class="wchg ${Number(a.changePct.toFixed(2))>0?"up":Number(a.changePct.toFixed(2))<0?"down":""}">${signedPct(a.changePct)}</span></span>
     </button>
     ${["wl5","wl6","wl7","wl8"].includes(tab)?`<span class="wlRowBtns">
@@ -7476,6 +7481,7 @@ function renderWatchlist(){
       <span class="tm">${fmt(a.last.close)}<br>${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")} · ${wlTier(sym,tab)}</span>
     </button>`).join("")
     :`<div class="empty"><b>No share matches</b>Clear the filter.</div>`);
+  if(state.dataSource==="live")ensureLiveQuotes(rows.map(r=>r.sym));
   $$("#watchList .wrow,#watchTiles .tile").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);closeSheets()}));
   const move=(sym,dir)=>{const user=wlUserLists();const list=user[tab]||[];
@@ -10557,6 +10563,27 @@ function refreshLiveView(){
   state.bars=DataAdapter.getBars(state.symbol,state.tf);
   renderChart(false);renderSymPrice();updateDataBadge();
 }
+let liveQuoteErrShown=false,shareTotal=0;
+async function ensureLiveQuotes(syms){
+  if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return;
+  const missing=[...new Set(syms)].filter(s=>s&&!liveQuotes[s]);
+  if(!missing.length)return;
+  try{
+    const q=await backendFetch("/api/quote?symbols="+
+      missing.map(encodeURIComponent).join(","),{timeout:15000});
+    if(q&&q.quotes&&Object.keys(q.quotes).length){
+      Object.assign(liveQuotes,q.quotes);
+      Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+      renderWatchlist();renderSymPrice();
+      if(document.body.classList.contains("dashOn")&&window.showPage)showPage("dashboard");
+    }
+  }catch(e){
+    if(!liveQuoteErrShown){liveQuoteErrShown=true;
+      toast("Live prices could not be loaded from Zerodha just now — "+
+        "check the internet, then tap Reconnect in Data & backup. "+
+        "Prices shown as … are not loaded yet.","err")}
+  }
+}
 async function connectLive(announce=true){
   try{
     liveStatus=await backendFetch("/api/status",{timeout:3000});
@@ -10574,13 +10601,23 @@ async function connectLive(announce=true){
   try{
     const allSyms=[...new Set([...UNIVERSE.map(([sym])=>sym),"SENSEX",
       ...(typeof wlAllSymbols==="function"?wlAllSymbols():[])])];
+    /* Round 156: prices first and shown at once. Waiting for daily
+       candles of every share (rate-limited) kept the screen on old
+       prices for a minute — that was the 'price update nahi hue' bug. */
     try{
-      const q=await backendFetch("/api/quote?symbols="+allSyms.join(","),{timeout:8000});
+      const q=await backendFetch("/api/quote?symbols="+
+        allSyms.map(encodeURIComponent).join(","),{timeout:20000});
       if(q&&q.quotes)liveQuotes=q.quotes;
-    }catch(e){/* bars neeche phir bhi aayenge */}
-    await Promise.all([...UNIVERSE.map(([sym])=>sym),"SENSEX"]
-      .map(sym=>fetchLiveBars(sym,"1D").catch(()=>null)));
-    await Promise.all(["5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
+    }catch(e){ensureLiveQuotes(allSyms)}
+    Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+    renderWatchlist();renderSymPrice();
+    const coreSyms=[...new Set([state.symbol,"NIFTY","BANKNIFTY","SENSEX",
+      ...UNIVERSE.slice(0,13).map(([sym])=>sym),
+      ...(typeof wlAllSymbols==="function"?wlAllSymbols():[])])];
+    Promise.all(coreSyms.map(sym=>fetchLiveBars(sym,"1D")
+      .then(()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+        renderWatchlist()}).catch(()=>null)));
+    Promise.all(["5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
   }catch(e){/* per-symbol failures leave that symbol labelled sample */}
   Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
   startLiveStream();
@@ -10589,9 +10626,15 @@ async function connectLive(announce=true){
   if(window.showPage&&document.body.classList.contains("dashOn"))showPage("dashboard");
   else{const d=document.querySelector("#dashboard");if(d)d.innerHTML=""}
   const wt=document.querySelector("#watchTiles");if(wt)wt.innerHTML=""
+  if(liveStatus.instruments_count)shareTotal=liveStatus.instruments_count;
   if(announce)toast(liveStatus.mode==="mock"
     ?"Connected to the laptop — test prices, not real prices."
-    :"Connected — live Kite prices through your laptop.");
+    :liveStatus.instruments_error
+      ?"Connected, but "+liveStatus.instruments_error
+      :"Connected — live Kite prices through your laptop."+
+       (shareTotal?" "+shareTotal.toLocaleString("en-IN")+
+        " shares can be searched.":""),
+    liveStatus.instruments_error?"warn":undefined);
   return true;
 }
 function startLiveStream(){
@@ -10653,7 +10696,7 @@ function renderData(){
       <p id="liveStatusText">${liveStatus
         ?(liveStatus.login_needed?"Laptop program running · <b>Zerodha login needed</b> · login expires around 6:00 AM IST daily."
           :liveStatus.mode==="mock"?"Laptop program connected in <b>test mode</b> — prices are not real. Add your Kite keys on the laptop for live prices."
-          :"Connected · <b>LIVE</b> Kite prices · "+freshnessText()+(liveStatus.token_expires_at?" · login expires "+plainDateTimeIST(liveStatus.token_expires_at):""))
+          :"Connected · <b>LIVE</b> Kite prices · "+freshnessText()+(liveStatus.instruments_count?" · <b>"+liveStatus.instruments_count.toLocaleString("en-IN")+" shares</b> can be searched":"")+(liveStatus.instruments_error?" · <b>"+esc(liveStatus.instruments_error)+"</b>":"")+(liveStatus.token_expires_at?" · login expires "+plainDateTimeIST(liveStatus.token_expires_at):""))
         :"Laptop program not reachable. Start it on your laptop (<code>start-tradebrain.bat</code>), then connect. Until then everything stays on practice prices, labelled at the top."}</p>
       <div class="field"><label>Laptop program address</label><input id="backendUrlInput" value="${esc(state.backendUrl)}" aria-label="Laptop program address"></div>
       <div class="btnRow">
@@ -11788,8 +11831,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday155";
-/* TB-BACKEND:2026.12.27-sunday155 */
+const TB_VERSION="2026.12.27-sunday156";
+/* TB-BACKEND:2026.12.27-sunday156 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
