@@ -45,6 +45,8 @@ class Backend:
         self.ticker_note = ""
         self.instrument_tokens: dict[str, int] = {}
         self.instruments: list[dict] = []  # full NSE equity master (round 154)
+        self.instruments_error = ""  # plain reason, shown on screen (156)
+        self._instruments_lock = threading.Lock()
         self.kite: KiteClient | None = None
         self.ticker: KiteTicker | None = None
         self.mock_feed: MockFeed | None = None
@@ -120,6 +122,7 @@ class Backend:
             "market_open": in_session(time.time()),
             "instruments_resolved": len(self.instrument_tokens),
             "instruments_count": len(self.instruments),
+            "instruments_error": self.instruments_error,
             "symbols": list(SYMBOLS),
             "orders": "off — no order can be placed from here",
             "update": updater_engine.status_info(APP_ROOT),
@@ -128,25 +131,57 @@ class Backend:
         }
 
     # -- live wiring ---------------------------------------------------
-    def _start_live(self):
-        try:
+    def _load_instruments(self, force=False):
+        """Full NSE master. Fresh cache, else download, else stale
+        cache of any age. Round 156: failure is recorded plainly in
+        status instead of silently leaving only built-in shares."""
+        with self._instruments_lock:
+            if self.instruments and not force:
+                return self.instruments
             cache_file = self.cfg.data_dir / "instruments.csv"
-            if cache_file.exists() and time.time() - cache_file.stat().st_mtime < 86400:
-                instruments = parse_instruments(cache_file.read_bytes())
+            rows, err = [], ""
+            fresh = (cache_file.exists()
+                     and time.time() - cache_file.stat().st_mtime < 86400)
+            if fresh and not force:
+                try:
+                    rows = parse_instruments(cache_file.read_bytes())
+                except Exception:
+                    rows = []
+            if len(rows) < 500 and self.kite and self.kite.access_token:
+                try:
+                    rows = self.kite.fetch_instruments(cache_file)
+                except Exception as e:
+                    err = str(e)
+            if len(rows) < 500 and cache_file.exists():
+                try:  # stale list beats no list
+                    rows = parse_instruments(cache_file.read_bytes())
+                except Exception:
+                    rows = []
+            eq = [r for r in rows
+                  if r.get("exchange") == "NSE"
+                  and r.get("segment") == "NSE"
+                  and r.get("instrument_type") == "EQ"
+                  and r.get("tradingsymbol")]
+            if eq:
+                self.instruments = eq
+                self.instruments_error = ""
+                wanted = list(dict.fromkeys(
+                    list(SYMBOLS) + self.universe["discovery"]
+                    + list(self.universe.get("custom", {}))))
+                self.instrument_tokens.update(
+                    resolve_tokens(rows, wanted))
             else:
-                instruments = self.kite.fetch_instruments(cache_file)
-            self.instruments = [r for r in instruments
-                                if r.get("exchange") == "NSE"
-                                and r.get("segment") == "NSE"
-                                and r.get("instrument_type") == "EQ"
-                                and r.get("tradingsymbol")]
-            wanted = list(dict.fromkeys(
-                list(SYMBOLS) + self.universe["discovery"]
-                + list(self.universe.get("custom", {}))))
-            self.instrument_tokens = resolve_tokens(instruments, wanted)
-        except Exception as e:  # keep serving; status shows the gap
-            self.ticker_note = ("share list could not be loaded from Zerodha — "
-                                "live prices may not start; try login again")
+                self.instruments_error = (
+                    "the full share list could not be loaded from "
+                    "Zerodha" + (f" ({err})" if err else "")
+                    + " — search shows only built-in shares for now; "
+                      "check the internet and tap Reconnect")
+            return self.instruments
+
+    def _start_live(self):
+        self._load_instruments()
+        if not self.instruments:
+            self.ticker_note = self.instruments_error
             return
         token_to_symbol = {v: k for k, v in self.instrument_tokens.items()}
         self._token_to_symbol = token_to_symbol
@@ -200,18 +235,7 @@ class Backend:
         refreshed it yet this run."""
         if self.instruments:
             return self.instruments
-        cache_file = self.cfg.data_dir / "instruments.csv"
-        if cache_file.exists():
-            try:
-                rows = parse_instruments(cache_file.read_bytes())
-                self.instruments = [r for r in rows
-                                    if r.get("exchange") == "NSE"
-                                    and r.get("segment") == "NSE"
-                                    and r.get("instrument_type") == "EQ"
-                                    and r.get("tradingsymbol")]
-            except Exception:
-                pass
-        return self.instruments
+        return self._load_instruments()
 
     def search_shares(self, query, limit=20):
         """Search every NSE share by code or company name. Live mode
@@ -224,9 +248,14 @@ class Backend:
         if not self.cfg.mock:
             master = self._instrument_rows()
             if not master:
-                raise KiteError("Zerodha login needed first — after login "
-                                "every NSE share can be searched",
-                                status=401, error_type="login_needed")
+                if not self.connected:
+                    raise KiteError("Zerodha login needed first — after "
+                                    "login every NSE share can be searched",
+                                    status=401, error_type="login_needed")
+                raise KiteError(self.instruments_error or
+                                "the full share list is not loaded yet — "
+                                "tap Reconnect in Data & backup",
+                                status=502, error_type="instruments")
             seen = set()
             for r in master:
                 sym = r["tradingsymbol"].strip().upper()
@@ -274,6 +303,15 @@ class Backend:
         if symbol in SYMBOLS or symbol in universe_engine.DISCOVERY_SEED:
             self.register_symbol(symbol)
             return symbol
+        # Round 156: a well-formed name can still be quoted directly
+        # (Zerodha validates it) even if the master list failed.
+        try:
+            universe_engine.validate_symbol(symbol)
+        except ValueError:
+            return None
+        if not self.cfg.mock and self.connected:
+            self.register_symbol(symbol)
+            return symbol
         return None
 
     def bars(self, symbol: str, tf: str) -> list[dict]:
@@ -308,7 +346,13 @@ class Backend:
             raise KiteError("login needed", status=401, error_type="login_needed")
         token = self.instrument_tokens.get(symbol)
         if not token:
-            raise KiteError(f"could not find {symbol} in the Zerodha share list", status=502)
+            self.ensure_symbol(symbol)
+            token = self.instrument_tokens.get(symbol)
+        if not token:
+            raise KiteError(
+                f"could not find {symbol} in the Zerodha share list"
+                + (f" — {self.instruments_error}" if self.instruments_error
+                   else ""), status=502)
         cached = self.cache.get(symbol, tf)
         fresh_enough = cached and (time.time() - cached[-1]["time"]
                                    < TF_SECONDS[tf] * 2)

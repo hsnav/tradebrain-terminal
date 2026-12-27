@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -69,10 +70,10 @@ class KiteClient:
         self.access_token = ""
 
     # -- transport ----------------------------------------------------
-    def _request(self, method, path, body=None, auth=True, limiter=None):
+    def _request(self, method, path, body=None, auth=True, limiter=None, timeout=20):
         if limiter:
             limiter.wait()
-        headers = {"X-Kite-Version": "3"}
+        headers = {"X-Kite-Version": "3", "Accept-Encoding": "gzip"}
         if auth:
             if not self.access_token:
                 raise KiteError("login needed", status=401, error_type="login_needed")
@@ -82,8 +83,10 @@ class KiteClient:
         req = urllib.request.Request(API_BASE + path, data=body,
                                      headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 payload = resp.read()
+                if resp.headers.get("Content-Encoding") == "gzip":
+                    payload = gzip.decompress(payload)
                 ctype = resp.headers.get_content_type()
         except urllib.error.HTTPError as e:
             payload = e.read()
@@ -105,10 +108,30 @@ class KiteClient:
 
     # -- instruments --------------------------------------------------
     def fetch_instruments(self, cache_path: Path) -> list[dict]:
-        raw = self._request("GET", "/instruments", auth=True)
+        # Round 156: the all-exchange dump is huge and timed out on a
+        # home connection, silently leaving only the built-in shares.
+        # NSE-only list is far smaller; give it time and one retry.
+        last = None
+        for _ in range(2):
+            try:
+                raw = self._request("GET", "/instruments/NSE", auth=True,
+                                    timeout=90)
+                break
+            except KiteError as e:
+                last = e
+                if e.status in (401, 403):
+                    raise
+        else:
+            raise last
+        rows = parse_instruments(raw)
+        if len(rows) < 500:
+            raise KiteError("Zerodha sent an incomplete share list — "
+                            "try again in a minute", status=502)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_bytes(raw)
-        return parse_instruments(raw)
+        tmp = cache_path.with_suffix(".tmp")
+        tmp.write_bytes(raw)
+        tmp.replace(cache_path)
+        return rows
 
     def historical(self, token: int, tf: str) -> list[dict]:
         interval = TF_KITE_INTERVAL[tf]
@@ -134,13 +157,32 @@ class KiteClient:
         return aggregate_weekly(bars) if tf == "1W" else bars
 
     def quote(self, symbols: list[str]) -> dict:
+        # Round 156: one unknown name in a big batch must not kill
+        # every price. Chunk, and on a chunk failure retry singly.
+        out = {}
+        for i in range(0, len(symbols), 200):
+            chunk = symbols[i:i + 200]
+            try:
+                out.update(self._quote_chunk(chunk))
+            except KiteError:
+                if len(chunk) == 1:
+                    raise
+                for sym in chunk:
+                    try:
+                        out.update(self._quote_chunk([sym]))
+                    except KiteError:
+                        pass  # that one name is missing; rest still priced
+        return out
+
+    def _quote_chunk(self, symbols: list[str]) -> dict:
         keys = [f"{SYMBOLS.get(s, ('NSE',))[0]}:{KITE_SYMBOL.get(s, s)}" for s in symbols]
         q = "&".join("i=" + urllib.parse.quote(k) for k in keys)
-        data = self._request("GET", f"/quote?{q}", limiter=self.quote_limiter)
+        data = self._request("GET", f"/quote?{q}", limiter=self.quote_limiter,
+                             timeout=30)
         out = {}
         for sym, key in zip(symbols, keys):
             row = (data or {}).get(key)
-            if row:
+            if row and row.get("last_price"):
                 out[sym] = {"ltp": row.get("last_price"),
                             "ohlc": row.get("ohlc"), "volume": row.get("volume"),
                             "depth": row.get("depth"),
