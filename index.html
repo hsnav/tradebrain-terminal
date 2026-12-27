@@ -3178,7 +3178,7 @@ function hsStats(d){
   const broken=lastClose!==null&&side*(neckNow-lastClose)>0;
   return{side,top:side>0,
     type:side>0?"Head and shoulders top":"Upside-down head and shoulders",
-    short:side>0?"H&S top":"Upside-down head and shoulders",
+    short:side>0?"Head and shoulders":"Upside-down head and shoulders",
     height,heightPct:neckHead?height/neckHead*100:0,
     neckHead,neckNow,neckKind,target,invalidPrice:d.e.price,
     headBeyond,prominencePct,shoulderDiffPct,flags,broken,
@@ -3394,7 +3394,7 @@ function doubleStats(d){
     diffPct,target,invalidation,flags,lastT,lastClose,invalidated,confirmed,
     spanBars:Math.round((d.c.time-d.a.time)/step),
     pos:lastClose===null?"":invalidated
-      ?"last close beyond the "+(top?"higher peak":"lower dip")+" — pattern invalidated"
+      ?"last close beyond the "+(top?"higher peak":"lower dip")+" — pattern cancelled"
       :confirmed?"last close through the middle line — confirmed by the close (a thin spike alone would not confirm)"
       :"not confirmed — no close through the middle line yet, two tests of one level only"};
 }
@@ -3896,10 +3896,10 @@ function flagStats(d){
   let near=null,nd=Infinity;
   for(const b of bars){const dd=Math.abs(b.time-d.a.time);
     if(dd<nd){nd=dd;near=b}}
-  const where=!near||nd>step*0.6?"no loaded bar at the flag"
-    :d.a.price>near.high?"above that bar's high"
-    :d.a.price<near.low?"below that bar's low"
-    :"inside that bar's range";
+  const where=!near||nd>step*0.6?"no candle loaded at the flag"
+    :d.a.price>near.high?"above that candle's high"
+    :d.a.price<near.low?"below that candle's low"
+    :"inside that candle's range";
   const flags=[];
   if(Math.abs(distPct)>15)flags.push("far from last close");
   if(barsAgo>60)flags.push("old flag");
@@ -4357,7 +4357,7 @@ function renderDrawings(){
   (Array.isArray(state.drawings[state.symbol])?state.drawings[state.symbol]:[]).filter(d=>d&&!d.hidden&&(!d.mode||d.mode===DataAdapter.mode(state.symbol))).forEach(d=>{window.__tbCurDraw=d;try{ /* round57 hidden skipped; round64 one incomplete drawing must not break the chart */
     if(d.kind==="hline"&&priceSeries){
       priceLines.push(priceSeries.createPriceLine({price:d.price,color:"#e0b34c",lineWidth:1,
-        lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"H")}));
+        lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"Line")}));
     }else if(d.kind==="regchan"){
       /* Round 35: regression trend channel (pattern: TradingView /
          DXcharts regression trend — two clicks pick the bar range,
@@ -4468,15 +4468,15 @@ function renderDrawings(){
           trendSeries.push(carrier);
           carrier.setMarkers([
             {time:d.a.time,position:st.rising?"belowBar":"aboveBar",
-             color:"#e0b34c",shape:"circle",text:"Anchor"},
+             color:"#e0b34c",shape:"circle",text:"Start"},
             {time:d.b.time,position:st.rising?"aboveBar":"belowBar",
-             color:"#e0b34c",shape:"circle",text:"1x1 scale"}]);
+             color:"#e0b34c",shape:"circle",text:"Middle fan line"}]);
         }catch(e){}
         if(priceSeries&&st.oneNow>0){
           priceLines.push(priceSeries.createPriceLine({
             price:st.oneNow,color:"rgba(224,179,76,.7)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Gann 1x1 now "+fmt(st.oneNow)}));
+            title:"Gann middle line now ₹"+fmt(st.oneNow,0)}));
         }
       }
     }else if(d.kind==="flagmark"){
@@ -4587,11 +4587,11 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.hi,color:"rgba(250,204,21,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"HiLite hi"}));
+            title:"Highlight top"}));
           if(st.lo<st.hi)priceLines.push(priceSeries.createPriceLine({
             price:st.lo,color:"rgba(250,204,21,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"HiLite lo"}));
+            title:"Highlight bottom"}));
         }
       }
     }else if(d.kind==="brush"&&d.pts){
@@ -4630,11 +4630,11 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.hi,color:"rgba(244,114,182,.75)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Brush hi"}));
+            title:"Brush top"}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.lo,color:"rgba(244,114,182,.75)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Brush lo"}));
+            title:"Brush bottom"}));
         }
       }
     }else if(d.kind==="disjoint"&&d.d){
@@ -4682,15 +4682,15 @@ function renderDrawings(){
           if(st.e1Now>0)priceLines.push(priceSeries.createPriceLine({
             price:st.e1Now,color:"rgba(125,211,252,.8)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Edge 1"}));
+            title:"Edge line 1"}));
           if(st.e2Now>0)priceLines.push(priceSeries.createPriceLine({
             price:st.e2Now,color:"rgba(224,179,76,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Edge 2"}));
+            title:"Edge line 2"}));
           if(st.midNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.midNow,color:"rgba(167,139,250,.7)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Mid"}));
+            title:"Middle line"}));
         }
       }
     }else if(d.kind==="flatchan"&&d.c){
@@ -4743,11 +4743,11 @@ function renderDrawings(){
           if(st.slopedNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.slopedNow,color:"rgba(125,211,252,.7)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Sloped"}));
+            title:"Sloped edge"}));
           if(st.measured!==null)priceLines.push(priceSeries.createPriceLine({
             price:st.measured,color:"rgba(167,139,250,.7)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Measured"}));
+            title:"Height target"}));
         }
       }
     }else if(d.kind==="ewabc"&&d.d){
@@ -4785,11 +4785,11 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.t100,color:"rgba(224,179,76,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" C=A "+fmt(st.t100)}));
+            title:st.type+" matching move ₹"+fmt(st.t100,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.invalid,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" invalid "+fmt(st.invalid)}));
+            title:st.type+" cancel ₹"+fmt(st.invalid,0)}));
         }
       }
     }else if(d.kind==="xabcd"&&d.d){
@@ -4832,15 +4832,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.dPrice,color:"rgba(224,179,76,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" D/PRZ "+fmt(st.dPrice)}));
+            title:st.type+" turn-back zone ₹"+fmt(st.dPrice,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.invalid,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.fam.name+" invalid "+fmt(st.invalid)}));
+            title:st.fam.name+" cancel ₹"+fmt(st.invalid,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.t2,color:"rgba(157,143,208,.65)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.fam.name+" 0.618 target "+fmt(st.t2)}));
+            title:st.fam.name+" nearer level ₹"+fmt(st.t2,0)}));
         }
       }
     }else if(d.kind==="double"&&d.c){
@@ -4867,7 +4867,7 @@ function renderDrawings(){
            "rgba(157,143,208,.8)",1,LightweightCharts.LineStyle.Dotted);
         try{
           const pts=[d.a,d.b,d.c];
-          const names=st.top?["P1","Neck","P2"]:["T1","Neck","T2"];
+          const names=st.top?["Peak 1","Middle","Peak 2"]:["Dip 1","Middle","Dip 2"];
           const carrier=mk(pts.map(pt=>({time:pt.time,value:pt.price})),"rgba(0,0,0,0)",1);
           carrier.setMarkers(pts.map((pt,i)=>({
             time:pt.time,
@@ -4878,15 +4878,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.neck,color:"rgba(224,179,76,.9)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" middle line "+fmt(st.neck)}));
+            title:st.type+" middle line ₹"+fmt(st.neck,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.target,color:"rgba(157,143,208,.8)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" target "+fmt(st.target)}));
+            title:st.type+" target ₹"+fmt(st.target,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.invalidation,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" invalid "+fmt(st.invalidation)}));
+            title:st.type+" cancel ₹"+fmt(st.invalidation,0)}));
         }
       }
     }else if(d.kind==="abcd"&&d.c){
@@ -4927,15 +4927,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.dPrice,color:"rgba(224,179,76,.85)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" D "+fmt(st.dPrice)}));
+            title:st.type+" other point ₹"+fmt(st.dPrice,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.d127,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"ABCD 1.272 ext "+fmt(st.d127)}));
+            title:"ABCD further level ₹"+fmt(st.d127,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.t2,color:"rgba(157,143,208,.65)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"ABCD 0.618 target "+fmt(st.t2)}));
+            title:"ABCD nearer level ₹"+fmt(st.t2,0)}));
         }
       }
     }else if(d.kind==="wedge"&&d.c&&d.d){
@@ -4976,15 +4976,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.target,color:"rgba(224,179,76,.8)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" target "+fmt(st.target)}));
+            title:st.type+" target ₹"+fmt(st.target,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.breakNow,color:"rgba(157,143,208,.65)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" break "+fmt(st.breakNow)}));
+            title:st.type+" edge line now ₹"+fmt(st.breakNow,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.invalidPrice,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.type+" invalid "+fmt(st.invalidPrice)}));
+            title:st.type+" cancel ₹"+fmt(st.invalidPrice,0)}));
         }
       }
     }else if(d.kind==="triangle"&&d.c&&d.d){
@@ -5021,11 +5021,11 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({price:st.targetUp,
             color:"rgba(224,101,95,.65)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"△ measured up "+fmt(st.targetUp)}));
+            title:"Triangle height up ₹"+fmt(st.targetUp,0)}));
           priceLines.push(priceSeries.createPriceLine({price:st.targetDn,
             color:"rgba(62,207,142,.65)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"△ measured down "+fmt(st.targetDn)}));}
+            title:"Triangle height down ₹"+fmt(st.targetDn,0)}));}
       }
     }else if(d.kind==="elliott"&&d.c&&d.d&&d.e&&d.f){
       /* Round 38: Elliott impulse — motive waves 1/3/5 solid teal,
@@ -5064,7 +5064,7 @@ function renderDrawings(){
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({
           price:st.invalidPrice,color:"rgba(224,101,95,.7)",lineWidth:1,
           lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-          title:"EW invalid (0) "+fmt(st.invalidPrice)}));
+          title:"Elliott cancel ₹"+fmt(st.invalidPrice,0)}));
       }
     }else if(d.kind==="hs"&&d.c&&d.d&&d.e){
       /* Round 39: Head and shoulders — outline LS-neck-Head-neck-RS
@@ -5094,7 +5094,7 @@ function renderDrawings(){
            "rgba(157,143,208,.7)",1,LightweightCharts.LineStyle.Dotted);
         try{
           const carrier=mk(pts.map(pt=>({time:pt.time,value:pt.price})),"rgba(0,0,0,0)",1);
-          const names=["LS","","H","","RS"];
+          const names=["Left","","Head","","Right"];
           carrier.setMarkers(pts.map((pt,i)=>({
             time:pt.time,
             position:(i%2===0)===(st.side>0)?"aboveBar":"belowBar",
@@ -5105,15 +5105,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.target,color:"rgba(224,179,76,.8)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.short+" target "+fmt(st.target)}));
+            title:st.short+" target ₹"+fmt(st.target,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.neckNow,color:"rgba(224,179,76,.55)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.short+" neck "+fmt(st.neckNow)}));
+            title:st.short+" middle line ₹"+fmt(st.neckNow,0)}));
           priceLines.push(priceSeries.createPriceLine({
             price:st.invalidPrice,color:"rgba(224,101,95,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:st.short+" invalid (RS) "+fmt(st.invalidPrice)}));
+            title:st.short+" cancel ₹"+fmt(st.invalidPrice,0)}));
         }
       }
     }else if(d.kind==="fibext"&&d.c){
@@ -5142,7 +5142,7 @@ function renderDrawings(){
         if(priceSeries&&r>0)priceLines.push(priceSeries.createPriceLine({price,
           color:r===1.618?"rgba(224,179,76,.75)":"rgba(45,212,191,.6)",lineWidth:1,
           lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-          title:"FibExt "+(r*100).toFixed(1)+"% "+fmt(price)}));});
+          title:"Fib levels ahead "+(r*100).toFixed(1)+"% ₹"+fmt(price,0)}));});
     }else if(d.kind==="fib"){
       [0,.236,.382,.5,.618,1].forEach((f,fi)=>{
         const price=d.a.price+(d.b.price-d.a.price)*f;
@@ -5211,15 +5211,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.medianNow,color:"rgba(56,189,248,.75)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"ModSchiff med"}));
+            title:"Modified Schiff middle"}));
           if(st.hiNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.hiNow,color:"rgba(56,189,248,.5)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"ModSchiff hi"}));
+            title:"Modified Schiff top"}));
           if(st.loNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.loNow,color:"rgba(56,189,248,.5)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"ModSchiff lo"}));
+            title:"Modified Schiff bottom"}));
         }
       }
     }else if(d.kind==="schiff"&&d.c){
@@ -5272,15 +5272,15 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({
             price:st.medianNow,color:"rgba(157,143,208,.75)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Schiff med"}));
+            title:"Schiff middle"}));
           if(st.hiNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.hiNow,color:"rgba(157,143,208,.5)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Schiff hi"}));
+            title:"Schiff top"}));
           if(st.loNow>0)priceLines.push(priceSeries.createPriceLine({
             price:st.loNow,color:"rgba(157,143,208,.5)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Schiff lo"}));
+            title:"Schiff bottom"}));
         }
       }
     }else if(d.kind==="ray"||d.kind==="hray"||d.kind==="rect"||d.kind==="ellipse"||d.kind==="channel"||d.kind==="pitchfork"||d.kind==="vline"||d.kind==="text"||d.kind==="cross"){
@@ -5304,7 +5304,7 @@ function renderDrawings(){
           priceLines.push(priceSeries.createPriceLine({price:medEnd,
             color:"rgba(224,179,76,.6)",lineWidth:1,
             lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Fork middle line "+fmt(medEnd)}));}}
+            title:"Pitchfork middle line ₹"+fmt(medEnd,0)}));}}
       else if(d.kind==="channel"&&d.c){const bars=state.visibleBars,last=bars[bars.length-1];
         const dt=d.b.time-d.a.time,slope=dt?(d.b.price-d.a.price)/dt:0;
         const baseAt=t=>d.a.price+slope*(t-d.a.time);
@@ -5316,13 +5316,13 @@ function renderDrawings(){
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:d.a.price+off,
           color:"rgba(45,212,191,.6)",lineWidth:1,
           lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-          title:"Channel "+(Math.abs(off)/d.a.price*100).toFixed(1)+"%"}));}
+          title:"Channel width "+(Math.abs(off)/d.a.price*100).toFixed(1)+"%"}));}
       else if(d.kind==="hray"){const bars=state.visibleBars,last=bars[bars.length-1];
         const step=bars.length>2?bars[bars.length-1].time-bars[bars.length-2].time:86400;
         const endT=last?Math.max(last.time,d.a.time+step):d.a.time+86400;
         mk([{time:d.a.time,value:d.a.price},{time:endT,value:d.a.price}],"#e0b34c");
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:d.a.price,color:"#e0b34c",
-          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"HR")}));}
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:(d.name?String(d.name).slice(0,24):"Line →")}));}
       else if(d.kind==="ray"){const bars=state.visibleBars,last=bars[bars.length-1];
         const dt=d.b.time-d.a.time,dp=d.b.price-d.a.price;
         const endT=last?Math.max(last.time,d.b.time):d.b.time;
@@ -5342,7 +5342,7 @@ function renderDrawings(){
         mk([{time:t2,value:p1},{time:t2,value:p2}],"rgba(56,126,209,.8)",1);
         if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:p2,color:"rgba(56,126,209,.5)",
           lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-          title:(d.name?String(d.name).slice(0,24)+" ":"Zone ")+fmt(p1)+"–"+fmt(p2)}));}
+          title:(d.name?String(d.name).slice(0,24)+" ":"Zone ")+"₹"+fmt(p1,0)+"–₹"+fmt(p2,0)}));}
       else if(d.kind==="ellipse"){const t1=Math.min(d.a.time,d.b.time),t2=Math.max(d.a.time,d.b.time);
         const p1=Math.min(d.a.price,d.b.price),p2=Math.max(d.a.price,d.b.price);
         if(t2>t1&&p2>p1){const cx=(t1+t2)/2,rx=(t2-t1)/2,cy=(p1+p2)/2,ry=(p2-p1)/2;
@@ -5356,7 +5356,7 @@ function renderDrawings(){
             if(pts.length>1)mk(pts,"rgba(157,143,208,.9)",2);});
           if(priceSeries)priceLines.push(priceSeries.createPriceLine({price:p2,color:"rgba(157,143,208,.5)",
             lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
-            title:"Oval "+fmt(p1)+"–"+fmt(p2)}));}}
+            title:"Oval ₹"+fmt(p1,0)+"–₹"+fmt(p2,0)}));}}
       else if(d.kind==="cross"){const bars=state.visibleBars;
         if(bars.length){const lo=Math.min(...bars.map(b=>b.low)),hi=Math.max(...bars.map(b=>b.high));
           mk([{time:d.a.time,value:lo},{time:d.a.time,value:hi}],"rgba(224,179,76,.65)",1);}
@@ -5380,10 +5380,10 @@ function renderDrawings(){
     const lv=swingLevels(state.visibleBars);
     lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({price:l.price,
       color:i?"rgba(224,101,95,.42)":"rgba(224,101,95,.8)",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-      axisLabelVisible:i===0,title:"R"+(i+1)})));
+      axisLabelVisible:i===0,title:"Ceiling"})));
     lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({price:l.price,
       color:i?"rgba(62,207,142,.42)":"rgba(62,207,142,.8)",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-      axisLabelVisible:i===0,title:"S"+(i+1)})));
+      axisLabelVisible:i===0,title:"Floor"})));
   }
   if(planLines.length&&priceSeries)planLines.forEach(pl=>{
     priceLines.push(priceSeries.createPriceLine(pl))});
@@ -5395,7 +5395,7 @@ function renderDrawings(){
     if(!isFinite(a.value)||a.value<=0)return;
     priceLines.push(priceSeries.createPriceLine({price:a.value,color:"#9d8fd0",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
-      title:"Alert "+(a.type==="priceAbove"?"above":"below")}));
+      title:"Alert "+(a.type==="priceAbove"?"above ₹":"below ₹")+fmt(a.value,0)}));
   });
 }
 function setTool(tool){
@@ -5594,23 +5594,23 @@ function openDrawingList(){
   state.drawings=sanitizeDrawings(state.drawings);
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
-  openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged. \u270e Label names any drawing (\u201cWeekly floor\u201d) so the bar, this list and the axis title say what it is; text and callout notes get \u270e Edit text, so a typo never means delete + redraw. Empty label clears the name. Double-click a text/callout note to edit it directly.</p>
+  openModal(`<h2>Drawings on this chart</h2>
+   <p>Every drawing you saved, across your shares, and the indicators on ${state.symbol}. Hide keeps a drawing saved but off the chart. Lock protects it — the eraser, Delete and Clear skip locked drawings until you unlock them. Clone copies a drawing a little higher so you can see both. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click a drawing with the Cursor tool to select it: drag an end to reshape it, drag the line to move it (Shift keeps it straight, Esc cancels). Ctrl+drag also copies. Arrow keys move the selected drawing a little (Shift = bigger step). The Label button names a drawing (like “Weekly floor”) so this list and the price label say what it is; notes can be edited instead of deleted and redrawn.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${esc(safeDrawingLabel(sym,d))}</b>
-       <small>${d.kind}${d.mode?" · "+d.mode.toLowerCase():""}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
+       <small>${({hline:"horizontal line",hray:"horizontal ray",vline:"vertical line",trend:"trend line",ray:"ray line",cross:"cross line",rect:"zone box",ellipse:"oval",channel:"parallel channel",flatchan:"flat channel",disjoint:"two-line channel",regchan:"best-fit channel",pitchfork:"pitchfork",schiff:"Schiff pitchfork",modschiff:"modified Schiff pitchfork",fib:"Fibonacci levels",fibext:"Fibonacci levels ahead",frvp:"busiest-price view",triangle:"triangle pattern",elliott:"Elliott impulse",ewabc:"Elliott correction",hs:"head and shoulders",double:"double top/bottom",wedge:"wedge",abcd:"ABCD pattern",xabcd:"XABCD pattern",gann:"Gann fan",brush:"brush drawing",highlighter:"highlighter",arrow:"arrow",callout:"callout note",text:"text note",flagmark:"flag mark",measure:"measure"}[d.kind]||"drawing")}${d.hidden?" · hidden":""}${d.locked?" · 🔒 locked":""}</small></div>
        <button class="btn" data-draw-jump="${sym}">Jump</button>
        <button class="btn" data-draw-label="${sym}:${i}" title="Name this drawing, or edit its note text">${(d.kind==="text"||d.kind==="callout")?"\u270e Edit text":"\u270e Label"}</button>
        <button class="btn" data-draw-clone="${sym}:${i}" title="Duplicate this drawing, shifted up 1% so the copy is visible">Clone</button>
        <button class="btn" data-draw-hide="${sym}:${i}">${d.hidden?"Show":"Hide"}</button>
        <button class="btn" data-draw-lock="${sym}:${i}">${d.locked?"Unlock":"Lock"}</button>
        <button class="btn" data-draw-del="${sym}:${i}"${d.locked?' disabled title="Locked — Unlock first to delete"':""}>Delete</button></div>`).join("")).join("")
-   :`<div class="empty"><b>No drawings yet</b>Use Trend, Ray, H-line, Horizontal ray, V-line, Cross, Zone, Oval, Channel, Pitchfork, Schiff pitchfork, Modified Schiff pitchfork, Text, Fibonacci, Fibonacci levels ahead, Best-fit channel, Busiest-price view, Triangle pattern, Elliott impulse, Head and shoulders, Wedge, ABCD, Double top/bottom, Gann fan, XABCD harmonic, Elliott correction ABC, Flat top/bottom channel, Two-line channel, Brush freehand, Highlighter, Arrow, Callout, Flag mark or Measure on the chart. Turn Magnet on to snap to candle open/high/low/close.</div>`}
+   :`<div class="empty"><b>No drawings yet</b>Use the drawing tools on the left of the chart — trend line, horizontal line, zone box, oval, channels, pitchforks, Fibonacci levels, patterns, brush, highlighter, notes and more. Turn Magnet on to snap drawings to candle prices.</div>`}
    <h3 style="margin-top:14px">Indicators on chart (${activeInd.length})</h3>
-   ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>overlay · ${state.symbol}</small></div>
+   ${activeInd.length?activeInd.map(([k,label,col])=>`<div class="layoutRow"><div class="grow"><b><span style="color:${col}">●</span> ${label}</b><small>on the ${state.symbol} chart</small></div>
      <button class="btn" data-obj-ind-off="${k}">Remove</button></div>`).join("")
-     :`<div class="empty"><b>No indicators on</b>Tap Indicators to add EMA, Supertrend, Ichimoku and more.</div>`}`);
+     :`<div class="empty"><b>No indicators on</b>Tap Indicators to add average-price lines, Supertrend, Ichimoku and more.</div>`}`);
   $$("#modalBox [data-obj-ind-off]").forEach(b=>b.onclick=()=>{
     state.indicators[b.dataset.objIndOff]=false;store.set("indicators",state.indicators);
     renderChart(false);openDrawingList();toast("Indicator removed from chart.");});
@@ -5629,7 +5629,7 @@ function openDrawingList(){
     copy.hidden=false;copy.locked=false;
     state.drawings[sym].push(copy);store.set("drawings",state.drawings);
     if(sym===state.symbol)renderDrawings();openDrawingList();
-    toast("Drawing cloned (+1% up so the copy is visible) — Ctrl+Z to undo.");});
+    toast("Drawing copied a little higher so you can see both — Ctrl+Z to undo.");});
   $$("#modalBox [data-draw-hide]").forEach(b=>b.onclick=()=>{
     const[sym,i]=b.dataset.drawHide.split(":");pushDrawHistory();
     const d=state.drawings[sym][+i];d.hidden=!d.hidden;store.set("drawings",state.drawings);
@@ -6495,7 +6495,7 @@ chart.subscribeClick(param=>{
               " (height drawn ahead beyond the middle line), invalidation beyond "+
               fmt(st.invalidation)+". "+
               (st.invalidated?"Last close is beyond the "+
-                  (st.top?"higher peak":"lower dip")+" — pattern invalidated. "
+                  (st.top?"higher peak":"lower dip")+" — pattern cancelled. "
                 :st.confirmed?"Last close is through the middle line — confirmed by close. "
                 :"Not confirmed — confirmation needs a close through the middle line — a thin spike through it is not enough. ")+
               "Marking only — no order. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
@@ -7384,7 +7384,7 @@ function renderWatchlist(){
       <button data-wl-down="${sym}" title="Move down" aria-label="Move ${sym} down">↓</button>
       <button data-wl-del="${sym}" title="Remove from My List" aria-label="Remove ${sym}">✕</button></span>`:""}
     </div>`}).join("")
-    :`<div class="empty"><b>${["wl5","wl6","wl7","wl8"].includes(tab)?"This watchlist is empty":"No share matches"}</b>
+    :`<div class="empty"><b>${["wl5","wl6","wl7","wl8"].includes(tab)?"This list is empty":"No share matches"}</b>
        ${["wl5","wl6","wl7","wl8"].includes(tab)?"Add any share we track above — being in a list does not mean buy it. Rename it below.":
        "Clear the filter to see the full list."}</div>`);
   setHtmlFragment($("#watchTiles"),rows.length?rows.map(({sym,a},ri)=>`
@@ -7525,8 +7525,10 @@ $$("#oscTabs button").forEach(x=>x.classList.toggle("active",x.dataset.osc===sta
 function replayInfo(){
   const bars=state.bars,idx=state.replay.idx,bar=bars[idx];
   const d=new Date(bar.time*1000);
-  $("#replayInfo").textContent=`Bar ${idx+1} / ${bars.length} · ${
-    d.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:state.tf==="1D"||state.tf==="1W"?"UTC":"Asia/Kolkata"})} · Close ${fmt(bar.close)}`;
+  const when=(state.tf==="1D"||state.tf==="1W"||state.tf==="1M")
+    ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})
+    :d.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).replace(/\b(am|pm)\b/i,m=>m.toUpperCase())+" IST";
+  $("#replayInfo").textContent=`Candle ${idx+1} of ${bars.length} · ${when} · closed at ₹${fmt(bar.close)}`;
 }
 function replayTo(idx){
   state.replay.idx=clamp(idx,30,state.bars.length-1);
@@ -7540,15 +7542,15 @@ function decisionPoint(idx){
   const closes=bars.map(b=>b.close),n=closes.length,last=bars[n-1];
   const f=emaVals(closes,20),sl=emaVals(closes,50);
   if(f[n-1]!==null&&f[n-2]!==null&&sl[n-1]!==null&&sl[n-2]!==null){
-    if(f[n-2]<=sl[n-2]&&f[n-1]>sl[n-1])return"EMA 20 crossed above EMA 50";
-    if(f[n-2]>=sl[n-2]&&f[n-1]<sl[n-1])return"EMA 20 crossed below EMA 50";}
+    if(f[n-2]<=sl[n-2]&&f[n-1]>sl[n-1])return"20-day average crossed above the 50-day average";
+    if(f[n-2]>=sl[n-2]&&f[n-1]<sl[n-1])return"20-day average crossed below the 50-day average";}
   const vols=bars.slice(-21,-1).map(b=>b.volume);
   const avg=vols.reduce((x,y)=>x+y,0)/Math.max(vols.length,1);
-  if(avg>0&&last.volume>avg*2)return"Volume spike ×"+(last.volume/avg).toFixed(1)+" the 20-bar average";
+  if(avg>0&&last.volume>avg*2)return"Trading volume jumped to "+(last.volume/avg).toFixed(1)+" times the usual";
   const r=rsiVals(closes),rn=r[n-1],rp=r[n-2];
   if(rn!==null&&rp!==null){
-    if(rp<=55&&rn>55)return"RSI pushed above 55 ("+rn.toFixed(0)+")";
-    if(rp>=45&&rn<45)return"RSI slipped below 45 ("+rn.toFixed(0)+")";}
+    if(rp<=55&&rn>55)return"Speed meter (RSI) rose above 55 ("+rn.toFixed(0)+")";
+    if(rp>=45&&rn<45)return"Speed meter (RSI) fell below 45 ("+rn.toFixed(0)+")";}
   const lv=swingLevels(bars);
   if(lv.resistance[0]&&Math.abs(lv.resistance[0].price/last.close-1)<=0.004)
     return"Price reached the ceiling ₹"+fmt(lv.resistance[0].price);
@@ -8110,7 +8112,8 @@ async function fetchBackendPack(){
     return await r.json();
   }finally{clearTimeout(timer)}
 }
-const ENGINE_PLAIN={"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, middle line broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high"};
+const ENGINE_PLAIN={"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, middle line broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high","OR-BREAKOUT":"above the first-15-minutes range","VWAP-RECLAIM":"back above today's average price","VWAP-PULLBACK":"near today's average price, holding"};
+const MOOD_PLAIN={RISK_ON:"market supporting buys",NEUTRAL:"mixed market",DEFENSIVE:"weak market",NO_TRADE_BIAS:"market against buying"};
 function setupCard(s,src){
   return`<div class="card deskCard setupCard" data-an-sym="${s.symbol}" role="button" tabindex="0"
     aria-label="Open ${s.symbol} chart with plan levels">
@@ -9604,19 +9607,21 @@ function renderPaper(full){
    const rc=$("#realJournalClear");if(rc)rc.onclick=()=>{
      if(!confirm("Clear the imported real record from this browser? Your Zerodha file is untouched."))return;
      state.realJournal=[];store.set("realJournal",[]);renderPaper(true);
-     toast("Imported real record cleared from this browser.")};}
+     toast("Your real-trades record was cleared from this browser.")};}
   const jc=$("#journalCsv");if(jc)jc.onclick=()=>{
     const csv="share,buy or sell,shares,bought at,exit if wrong,target,exit price,profit or loss (₹),practice or real,opened,finished,same-day practice,note\n"+
-      closed.map(p=>[p.symbol,p.side,p.qty,p.entry.toFixed(2),p.stop.toFixed(2),p.target.toFixed(2),
-        (p.exit??"").toString(),paperPnl(p,p.exit).toFixed(2),p.mode,p.openedAt||"",p.closedAt||"",p.intraday?"intraday-paper":"",`"${p.note||""}"`].join(",")).join("\n");
-    download("tradebrain-paper-journal.csv",csv);toast("Practice record saved as a file (sample/imported prices).")};
+      closed.map(p=>[p.symbol,p.side==="long"?"bought first":p.side==="short"?"sold first":p.side,p.qty,p.entry.toFixed(2),p.stop.toFixed(2),p.target.toFixed(2),
+        (p.exit??"").toString(),paperPnl(p,p.exit).toFixed(2),p.mode==="paper"?"practice":p.mode,p.openedAt||"",p.closedAt||"",p.intraday?"same-day practice":"",`"${p.note||""}"`].join(",")).join("\n");
+    download("tradebrain-practice-record.csv",csv);toast("Practice record saved as a file (sample/imported prices).")};
 }
 /* ---- trade review: mistake taxonomy (paper + imported real trades) ---- */
 const MISTAKES=["","Clean trade","FOMO entry","No stop-loss","Oversized position",
   "Revenge trade","Early exit","Late exit","Against the trend","Chased news","Broke RR gate"];
 const MISTAKE_LABELS={"FOMO entry":"Bought in a hurry (fear of missing out)",
   "Broke RR gate":"Broke the gain-vs-risk rule","Oversized position":"Too many shares",
-  "No stop-loss":"No exit-if-wrong price"};
+  "No stop-loss":"No exit-if-wrong price","Revenge trade":"Bought back in anger",
+  "Early exit":"Finished too early","Late exit":"Finished too late",
+  "Against the trend":"Bought against the price direction","Chased news":"Bought on news"};
 function mistakeLabel(m){return MISTAKE_LABELS[m]||m}
 function mistakeSel(current,attr){
   return`<select class="mistakeSel ${current==="Clean trade"?"clean":current?"tagged":""}" ${attr}
@@ -9679,7 +9684,7 @@ function parseTradebook(text){
   const iDate=col("trade_date")>=0?col("trade_date"):col("order_execution_time");
   const iSeg=col("segment");
   if([iSym,iType,iQty,iPrice,iDate].some(i=>i<0))
-    return{error:"Columns not recognised. That file does not look like the Zerodha trades file — it should have share name, trade date, buy or sell, quantity and price columns. Download it from Console → Reports → Tradebook."};
+    return{error:"The columns were not recognised. That file does not look like the Zerodha trades file — it should have share name, trade date, buy or sell, quantity and price columns. Download it from the Zerodha Console website: Reports, then Tradebook."};
   const fills=[];let skippedSeg=0,bad=0;
   for(let r=1;r<rows.length;r++){
     const p=rows[r];
@@ -9715,7 +9720,7 @@ function parseTradebook(text){
 }
 function importTradebookText(text){
   const r=parseTradebook(text);
-  if(r.error){window.__lastTradebook={kind:"err",msg:"Tradebook import failed: "+r.error};
+  if(r.error){window.__lastTradebook={kind:"err",msg:"Your Zerodha trades file could not be read: "+r.error};
     toast(window.__lastTradebook.msg,"err");return r}
   const known=new Set(state.realJournal.map(t=>t.id));
   const fresh=r.closed.filter(t=>!known.has(t.id));
@@ -9732,16 +9737,16 @@ function realJournalCard(){
   if(!rows.length)return"";
   const total=rows.reduce((s,t)=>s+t.pnl,0),wins=rows.filter(t=>t.pnl>0);
   return`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 10px">
-     <h3 style="margin:0">Real journal · imported tradebook</h3>
-     <span class="muted" style="font-size:12px">${rows.length} closed trades · gross P&amp;L <b class="${total>=0?"up":"down"}">${total>=0?"+":""}₹${fmt(total,0)}</b> (before charges) · win rate ${Math.round(wins.length/rows.length*100)}% · stored only in this browser</span>
-     <button class="rbtn" id="realJournalClear">Clear imported journal</button>
+     <h3 style="margin:0">Your real trades · from your Zerodha file</h3>
+     <span class="muted" style="font-size:12px">${rows.length} finished trade${rows.length===1?"":"s"} · profit or loss before charges <b class="${total>0?"up":total<0?"down":""}">${signedInr(total)}</b> · won ${Math.round(wins.length/rows.length*100)}% of them · kept only in this browser</span>
+     <button class="rbtn" id="realJournalClear">Clear this record</button>
    </div>
    <div class="tableScroll" style="max-height:320px;overflow:auto"><table><thead><tr>
-     <th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Gross P&amp;L ₹</th><th>Review tag</th></tr></thead><tbody>
+     <th>Share</th><th>Buy or sell</th><th>Shares</th><th>Bought</th><th>Finished</th><th>Profit or loss before charges</th><th>Review tag</th></tr></thead><tbody>
      ${rows.slice(0,60).map(t=>`<tr><td><b>${t.symbol}</b></td>
-       <td class="${t.side==="long"?"up":"down"}">${t.side.toUpperCase()}</td><td>${t.qty}</td>
-       <td>${t.entryDate} @ ${fmt(t.entry)}</td><td>${t.exitDate} @ ${fmt(t.exit)}</td>
-       <td class="${t.pnl>=0?"up":"down"}">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td>
+       <td class="${t.side==="long"?"up":"down"}">${t.side==="long"?"Bought first":"Sold first"}</td><td>${t.qty}</td>
+       <td>${plainDay(t.entryDate)} at ₹${fmt(t.entry)}</td><td>${plainDay(t.exitDate)} at ₹${fmt(t.exit)}</td>
+       <td class="${t.pnl>0?"up":t.pnl<0?"down":""}">${signedInr(t.pnl)}</td>
        <td>${mistakeSel(t.mistake,`data-mistake-real="${t.id}"`)}</td></tr>`).join("")}
      </tbody></table></div>
    ${rows.length>60?`<p class="muted" style="font-size:11.5px;margin-top:6px">Showing latest 60 of ${rows.length}.</p>`:""}`;
@@ -11106,7 +11111,7 @@ $("#wsFile").addEventListener("change",e=>{
 
 $("#tbFile").addEventListener("change",e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
-  if(file.size>8*1024*1024){window.__lastTradebook={kind:"err",msg:"Tradebook import failed: file is over 8 MB. Export a shorter date range from Console and try again. Nothing was changed."};
+  if(file.size>8*1024*1024){window.__lastTradebook={kind:"err",msg:"Your Zerodha trades file could not be read: the file is over 8 MB. Download a shorter date range from Zerodha Console and try again. Nothing was changed."};
     toast(window.__lastTradebook.msg,"err");if(activeTab==="data")renderData();return}
   file.text().then(text=>{importTradebookText(text);
     if(activeTab==="data")renderData()})
@@ -11655,7 +11660,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday139";
+const TB_VERSION="2026.12.27-sunday140";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11842,7 +11847,7 @@ function intradaySetups(ctx){
   if(ctx.backend&&Array.isArray(intraBackend.data?.setups)&&intraBackend.data.setups.length){
     return intraBackend.data.setups.slice(0,6).map((s,i)=>{
       const entry=+s.entry||last,stop=+s.stop||entry*0.99,target=+s.target||entry*1.02;
-      const local=mk("backend-"+i,String(s.engine||s.name||"Laptop setup"),
+      const local=mk("backend-"+i,String(ENGINE_PLAIN[s.engine]||s.engine||s.name||"Laptop plan"),
         String(s.state||"triggered").toLowerCase(),entry,stop,target,
         String(s.reason||s.why||"Laptop same-day plan — checks re-run here before any practice entry."));
       if(isFinite(+s.qty)&&+s.qty>0)local.qty=Math.floor(+s.qty);
@@ -11883,7 +11888,7 @@ function openIntradayPaper(setupId){
   openPaper({symbol:state.symbol,side:"long",qty:s.qty,entry:s.entry,stop:s.stop,
     target:s.target,intraday:true,tag:"intraday",engine:s.engine,
     squareOff:INTRADAY_SQUARE_OFF,
-    note:"Same-day practice · "+s.engine+" · close by "+INTRADAY_CLOSE_LABEL});
+    note:"Same-day practice · "+(ENGINE_PLAIN[s.engine]||s.engine)+" · close by "+INTRADAY_CLOSE_LABEL});
   if(state.paper.length>before){
     counter.count+=1;store.set("intradayPaper",counter);
     toast("Same-day practice trade recorded ("+counter.count+"/"+INTRADAY_MAX_PAPER+
@@ -12141,7 +12146,7 @@ function morningScanHtml(){
      <h3 style="margin:0">Morning running shares</h3>
      <span class="paperBadge">Practice only</span><span class="srcBadge">${esc(String(source).toLowerCase())} prices</span>
      <span class="hspacer"></span>
-     <div class="seg" role="group" aria-label="Morning snapshot time">
+     <div class="seg" role="group" aria-label="Morning check time">
        ${MORNING_SNAPSHOTS.map(s=>`<button data-morning-snap="${s}"
          aria-pressed="${s===snapshot}" class="${s===snapshot?"active":""}">${s==="09:15"?"9:15":s==="09:30"?"9:30":"10:00"}</button>`).join("")}
      </div>
@@ -12389,7 +12394,7 @@ function generateInbox(){
     const prevRegime=store.get("lastRegime","");
     if(prevRegime&&pack.regime&&prevRegime!==pack.regime.label)inboxPush({
       kind:"regime",severity:sampleMode?"warn":"critical",read:sampleMode,
-      title:"Market mood changed: "+prevRegime.replaceAll("_"," ")+" → "+pack.regime.label.replaceAll("_"," "),
+      title:"Market mood changed: "+(MOOD_PLAIN[prevRegime]||prevRegime.replaceAll("_"," ").toLowerCase())+" → "+(MOOD_PLAIN[pack.regime.label]||pack.regime.label.replaceAll("_"," ").toLowerCase()),
       body:pack.regime.permits+" Shares above their 50-day average: "+pack.regime.breadth_above_ema50+
         " ("+String(pack.source).toLowerCase()+" prices).",
       dedupeKey:"regime|"+prevRegime+"|"+pack.regime.label+"|"+today});
@@ -12397,7 +12402,7 @@ function generateInbox(){
     const ctx=intradayContext(state.symbol);
     if(ctx)intradaySetups(ctx).filter(s=>s.verdict==="SETUP").forEach(s=>inboxPush({
       kind:"setup",severity:"warn",symbol:state.symbol,read:sampleMode,
-      title:state.symbol+" same-day practice plan — "+s.engine,
+      title:state.symbol+" same-day practice plan — "+(ENGINE_PLAIN[s.engine]||s.engine),
       body:"Buy near ₹"+fmt(s.entry)+" · exit if wrong ₹"+fmt(s.stop)+" · target ₹"+fmt(s.target)+
         " · gain vs risk 1:"+s.netRR.toFixed(2)+" · close by "+INTRADAY_CLOSE_LABEL+
         " ("+ctx.source.toLowerCase()+" prices). Practice only.",
@@ -12441,7 +12446,7 @@ function generateInbox(){
     const risk=lcEventRisk(e.symbol);
     if(risk.status==="blackout"&&risk.next_event&&risk.next_event.date===e.date)
       inboxPush({kind:"event",severity:"critical",symbol:e.symbol,
-        title:e.symbol+" has a big event near — "+String(e.type).replaceAll("_"," ")+" "+e.date,
+        title:e.symbol+" has a big event near — "+String(e.type).replaceAll("_"," ")+" on "+plainDay(e.date),
         body:"No new buying around this event unless you note a clear reason first. "+risk.detail+".",
         dedupeKey:"event|"+e.symbol+"|"+e.date+"|"+today});
   });
@@ -12794,18 +12799,17 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Same-day times no longer repeat
-   the time zone, message boxes now
-   match your light or dark screen,
-   fan-line help and messages use
-   plain fast, middle and slow line
-   names, options labels explain
-   themselves, every part of the
-   trading day is named on desktop
-   too, and a share too costly for
-   your money size now says so
-   plainly instead of showing a gain
-   number for zero shares. The
+   Chart line labels now say what
+   they are in plain words with rupee
+   prices — no code names on the
+   price scale. Your real trades
+   record reads plainly too, with
+   plain dates and signed rupees.
+   Past-days replay, its stop-and-
+   think notes and flag marks speak
+   in candles, not bars. Empty lists
+   and notifications use the same
+   plain names as the screens. The
    gain-after-charges truth still
    reads the same everywhere.</p>
   </div>`;
@@ -13831,7 +13835,7 @@ renderWatchlist=function(){
       </div>`}).join("")
      :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged shares here</b>
        Tap All above to see the full list.</div>`
-     :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No shares in this list"}</b>
+     :`<div class="kxWlEmpty"><b>${userList?"This list is empty":"No shares in this list"}</b>
        Search above and tap + to add a share. Being in a list alone does not mean buy it — the checks still decide.</div>`}
    </div>`;
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
@@ -14202,7 +14206,7 @@ function renderScreener(){
      <span class="kxPillSep"></span>
      ${[["gainers","Rising today"],["losers","Falling today"],["setup","Passed checks"],["score65","Score 65 or more"],["uptrend","Going up"]]
      .map(([k,l])=>`<button class="kxPill ${kxScr.pills.has(k)?"active":""}" data-pill="${k}">${l}</button>`).join("")}</div>
-   <div class="kxPills" aria-label="Scan presets"><span class="kxPillLbl">Ready-made searches</span>
+   <div class="kxPills" aria-label="Ready-made searches"><span class="kxPillLbl">Ready-made searches</span>
      ${SCR_SCANS.map(([k,l])=>`<button class="kxPill ${kxScr.scan===k?"active":""}" data-scan="${k}">${l}</button>`).join("")}
      <span class="kxNote" style="margin:0">Tap ☆ to save a share to your list. These searches use ${modeLabel()} prices.</span></div>
    <div class="kxFilterRow" id="kxScrFilterRow">
@@ -16411,7 +16415,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday139</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday140</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20135,7 +20139,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
       list().push(copy);
       store.set("drawings",state.drawings);renderDrawings();
       select(list().length-1,false);
-      toast("Drawing cloned (+1% up so the copy is visible) — Ctrl+Z to undo.");
+      toast("Drawing copied a little higher so you can see both — Ctrl+Z to undo.");
     }
   });
 
@@ -20178,7 +20182,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
       store.set("drawings",state.drawings);renderDrawings();paintSel();
       finish();
       toast(isNote?("Note text saved: \u201c"+next+"\u201d — Ctrl+Z (or Undo) puts the old words back.")
-        :next?("Label saved: \u201c"+next+"\u201d — bar, Drawing list and axis title now say it. Ctrl+Z (or Undo) removes it.")
+        :next?("Label saved: \u201c"+next+"\u201d — the bar above the drawing, the Drawing list and the price label now say it. Ctrl+Z (or Undo) removes it.")
         :"Label cleared — back to the automatic name. Ctrl+Z (or Undo) brings it back.");
     };
     document.getElementById("tbLabelSave").onclick=save;
