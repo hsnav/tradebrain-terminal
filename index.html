@@ -8110,7 +8110,7 @@ function paintAnalysis(p){
      <p>${esc(p.regime.permits)}</p></div>
      <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
        ${esc(p.regime.advancers)} rising today · NIFTY and SENSEX supporting: ${esc(p.regime.index_points)} ·
-       practice trade places left ${p.risk_state?.slots_left??"—"} of 2</span>
+       practice trades you can still open: ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"setup":"almost"):"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
    </div>
    ${lcRiskStripHtml(p.lifecycle?.risk_desk?.can_trade!==undefined?p.lifecycle.risk_desk:p.lifecycle?.risk_desk?{
@@ -9207,7 +9207,7 @@ function renderBacktest(){
   if(!META[bt.symbol])bt.symbol=state.symbol;
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
-    <div class="card"><h3>Test on old days · daily prices</h3>
+    <div class="card"><h3>Test old days · daily prices</h3>
       <p>The rule decides at the day’s close and buys at the next day’s open, with Indian charges counted. On sample prices this only proves the test works — it does not prove profit.</p>
       <div class="frow">
         <div class="field"><label>Test what</label><select id="btMode">
@@ -9232,7 +9232,7 @@ function renderBacktest(){
         <div class="field"><label>Money used per trade %</label><input id="btAlloc" type="number" min="5" max="100" value="${bt.allocPct}"></div>
         <div class="field"><label>Exit if wrong % (0 = off)</label><input id="btStop" type="number" min="0" max="50" step="0.5" value="${bt.stopPct}"></div>
         <div class="field"><label>Profit target % (0 = off)</label><input id="btTarget" type="number" min="0" max="100" step="0.5" value="${bt.targetPct}"></div>
-        <div class="field"><label>Price slip allowance (5 = 0.05%)</label><input id="btSlip" type="number" value="${bt.slip}" step="1"></div>
+        <div class="field"><label>Price slip allowance (5 means 0.05% worse price)</label><input id="btSlip" type="number" value="${bt.slip}" step="1"></div>
       </div>
       <button class="btn primary" id="btRun" style="width:100%">Run the test on old days</button>
       <p style="margin-top:10px">Charges counted like real trading: broker fee 0.03% (max ₹20), government tax 0.025% when selling, exchange and regulator charges, stamp duty, 18% GST on the broker fee, plus your price slip allowance. Exit-if-wrong and target are checked against each day’s high–low after buying; if the price gaps past your level, the exit happens at that day’s open — never at a fantasy price.</p>
@@ -9307,7 +9307,7 @@ function renderBacktest(){
         "========================================",
         `Universe: ${r.syms.length} tradable shares (ULTRATECH watch-only excluded), max 2 positions, correlation >= 0.70 signals skipped`,
         `Strategy: ${strategy==="ema"?`EMA ${opts.emaFast}/${opts.emaSlow} crossover`:`RSI ${opts.rsiPeriod} buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-        `Capital: Rs ${fmt(capital,0)} shared · risk ${riskPct}%/trade over 1.5xATR stop · slippage ${slip} bps`,
+        `Capital: Rs ${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
         `Final equity: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · win rate ${r.winRate.toFixed(0)}% · profit factor ${r.pf===Infinity?"inf":r.pf.toFixed(2)} · max drawdown ${r.maxDD.toFixed(1)}%`,
         `Skipped signals: ${r.skippedFull} both slots full · ${r.skippedCorr} correlated · ${r.skippedCash} below one share`,
         (()=>{const mc=monteCarlo(r.trades.map(t=>t.pnl),capital);
@@ -9370,7 +9370,7 @@ function renderBacktest(){
       "==============================",
       `Symbol: ${sym} (${DataAdapter.mode(sym)} daily candles, ${bars.length} bars)`,
       `Strategy: ${strategy==="ema"?`EMA ${opts.emaFast}/${opts.emaSlow} crossover`:`RSI ${opts.rsiPeriod} buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-      `Capital: Rs ${fmt(capital,0)} · allocation ${opts.allocPct}% · slippage ${slip} bps${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
+      `Capital: Rs ${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
       `Final equity: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
       `Trades: ${r.trades.length} · win rate ${r.winRate.toFixed(0)}% · profit factor ${r.pf===Infinity?"inf":r.pf.toFixed(2)} · max drawdown ${r.maxDD.toFixed(1)}%`,
       `Walk-forward: first half ${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}% (${h1.trades.length} trades) · second half ${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}% (${h2.trades.length} trades)`,
@@ -10216,7 +10216,7 @@ function renderOptions(){
   const spot0=Math.round(analyseSymbol("NIFTY").last.close/50)*50;
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
-    <div class="card"><h3>NIFTY options practice <span class="tagchip watch">practice only</span></h3>
+    <div class="card"><h3>NIFTY options <span class="tagchip watch">practice only</span></h3>
       <p>Practice prices worked out by a formula from a sample NIFTY level. Not live prices. Check shares in one set and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
@@ -10297,7 +10297,7 @@ function renderOptions(){
     const ahead=clamp(Math.round(+($("#opAhead")?.value||2)),0,Math.max(days,0));
     const rr=maxProfit===Infinity?"no fixed limit":(maxLoss>0?"1 : "+(maxProfit/maxLoss).toFixed(2):"—");
     $("#opOut").innerHTML=`
-      <div class="muted" style="font-size:12px;margin-bottom:8px"><b style="color:var(--text)">${label}</b> · ${legs} · ${lots} lot${lots===1?"":"s"} × ${lot} shares · practice prices</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px"><b style="color:var(--text)">${label}</b> · ${legs} · ${lots} set${lots===1?"":"s"} × ${lot} shares · practice prices</div>
       <div class="statGrid">
         <div class="stat"><div class="k">Price per share</div><div class="v">₹${fmt(debit)}</div></div>
         <div class="stat"><div class="k">Total money needed</div><div class="v">₹${fmt(debit*qty,0)}</div></div>
@@ -10306,8 +10306,8 @@ function renderOptions(){
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
         <div class="stat"><div class="k">Moves with NIFTY</div><div class="v">${delta.toFixed(2)}</div></div>
-        <div class="stat"><div class="k">Daily time cost</div><div class="v ${theta>0?"up":theta<0?"down":""}">${theta>0?"+₹":"₹"}${Math.abs(theta).toFixed(2)}</div></div>
-        <div class="stat"><div class="k">If expected movement rises 1%</div><div class="v">₹${vega.toFixed(2)}</div></div>
+        <div class="stat"><div class="k">Daily time cost (all shares)</div><div class="v">${theta>0?"+₹":"₹"}${fmt(Math.abs(theta*qty),0)}</div></div>
+        <div class="stat"><div class="k">If expected movement rises 1% (all shares)</div><div class="v">₹${fmt(vega*qty,0)}</div></div>
       </div>
       <canvas class="plot" id="opPayoff"></canvas>
       <div class="tableScroll" style="margin-top:10px"><table class="opStrikeTable">
@@ -10327,7 +10327,7 @@ function renderOptions(){
           return`<tr${pc===0?' style="background:var(--accent-dim)"':""}><td>${pc>0?"+":""}${pc}%</td><td>${fmt(sp,0)}</td>${cell(v0)}${cell(vA)}${cell(vE)}${cell(vIv)}</tr>`}).join("")}
         </tbody></table></div>
       <p style="margin-top:7px">Formula values, before charges. Watch the middle column: even if NIFTY does not move, time takes a daily rent from the option price — that is the cost of waiting. The last column shows, in rupees, what happens if expected movement (fear) rises.</p>
-      <p style="margin-top:8px">The graph shows profit/loss on the last day, before charges, on formula prices. The daily time cost is lower when you also sell one, because the sold one also loses time value. “Most you can lose” assumes the money you paid is the full risk — check the money needed and shares in one lot in Kite before any real trade.</p>`;
+      <p style="margin-top:8px">The graph shows profit/loss on the last day, before charges, on formula prices. The daily time cost is lower when you also sell one, because the sold one also loses time value. “Most you can lose” assumes the money you paid is the full risk — check the money needed and shares in one set in Kite before any real trade.</p>`;
     const pts=[];
     for(let s=S*0.94;s<=S*1.06;s+=S*0.002)pts.push({value:payoffAt(s)});
     drawPlot($("#opPayoff"),pts,"#e0b34c");
@@ -11581,7 +11581,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday119";
+const TB_VERSION="2026.12.27-sunday120";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11660,7 +11660,10 @@ function intradayContext(sym){
   const s15=sessionSlice(bars15),s5=sessionSlice(bars5);
   const bars=s15.bars.length?s15.bars:s5.bars;
   if(!bars.length)return null;
-  const orBars=s5.bars.length>=3?s5.bars.slice(0,3):bars.slice(0,1);
+  // First-15-minutes range must come from the same session as the day
+  // high/low — mixing the 5-minute session in put the range above the
+  // day high. 15-minute bars: first bar is the first 15 minutes.
+  const orBars=bars===s15.bars?bars.slice(0,1):bars.slice(0,3);
   let pv=0,vol=0;
   bars.forEach(b=>{pv+=((b.high+b.low+b.close)/3)*b.volume;vol+=b.volume});
   const last=bars[bars.length-1].close;
@@ -12072,13 +12075,13 @@ function morningScanHtml(){
        ${state.dataSource==="live"?"Refresh from laptop":"Laptop scan needs live prices"}</button>
    </div>
    <p style="margin-top:8px">Shares ranked by <b style="color:var(--text)">morning score</b>,
-   not just today's % — strength, trading volume vs usual, price vs today's average, first-15-minutes range,
+   not just today's % — strength, trading vs usual, price vs today's average, first-15-minutes range,
    distance from the day high, minus warnings. Prices at ${snapshot} IST from the last trading day shown here${backendRows?" (from laptop)":""}.</p>
    <p id="morningBackendNote">${esc(morningBackendNote(snapshot))}</p>
    <div class="tableScroll"><table class="msTable"><thead><tr>
-     <th>#</th><th>Share</th><th>Morning score</th><th>Today %</th><th>Gap %</th>
-     <th>Volume vs usual</th><th>Vs today's average</th><th>First-15-min range</th><th>Business type</th>
-     <th>From day high</th><th>Speed (RSI)</th><th>Easy to buy/sell?</th><th>Our view · plan</th>
+     <th>#</th><th>Share</th><th>Morning score</th><th>Today %</th><th>Gap at open</th>
+     <th>Trading vs usual</th><th>Vs today's average</th><th>First-15-min range</th><th>Business type</th>
+     <th>From day high</th><th>Speed (RSI)</th><th>Easy to trade?</th><th>Our view · plan</th>
    </tr></thead><tbody>
    ${rows.map((r,i)=>`<tr class="${r.trapFlags.length?"trapRow":""}">
      <td>${i+1}</td>
@@ -12156,7 +12159,7 @@ function renderIntraday(){
   $("#bottomBody").innerHTML=`
    <div class="deskHead"><div><h3>Same-day practice · ${esc(sym)}</h3>
     <p>Time of day, first-15-minutes range, average price today and checked buy plans from the same-day prices shown here
-    (${esc(ctx.sessionDay||"last session")}). This checks the share open in the chart — change the share above to check another one.</p></div>
+    (${esc(ctx.sessionDay?new Date(ctx.sessionDay+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"last trading day")}). This checks the share open in the chart — change the share above to check another one.</p></div>
     <span class="paperBadge">Same-day · practice only</span>
     <span class="srcBadge">${esc(String(ctx.source).toLowerCase())} prices</span></div>
    <div class="phaseBanner ${phase.allow?"":"noNew"}">
@@ -12174,10 +12177,10 @@ function renderIntraday(){
      Waiting is also a decision.</div>`}
    ${morningScanHtml()}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:12px">
-     <div class="card"><h3>${esc(sym)} today so far</h3>
+     <div class="card"><h3>${esc(sym)} ${ctx.sessionDay===parts.date?"today so far":"on the last trading day"}</h3>
        <div class="statGrid">
          <div class="stat"><div class="k">Price now (${esc(String(ctx.source).toLowerCase())} prices)</div><div class="v">₹${fmt(ctx.last)}</div></div>
-         <div class="stat"><div class="k">Vs yesterday’s close</div><div class="v ${ctx.changePct>=0?"up":"down"}">${ctx.changePct>=0?"+":""}${ctx.changePct.toFixed(2)}%</div></div>
+         <div class="stat"><div class="k">Vs previous day close</div><div class="v ${ctx.changePct>=0?"up":"down"}">${ctx.changePct>=0?"+":""}${ctx.changePct.toFixed(2)}%</div></div>
          <div class="stat"><div class="k">First 15 minutes range</div><div class="v" style="font-size:13px">₹${fmt(ctx.orLow)}–₹${fmt(ctx.orHigh)}</div></div>
          <div class="stat"><div class="k">Average price today</div><div class="v" style="font-size:13px">₹${fmt(ctx.vwap)}</div></div>
          <div class="stat"><div class="k">Price vs today's average</div><div class="v ${ctx.vsVwapPct>=0?"up":"down"}" style="font-size:13px">${ctx.vsVwapPct>=0?"Above":"Below"} ${Math.abs(ctx.vsVwapPct).toFixed(2)}%</div></div>
@@ -12717,12 +12720,12 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The share list columns now sort when you tap a
-   column name — price, change, speed, score — tap
-   again to flip the order. Menus no longer stack:
-   opening notifications closes the Apps menu, and
-   the other way round. Damaged saved settings now
-   explain themselves in plain words.</p>
+   Same-day numbers now agree with each other: the
+   first-15-minutes range sits inside the day high
+   and low, and the date reads in plain words.
+   Options daily time cost and movement gain now
+   show the total for all your shares, not one
+   share. Morning table headings are plainer.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12984,7 +12987,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   if(idx&&brand)brand.after(idx);
   const nav=document.createElement('nav');nav.id='kiteNav';nav.setAttribute('aria-label','Main');
   const items=[['Dashboard','analysis','Analysis'],['Orders','plans','My plans'],
-    ['Positions','intraday','Same-day practice'],['Holdings','paper','Practice book'],
+    ['Positions','intraday','Same-day'],['Holdings','paper','Practice book'],
     ['Funds','risk','Funds and risk'],['Apps','apps','IPO and more tools']];
   items.forEach(([label,tab,title],i)=>{
     const b=document.createElement('button');b.textContent=label;b.title=title;
@@ -14380,7 +14383,7 @@ function renderPositions(){
   const pnl=hold.reduce((t,r)=>t+r.pnl,0);
   dash.innerHTML=`<div class="kxPage">
    <div class="kxPageHead"><h2 class="kxPageTitle">Positions (${hold.length})</h2>
-    <span class="kxHeadRight"><button class="kxLink" id="kxIntraDesk">Same-day practice</button></span></div>
+    <span class="kxHeadRight"><button class="kxLink" id="kxIntraDesk">Same-day</button></span></div>
    <div class="kxSummary" style="grid-template-columns:repeat(3,1fr)">
      <div class="kxStat"><div class="kxStatLabel">Open practice trades</div><div class="kxStatVal">${hold.length}<small> of 2 allowed</small></div></div>
      <div class="kxStat"><div class="kxStatLabel">Profit or loss so far</div><div class="kxStatVal ${pnl===0?"":cls(pnl)}">₹${pnl===0?"0":fmt(pnl)}</div></div>
@@ -14567,7 +14570,7 @@ document.addEventListener("click",e=>{
       ["My plans",()=>openTab("plans",true)],
       ["All shares",()=>openTab("universe",true)],
       ["Morning check",()=>openTab("desk",true)],
-      ["Same-day practice",()=>openTab("intraday",true)],
+      ["Same-day",()=>openTab("intraday",true)],
       ["Practice book",()=>openTab("paper",true)],
       ["Alerts",()=>openAlertsPanel()],
       ["Test old days",()=>openTab("backtest",true)],
@@ -16322,7 +16325,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday119</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday120</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
