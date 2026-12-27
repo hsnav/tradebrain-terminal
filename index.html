@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday158</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday159</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -10539,6 +10539,14 @@ function dataQuality(bars){
 /* ================= Live backend client ================= */
 let liveES=null, liveRenderTimer=null, liveWatchTimer=null;
 function backendBase(){return (state.backendUrl||"http://127.0.0.1:8765").replace(/\/+$/,"")}
+/* Round 159: subah ka login sabse zaroori tap hai — popup blocker
+   window.open rok de toh chup-chaap kuch na hona galat hai. Naya tab
+   na khule toh usi tab mein Zerodha login kholo. */
+function openKiteLogin(){
+  const url=backendBase()+"/auth/kite/login";
+  const w=window.open(url,"_blank");
+  if(!w){location.href=url}
+}
 async function backendFetch(path,opts={}){
   const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),opts.timeout||8000);
   try{const r=await fetch(backendBase()+path,{...opts,signal:ctrl.signal});
@@ -10792,7 +10800,7 @@ function renderData(){
     store.set("backendUrl",state.backendUrl);setDataSource("live");
     setTimeout(()=>{if(activeTab==="data")renderData()},1800)};
   $("#liveLoginBtn").onclick=()=>{toast("Opening Zerodha login through your laptop program — if the tab cannot connect, start the program on your laptop first (start.bat).","warn");
-    window.open(backendBase()+"/auth/kite/login","_blank")};
+    openKiteLogin()};
   $("#liveSampleBtn").onclick=()=>{setDataSource("sample");renderData()};
   $("#liveLogoutBtn").onclick=async()=>{try{await backendFetch("/auth/kite/logout",{method:"POST"})}
     catch(e){} liveStatus=null;setDataSource("sample",false);
@@ -11669,7 +11677,7 @@ const PALETTE_ACTIONS=[
  ["Add your Zerodha trades","tradebook import zerodha",()=>openTab("data")],
  ["Connect live prices (laptop)","live",()=>setDataSource("live")],
  ["Practice prices","practice mode",()=>setDataSource("sample")],
- ["Zerodha login (on your laptop)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
+ ["Zerodha login (on your laptop)","login",()=>openKiteLogin()],
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
  ["Share tiles on/off","tiles heatmap watchlist",()=>$("#tilesBtn").click()],
  ["Full-screen chart","focus fullscreen",()=>toggleFullscreen()],
@@ -11841,8 +11849,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday158";
-/* TB-BACKEND:2026.12.27-sunday158 */
+const TB_VERSION="2026.12.27-sunday159";
+/* TB-BACKEND:2026.12.27-sunday159 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13090,7 +13098,7 @@ initSplit();
    sel.addEventListener("change",()=>setDataSource(sel.value))}}
 $("#livePill").addEventListener("click",()=>{
   if(state.dataSource==="live"&&liveStatus&&liveStatus.login_needed)
-    window.open(backendBase()+"/auth/kite/login","_blank");
+    openKiteLogin();
   else openLiveSettings()});
 loadSymbol(state.symbol,state.tf);
 /* Round 153: laptop program chal raha ho toh page khud live ho jaye —
@@ -13122,6 +13130,7 @@ async function tbPollStatus(){
     const st=await backendFetch("/api/status",{timeout:3000});
     if(!st)return;
     const wasDown=tbStatusFails>=1||!liveStatus;
+    const wasLoginNeeded=!!(liveStatus&&liveStatus.login_needed);
     tbStatusFails=0;liveStatus=st;showUpdateNotice(st);
     if(st.login_needed){
       updateLivePill();updateDataBadge();
@@ -13131,7 +13140,9 @@ async function tbPollStatus(){
     }
     tbLoginToastShown=false;
     updateLivePill();
-    if(wasDown&&st.connected)connectLive(false);
+    /* Round 159: subah login hote hi poora reconnect — warna pill
+       Live dikhta tha par price purane aur tick stream band rehta tha. */
+    if((wasDown||wasLoginNeeded)&&st.connected)connectLive(false);
   }catch(e){
     tbStatusFails++;
     if(tbStatusFails>=2&&liveStatus){
