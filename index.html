@@ -1123,7 +1123,6 @@ body.confOn #confluence{display:flex}
 body.watchEdit #watchTools{display:flex}
 #formulaLink{display:none}
 .wrow{padding:10px 12px}
-.wsym{font-size:14px}
 .wpx{font-size:14px}
 .wchg{font-size:12px}
 .wmeta .tagchip,.wmeta .spark,.wsym .tagchip{display:none}
@@ -11673,7 +11672,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday148";
+const TB_VERSION="2026.12.27-sunday149";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12812,16 +12811,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The whole terminal now feels
-   alive: screens, menus and
-   panels move smoothly, rows
-   and buttons answer your touch,
-   and the Dashboard, share list
-   and chart have real depth in
-   light and dark. A fresh-person
-   pass fixed the phone chart
-   legend covering candles and
-   lifted faint grey text. The
+   The website itself went one
+   level deeper: every screen
+   now sits on layered surfaces
+   with real depth, numbers line
+   up cleanly, tables, cards and
+   empty screens feel finished,
+   and motion is smoother
+   everywhere you touch. The
    gain-after-charges truth
    still reads the same
    everywhere.</p>
@@ -16430,7 +16427,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday148</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday149</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -21239,6 +21236,212 @@ body.dark #gateBack{background:
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .wrow:hover,button.kxQRow:hover,.kxMenu button:hover,.kxRowMenu button:hover{transform:none}
+}
+</style>
+
+<style>
+/* ===== Round 149 (27 Dec 2026) — Vansh: "data ko chhod, pehle
+   website ko badiya kar." Website-only round: one level deeper
+   than round 148. Before screenshots (132, READ) showed: flat
+   white section text on Dashboard, dull inner pages (Orders/
+   Holdings/Positions/Funds/IPO mostly empty white), text-wall
+   bottom tabs, flat tables, dull chart toolbar/range strip,
+   plain empty states. Fix: layered surfaces everywhere, tabular
+   numbers, finished cards/tables/empty states, smoother motion.
+   Kite clarity, plain labels, charges-after truth, sample
+   honesty unchanged. No fake price movement. Own code. */
+:root{--tb-surface:#ffffff;--tb-surface2:#f4f7fb;--tb-edge:rgba(23,32,48,.09);
+  --tb-shadow2:0 1px 2px rgba(23,32,48,.05),0 16px 38px -18px rgba(23,32,48,.22);
+  --tb-glass:rgba(255,255,255,.86)}
+body.dark{--tb-surface:#202634;--tb-surface2:#242c3d;--tb-edge:rgba(255,255,255,.09);
+  --tb-shadow2:0 1px 2px rgba(0,0,0,.4),0 18px 40px -16px rgba(0,0,0,.65);
+  --tb-glass:rgba(32,38,52,.88)}
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility}
+h1,h2,h3,.kxPageTitle,.kxSectionTitle{letter-spacing:-.012em}
+.kxBigNum,.kxPnlBig,.dashBig,.kxStatVal,.kxWltp,.wpx,.kxIdx b{font-variant-numeric:tabular-nums}
+
+/* ---- canvas: pages sit on a soft tinted ground, not flat white ---- */
+#workspace{background:
+  radial-gradient(900px 420px at 92% -8%,rgba(255,87,34,.045),transparent 60%),
+  radial-gradient(1000px 520px at -6% 0%,rgba(56,126,209,.055),transparent 58%),
+  linear-gradient(180deg,var(--tb-surface2),var(--kx-bg) 340px)}
+body.dark #workspace{background:
+  radial-gradient(900px 420px at 92% -8%,rgba(255,87,34,.08),transparent 60%),
+  radial-gradient(1000px 520px at -6% 0%,rgba(91,155,213,.1),transparent 58%),
+  linear-gradient(180deg,#1a202e,#1c202b 340px)}
+header{backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25)}
+.kxIdx{transition:transform .16s var(--tb-ease)}
+.kxIdx:hover{transform:translateY(-1px)}
+#kiteNav button{transition:color .16s var(--tb-ease),transform .12s var(--tb-ease)}
+#kiteNav button:active{transform:scale(.96)}
+
+/* ---- Dashboard + inner pages: sections become finished surfaces ---- */
+.kxPage{padding-bottom:28px}
+.kxPageTitle{font-size:26px;font-weight:650;color:var(--tb-ink)}
+.kxSummary,.kxMarginGrid,.kxHoldFlex{gap:18px}
+.kxStat,.stat,.deskCard,.scanCard,.setupCard,.card,.panelCard,.loqItem,.dqItem{
+  background:linear-gradient(180deg,var(--tb-surface),var(--tb-surface2));
+  border:1px solid var(--tb-edge);border-radius:16px;box-shadow:var(--tb-shadow2);
+  transition:transform .2s var(--tb-ease),box-shadow .2s var(--tb-ease),border-color .2s var(--tb-ease)}
+.kxStat:hover,.stat:hover,.deskCard:hover,.scanCard:hover,.setupCard:hover,
+.card:hover,.panelCard:hover,.loqItem:hover{transform:translateY(-2px);
+  box-shadow:0 2px 4px rgba(23,32,48,.06),0 24px 46px -20px rgba(23,32,48,.3)}
+body.dark .kxStat:hover,body.dark .stat:hover,body.dark .deskCard:hover,
+body.dark .scanCard:hover,body.dark .setupCard:hover,body.dark .card:hover{
+  box-shadow:0 2px 4px rgba(0,0,0,.45),0 26px 50px -20px rgba(0,0,0,.75)}
+.kxStatLabel,.stat .k{letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.kxVerdict{box-shadow:var(--tb-shadow2)}
+.kxEmpty,.empty,.tbAlerts .empty,.kxWlEmpty{
+  background:linear-gradient(180deg,var(--tb-tint),transparent);
+  border:1px solid var(--tb-edge);border-radius:16px;padding:26px 22px;
+  animation:tbRise .4s var(--tb-ease) both}
+.kxEmpty b,.empty b{color:var(--tb-ink);font-size:15px}
+.kxStrip{background:linear-gradient(180deg,var(--tb-surface),var(--tb-surface2));
+  border:1px solid var(--tb-edge);border-radius:14px;box-shadow:var(--tb-shadow2)}
+.kxLink{position:relative;text-decoration:none}
+.kxLink::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1.5px;
+  background:currentColor;transform:scaleX(0);transform-origin:left;
+  transition:transform .24s var(--tb-ease)}
+.kxLink:hover::after{transform:scaleX(1)}
+
+/* ---- tables: finished, readable, alive ---- */
+.kxTableWrap,.anTableWrap,.tableScroll{border:1px solid var(--tb-edge);border-radius:16px;
+  box-shadow:var(--tb-shadow2);background:var(--tb-surface)}
+.kxTable th,#bottomBody th,.scanTable th,.msTable th{
+  letter-spacing:.055em;text-transform:uppercase;font-size:11px;font-weight:650;
+  background:linear-gradient(180deg,var(--tb-surface2),var(--tb-surface))}
+.kxTable tbody tr:nth-child(even){background:rgba(56,126,209,.028)}
+body.dark .kxTable tbody tr:nth-child(even){background:rgba(91,155,213,.045)}
+@keyframes tbRowIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.kxTable tbody tr{animation:tbRowIn .34s var(--tb-ease) both}
+.kxTable tbody tr:nth-child(2){animation-delay:.03s}.kxTable tbody tr:nth-child(3){animation-delay:.06s}
+.kxTable tbody tr:nth-child(4){animation-delay:.09s}.kxTable tbody tr:nth-child(5){animation-delay:.12s}
+.kxTable tbody tr:nth-child(6){animation-delay:.15s}.kxTable tbody tr:nth-child(n+7){animation-delay:.18s}
+.kxTable td.num,.kxTable th.num{font-variant-numeric:tabular-nums}
+
+/* ---- share list: deeper card, rows arrive, price hierarchy ---- */
+.kxGroupBox{border:1px solid var(--tb-edge);border-radius:18px;box-shadow:var(--tb-shadow2)}
+.wrowWrap{animation:tbRowIn .36s var(--tb-ease) both}
+.wrowWrap:nth-child(2){animation-delay:.03s}.wrowWrap:nth-child(3){animation-delay:.06s}
+.wrowWrap:nth-child(4){animation-delay:.09s}.wrowWrap:nth-child(5){animation-delay:.12s}
+.wrowWrap:nth-child(6){animation-delay:.15s}.wrowWrap:nth-child(7){animation-delay:.18s}
+.wrowWrap:nth-child(n+8){animation-delay:.21s}
+.wrow{border-radius:10px;margin:1px 0}
+.wsym{letter-spacing:0}
+.wrow.active{box-shadow:inset 0 0 0 1px rgba(255,87,34,.18)}
+.kxWlName{transition:color .15s var(--tb-ease),transform .12s var(--tb-ease)}
+.kxWlName:hover{transform:translateX(1px)}
+.wlTab{border-radius:10px 10px 0 0}
+.wlTab.active{background:var(--tb-tint)}
+
+/* ---- chart: toolbar pills, primary actions, glass rail, range ---- */
+#toolbar{gap:2px}
+.kxToolBtn{border-radius:10px;transition:background-color .15s var(--tb-ease),
+  color .15s var(--tb-ease),transform .12s var(--tb-ease),box-shadow .15s var(--tb-ease)}
+.kxToolBtn:hover{background:var(--tb-tint);transform:translateY(-1px);box-shadow:var(--tb-shadow)}
+.kxToolBtn:active{transform:scale(.95)}
+.kxPlanAnalyse button{border-radius:11px;font-weight:650;
+  transition:transform .15s var(--tb-ease),box-shadow .15s var(--tb-ease),filter .15s var(--tb-ease)}
+#kxPlanBtn{background:linear-gradient(180deg,#ff6a35,#f4511e);color:#fff!important;
+  box-shadow:0 10px 22px -10px rgba(244,81,30,.65)}
+#kxPlanBtn:hover{transform:translateY(-1px);filter:brightness(1.05);
+  box-shadow:0 14px 28px -10px rgba(244,81,30,.7)}
+#kxAnalyseBtn{background:linear-gradient(180deg,var(--tb-surface),var(--tb-surface2));
+  border:1px solid var(--tb-edge);box-shadow:var(--tb-shadow)}
+#kxAnalyseBtn:hover{transform:translateY(-1px);box-shadow:var(--tb-shadow2)}
+.kxPlanAnalyse button:active{transform:scale(.97)}
+#kxRail,.kxRail{background:var(--tb-glass);backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);border-right:1px solid var(--tb-edge)}
+.kxRailBtn{border-radius:10px;transition:background-color .15s var(--tb-ease),
+  color .15s var(--tb-ease),transform .12s var(--tb-ease)}
+.kxRailBtn:hover{transform:scale(1.07)}
+.kxRailBtn.active{background:rgba(255,87,34,.13);color:var(--kx-orange)}
+#kxRangeStrip,#rangeStrip{padding:6px 10px}
+#kxRangeStrip button,#rangeStrip button{border-radius:999px;padding:4px 11px}
+#kxRangeStrip button.active,#rangeStrip button.active{
+  background:linear-gradient(180deg,#ff6a35,#f4511e);color:#fff;
+  box-shadow:0 8px 18px -8px rgba(244,81,30,.65)}
+#oscTabs button{border-radius:999px;transition:background-color .15s var(--tb-ease),color .15s var(--tb-ease)}
+#oscTabs button.active{background:var(--tb-tint);font-weight:650}
+#ohlc{border-radius:12px!important}
+.kxChartTabs button{transition:color .16s var(--tb-ease),transform .12s var(--tb-ease)}
+.kxChartTabs button:active{transform:scale(.96)}
+
+/* ---- bottom panel: glass sheet, pill tabs, finished cards ---- */
+#bottom{border-top:1px solid var(--tb-edge);border-radius:20px 20px 0 0;
+  box-shadow:0 -22px 54px -26px rgba(23,32,48,.42)}
+body.dark #bottom{box-shadow:0 -22px 54px -22px rgba(0,0,0,.8)}
+#bottomTabs{background:var(--tb-glass);backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--tb-edge)}
+.btab{border-radius:999px;margin:4px 2px;padding-left:13px;padding-right:13px;
+  transition:color .16s var(--tb-ease),background-color .16s var(--tb-ease),transform .12s var(--tb-ease)}
+.btab:hover{background:var(--tb-tint)}
+.btab.active,.btab[aria-selected="true"]{background:rgba(255,87,34,.12);font-weight:650}
+.btab:active{transform:scale(.96)}
+#bottomBody h3{letter-spacing:-.01em;color:var(--tb-ink)}
+#bottomBody .btn.primary,.btn.primary,.hbtn.primary{
+  background:linear-gradient(180deg,#ff6a35,#f4511e);color:#fff;border:0;border-radius:11px;
+  box-shadow:0 10px 22px -10px rgba(244,81,30,.6);
+  transition:transform .15s var(--tb-ease),box-shadow .15s var(--tb-ease),filter .15s var(--tb-ease)}
+#bottomBody .btn.primary:hover,.btn.primary:hover,.hbtn.primary:hover{
+  transform:translateY(-1px);filter:brightness(1.05)}
+.btn,.hbtn,.rbtn{border-radius:10px;
+  transition:transform .13s var(--tb-ease),box-shadow .15s var(--tb-ease),
+  background-color .15s var(--tb-ease),color .15s var(--tb-ease),border-color .15s var(--tb-ease)}
+.btn:hover,.hbtn:hover,.rbtn:hover{transform:translateY(-1px);box-shadow:var(--tb-shadow)}
+.btn:active,.hbtn:active,.rbtn:active{transform:scale(.97)}
+.chip,.tagchip,.badge,.kxChip,.kxPill{border-radius:999px}
+.kxPill{transition:background-color .15s var(--tb-ease),color .15s var(--tb-ease),transform .12s var(--tb-ease)}
+.kxPill:hover{transform:translateY(-1px)}
+.kxPill.active{background:rgba(255,87,34,.13);color:var(--kx-orange);font-weight:650}
+
+/* ---- inputs, menus, modals, palette, bell, toast: one finish ---- */
+input,select,textarea{border-radius:10px;
+  transition:border-color .16s var(--tb-ease),box-shadow .16s var(--tb-ease)}
+input:focus,select:focus,textarea:focus{border-color:#9ec7ee;
+  box-shadow:0 0 0 3px rgba(56,126,209,.16);outline:0}
+.modal,#palette,.tbBellPanel,#planner,#tbDataWin,#tbDepth,#tbGoTo{
+  border-radius:18px;border:1px solid var(--tb-edge);
+  box-shadow:0 34px 80px -26px rgba(23,32,48,.48),0 4px 18px rgba(23,32,48,.1)}
+body.dark .modal,body.dark #palette,body.dark .tbBellPanel,body.dark #planner{
+  box-shadow:0 34px 80px -22px rgba(0,0,0,.85),0 4px 18px rgba(0,0,0,.5)}
+.modalBack,.sheetBack,#paletteBack,#guideBack{backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px)}
+.kxMenu,.kxRowMenu,#avatarMenu,.kxColMenu,.tbSelMenu{border-radius:14px;
+  border:1px solid var(--tb-edge)}
+#paletteList button{border-radius:10px;transition:background-color .13s var(--tb-ease),transform .13s var(--tb-ease)}
+#paletteList button:hover,#paletteList button.sel{transform:translateX(2px)}
+.tbBellItem{border-radius:12px;transition:background-color .14s var(--tb-ease),transform .14s var(--tb-ease)}
+.tbBellItem:hover{background:var(--tb-tint);transform:translateX(2px)}
+#toasts .toast{border-radius:14px;border:1px solid var(--tb-edge);
+  box-shadow:0 20px 44px -16px rgba(23,32,48,.4)}
+#planner .planOut{border-radius:14px;border:1px solid var(--tb-edge);
+  background:linear-gradient(180deg,var(--tb-surface),var(--tb-surface2))}
+#planner .checkItem{border-radius:10px;transition:background-color .14s var(--tb-ease)}
+#planner .checkItem:hover{background:var(--tb-tint)}
+
+/* ---- phone: glass bottom nav, active pill, deeper list ---- */
+@media(max-width:900px){
+  #mobileNav{background:var(--tb-glass);backdrop-filter:blur(14px) saturate(1.3);
+    -webkit-backdrop-filter:blur(14px) saturate(1.3);
+    border-top:1px solid var(--tb-edge);
+    box-shadow:0 -14px 34px -20px rgba(23,32,48,.4)}
+  #mobileNav button{border-radius:14px;margin:4px 2px;
+    transition:color .16s var(--tb-ease),background-color .16s var(--tb-ease),transform .12s var(--tb-ease)}
+  #mobileNav button.active{background:rgba(255,87,34,.12)}
+  #mobileNav button:active{transform:scale(.94)}
+  .kxGroupBox{border-radius:18px}
+  .wrow{margin:1px 4px;border-radius:12px}
+  .kxPageTitle{font-size:23px}
+  .btab{padding-left:11px;padding-right:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .kxStat:hover,.stat:hover,.deskCard:hover,.scanCard:hover,.setupCard:hover,
+  .card:hover,.panelCard:hover,.loqItem:hover,.kxToolBtn:hover,.btn:hover,
+  .hbtn:hover,.rbtn:hover,.kxPill:hover,.tbBellItem:hover,
+  #paletteList button:hover{transform:none}
 }
 </style>
 </body>
