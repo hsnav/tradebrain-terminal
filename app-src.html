@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday157</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday158</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -10343,9 +10343,13 @@ function checkAlerts(){
     if(!a||a.paused||!knownSymbol(a.symbol)){keep.push(a);continue}
     const bars=a.symbol===state.symbol?visible():DataAdapter.getBars(a.symbol,"1D");
     if(!bars||bars.length<2){keep.push(a);continue}
-    const an=analyse(bars),price=bars[bars.length-1].close;
+    const an=analyse(bars);
+    const lq=state.dataSource==="live"?liveQuotes[a.symbol]:null;
+    const price=lq&&lq.ltp>0?lq.ltp:bars[bars.length-1].close;
     const barTime=bars[bars.length-1].time;
-    const hit=alertHit(a,bars)&&a.lastFiredBar!==barTime;
+    const priceHit=a.type==="priceAbove"?price>a.value
+      :a.type==="priceBelow"?price<a.value:null;
+    const hit=(priceHit!==null?priceHit:alertHit(a,bars))&&a.lastFiredBar!==barTime;
     if(hit){const msg=`${a.symbol} alert: ${alertCondText(a)} — now ₹${fmt(price)} · speed meter (RSI) ${an.rsi.toFixed(0)} · our score ${an.score}/100 (${({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[DataAdapter.mode(a.symbol)]||"sample prices")})`;
       state.alertLog.unshift(plainTimeIST(new Date())+" · "+msg);
       inboxPush({kind:"trigger",severity:"critical",symbol:a.symbol,
@@ -10639,6 +10643,10 @@ function startLiveStream(){
     let ev;try{ev=JSON.parse(e.data)}catch(err){return}
     if(ev.type==="tick"){liveLastTick=Date.now();
       if(ev.symbol&&ev.ltp>0)liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
+      /* Round 158: alert price cross hote hi fire ho — candle band
+         hone ka intezaar nahi (Monday live din ki jaanch mein pakda). */
+      if(!window.tbAlertTickTimer)window.tbAlertTickTimer=setTimeout(()=>{
+        window.tbAlertTickTimer=null;checkAlerts()},800);
       updateLivePill();return}
     if(ev.type!=="bar")return;
     liveLastTick=Date.now();
@@ -11826,8 +11834,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday157";
-/* TB-BACKEND:2026.12.27-sunday157 */
+const TB_VERSION="2026.12.27-sunday158";
+/* TB-BACKEND:2026.12.27-sunday158 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13106,7 +13114,7 @@ async function tbPollStatus(){
   try{
     const st=await backendFetch("/api/status",{timeout:3000});
     if(!st)return;
-    const wasDown=tbStatusFails>=2||!liveStatus;
+    const wasDown=tbStatusFails>=1||!liveStatus;
     tbStatusFails=0;liveStatus=st;showUpdateNotice(st);
     if(st.login_needed){
       updateLivePill();updateDataBadge();
