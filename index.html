@@ -1727,8 +1727,8 @@ body.dark .dashVerdict{color:var(--text)}
       <div id="oscWrap">
         <div id="oscTabs">
           <button data-osc="rsi" class="active">Speed meter (RSI 14)</button>
-          <button data-osc="macd">MACD</button>
-          <button data-osc="stoch">Stochastic</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="mfi">MFI</button><button data-osc="cmf">CMF</button><button data-osc="squeeze">Squeeze</button><button data-osc="adx">ADX</button><button data-osc="atr">ATR</button><button data-osc="obv">OBV</button><button data-osc="cci">CCI</button><button data-osc="williams">Williams %R</button><button data-osc="aroon">Aroon</button><button data-osc="trend">Trend</button><button data-osc="momentum">Speed</button><button data-osc="volpress">Volume</button><button data-osc="volatility">Movement size</button><button data-osc="scoreline">Our score</button><button id="oscToggle" aria-label="Hide lower chart">▾</button>
+          <button data-osc="macd">Trend speed (MACD)</button>
+          <button data-osc="stoch">Speed position (Stochastic)</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="mfi">Money flow (MFI)</button><button data-osc="cmf">Money-flow strength (CMF)</button><button data-osc="squeeze">Squeeze — tight movement</button><button data-osc="adx">Direction strength (ADX)</button><button data-osc="atr">Daily movement (ATR)</button><button data-osc="obv">Volume total (OBV)</button><button data-osc="cci">Distance from average (CCI)</button><button data-osc="williams">Range position (Williams %R)</button><button data-osc="aroon">New high/low age (Aroon)</button><button data-osc="trend">Price direction</button><button data-osc="momentum">Speed of movement</button><button data-osc="volpress">Trading volume</button><button data-osc="volatility">Movement size</button><button data-osc="scoreline">Our score</button><button id="oscToggle" aria-label="Hide lower chart">▾</button>
         </div>
         <div id="osc"></div>
       </div>
@@ -2949,7 +2949,7 @@ function updateLegend(bar){
     ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})
     :d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"});
   const mob=window.innerWidth<=900, dec=mob?(bar.close>=1000?0:2):2;
-  $("#ohlc").innerHTML=`${when} · O <b>${fmt(bar.open,dec)}</b> H <b>${fmt(bar.high,dec)}</b> L <b>${fmt(bar.low,dec)}</b> C <b>${fmt(bar.close,dec)}</b> <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span>`;
+  $("#ohlc").innerHTML=`${when} · Open <b>₹${fmt(bar.open,dec)}</b> · High <b>₹${fmt(bar.high,dec)}</b> · Low <b>₹${fmt(bar.low,dec)}</b> · Close <b>₹${fmt(bar.close,dec)}</b> <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span>`;
 }
 chart.subscribeCrosshairMove(p=>{
   const bar=p&&p.time?state.visibleBars.find(b=>b.time===p.time):null;
@@ -7149,7 +7149,7 @@ function loadSymbol(sym,tf){
 function renderSymPrice(){
   const bars=visible(),a=analyse(bars);
   const chg=bars.length>1?(bars[bars.length-1].close/bars[bars.length-2].close-1)*100:0;
-  $("#symPrice").innerHTML=`${fmt(a.last.close)}<span class="chg ${chg>=0?"up":"down"}">${chg>=0?"+":""}${chg.toFixed(2)}%</span>`+
+  $("#symPrice").innerHTML=`${fmt(a.last.close)}<span class="chg ${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span>`+
     (state.replay.on?`<span class="scoreChip weak" title="Replay point — future candles hidden">REPLAY</span>`:"")+
     `<span class="scoreChip ${a.score>=65?"hot":a.score<45?"weak":""}" title="Our score — tap for the parts" id="scoreChipBtn" role="button" tabindex="0" aria-label="Our score ${a.score} out of 100, open the parts">Our score ${a.score}</span>`;
   const sc=$("#scoreChipBtn");
@@ -7171,12 +7171,12 @@ function updateDataBadge(){
     badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?"Live prices":mode==="MOCK"?"Test prices":"Sample prices";
     $("#statusData").textContent=
       mode==="LIVE"?"Live prices · Kite Connect via laptop · "+freshnessText():
-      mode==="MOCK"?"Test prices · laptop test feed — not real prices":
+      mode==="MOCK"?"Test prices · made-up prices from the laptop — not real prices":
       mode==="IMPORTED"?`Mixed prices · ${state.symbol} from your price file (${imported[state.symbol].range}) · indices and other shares still sample`:
       "Sample prices · not live";
     $("#watchHint").textContent=
       mode==="LIVE"?"Live prices via Kite Connect on your laptop.":
-      mode==="MOCK"?"Test feed from the laptop — prices are not real.":
+      mode==="MOCK"?"Test prices from the laptop — prices are not real.":
       mode==="IMPORTED"?"Only "+state.symbol+" shows your price file. Indices and every other share stay sample.":
       "Sample prices. Our score is worked out by fixed rules on these prices — tap \u201cformula\u201d to see them.";
   }
@@ -7340,7 +7340,7 @@ function renderWatchlist(){
   const idx=["NIFTY","BANKNIFTY"].map(sym=>{const a=analyseSymbol(sym);
     return`<button class="idxChip" data-idx="${sym}" title="${META[sym].name} · ${DataAdapter.mode(sym).toLowerCase()}">
       <span>${sym}</span><b>${fmt(a.last.close,0)}</b>
-      <span class="${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}%</span></button>`}).join("");
+      <span class="${Number(a.changePct.toFixed(2))>0?"up":Number(a.changePct.toFixed(2))<0?"down":""}">${signedPct(a.changePct)}</span></button>`}).join("");
   $("#idxStrip").innerHTML=idx+`<span class="srcBadge">${DataAdapter.mode(state.symbol)}</span>`;
   $$("#idxStrip [data-idx]").forEach(b=>b.addEventListener("click",()=>{
     loadSymbol(b.dataset.idx);closeSheets()}));
@@ -7374,7 +7374,7 @@ function renderWatchlist(){
         ${sparkSvg(sym,a)}
         <span class="scoreNum"><b>${a.score}</b></span></span></span>
       <span class="wright"><span class="wpx">${fmt(a.last.close)}</span>
-      <span class="wchg ${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}%</span></span>
+      <span class="wchg ${Number(a.changePct.toFixed(2))>0?"up":Number(a.changePct.toFixed(2))<0?"down":""}">${signedPct(a.changePct)}</span></span>
     </button>
     ${["wl5","wl6","wl7","wl8"].includes(tab)?`<span class="wlRowBtns">
       <button data-wl-up="${sym}" title="Move up" aria-label="Move ${sym} up">↑</button>
@@ -7388,7 +7388,7 @@ function renderWatchlist(){
     <button class="tile ${a.changePct>=0?"pos":"neg"} ${sym===state.symbol?"active":""}" style="--i:${ri}" data-sym="${sym}"
       title="${META[sym].name} · ${META[sym].sector} · ${DataAdapter.mode(sym).toLowerCase()}">
       <span class="ts"><span>${sym}</span><span>${a.score}</span></span>
-      <span class="tc ${a.changePct>=0?"up":"down"}">${a.changePct>=0?"+":""}${a.changePct.toFixed(2)}%</span>
+      <span class="tc ${Number(a.changePct.toFixed(2))>0?"up":Number(a.changePct.toFixed(2))<0?"down":""}">${signedPct(a.changePct)}</span>
       <span class="tm">${fmt(a.last.close)}<br>${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")} · ${wlTier(sym,tab)}</span>
     </button>`).join("")
     :`<div class="empty"><b>No share matches</b>Clear the filter.</div>`);
@@ -7993,8 +7993,8 @@ function briefMarkdown(p){
    "## 1. Market mood",
    `**${moodTxt}** — ${p.regime.permits}`,
    `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · NIFTY and SENSEX supporting ${p.regime.index_points}.`,
-   "","[RESEARCH: world market news / GIFT Nifty / overnight US-Asia — Muse fills from outside research]",
-   "[RESEARCH: big-investor money flow yesterday — Muse fills, never auto-invented]",""];
+   "","[Check outside: world market news / GIFT Nifty / overnight US-Asia — Muse fills this in, never invented]",
+   "[Check outside: big-investor money flow yesterday — Muse fills this in, never invented]",""];
   const rd=p.lifecycle?.risk_desk;
   if(rd){const can=rd.can_take_new_trade??rd.can_trade;
     L.push("## 2. Money safety limits",
@@ -8013,8 +8013,8 @@ function briefMarkdown(p){
      `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)}`,
      `- Why: ${String(s.reason||"").replace(/^Why:\s*/,"")}`,`- Plan fails if: ${s.invalidation}`,
      `- Result/meeting risk: ${s.event_risk||"not checked yet — check before approving"}`,
-     "[RESEARCH: news/results for this share before approving]",""));}
-  else{L.push("**Verdict: NO TRADE.** No share passes every check.");
+     "[Check outside: news and results for this share before approving]",""));}
+  else{L.push("**Our view: NO TRADE.** No share passes every check.");
     (p.no_trade_reasons||["No plan pattern found."]).forEach(r=>L.push("- "+r));L.push("");}
   L.push("## 5. Shares to watch (not ready to buy yet)");
   if(p.watch_setups?.length)p.watch_setups.forEach(s=>L.push(
@@ -8037,9 +8037,9 @@ function briefMarkdown(p){
   L.push("","## 8. Yesterday / week review",
    `- Finished this week: ${wr.closed_7d??"—"} · trades that won ${wr.win_rate_pct??"—"}% · total result ${wr.total_r??"—"} times the planned risk · costliest habit: ${wr.costliest_habit||"none recorded yet"}`,
    "","## 9. Outside research Muse must fill before any call",
-   "[RESEARCH: news and results dates for every share above]",
-   "[RESEARCH: big-investor money flow + world market news]",
-   "[RESEARCH: options buying/selling pressure for the big market picture]",
+   "[Check outside: news and results dates for every share above]",
+   "[Check outside: big-investor money flow and world market news]",
+   "[Check outside: options buying/selling pressure for the big market picture]",
    "[RESEARCH: company announcements near the buy price]","",
    "Muse places no orders. You approve and place any order yourself in Kite. No profit is promised; no trade is a proper answer.");
   return L.join("\n")+"\n";
@@ -9244,7 +9244,7 @@ function mcHtml(pnls,capital,label){
     w=mc.p95>mc.p5?clamp((v-mc.p5)/(mc.p95-mc.p5)*100,4,100):50;
     /* round106: -0.4% rounds to "-0%" — a flat result must read 0% */
     const flat=Math.round(pctV)===0;
-    return`<div class="mcBar"><span class="lbl">${lbl}</span><span class="track"><i class="${pctV<0&&!flat?"neg":""}" style="width:${w}%"></i></span><span class="val ${flat?"":pctV>=0?"up":"down"}">₹${fmt(v,0)} (${flat?"0":(pctV>0?"+":"")+pctV.toFixed(0)}%)</span></div>`};
+    return`<div class="mcBar"><span class="lbl">${lbl}</span><span class="track"><i class="${pctV<0&&!flat?"neg":""}" style="width:${w}%"></i></span><span class="val ${flat?"":pctV>0?"up":"down"}">₹${fmt(v,0)} (${flat?"0":signedPct(pctV,0)})</span></div>`};
   return`<h3 style="margin:16px 0 6px">Luck check — same trades, shuffled order (${label})</h3>
    <p style="margin:0 0 8px">The same ${mc.n} trade results, shuffled into ${fmt(mc.paths,0)} different orders.
    This does not make the rule better — it shows how different the ending money looks when the same trades come in a different order.
@@ -9296,7 +9296,7 @@ function renderBacktest(){
         <div class="field"><label>Price slip allowance (5 means 0.05% worse price)</label><input id="btSlip" type="number" value="${bt.slip}" step="1"></div>
       </div>
       <button class="btn primary" id="btRun" style="width:100%">Run the test on old days</button>
-      <p style="margin-top:10px">Charges counted like real trading: broker fee 0.03% (max ₹20), government tax 0.025% when selling, exchange and regulator charges, stamp duty (a small government charge), tax on the broker fee (GST 18%), plus your price slip allowance. Exit-if-wrong and target are checked against each day’s high–low after buying; if the price jumps past your level overnight, the exit happens at that day’s open — never at a made-up price.</p>
+      <p style="margin-top:10px">Charges counted like real trading: broker fee 0.03% (max ₹20), government tax 0.025% when selling, exchange and regulator charges, stamp duty (a small government charge), tax on the broker fee (GST 18%), plus your allowance for the price slipping. Exit-if-wrong and target are checked against each day’s high–low after buying; if the price jumps past your level overnight, the exit happens at that day’s open — never at a made-up price.</p>
       <p style="margin-top:8px"><b>Best shares together</b> tests all tracked shares on one shared pot of money: at most 2 trades open, share count set by your risk setting, and a new trade is skipped if that share usually moves together with one already open — the same bet twice is refused. ULTRATECH stays watch-only. Every run ends with a luck check (same trades, shuffled order) so you can see how much was just luck.</p>
     </div>
     <div class="card"><h3>Result</h3><div id="btOut"><div class="empty"><b>No run yet</b>Pick a share and a rule, then run. The days are also split in half, so a lucky first half cannot hide a bad second half.</div></div></div>
@@ -9310,7 +9310,7 @@ function renderBacktest(){
     const btErrs=[];
     if(opts.emaFast>=opts.emaSlow)btErrs.push("short average must be below the long average");
     if(!(+$("#btCap").value>0))btErrs.push("money to test with must be above ₹0");
-    if(+$("#btSlip").value<0)btErrs.push("price slip allowance cannot be negative");
+    if(+$("#btSlip").value<0)btErrs.push("allowance for the price slipping cannot be negative");
     if(!(+$("#btRisk").value>0&&+$("#btRisk").value<=5))btErrs.push("risk per trade must be 0.25–5%");
     if(opts.rsiLow>=opts.rsiHigh)btErrs.push("speed meter buy level must be below the sell level");
     if(btErrs.length){toast("Fix first: "+btErrs.join("; ")+".","warn");return}
@@ -9329,10 +9329,10 @@ function renderBacktest(){
       const contribRows=Object.entries(r.contrib).sort((a,b)=>b[1].pnl-a[1].pnl);
       const maxAbs=Math.max(1,...contribRows.map(([,c])=>Math.abs(c.pnl)));
       $("#btOut").innerHTML=`
-      <div class="muted" style="font-size:12px;margin-bottom:8px">Best shares together · ${r.syms.length} shares tested (ULTRATECH watch-only, left out) · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · shared money ₹${fmt(capital,0)} · risk ${riskPct}% on one trade · max 2 trades open · shares moving together skipped${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Best shares together · ${r.syms.length} shares tested (ULTRATECH watch-only, left out) · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · shared money ₹${fmt(capital,0)} · risk ${riskPct}% on one trade · max 2 trades open · shares moving together skipped${opts.stopPct?` · exit-if-wrong ${opts.stopPct}% below`:""}${opts.targetPct?` · target ${opts.targetPct}% above`:""}</div>
       <div class="statGrid">
         ${btStat("Money at the end","₹"+fmt(r.final,0))}
-        ${btStat("Gain or loss",Math.round(r.ret*10)===0?"0.0%":(r.ret>0?"+":"")+r.ret.toFixed(1)+"%",Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
+        ${btStat("Gain or loss",signedPct(r.ret,1),Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
         ${btStat("Trades",r.trades.length)}
         ${btStat("Trades that won",r.winRate.toFixed(0)+"%")}
         ${btStat("Profit vs loss",r.pf===Infinity?"no losing trade":r.pf.toFixed(2))}
@@ -9368,8 +9368,8 @@ function renderBacktest(){
         "========================================",
         `Shares tested: ${r.syms.length} shares we track (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
         `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-        `Money tested with: ₹${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
-        `Money at the end: ₹${fmt(r.final,0)} (${Math.round(r.ret*10)===0?"0.0":(r.ret>0?"+":"")+r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
+        `Money tested with: ₹${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · allowance for the price slipping ${slip} (0.01% each)`,
+        `Money at the end: ₹${fmt(r.final,0)} (${signedPct(r.ret,1)}) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${signedPct(r.maxDD,1)}`,
         `Skipped chances: ${r.skippedFull} both places full · ${r.skippedCorr} moved together with an open trade · ${r.skippedCash} not enough money for one share`,
         (()=>{const mc=monteCarlo(r.trades.map(t=>t.pnl),capital);
           return mc?`Luck check (${mc.paths} reshuffles of the same trades): middle result ₹${fmt(mc.median,0)} · bad-luck end ₹${fmt(mc.p5,0)} · good-luck end ₹${fmt(mc.p95,0)} · chance of losing it all ${mc.ruinPct.toFixed(1)}% · reshuffles ending below the start ${mc.negPct.toFixed(0)}%`
@@ -9393,10 +9393,10 @@ function renderBacktest(){
     const h2=runBacktest(bars.slice(mid),strategy,capital,slip,opts);
     const dstr=t=>new Date(t*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
     $("#btOut").innerHTML=`
-      <div class="muted" style="font-size:12px;margin-bottom:8px">${sym} · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · ${bars.length} days tested · ${DataAdapter.mode(sym).toLowerCase()} prices · money used per trade ${opts.allocPct}%${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">${sym} · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · ${bars.length} days tested · ${DataAdapter.mode(sym).toLowerCase()} prices · money used per trade ${opts.allocPct}%${opts.stopPct?` · exit-if-wrong ${opts.stopPct}% below`:""}${opts.targetPct?` · target ${opts.targetPct}% above`:""}</div>
       <div class="statGrid">
         ${btStat("Money at the end","₹"+fmt(r.final,0))}
-        ${btStat("Gain or loss",Math.round(r.ret*10)===0?"0.0%":(r.ret>0?"+":"")+r.ret.toFixed(1)+"%",Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
+        ${btStat("Gain or loss",signedPct(r.ret,1),Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
         ${btStat("Trades",r.trades.length)}
         ${btStat("Trades that won",r.winRate.toFixed(0)+"%")}
         ${btStat("Profit vs loss",r.pf===Infinity?"no losing trade":r.pf.toFixed(2))}
@@ -9406,14 +9406,14 @@ function renderBacktest(){
       <h3 style="margin:14px 0 6px">First half vs second half</h3>
       <div class="tableScroll"><table class="wfTable"><thead><tr><th>Half</th><th>Days</th><th>Gain or loss</th><th>Trades</th><th>Trades that won</th><th>Worst fall</th></tr></thead><tbody>
         <tr><td>First half<br><small class="muted">${dstr(bars[0].time)} → ${dstr(bars[mid-1].time)}</small></td><td>${mid}</td>
-          <td class="${Math.round(h1.ret*10)===0?"":h1.ret>0?"up":"down"}">${Math.round(h1.ret*10)===0?"0.0":(h1.ret>0?"+":"")+h1.ret.toFixed(1)}%</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${h1.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.round(h1.ret*10)===0?"":h1.ret>0?"up":"down"}">${signedPct(h1.ret,1)}</td><td>${h1.trades.length}</td><td>${h1.winRate.toFixed(0)}%</td><td>${signedPct(h1.maxDD,1)}</td></tr>
         <tr><td>Second half<br><small class="muted">${dstr(bars[mid].time)} → ${dstr(bars[bars.length-1].time)}</small></td><td>${bars.length-mid}</td>
-          <td class="${Math.round(h2.ret*10)===0?"":h2.ret>0?"up":"down"}">${Math.round(h2.ret*10)===0?"0.0":(h2.ret>0?"+":"")+h2.ret.toFixed(1)}%</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${h2.maxDD.toFixed(1)}%</td></tr>
+          <td class="${Math.round(h2.ret*10)===0?"":h2.ret>0?"up":"down"}">${signedPct(h2.ret,1)}</td><td>${h2.trades.length}</td><td>${h2.winRate.toFixed(0)}%</td><td>${signedPct(h2.maxDD,1)}</td></tr>
       </tbody></table></div>
       <p style="margin-top:7px">Each half starts again from the same money. If the second half does badly, the full-period result was luck — not proof the rule works.</p>
       <h3 style="margin:14px 0 6px">Month by month</h3>
       ${r.monthly.length?`<div class="monthGrid">${r.monthly.map(m=>`
-        <div class="monthCell ${Math.round(m.ret*10)===0?"":m.ret>0?"pos":"neg"}"><span>${m.month}</span><b>${Math.round(m.ret*10)===0?"0.0":(m.ret>0?"+":"")+m.ret.toFixed(1)}%</b></div>`).join("")}</div>`
+        <div class="monthCell ${Math.round(m.ret*10)===0?"":m.ret>0?"pos":"neg"}"><span>${m.month}</span><b>${signedPct(m.ret,1)}</b></div>`).join("")}</div>`
       :`<div class="empty"><b>No monthly result</b>This run produced nothing to show month by month.</div>`}
       <p style="margin-top:9px">How this test works: buy only, decision at day’s close, buy at next day’s open, charges as listed, exit levels checked honestly against each day’s high–low. Prices used: ${DataAdapter.mode(sym).toLowerCase()}. Old days never guarantee future profit.</p>
       ${mcHtml(r.trades.map(t=>t.pnl),capital,sym+" trades")}
@@ -9431,10 +9431,10 @@ function renderBacktest(){
       "==============================",
       `Share: ${sym} (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(sym)]||"sample"} prices, ${bars.length} daily candles)`,
       `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-      `Money tested with: ₹${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · exit if wrong ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
-      `Money at the end: ₹${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
-      `Trades: ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
-      `Honesty check — first half ${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}% (${h1.trades.length} trades) · second half ${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}% (${h2.trades.length} trades)`,
+      `Money tested with: ₹${fmt(capital,0)} · money used per trade ${opts.allocPct}% · allowance for the price slipping ${slip} (0.01% each)${opts.stopPct?` · exit if wrong ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
+      `Money at the end: ₹${fmt(r.final,0)} (${signedPct(r.ret,1)})`,
+      `Trades: ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${signedPct(r.maxDD,1)}`,
+      `Honesty check — first half ${signedPct(h1.ret,1)} (${h1.trades.length} trades) · second half ${signedPct(h2.ret,1)} (${h2.trades.length} trades)`,
       "How it was tested: buy side only, decision on the closing price, bought at the next day's open, Indian charges included, exit and target checked against each day's high and low, including days that opened past the exit price.",
       DataAdapter.mode(sym)==="SAMPLE"
         ?"WARNING: sample prices — this proves the test works, not that it will make money. Bring real price files from Data & backup before trusting any number."
@@ -9896,7 +9896,7 @@ function ipoSeedSamples(){
     open:d(3),close:d(5),allotment:d(6),listing:d(9),price:340,priceLow:320,lot:44,lots:1,
     issueSize:800,subQib:0,subNii:0,subRetail:0,subTotal:0,subAsOf:"not open yet — sample numbers",
     gmp:"—",gmpPct:0,financials:"unknown",valuation:"unknown",
-    note:"Sample upcoming — research before verdict",status:"Watching"}];
+    note:"Sample upcoming — check the company before deciding",status:"Watching"}];
 }
 function renderIpo(){
   if(!state.ipos.length&&!store.get("ipoSeeded",false)){
@@ -10303,7 +10303,7 @@ function renderOptions(){
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
           <option value="call">Buy a call (up)</option><option value="put">Buy a put (down)</option>
-          <option value="bullCall">Call spread (capped)</option><option value="bearPut">Put spread (capped)</option>
+          <option value="bullCall">Two calls — rise, gain capped</option><option value="bearPut">Two puts — fall, gain capped</option>
         </select></div>
         <div class="field"><label>NIFTY level (sample)</label><input id="opSpot" type="number" step="50" value="${spot0}"></div>
         <div class="field"><label>Price level you buy</label><input id="opStrike" type="number" step="50" value="${spot0}"></div>
@@ -10350,7 +10350,7 @@ function renderOptions(){
       maxProfit=Infinity;maxLoss=debit*qty;
       delta=side==="call"?bs.deltaCall:bs.deltaPut;
       theta=side==="call"?bs.thetaCall:bs.thetaPut;vega=bs.vega;
-      legs=`Buy ${fmt(K,0)} ${side} at ₹${fmt(debit)} per share`;
+      legs=`Buy the ₹${fmt(K,0)} ${side} (${side==="call"?"up":"down"}) at ₹${fmt(debit)} per share`;
       label=side==="call"?"Buy a call (bet NIFTY rises)":"Buy a put (bet NIFTY falls)";
       payoffAt=s=>((side==="call"?Math.max(s-K,0):Math.max(K-s,0))-debit)*qty;
     }else if(side==="bullCall"){
@@ -10358,16 +10358,16 @@ function renderOptions(){
       debit=a.call-b.call;
       breakevens=[K+debit];maxProfit=(width-debit)*qty;maxLoss=debit*qty;
       delta=a.deltaCall-b.deltaCall;theta=a.thetaCall-b.thetaCall;vega=a.vega-b.vega;
-      legs=`Buy ${fmt(K,0)} call at ₹${fmt(a.call)} · sell ${fmt(K2,0)} call at ₹${fmt(b.call)}`;
-      label="Call spread (rise, gain capped)";
+      legs=`Buy the ₹${fmt(K,0)} call (up) at ₹${fmt(a.call)} · sell the ₹${fmt(K2,0)} call (up) at ₹${fmt(b.call)}`;
+      label="Two calls (rise, gain capped)";
       payoffAt=s=>(Math.max(s-K,0)-Math.max(s-K2,0)-debit)*qty;
     }else{
       const K2=K-width,a=blackScholes(S,K,days,iv),b=blackScholes(S,K2,days,iv);
       debit=a.put-b.put;
       breakevens=[K-debit];maxProfit=(width-debit)*qty;maxLoss=debit*qty;
       delta=a.deltaPut-b.deltaPut;theta=a.thetaPut-b.thetaPut;vega=a.vega-b.vega;
-      legs=`Buy ${fmt(K,0)} put at ₹${fmt(a.put)} · sell ${fmt(K2,0)} put at ₹${fmt(b.put)}`;
-      label="Put spread (fall, gain capped)";
+      legs=`Buy the ₹${fmt(K,0)} put (down) at ₹${fmt(a.put)} · sell the ₹${fmt(K2,0)} put (down) at ₹${fmt(b.put)}`;
+      label="Two puts (fall, gain capped)";
       payoffAt=s=>(Math.max(K-s,0)-Math.max(K2-s,0)-debit)*qty;
     }
     const valueAt=(spot,daysLeft,ivUse)=>{
@@ -10493,7 +10493,7 @@ async function connectLive(announce=true){
   startLiveStream();
   loadSymbol(state.symbol,state.tf);
   if(announce)toast(liveStatus.mode==="mock"
-    ?"Connected to the laptop test feed — prices are not real."
+    ?"Connected to the laptop — test prices, not real prices."
     :"Connected — live Kite prices through your laptop.");
   return true;
 }
@@ -10585,7 +10585,7 @@ function renderData(){
       <div id="importStatus"></div>${bulkReportHtml()}
       <p style="margin-top:10px">How to get history free: download it yourself from
       inside your own broker/exchange account (past-price download),
-      save as CSV, drop it here. Nothing is uploaded anywhere — files are read on
+      save it as a CSV file (spreadsheet-style), then drop it here. Nothing is uploaded anywhere — files are read on
       this computer; when the laptop program is running, a copy is also saved there.</p>
     </div>
     <div class="card"><h3>Chart screenshot</h3>
@@ -11670,7 +11670,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday144";
+const TB_VERSION="2026.12.27-sunday145";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11859,7 +11859,7 @@ function intradaySetups(ctx){
       const entry=+s.entry||last,stop=+s.stop||entry*0.99,target=+s.target||entry*1.02;
       const local=mk("backend-"+i,String(ENGINE_PLAIN[s.engine]||s.engine||s.name||"Laptop plan"),
         String(s.state||"triggered").toLowerCase(),entry,stop,target,
-        String(s.reason||s.why||"Laptop same-day plan — checks re-run here before any practice entry."));
+        String(s.reason||s.why||"Laptop same-day plan — checks are run again here before any practice trade."));
       if(isFinite(+s.qty)&&+s.qty>0)local.qty=Math.floor(+s.qty);
       if(isFinite(+(s.net_rr??s.netRR)))local.netRR=+(s.net_rr??s.netRR);
       return local;
@@ -12148,8 +12148,8 @@ function morningScanHtml(){
   const tlList=(title,items,empty)=>`<div class="loqItem"><div class="lh">
       <span class="lt">${title}</span></div>
     ${items.length?items.slice(0,5).map(t=>`<p><b style="color:var(--text)">${esc(t.symbol)}</b>
-      score ${esc(t.scorePath)} · day ${signedPct(t.dayPct)}
-      (${signedNum(t.dScore)} score ${Math.abs(t.dScore)===1?"point":"points"} 9:30→10:00)</p>`).join("")
+      morning score ${esc(t.scorePath)} · day ${signedPct(t.dayPct)}
+      (${signedNum(t.dScore)} morning-score ${Math.abs(t.dScore)===1?"point":"points"} 9:30→10:00)</p>`).join("")
       :`<p>${empty}</p>`}</div>`;
   return`<div class="card" style="margin-bottom:12px" id="morningScan">
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -12502,10 +12502,10 @@ async function syncInbox(){
     await backendFetch("/api/alerts/inbox",{method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({items:local.slice(0,100)}),timeout:5000});
-    inboxSyncNote="Alerts synced with the laptop at "+plainTimeIST(new Date())+
+    inboxSyncNote="Alerts copied to the laptop at "+plainTimeIST(new Date())+
       " · the copy in this browser is kept either way.";
   }catch(e){
-    inboxSyncNote="Could not sync alerts with the laptop (program not reachable) — alerts on this page only, nothing lost.";
+    inboxSyncNote="Could not copy alerts to the laptop (program not reachable) — alerts on this page only, nothing lost.";
   }
   if(activeTab==="alerts"){
     const el=$("#inboxSyncNote");if(el)el.textContent=inboxSyncNote;
@@ -12809,16 +12809,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Saved-drawing messages now
-   speak plainly too: cancelled
-   beyond a ₹ price instead of
-   code words, note instead of
-   flag codes, and every price
-   carries ₹. Dates and times
-   read the same plain way
-   everywhere, the speed meter
-   keeps its full name, and list
-   messages say list. The
+   Every percent now uses the
+   same proper minus sign, the
+   chart legend spells out open,
+   high, low and close with ₹
+   prices, the lower-chart tabs
+   say what each line means in
+   plain words, and the morning
+   score keeps its full name. The
    gain-after-charges truth still
    reads the same everywhere.</p>
   </div>`;
@@ -15393,7 +15391,7 @@ function tbAlertAtPrice(rawPrice){
        <option value="priceAbove" ${dir==="priceAbove"?"selected":""}>Price above</option>
        <option value="priceBelow" ${dir==="priceBelow"?"selected":""}>Price below</option></select></div>
    </div>
-   <p style="font-size:12px;color:var(--muted)">${dist>=0?"+":""}${dist.toFixed(2)}% from last ${fmt(last.close)} · direction picked from the side you clicked; change it above if you meant the other side. If the condition is already true it fires straight away.</p>
+   <p style="font-size:12px;color:var(--muted)">${signedPct(dist)} from last ₹${fmt(last.close)} · direction picked from the side you clicked; change it above if you meant the other side. If the condition is already true it fires straight away.</p>
    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input id="ctxAlertRepeat" type="checkbox"> Repeat (keep alert after it fires)</label>
    <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
    <button class="btn primary" id="ctxAlertSave">Create alert</button></div>`);
@@ -15626,7 +15624,7 @@ header{gap:12px}
  .kxWltp{grid-column:2;grid-row:1}
  .kxWpct{grid-column:2;grid-row:2}
 }
-@media(max-width:900px){#ohlc{display:none}}
+@media(max-width:900px){#ohlc{display:block;padding:6px 12px 2px;font-size:11px;white-space:normal}}
 #splitHead .slbl{letter-spacing:.06em;font-size:11px}
 #splitClose{background:none;border:1px solid #e0e0e0;border-radius:3px;color:#888;padding:6px 12px;cursor:pointer}
 .kxEmpty{white-space:normal;max-width:760px}
@@ -16426,7 +16424,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday144</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday145</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16643,7 +16641,7 @@ window.tbKbSel=()=>selSym;
     const pos=last.high>last.low?Math.max(0,Math.min(100,(last.close-last.low)/(last.high-last.low)*100)):50;
     const badge=(document.querySelector("#dataBadge")||{}).textContent||"SAMPLE";
     panel.innerHTML=`<button id="tbDepthClose" aria-label="Close buy and sell prices">✕</button>
-     <h3>${sym} <span style="color:${chg>=0?"#2e9e5b":"#d64545"}">${num(last.close)} (${chg>=0?"+":""}${pct.toFixed(2)}%)</span></h3>
+     <h3>${sym} <span style="color:${Number(pct.toFixed(2))>0?"#2e9e5b":Number(pct.toFixed(2))<0?"#d64545":"inherit"}">₹${num(last.close)} (${signedPct(pct)})</span></h3>
      <div class="tbDepthSub">Buy/sell prices · ${badge.trim()}</div>
      <div class="tbDepthGrid">
       <span>Open</span><b>${num(last.open)}</b><span>High</span><b>${num(last.high)}</b>
