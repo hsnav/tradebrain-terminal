@@ -11673,7 +11673,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday147";
+const TB_VERSION="2026.12.27-sunday148";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12812,14 +12812,17 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Orders and Positions now show
-   plain dates and proper minus
-   rupees, the same-day screen
-   says practice trades instead
-   of entries, duplicate sample
-   lines are gone, and the Help
-   page lost its last code words.
-   The gain-after-charges truth
+   The whole terminal now feels
+   alive: screens, menus and
+   panels move smoothly, rows
+   and buttons answer your touch,
+   and the Dashboard, share list
+   and chart have real depth in
+   light and dark. A fresh-person
+   pass fixed the phone chart
+   legend covering candles and
+   lifted faint grey text. The
+   gain-after-charges truth
    still reads the same
    everywhere.</p>
   </div>`;
@@ -16427,7 +16430,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday147</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday148</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -21064,6 +21067,178 @@ body:has(#gateBack.open) #tbVersionMark{opacity:.85!important}
   .kxMarginSide{border-left:0;padding-left:0;min-width:0}
   .kxHoldFlex{flex-direction:column;gap:18px}
   .kxHoldSide{border-left:0;padding-left:0;margin-left:0}
+}
+</style>
+
+<style>
+/* ===== Round 148 (27 Dec 2026) — Vansh: "website bahut simple lag
+   rahi hai, dhang se badiya bana, ui/ux motions daal ki use karne
+   mein maja aaye" + fresh random-person test, fix on the spot.
+   Identity: a data-led trading terminal with depth — layered
+   surfaces, soft light, living motion. Kite clarity, plain labels,
+   charges-after truth and sample honesty unchanged. No fake price
+   movement: static sample prices never flash or drift. Own code. */
+:root{--kx-up:#27864a;--kx-down:#d64541;--kx-grey:#767676;
+  --tb-ease:cubic-bezier(.32,.72,.24,1);--tb-pop:cubic-bezier(.34,1.3,.44,1);
+  --tb-ink:#2b2f36;--tb-soft:#f6f8fb;--tb-tint:rgba(56,126,209,.06);
+  --tb-shadow:0 1px 2px rgba(23,32,48,.05),0 10px 30px -12px rgba(23,32,48,.16)}
+body.dark{--kx-up:#43b581;--kx-down:#e0655f;--kx-grey:#9aa3b5;
+  --tb-ink:#e6eaf2;--tb-soft:#1a1f2b;--tb-tint:rgba(91,155,213,.09);
+  --tb-shadow:0 1px 2px rgba(0,0,0,.35),0 14px 34px -12px rgba(0,0,0,.55)}
+::selection{background:rgba(255,87,34,.22)}
+*{scrollbar-width:thin;scrollbar-color:rgba(130,140,155,.45) transparent}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-thumb{background:rgba(130,140,155,.4);border-radius:3px}
+:focus-visible{outline:2px solid var(--kx-blue)!important;outline-offset:2px;border-radius:6px}
+
+/* ---- living motion: every control answers touch ---- */
+button{transition:color .16s var(--tb-ease),background-color .16s var(--tb-ease),
+  border-color .16s var(--tb-ease),box-shadow .18s var(--tb-ease),transform .12s var(--tb-ease)}
+button:active{transform:scale(.97)}
+.kxBtn:hover,.kxDefault:hover,.kxGridBtn:hover{box-shadow:var(--tb-shadow);transform:translateY(-1px)}
+.kxBtn:active,.kxDefault:active,.kxGridBtn:active{transform:translateY(0) scale(.98)}
+#avatarBtn{transition:transform .18s var(--tb-pop),box-shadow .18s var(--tb-ease)}
+#avatarBtn:hover{transform:scale(1.08);box-shadow:0 4px 14px -4px rgba(123,31,162,.45)}
+.kxIconBtn:hover{transform:translateY(-1px)}
+#bellBtn:hover svg{animation:tbBell .5s var(--tb-ease)}
+@keyframes tbBell{0%,100%{transform:rotate(0)}25%{transform:rotate(11deg)}55%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
+#bellCount.on{animation:tbBadge .45s var(--tb-pop)}
+@keyframes tbBadge{from{transform:scale(.4)}to{transform:scale(1)}}
+
+/* nav + tabs: underline slides in, active word settles */
+#kiteNav button{position:relative}
+#kiteNav button::after{content:"";position:absolute;left:14px;right:14px;bottom:4px;height:2px;
+  border-radius:2px;background:var(--kx-orange);transform:scaleX(0);transform-origin:left;
+  transition:transform .28s var(--tb-ease)}
+#kiteNav button:hover::after{transform:scaleX(.45);opacity:.55}
+#kiteNav button.active::after{transform:scaleX(1);opacity:1}
+.kxTabs button{position:relative;transition:color .16s var(--tb-ease)}
+.kxTabs button::after{content:"";position:absolute;left:2px;right:2px;bottom:-1px;height:2px;
+  background:var(--kx-orange);transform:scaleX(0);transform-origin:left;transition:transform .28s var(--tb-ease)}
+.kxTabs button.active{box-shadow:none}
+.kxTabs button.active::after{transform:scaleX(1)}
+.wlTab{transition:color .16s var(--tb-ease),border-color .2s var(--tb-ease),transform .12s var(--tb-ease)}
+.wlTab:hover{transform:translateY(-1px)}
+#mobileNav button{transition:color .16s var(--tb-ease),transform .12s var(--tb-ease)}
+#mobileNav button.active svg,#mobileNav button.active .mnIc{transform:translateY(-1px) scale(1.07)}
+#mobileNav svg,#mobileNav .mnIc{transition:transform .2s var(--tb-pop)}
+
+/* screens arrive, they do not blink in */
+@keyframes tbRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.kxPage>*{animation:tbRise .42s var(--tb-ease) both}
+.kxPage>*:nth-child(2){animation-delay:.04s}.kxPage>*:nth-child(3){animation-delay:.08s}
+.kxPage>*:nth-child(4){animation-delay:.12s}.kxPage>*:nth-child(5){animation-delay:.16s}
+.kxPage>*:nth-child(6){animation-delay:.2s}.kxPage>*:nth-child(n+7){animation-delay:.24s}
+#chartCol{animation:tbRise .38s var(--tb-ease) both}
+
+/* menus, panels, sheets: pop from their anchor, settle soft */
+@keyframes tbPop{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:none}}
+.kxMenu.open,.kxRowMenu.open,#avatarMenu.open,.kxColMenu.open,.menu.open,#searchDrop.open,.kxSearchDrop.open{
+  animation:tbPop .2s var(--tb-pop);transform-origin:top right}
+.kxSearchDrop.open,#searchDrop.open{transform-origin:top left}
+@keyframes tbSheet{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.modalBack.open .modal,#guideBack.open #guide{animation:tbSheet .3s var(--tb-pop)}
+#palette.open{animation:tbPop .22s var(--tb-pop);transform-origin:top center}
+#planner{animation:tbSheet .3s var(--tb-ease)}
+#bottom.open{animation:tbSheet .32s var(--tb-ease)}
+#toasts .toast{animation:tbSheet .3s var(--tb-pop)}
+.sheet{transition:transform .34s var(--tb-ease),visibility .34s}
+#guideDots i{transition:background-color .25s var(--tb-ease),transform .25s var(--tb-ease)}
+#guideDots i.on{transform:scaleY(1.5)}
+
+/* ---- depth: layered light, not flat white ---- */
+header{background:linear-gradient(180deg,var(--kx-bg),var(--tb-soft));
+  box-shadow:0 1px 0 var(--kx-line),0 10px 26px -20px rgba(23,32,48,.35)}
+body.dark header{background:linear-gradient(180deg,#202634,#1c202b)}
+#dashboard{background:
+  radial-gradient(720px 340px at 88% -6%,rgba(255,87,34,.055),transparent 62%),
+  radial-gradient(820px 420px at 4% 0%,rgba(56,126,209,.07),transparent 60%),var(--kx-bg)}
+body.dark #dashboard{background:
+  radial-gradient(720px 340px at 88% -6%,rgba(255,87,34,.09),transparent 62%),
+  radial-gradient(820px 420px at 4% 0%,rgba(91,155,213,.11),transparent 60%),var(--kx-bg)}
+#watch{background:linear-gradient(180deg,var(--tb-soft),var(--kx-bg) 220px)}
+body.dark #watch{background:linear-gradient(180deg,#1e2432,#1c202b 220px)}
+.kxHi{font-size:32px;font-weight:600;letter-spacing:-.015em;color:var(--tb-ink)}
+.kxSectionTitle{font-size:18px;font-weight:600;color:var(--tb-ink);display:flex;align-items:center;gap:10px}
+.kxSectionTitle::before{content:"";width:4px;height:18px;border-radius:2px;
+  background:linear-gradient(180deg,var(--kx-orange),#ff8a50)}
+.kxBigNum,.kxPnlBig{font-weight:400;letter-spacing:-.02em;color:var(--tb-ink)}
+.kxMarginHead{font-weight:600;color:var(--tb-ink)}
+.kxMarginHead::before{content:"";width:4px;height:18px;border-radius:2px;flex:none;
+  background:linear-gradient(180deg,var(--kx-orange),#ff8a50)}
+.kxVerdict{border-left:3px solid var(--kx-orange);background:var(--tb-tint);
+  border-radius:0 10px 10px 0;padding:14px 16px;border-bottom:0;margin:6px 0}
+.kxNote{color:var(--kx-grey)}
+.kxSearch{border-radius:10px;box-shadow:inset 0 1px 2px rgba(23,32,48,.05);
+  transition:border-color .18s var(--tb-ease),box-shadow .18s var(--tb-ease)}
+.kxSearch:focus-within{border-color:#9ec7ee;box-shadow:0 0 0 3px rgba(56,126,209,.16)}
+.kxGroupBox{border-radius:14px;box-shadow:var(--tb-shadow);overflow:hidden auto}
+.kxGroupHead{background:linear-gradient(180deg,var(--tb-soft),var(--kx-bg));font-weight:600}
+body.dark .kxGroupHead{background:linear-gradient(180deg,#242b3a,#1c202b)}
+.wrow{transition:background-color .15s var(--tb-ease),transform .15s var(--tb-ease)}
+.wrow:hover{background:var(--tb-tint);transform:translateX(2px)}
+.wrowWrap{position:relative}
+.wrow.active{background:linear-gradient(90deg,rgba(255,87,34,.1),rgba(255,87,34,.02))}
+.wrowWrap:has(.wrow.active)::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;
+  border-radius:0 3px 3px 0;background:var(--kx-orange);z-index:2}
+.wsym{font-weight:600;letter-spacing:.01em}
+.kxWltp{font-weight:600;color:var(--tb-ink)}
+.kxTable tbody tr{transition:background-color .14s var(--tb-ease)}
+.kxTable tbody tr:hover{background:var(--tb-tint)}
+.kxQRow{transition:color .15s var(--tb-ease),transform .15s var(--tb-ease),background-color .15s var(--tb-ease)}
+button.kxQRow:hover{transform:translateX(2px)}
+.kxDots{transition:background-color .15s var(--tb-ease),color .15s var(--tb-ease),transform .12s var(--tb-ease)}
+.kxDots:hover{transform:scale(1.12)}
+.kxMenu,.kxRowMenu,#avatarMenu,.kxColMenu{border-radius:12px;
+  box-shadow:0 18px 44px -12px rgba(23,32,48,.28),0 2px 8px rgba(23,32,48,.1)}
+.kxMenu button,.kxRowMenu button{border-radius:8px;transition:background-color .13s var(--tb-ease),color .13s var(--tb-ease),transform .13s var(--tb-ease)}
+.kxMenu button:hover,.kxRowMenu button:hover{transform:translateX(2px)}
+
+/* chart: toolbar depth, glass legend, living range strip */
+#chartCol{background:linear-gradient(180deg,var(--tb-soft),var(--kx-bg) 180px)}
+body.dark #chartCol{background:linear-gradient(180deg,#1e2432,#1c202b 180px)}
+#chartWrap{box-shadow:inset 0 14px 22px -20px rgba(23,32,48,.35)}
+#ohlc{background:rgba(255,255,255,.82)!important;backdrop-filter:blur(8px);
+  border:1px solid rgba(23,32,48,.08)!important;border-radius:10px!important;box-shadow:var(--tb-shadow)}
+body.dark #ohlc{background:rgba(28,32,43,.85)!important;border-color:rgba(255,255,255,.09)!important}
+#rangeStrip button,.kxRange button{transition:color .15s var(--tb-ease),background-color .15s var(--tb-ease),transform .12s var(--tb-ease)}
+#rangeStrip button:hover{transform:translateY(-1px)}
+
+/* gate + guide: first impression is premium, still plain words */
+#gateBack{background:
+  radial-gradient(760px 420px at 18% -8%,rgba(255,87,34,.13),transparent 60%),
+  radial-gradient(860px 480px at 88% 108%,rgba(56,126,209,.14),transparent 62%),
+  linear-gradient(180deg,#fbfcfe,#eef1f6)}
+body.dark #gateBack{background:
+  radial-gradient(760px 420px at 18% -8%,rgba(255,87,34,.16),transparent 60%),
+  radial-gradient(860px 480px at 88% 108%,rgba(91,155,213,.18),transparent 62%),
+  linear-gradient(180deg,#1a1f2b,#141824)}
+#gate{border-radius:20px;padding:38px 34px;animation:tbSheet .45s var(--tb-pop);
+  box-shadow:0 30px 70px -24px rgba(23,32,48,.4),0 4px 16px rgba(23,32,48,.1)}
+#gate h1{font-size:30px;font-weight:800;letter-spacing:-.02em}
+#gate h1 span{color:var(--kx-orange)}
+#gateBtn{background:linear-gradient(180deg,#ff6a35,#f4511e);color:#fff;border-radius:12px;
+  box-shadow:0 12px 24px -10px rgba(244,81,30,.65);transition:transform .16s var(--tb-ease),box-shadow .16s var(--tb-ease)}
+#gateBtn:hover{transform:translateY(-1px);box-shadow:0 16px 30px -10px rgba(244,81,30,.7)}
+#gateBtn:active{transform:scale(.98)}
+#gatePass{transition:border-color .18s var(--tb-ease),box-shadow .18s var(--tb-ease)}
+#gatePass:focus{outline:0;border-color:#9ec7ee;box-shadow:0 0 0 3px rgba(56,126,209,.18)}
+#guide{border-radius:20px;box-shadow:0 34px 80px -26px rgba(23,32,48,.5)}
+
+/* fresh-person fixes from probe148 screenshots (before shots READ):
+   phone chart legend covered candles; countdown chip sat on volume;
+   faint grey text lifted via --kx-grey above. */
+@media(max-width:900px){
+  #ohlc{font-size:11px!important;padding:6px 9px!important;line-height:1.55;max-width:calc(100% - 76px)}
+  #tbCandle{left:auto!important;right:64px;bottom:8px!important;
+    background:rgba(255,255,255,.85);padding:2px 8px;border-radius:999px;backdrop-filter:blur(6px)}
+  body.dark #tbCandle{background:rgba(28,32,43,.88)}
+  .kxHi{font-size:27px}
+  .wrow:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .wrow:hover,button.kxQRow:hover,.kxMenu button:hover,.kxRowMenu button:hover{transform:none}
 }
 </style>
 </body>
