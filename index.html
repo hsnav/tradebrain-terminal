@@ -8012,7 +8012,7 @@ function briefMarkdown(p){
    `Made ${genTxt} · prices: **${srcTxt}**`,`> ${p.honesty}`,"",
    "## 1. Market mood",
    `**${moodTxt}** — ${p.regime.permits}`,
-   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · NIFTY and SENSEX supporting ${p.regime.index_points}.`,
+   `Shares above their 50-day average ${p.regime.breadth_above_ema50} · rising today ${p.regime.advancers} · NIFTY and BANKNIFTY supporting ${p.regime.index_points}.`,
    "","[Check outside: world market news / GIFT Nifty / overnight US-Asia — Muse fills this in, never invented]",
    "[Check outside: big-investor money flow yesterday — Muse fills this in, never invented]",""];
   const rd=p.lifecycle?.risk_desk;
@@ -8176,7 +8176,7 @@ function paintAnalysis(p){
      <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
      <span class="muted" style="font-size:12px">${esc(p.regime.breadth_above_ema50)} shares above their 50-day average ·
-       ${esc(p.regime.advancers)} rising today · NIFTY and SENSEX supporting: ${esc(p.regime.index_points)} ·
+       ${esc(p.regime.advancers)} rising today · NIFTY and BANKNIFTY supporting: ${esc(p.regime.index_points)} ·
        practice trades you can still open: ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"setup":"almost"):"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
    </div>
@@ -11693,7 +11693,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday151";
+const TB_VERSION="2026.12.27-sunday152";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12832,18 +12832,17 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The analysis itself got
-   stricter and more honest:
-   share counts now include
-   charges, so your risk limit
-   is the true most you can
-   lose; every plan shows how
-   many of 100 such trades must
-   win just to break even; and
-   a share that has run too far
-   above its 50-day average is
-   no longer called ready —
-   wait for a dip back.</p>
+   The last round was seen
+   through your eyes: the
+   phone chart no longer cuts
+   the Analyse button, the
+   Holdings search lost its
+   double box, the first screen
+   and Dashboard breathe
+   better, and every screen
+   was walked like a first-time
+   user — what caught, got
+   fixed on the spot.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -16449,7 +16448,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday151</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday152</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -21577,6 +21576,90 @@ body.dark{--tb-hair:rgba(255,255,255,.14);--tb-hair2:rgba(255,255,255,.07)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .kxStat:hover .kxStatVal,.stat:hover .v{transform:none}
+}
+</style>
+
+<style>
+/* ===== Round 152 (27 Dec 2026) — LAST round, user ki nazar.
+   Research (RESEARCH-152.md): Kite = rang ka ek kaam, hairline
+   rows, tabular numbers; TradingView = screen map hamesha ek
+   jaisa, clutter nahi; premium terminal = surfaces not boxes,
+   motion sirf change confirm kare. Fresh-user probe (132
+   screenshots READ) mein jo atka, wahin fix:
+   1) phone chart par Analyse button right edge se kat raha tha
+   2) Holdings search mein box-ke-andar-box (double pill)
+   3) gate bahut khaali, pehla impression halka
+   4) Dashboard right side khaali, sector line chipki hui
+   5) Analyse/Plan text ki deewar, saans nahi
+   6) version mark content se takrata tha
+   Dabba wapas nahi. Own code. */
+
+/* phone chart: Plan + Analyse hamesha poore dikhein */
+#toolbar{scrollbar-width:none}
+#toolbar::-webkit-scrollbar{display:none}
+.kxPlanAnalyse{flex:none}
+@media(max-width:900px){
+  .kxPlanAnalyse{position:sticky;right:0;z-index:3;padding:0 8px 0 6px;
+    background:linear-gradient(90deg,transparent,var(--kx-bg,#fff) 22%)}
+  body.dark .kxPlanAnalyse{background:linear-gradient(90deg,transparent,#1c202b 22%)}
+  .kxPlanAnalyse button{padding:7px 13px!important;min-height:38px}
+  #kxLegend{left:50px;top:6px;font-size:11px;line-height:1.5;
+    padding:4px 8px;border-radius:10px;max-width:calc(100% - 118px)}
+  .wrow{padding:7px 10px;min-height:50px}
+}
+
+/* Holdings search: ek hi saaf field, double pill gaya */
+.kxTableSearch{display:inline-flex;align-items:center;gap:8px;
+  border:1px solid var(--tb-edge);border-radius:11px;padding:0 12px;
+  background:var(--tb-surface);min-height:40px;
+  transition:border-color .16s var(--tb-ease),box-shadow .16s var(--tb-ease)}
+.kxTableSearch:focus-within{border-color:#9ec7ee;
+  box-shadow:0 0 0 3px rgba(56,126,209,.16)}
+.kxTableSearch input{border:0!important;background:transparent!important;
+  box-shadow:none!important;outline:0!important;padding:9px 0!important;
+  border-radius:0!important;min-width:150px;color:inherit}
+.kxTableSearch svg{flex:none;opacity:.55}
+
+/* gate: pehla impression tagda, phir bhi khula — koi card nahi */
+#gateBack{background:
+  radial-gradient(820px 460px at 16% -10%,rgba(255,87,34,.16),transparent 60%),
+  radial-gradient(920px 540px at 90% 110%,rgba(56,126,209,.17),transparent 62%),
+  linear-gradient(180deg,#fcfdfe,#edf0f6)}
+body.dark #gateBack{background:
+  radial-gradient(820px 460px at 16% -10%,rgba(255,87,34,.2),transparent 60%),
+  radial-gradient(920px 540px at 90% 110%,rgba(91,155,213,.22),transparent 62%),
+  linear-gradient(180deg,#1b212f,#12161f)}
+#gate{max-width:min(400px,92vw);margin:0 auto}
+#gate::before{content:"";display:block;width:46px;height:4px;border-radius:2px;
+  margin:0 auto 22px;background:linear-gradient(90deg,var(--kx-orange),#ff8a50)}
+#gate h1{font-size:52px}
+#gatePass,#gateBtn{width:100%;min-height:50px;font-size:15px}
+#gatePass{text-align:center;letter-spacing:.06em}
+@media(max-width:900px){#gate h1{font-size:44px}}
+
+/* Dashboard: hawa aur balance, sector line saans le */
+.kxPage{max-width:1180px}
+.kxStrip{line-height:1.9;row-gap:4px}
+.kxMarginSide,.kxHoldSide{min-width:230px}
+.kxSideRow{padding:13px 2px}
+#tbVersionMark{bottom:6px!important;right:8px;opacity:.72;font-size:9.5px}
+@media(max-width:900px){#tbVersionMark{bottom:76px!important}}
+
+/* Analyse + Plan: text deewar nahi, padhne mein saans */
+.setupCard{line-height:1.6}
+.setupCard p{margin:9px 0}
+#planner{line-height:1.55}
+#planner .planOut p{margin:9px 0}
+#bottomBody{line-height:1.55}
+#bottomBody p{margin:9px 0}
+
+/* glance: rang ka ek kaam, number seedhe, label shaant */
+.kxIdx b,.kxWltp,.wpx{font-variant-numeric:tabular-nums}
+.kxStatLabel,.stat .k{color:var(--kx-grey)}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--kx-blue);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
 }
 </style>
 </body>
