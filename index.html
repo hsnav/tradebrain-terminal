@@ -11672,7 +11672,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday149";
+const TB_VERSION="2026.12.27-sunday150";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12811,14 +12811,14 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The website itself went one
-   level deeper: every screen
-   now sits on layered surfaces
-   with real depth, numbers line
-   up cleanly, tables, cards and
-   empty screens feel finished,
-   and motion is smoother
-   everywhere you touch. The
+   The boxes are gone. Numbers
+   now stand open on the page —
+   a small label, a big number,
+   a thin line, room to breathe —
+   the way a proper terminal
+   reads. Depth comes from type,
+   spacing, colour and motion,
+   not from empty cards. The
    gain-after-charges truth
    still reads the same
    everywhere.</p>
@@ -16427,7 +16427,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday149</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday150</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -21442,6 +21442,119 @@ body.dark .modal,body.dark #palette,body.dark .tbBellPanel,body.dark #planner{
   .card:hover,.panelCard:hover,.loqItem:hover,.kxToolBtn:hover,.btn:hover,
   .hbtn:hover,.rbtn:hover,.kxPill:hover,.tbBellItem:hover,
   #paletteList button:hover{transform:none}
+}
+</style>
+
+<style>
+/* ===== Round 150 (27 Dec 2026) — Vansh screenshot: "MONEY PUT IN
+   ₹0" sitting in a big empty dark rounded BOX. His words: sab
+   kuch box mein daal diya hai, bekaar lag raha hai, dhang se
+   bana, timepass mat kar, system bekaar na lage, tagda
+   impression daale. He is right: rounds 148-149 card finish
+   went too far. This round: BOX HATAO, IMPRESSION TAGDA.
+   Every big empty card/stat box becomes open typography —
+   small label, big number, thin hairline, air. Depth from the
+   layered background, type size/weight, colour and motion,
+   never from a dabba. Overlays (menu/modal/palette/planner),
+   inputs and buttons keep their surface: they are controls,
+   not content boxes. Kite clarity, plain labels, charges-after
+   truth, sample honesty unchanged. Own code. */
+:root{--tb-hair:rgba(23,32,48,.13);--tb-hair2:rgba(23,32,48,.07)}
+body.dark{--tb-hair:rgba(255,255,255,.14);--tb-hair2:rgba(255,255,255,.07)}
+
+/* ---- the dabba dies: content surfaces open up ---- */
+.kxStat,.stat,.deskCard,.scanCard,.setupCard,.card,.panelCard,
+.loqItem,.dqItem,.dashCard,.reportCard,.planCard,.loqCard,
+.trainStat,.kxStrip,.kxVerdict{
+  background:transparent!important;border:0!important;
+  border-top:1px solid var(--tb-hair)!important;border-radius:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;
+  padding:16px 2px 18px!important;
+  transition:border-top-color .2s var(--tb-ease)}
+.kxStat:hover,.stat:hover,.deskCard:hover,.scanCard:hover,
+.setupCard:hover,.card:hover,.panelCard:hover,.loqItem:hover,
+.dashCard:hover,.reportCard:hover{
+  transform:none!important;box-shadow:none!important;
+  border-top-color:var(--kx-orange)!important}
+#bottomBody .setupCard,#bottomBody .card{padding:16px 2px 18px!important}
+.kxStrip{border-bottom:1px solid var(--tb-hair)!important;
+  padding:14px 2px!important;align-items:baseline}
+.kxVerdict{border-top:0!important;border-bottom:1px solid var(--tb-hair)!important;
+  padding:14px 2px!important}
+
+/* ---- stat = label, big number, air (the screenshot fix) ---- */
+.kxSummary{gap:34px;margin:30px 0 6px}
+.kxStatLabel,.stat .k{font-size:11px;font-weight:650;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--kx-grey);margin-bottom:10px}
+.kxStat .kxStatVal{font-size:32px;font-weight:600;letter-spacing:-.02em;
+  color:var(--tb-ink);line-height:1.1}
+.kxStatVal small{font-size:13px;font-weight:500;letter-spacing:0}
+.stat .v{font-size:24px;font-weight:600;letter-spacing:-.015em;color:var(--tb-ink)}
+.kxStat .kxStatVal,.stat .v{transition:transform .18s var(--tb-ease)}
+.kxStat:hover .kxStatVal,.stat:hover .v{transform:translateX(2px)}
+
+/* ---- tables: open rows on hairlines, no tray ---- */
+.kxTableWrap,.anTableWrap,.tableScroll{background:transparent!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important}
+.kxTable th,#bottomBody th,.scanTable th,.msTable th{background:transparent!important;
+  border-bottom:1px solid var(--tb-hair)!important;padding-top:14px;padding-bottom:10px}
+.kxTable tbody tr:nth-child(even){background:transparent}
+.kxTable td{border-bottom:1px solid var(--tb-hair2)}
+.kxTable tbody tr{transition:background-color .14s var(--tb-ease)}
+.kxTable tbody tr:hover{background:var(--tb-tint)}
+
+/* ---- empty screens: quiet words, orange tick, no nested box ---- */
+.kxEmpty,.empty,.tbAlerts .empty,.kxWlEmpty{background:transparent!important;
+  border:0!important;border-top:1px solid var(--tb-hair)!important;
+  border-radius:0!important;box-shadow:none!important;
+  padding:26px 2px!important;position:relative}
+.kxEmpty::before,.empty::before{content:"";position:absolute;left:0;top:-1px;
+  width:34px;height:2px;background:var(--kx-orange)}
+.kxEmpty b,.empty b{font-size:17px;font-weight:650;letter-spacing:-.01em}
+
+/* ---- share list: open column, rows on hairlines ---- */
+.kxGroupBox{background:transparent!important;border:0!important;
+  border-radius:0!important;box-shadow:none!important}
+.wrow{border-radius:0;margin:0;border-bottom:1px solid var(--tb-hair2)}
+.wrow:hover{background:var(--tb-tint)}
+.wrow.active{background:linear-gradient(90deg,rgba(255,87,34,.09),transparent 70%)!important;
+  box-shadow:inset 3px 0 0 var(--kx-orange)!important}
+
+/* ---- plan output + checks: open, hairline led ---- */
+#planner .planOut{background:transparent!important;border:0!important;
+  border-top:1px solid var(--tb-hair)!important;border-radius:0!important;
+  box-shadow:none!important;padding:14px 2px 2px!important}
+#planner .checkItem{border-radius:0;border-bottom:1px solid var(--tb-hair2)}
+#planner .checkItem:hover{background:transparent}
+
+/* ---- gate: open typography on layered light, no card ---- */
+#gate{background:transparent!important;border:0!important;
+  box-shadow:none!important;border-radius:0!important}
+#gate h1,#gate .gateTitle{font-size:44px;letter-spacing:-.03em}
+
+/* ---- impression: type does the work ---- */
+.kxPageTitle{font-size:30px;font-weight:650;letter-spacing:-.02em}
+.kxHi{font-size:36px}
+.kxBigNum,.kxPnlBig{font-size:44px;font-weight:550;letter-spacing:-.025em}
+.dashBig{font-size:38px;font-weight:550;letter-spacing:-.02em}
+.kxSectionTitle{font-size:19px;margin-top:8px}
+#bottomBody h3{font-size:17px;font-weight:650;letter-spacing:-.01em;
+  border-top:1px solid var(--tb-hair);padding-top:16px}
+.kxQRow,.kxSideRow{border-bottom:1px solid var(--tb-hair2);padding:11px 2px}
+.kxQRow b,.kxSideRow b{font-variant-numeric:tabular-nums;color:var(--tb-ink)}
+
+/* ---- phone: same open rule, numbers still big ---- */
+@media(max-width:900px){
+  .kxSummary{gap:22px;margin:24px 0 4px}
+  .kxStat .kxStatVal{font-size:27px}
+  .kxPageTitle{font-size:25px}
+  .kxBigNum,.kxPnlBig{font-size:36px}
+  .wrow{margin:0;border-radius:0}
+  #gate h1,#gate .gateTitle{font-size:38px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .kxStat:hover .kxStatVal,.stat:hover .v{transform:none}
 }
 </style>
 </body>
