@@ -1618,7 +1618,7 @@ body.dark .dashVerdict{color:var(--text)}
     <button id="mSearchBtn" aria-label="Search shares and actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <select id="sourceSel" aria-label="Data source"><option value="sample">Sample</option><option value="live">Live prices (laptop)</option></select>
     <button class="livePill off" id="livePill" title="Where prices come from — tap to open price settings">Sample prices</button>
-    <div class="badge" id="dataBadge">SAMPLE DATA</div>
+    <div class="badge" id="dataBadge">Sample prices</div>
     <button class="hbtn primary" id="importBtn">Add prices from file</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
     <button id="lockBtn" title="Lock TradeBrain">Lock</button>
@@ -1675,7 +1675,7 @@ body.dark .dashVerdict{color:var(--text)}
       <button class="railBtn" id="drawListBtn" aria-label="Drawing list">☰<em>List</em><span class="tip">All drawings — jump or delete</span></button>
       <button class="railBtn" id="clearDraw" aria-label="Clear drawings">✕<em>Clear</em><span class="tip">Clear drawings</span></button>
       <div class="railSep"></div>
-      <button class="railBtn" id="fsBtn" aria-label="Focus chart fullscreen">⛶<em>Focus</em><span class="tip">Focus chart — fullscreen, no rails (F)</span></button>
+      <button class="railBtn" id="fsBtn" aria-label="Full-screen chart">⛶<em>Focus</em><span class="tip">Full-screen chart — no side panels (F)</span></button>
     </nav>
 
     <section id="dashboard" aria-label="Dashboard"></section>
@@ -1775,10 +1775,10 @@ body.dark .dashVerdict{color:var(--text)}
         <select id="watchSort" aria-label="Sort watchlist">
           <option value="manual">List order</option><option value="score">Score ↓</option><option value="change">Change ↓</option>
           <option value="symbol">Name A–Z</option><option value="price">Price ↓</option><option value="sector">Sector</option>
-        </select><button id="densityBtn" aria-label="Toggle watchlist density" title="Watchlist density">Density</button><button id="tilesBtn" aria-label="Toggle heatmap tiles" title="Heatmap tiles — change and score at a glance">Tiles</button>
+        </select><button id="densityBtn" aria-label="List spacing — compact or comfortable" title="List spacing">Spacing</button><button id="tilesBtn" aria-label="Share tiles on or off" title="Share tiles — change and score at a glance">Tiles</button>
       </div>
       <div id="watchList"></div>
-      <div id="watchTiles" aria-label="Watchlist heatmap tiles"></div>
+      <div id="watchTiles" aria-label="Share tiles"></div>
     </aside>
   </div>
 
@@ -1808,10 +1808,10 @@ body.dark .dashVerdict{color:var(--text)}
     <span id="statusData">Sample prices · practice only · not live prices</span>
     <span class="grow"></span>
     <span>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™ (Apache-2.0)</span>
-    <span>No orders are placed from this terminal</span>
+    <span>No orders are placed from here</span>
     <button class="hbtn" id="resetBtn" style="padding:3px 10px;font-size:11px">Reset saved data</button>
   </footer>
-  <nav id="mobileNav" aria-label="Terminal">
+  <nav id="mobileNav" aria-label="Main">
     <button data-nav="watch"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>Watchlist</button>
     <button data-nav="indicators"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 5-9 7-9s3 5 5 5 4-4 6-7"/></svg></span>Indicators</button>
     <button data-nav="draw"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 16.5 7.5a2.1 2.1 0 0 1 3 3L7 23l-4 1 1-4Z" transform="scale(.92)"/></svg></span>Draw</button>
@@ -1830,7 +1830,7 @@ body.dark .dashVerdict{color:var(--text)}
   <button data-more="analysis">Analysis</button><button data-more="plans">My plans</button><button data-more="universe">All shares</button><button data-more="desk">Morning check</button><button data-more="intraday">Same-day</button><button data-more="type">Chart type</button><button data-more="paper">Practice book</button>
   <button data-more="alerts">Alerts</button><button data-more="options">Options practice</button>
   <button data-more="focus">⛶ Full-screen chart</button><button data-more="tiles">▦ Market tiles</button><button data-more="tradebook">Add broker trades</button><button data-more="ipo">IPO</button><button data-more="report">Today’s report</button><button data-more="charges">Trading charges</button><button data-more="live">Live prices</button><button data-more="png">Save chart picture</button><button data-more="help">Help</button>
-</div><div class="note">Sample prices — not live prices. No orders are placed from this terminal.<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:var(--muted)">TradingView</a> Lightweight Charts™ (Apache-2.0).</div></div>
+</div><div class="note">Sample prices — not live prices. No orders are placed from here.<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:var(--muted)">TradingView</a> Lightweight Charts™ (Apache-2.0).</div></div>
 
 <div id="guideBack"><div id="guide" role="dialog" aria-modal="true" aria-label="Getting started guide">
   <div class="gk" id="guideKicker">TradeBrain Terminal</div>
@@ -7282,7 +7282,7 @@ function wlUserLists(){
     wl7:wlCleanList(src.wl7,known),wl8:wlCleanList(src.wl8,known)};
 }
 function wlNames(){
-  const dflt={wl5:"My List 5",wl6:"Watchlist 6",wl7:"Watchlist 7",wl8:"Watchlist 8"};
+  const dflt={wl5:"My list 5",wl6:"My list 6",wl7:"My list 7",wl8:"My list 8"};
   const raw=store.get("watchlistNames",dflt);
   const src=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{};
   const out={wl1:"Best risers",wl2:"Ready to check",wl3:"Rising well",
@@ -10102,7 +10102,7 @@ function alertCondText(a){
     nearResistance:"% of the ceiling",nearSupport:"% of the floor"}[a.type]||"";
   return (ALERT_LABELS[a.type]||a.type)
     +(["emaCrossUp","emaCrossDown"].includes(a.type)?"":suffix.startsWith(" ₹")?suffix+fmt(a.value):" "+fmt(a.value)+suffix)
-    +(knownSymbol(a.symbol)?"":" (share not in this terminal — paused, delete this alert)")
+    +(knownSymbol(a.symbol)?"":" (share not tracked here — paused, delete this alert)")
     +(a.paused?" · paused":"");
 }
 function alertHit(a,bars){
@@ -10243,10 +10243,10 @@ function checkAlerts(){
     const an=analyse(bars),price=bars[bars.length-1].close;
     const barTime=bars[bars.length-1].time;
     const hit=alertHit(a,bars)&&a.lastFiredBar!==barTime;
-    if(hit){const msg=`${a.symbol} alert: ${alertCondText(a)} — now ${fmt(price)}, RSI ${an.rsi.toFixed(0)}, score ${an.score} (${DataAdapter.mode(a.symbol).toLowerCase()} data)`;
+    if(hit){const msg=`${a.symbol} alert: ${alertCondText(a)} — now ₹${fmt(price)} · speed meter (RSI) ${an.rsi.toFixed(0)} · our score ${an.score}/100 (${({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[DataAdapter.mode(a.symbol)]||"sample prices")})`;
       state.alertLog.unshift(new Date().toLocaleTimeString("en-IN")+" · "+msg);
       inboxPush({kind:"trigger",severity:"critical",symbol:a.symbol,
-        title:a.symbol+" alert triggered: "+(ALERT_LABELS[a.type]||a.type),
+        title:a.symbol+" alert fired: "+(ALERT_LABELS[a.type]||a.type),
         body:msg});
       toast("🔔 "+msg);
       if(state.alertPrefs.sound)alertBeep();
@@ -11047,7 +11047,7 @@ $("#wsFile").addEventListener("change",e=>{
     }
     const {entries,ignored,adjusted}=tbWsEntries(payload.data);
     if(!entries.length){
-      refuse("Restore stopped: this backup has nothing this terminal recognises, so restoring it would only erase current data. Nothing was changed.");
+      refuse("Restore stopped: this backup has nothing TradeBrain recognises, so restoring it would only erase current data. Nothing was changed.");
       return;
     }
     const exportedDate=tbWsDate(payload.exportedAt);
@@ -11309,7 +11309,7 @@ document.addEventListener("keydown",e=>{
   else if(e.altKey&&e.key>="1"&&e.key<="8"){e.preventDefault();
     store.set("watchTab","wl"+e.key);renderWatchlist();
     if(window.innerWidth<=900)openSheet("#watch","watch");
-    toast("Watchlist "+e.key+" · "+wlNames()["wl"+e.key])}
+    toast("List "+e.key+" · "+wlNames()["wl"+e.key])}
   else if(e.key>="1"&&e.key<="5")loadSymbol(state.symbol,tfs[+e.key-1]);
   else if(e.key==="a"||e.key==="A"){openTab("analysis",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
   else if(e.key==="p"||e.key==="P"){openTab("plans",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
@@ -11483,20 +11483,20 @@ const PALETTE_ACTIONS=[
  ["Label / edit text of a drawing","label rename name text edit note typo support resistance drawing",()=>{if(window.tbEditSelectedLabel)window.tbEditSelectedLabel()}],
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
- ["Magnet snap on/off","magnet",()=>$("#magnetBtn").click()],
+ ["Magnet — snap drawings to prices","magnet snap",()=>$("#magnetBtn").click()],
  ["Trading charges — gain after charges and break-even","charges trading",()=>openChargesCalc()],
- ["IPO tracker","ipo",()=>openTab("ipo")],
- ["Capital goal tracker","goal",()=>openTab("paper")],
+ ["IPO list","ipo tracker",()=>openTab("ipo")],
+ ["Money goal","goal capital tracker",()=>openTab("paper")],
  ["Saved Find-shares filters","screens",()=>openTab("scanner")],
- ["Portfolio backtest (best shares)","portfolio",()=>openTab("backtest")],
- ["Monte Carlo sequence luck","montecarlo",()=>openTab("backtest")],
- ["Import Zerodha tradebook","tradebook",()=>openTab("data")],
+ ["Test old days — best shares together","portfolio backtest",()=>openTab("backtest")],
+ ["Luck check — same trades, shuffled order","montecarlo monte carlo luck",()=>openTab("backtest")],
+ ["Add your Zerodha trades","tradebook import zerodha",()=>openTab("data")],
  ["Connect live prices (laptop)","live",()=>setDataSource("live")],
- ["Sample mode","sample",()=>setDataSource("sample")],
+ ["Sample prices","sample mode",()=>setDataSource("sample")],
  ["Zerodha login (on your laptop)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
- ["Watchlist tiles on/off","tiles",()=>$("#tilesBtn").click()],
- ["Focus chart fullscreen","focus",()=>toggleFullscreen()],
+ ["Share tiles on/off","tiles heatmap watchlist",()=>$("#tilesBtn").click()],
+ ["Full-screen chart","focus fullscreen",()=>toggleFullscreen()],
  ["Busiest-price view on/off","vp",()=>{state.showVP=!state.showVP;store.set("showVP",state.showVP);const vt=$("#vpToggle");if(vt)vt.checked=state.showVP;renderVolProfile(visible())}]];
 let paletteSel=0,paletteItems=[];
 function exportChartPng(){
@@ -11510,19 +11510,19 @@ function exportChartPng(){
     ctx.fillText(state.symbol+" · "+state.tf+" · ₹"+fmt(a.last.close),16,26);
     ctx.font="600 12px Inter,system-ui,sans-serif";ctx.fillStyle="#9daba2";
     const note=noteOf(state.symbol);
-    ctx.fillText("Trade Score "+a.score+"/100 · RSI "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
-      +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · REPLAY (future hidden)":""),16,45);
+    ctx.fillText("Our score "+a.score+"/100 · Speed meter (RSI) "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
+      +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · past-days replay (future hidden)":""),16,45);
     ctx.fillStyle=mode==="SAMPLE"?"#e0b34c":"#2dd4bf";ctx.font="800 13px Inter,system-ui,sans-serif";
-    const badge=mode+" DATA";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
+    const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
     ctx.fillText("TradeBrain Terminal · "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})
-      +" IST · "+mode.toLowerCase()+" candles, not live prices · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
+      +" IST · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
       16,headH+shot.height+21);
     out.toBlob(blob=>{const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);link.download="tradebrain-"+state.symbol+"-"+state.tf+".png";link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),2000);
-      toast("Annotated chart PNG exported · "+state.symbol+" "+state.tf+" · "+mode+" data burned into the image.")});
+      toast("Chart picture saved · "+state.symbol+" "+state.tf+" · the price label is written on the picture.")});
   }
   catch(e){toast("Chart export is not available here.","warn")}
 }
@@ -11628,7 +11628,7 @@ $("#densityBtn").addEventListener("click",()=>{
   state.density=state.density==="comfort"?"compact":"comfort";
   store.set("density",state.density);
   document.body.classList.toggle("comfort",state.density==="comfort");
-  toast("Watchlist density: "+state.density+".")});
+  toast("List spacing: "+(state.density==="comfort"?"comfortable":"compact")+".")});
 function applyWatchView(){
   document.body.classList.toggle("tilesOn",state.watchView==="tiles");
   const b=$("#tilesBtn");if(b){b.classList.toggle("active",state.watchView==="tiles");
@@ -11638,8 +11638,8 @@ function applyWatchView(){
 $("#tilesBtn").addEventListener("click",()=>{
   state.watchView=state.watchView==="tiles"?"list":"tiles";
   store.set("watchView",state.watchView);applyWatchView();
-  toast(state.watchView==="tiles"?"Heatmap tiles on — colour is today's change, number is Trade Score."
-    :"Watchlist list view.");});
+  toast(state.watchView==="tiles"?"Share tiles on — colour is today's change, number is our score."
+    :"List view.");});
 applyWatchView();
 
 
@@ -11649,7 +11649,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday130";
+const TB_VERSION="2026.12.27-sunday131";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12457,7 +12457,7 @@ function generateInbox(){
       dedupeKey:"data|imported-stale|"+state.symbol+"|"+today});
   }else if(state.dataSource!=="live")inboxPush({kind:"data",severity:"info",
     title:"Sample prices — not live prices",
-    body:"Alerts, almost-ready shares and same-day practice all run on labelled sample prices until you import real prices or connect live prices.",
+    body:"Alerts, almost-ready shares and same-day practice all run on labelled sample prices until you bring in real prices or connect live prices.",
     read:true,dedupeKey:"data|sample|"+today});
   updateBadges();
 }
@@ -12725,8 +12725,10 @@ function watchlistsCustomised(){
   const dflt5=["CUPID","TRENT","BHARTIARTL"];
   if(JSON.stringify(user.wl5||[])!==JSON.stringify(dflt5))return true;
   if(["wl6","wl7","wl8"].some(k=>(user[k]||[]).length))return true;
-  return names.wl5!=="My List 5"||names.wl6!=="Watchlist 6"||
-    names.wl7!=="Watchlist 7"||names.wl8!=="Watchlist 8";
+  return names.wl5!=="My list 5"&&names.wl5!=="My List 5"||
+    names.wl6!=="My list 6"&&names.wl6!=="Watchlist 6"||
+    names.wl7!=="My list 7"&&names.wl7!=="Watchlist 7"||
+    names.wl8!=="My list 8"&&names.wl8!=="Watchlist 8";
 }
 function loqChecklistHtml(){
   const importedCount=Object.keys(imported).length;
@@ -12779,24 +12781,22 @@ function loqChecklistHtml(){
       corrupt.length||quarantine?"todo":"done",
       corrupt.length
         ?"Some saved settings were damaged and were kept aside, not loaded. "+
-          "The terminal started safely without them; the damaged copies stay in this browser."
+          "TradeBrain started safely without them; the damaged copies stay in this browser."
         :quarantine?quarantine+" damaged "+partWord(quarantine)+" from earlier are kept aside; everything current loads fine."
         :"Everything saved here loads fine. If anything ever gets damaged, it is kept aside and TradeBrain starts safely instead of crashing.",
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The top bar no longer breaks on a
-   medium screen — the market label,
-   bell and your name circle stay on
-   screen. On a very small phone the
-   practice-money numbers stack instead
-   of sliding off the edge. The share
-   table is called Shares we track
-   everywhere, and ceiling and floor
-   are the same words on every screen.
-   The gain-after-charges truth still
-   reads the same everywhere.</p>
+   On a phone, the More menu now has
+   Find shares, IPO appears once, and
+   Alerts opens your price alerts.
+   Quick search, saved chart pictures
+   and fired alerts all use the same
+   plain words as the screens, and
+   your own lists are named the same
+   way. The gain-after-charges truth
+   still reads the same everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13864,7 +13864,7 @@ function sortMenu(e){e.stopPropagation();
     ["Price, high to low",pick("price","price, high to low")],
     ["Name A–Z",pick("symbol","name A–Z")]],e.currentTarget)}
 function renameList(tab,names){
-  openModal(`<h2>Rename Watchlist ${tab.slice(2)}</h2>
+  openModal(`<h2>Rename list ${tab.slice(2)}</h2>
    <p>Your name shows as the sublabel in the list selector.</p>
    <div class="field"><label>List name</label><input id="kxRenameInp" maxlength="24" value="${esc(names[tab])}"></div>
    <div class="btnRow"><button class="btn" onclick="closeModal()">Cancel</button>
@@ -13873,7 +13873,7 @@ function renameList(tab,names){
     if(!v){toast("Type a list name first — the old name is kept.","warn");q("#kxRenameInp").focus();return}
     const nm=wlNames();
     const dup=["wl5","wl6","wl7","wl8"].find(k=>k!==tab&&nm[k].toLowerCase()===v.toLowerCase());
-    if(dup){toast("\""+v+"\" is already Watchlist "+dup.slice(2)+"'s name — pick a different name so lists stay tellable apart.","warn");return}
+    if(dup){toast("\""+v+"\" is already list "+dup.slice(2)+"'s name — pick a different name so lists stay tellable apart.","warn");return}
     nm[tab]=v;
     store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
     closeModal();toast("List renamed to "+v+".");renderWatchlist()};
@@ -13888,8 +13888,8 @@ function newList(){
 }
 function selectorHtml(tab,names,lists){
   const rows=[1,2,3,4,5,6,7,8].map(i=>{const k="wl"+i;
-    return`<button class="kxSelRow ${k===tab?"active":""}" data-sel="${k}" title="${esc(names[k]==="Watchlist "+i?"Empty list "+i+" — your own list":names[k])}">
-      <span class="kxSelNum">${i}</span><span>${names[k]==="Watchlist "+i?"Empty list — yours":esc(names[k])}</span>
+    return`<button class="kxSelRow ${k===tab?"active":""}" data-sel="${k}" title="${esc(names[k]==="My list "+i||names[k]==="Watchlist "+i||names[k]==="My List "+i?"Empty list "+i+" — your own list":names[k])}">
+      <span class="kxSelNum">${i}</span><span>${names[k]==="My list "+i||names[k]==="Watchlist "+i||names[k]==="My List "+i?"Empty list — yours":esc(names[k])}</span>
       <small>${i<=4?"Ranked list":"Your own list"}</small>
       <span class="kxSelCount">${(lists[k]||[]).length} / 250</span></button>`}).join("");
   return`<div class="kxSelector">
@@ -14645,11 +14645,11 @@ document.addEventListener("click",e=>{
       ["All shares",()=>openTab("universe",true)],
       ["Morning check",()=>openTab("desk",true)],
       ["Same-day",()=>openTab("intraday",true)],
+      ["Find shares",()=>openTab("scanner",true)],
       ["Practice book",()=>openTab("paper",true)],
-      ["Alerts",()=>openAlertsPanel()],
+      ["Alerts",()=>openTab("alerts",true)],
       ["Test old days",()=>openTab("backtest",true)],
       ["Options practice",()=>openTab("options",true)],
-      ["IPO",()=>openTab("ipo",true)],
       ["Today’s report",()=>openTab("report",true)],
       ["Data & backup",()=>openTab("data",true)],
       ["Trading charges",()=>{if(typeof openChargesCalc==="function")openChargesCalc()}],
@@ -14720,7 +14720,7 @@ toolbar.innerHTML=`
  <button class="kxToolBtn" id="kxGearBtn" title="Chart settings" aria-haspopup="true" aria-label="Chart settings">⚙</button>
  <button class="kxToolBtn" id="kxCamBtn" title="Save chart picture" aria-label="Save chart picture">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
- <button class="kxToolBtn" id="kxFsBtn" title="Fullscreen chart" aria-label="Fullscreen chart">
+ <button class="kxToolBtn" id="kxFsBtn" title="Full-screen chart" aria-label="Full-screen chart">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
  <span class="kxPlanAnalyse"><button id="kxPlanBtn">Plan</button><button id="kxAnalyseBtn">Analyse</button></span>`;
 function chartTab(tab){
@@ -15673,7 +15673,7 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
       {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
     const scope=mode==="IMPORTED"?state.symbol+" imported · rest sample":label;
     el.title=tip+(mode==="IMPORTED"?" — only "+state.symbol+" is from your price file; indices and other shares stay sample":"")
-      +(asof?" · last candle "+asof:"")+" · no order is placed from this terminal";
+      +(asof?" · last candle "+asof:"")+" · no order is placed from here";
     el.innerHTML='<i style="background:'+col+'"></i>'+scope+
       (asof?' <small>'+asof+'</small>':"");
     el.dataset.mode=mode;
@@ -15958,7 +15958,7 @@ window.tbWlImportExport=function(){
   openModal('<h2>Add shares from a list</h2>'+
    '<p>Paste share names, separated by commas, spaces or new lines (the TradingView style <code>NSE:INFY</code> also works). '+
    'You see a check first — names we do not track are left out, never given an invented price. They go into: <b>'+
-   esc(names[tab])+'</b> (Watchlist '+tab.slice(2)+').</p>'+
+   esc(names[tab])+'</b> (list '+tab.slice(2)+').</p>'+
    '<div class="field"><label>Share names to add</label>'+
    '<textarea id="tbWlText" rows="5" placeholder="INFY, TCS, NSE:CUPID" style="width:100%"></textarea></div>'+
    '<div class="tbPreview" id="tbWlPreview">Paste share names and the check will show here.</div>'+
@@ -16399,7 +16399,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday130</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday131</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -16905,8 +16905,8 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     if(hol||!trading(iso)||mins<555||mins>=930){
       const mkt=window.tbMarketState?window.tbMarketState(ist):null;
       return{tf,open:false,label:tf+" candle · market closed",
-        tip:"Market "+(hol?("closed ("+hol+")"):(mkt?mkt.label.toLowerCase():"closed"))+
-          " — candle countdown resumes at the next session. Do not act on an unclosed candle."};
+        tip:(hol?("Market closed ("+hol+")"):(mkt?mkt.label:"Market closed"))+
+          " — the candle timer starts again when the market opens. Do not act on a candle that has not finished."};
     }
     let closeMin;
     if(TFMIN[tf])closeMin=Math.min(930,555+Math.ceil((mins-555)/TFMIN[tf])*TFMIN[tf]);
@@ -17020,14 +17020,14 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     ctx.fillText(state.symbol+" · "+state.tf+" · ₹"+fmt(a.last.close),16,26);
     ctx.font="600 12px Inter,system-ui,sans-serif";ctx.fillStyle="#9daba2";
     const note=noteOf(state.symbol);
-    ctx.fillText("Trade Score "+a.score+"/100 · RSI "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
-      +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · REPLAY (future hidden)":""),16,45);
+    ctx.fillText("Our score "+a.score+"/100 · Speed meter (RSI) "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
+      +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · past-days replay (future hidden)":""),16,45);
     ctx.fillStyle=mode==="SAMPLE"?"#e0b34c":"#2dd4bf";ctx.font="800 13px Inter,system-ui,sans-serif";
-    const badge=mode+" DATA";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
+    const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
     ctx.fillText("TradeBrain Terminal · "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})
-      +" IST · "+mode.toLowerCase()+" candles, not live prices · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
+      +" IST · "+({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[mode]||"sample prices")+" · no order placed · Charts by TradingView Lightweight Charts (Apache-2.0)",
       16,headH+shot.height+21);
     return out;
   }
