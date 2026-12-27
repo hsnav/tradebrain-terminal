@@ -2371,8 +2371,8 @@ function analyse(bars){
   const entry=last.close, stop=entry-1.5*a, target=entry+2.7*a;
   const rr=(target-entry)/(entry-stop);
   const setup=score>=65&&trend>=18&&rr>=1.8-1e-9;
-  const reason=setup?"Score, trend and RR gates pass":
-    score<65?`Score ${score} below 65 gate`:trend<18?"Trend gate fails":"RR gate fails";
+  const reason=setup?"Score, trend and gain-vs-risk checks pass":
+    score<65?`Score ${score} is below the 65 mark`:trend<18?"Trend check fails":"Gain-vs-risk check fails";
   return{score,parts:{trend,momentum,macd:macdPts,volume,structure},tags,rsi:r,
     atr:a,entry,stop,target,rr,setup,reason,last,changePct:(last.close-bars[i-1].close)/bars[i-1].close*100};
 }
@@ -5447,11 +5447,11 @@ function drawingLabelBase(sym,d){
   if(d.kind==="hline")return `H-line @ ${fmt(d.price)}`;
   if(d.kind==="regchan"){
     const st=sym===state.symbol?regChanStats(d):null;
-    if(st)return `Regression channel · ${st.n} bars · slope ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle · R ${st.pearson.toFixed(2)} · last ${st.z>=0?"+":""}${st.z.toFixed(1)}σ`;
+    if(st)return `Regression channel · ${st.n} candles · slope ${st.slopePct>=0?"+":""}${st.slopePct.toFixed(2)}% per candle · R ${st.pearson.toFixed(2)} · last ${st.z>=0?"+":""}${st.z.toFixed(1)}σ`;
     return `Regression channel · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
   if(d.kind==="frvp"){
     const st=sym===state.symbol?frvpStats(d):null;
-    if(st)return `Fixed-range volume profile · ${st.n} bars · POC ${fmt(st.pocPrice)} · VAH ${fmt(st.vah)} · VAL ${fmt(st.val)} · last ${st.pos} (${st.pocDistPct>=0?"+":""}${st.pocDistPct.toFixed(1)}% vs POC)`;
+    if(st)return `Busiest-price view · ${st.n} candles · busiest price ₹${fmt(st.pocPrice)} · busy range ₹${fmt(st.val)}–₹${fmt(st.vah)} · last ${st.pos} (${st.pocDistPct>=0?"+":""}${st.pocDistPct.toFixed(1)}% vs busiest price)`;
     return `Fixed-range volume profile · ${new Date(Math.min(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})} – ${new Date(Math.max(d.a.time,d.b.time)*1000).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"UTC"})}`}
   if(d.kind==="gann"&&d.b){
     const st=gannStats(d);
@@ -6287,19 +6287,19 @@ chart.subscribeClick(param=>{
         :kind==="regchan"?(()=>{const st=regChanStats(d);
             if(window.tbRound35Stats){window.tbRound35Stats.drawn++;window.tbRound35Stats.last="regchan:done"}
             return st?("Regression channel fitted on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
-              " bars — slope "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, Pearson R "+st.pearson.toFixed(2)+
+              " candles — slope "+(st.slopePct>=0?"+":"")+st.slopePct.toFixed(2)+"% per candle, Pearson R "+st.pearson.toFixed(2)+
               ", σ "+fmt(st.sigma)+", last close "+(st.z>=0?"+":"")+st.z.toFixed(1)+
               "σ from midline. Bands ±1σ/±2σ, dashed = extension to latest candle. Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
               :"Regression channel saved."})()
         :kind==="frvp"?(()=>{const st=frvpStats(d);
             if(window.tbRound36Stats){window.tbRound36Stats.drawn++;window.tbRound36Stats.last="frvp:done"}
-            return st?("Fixed-range volume profile on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
-              " bars — POC "+fmt(st.pocPrice)+", value area "+fmt(st.val)+"–"+fmt(st.vah)+
-              " ("+st.vaShare.toFixed(0)+"% of range volume), last close "+st.pos+
-              " ("+(st.pocDistPct>=0?"+":"")+st.pocDistPct.toFixed(1)+"% vs POC). "+
-              "Volume spread across each bar's high–low — approximation, not tick data. "+
+            return st?("Busiest-price view on "+st.n+" "+DataAdapter.mode(state.symbol).toLowerCase()+
+              " candles — busiest price ₹"+fmt(st.pocPrice)+", busy range ₹"+fmt(st.val)+"–₹"+fmt(st.vah)+
+              " ("+st.vaShare.toFixed(0)+"% of the trading in this range), last close "+st.pos+
+              " ("+(st.pocDistPct>=0?"+":"")+st.pocDistPct.toFixed(1)+"% vs busiest price). "+
+              "Trading spread across each candle's high–low — a close guess, not every single trade. "+
               "Delete removes it, Ctrl+Z undoes, Alt+E erases it.")
-              :"Fixed-range volume profile saved."})()
+              :"Busiest-price view saved."})()
         :kind==="hs"?(()=>{const st=hsStats(d);
             if(window.tbRound39Stats){window.tbRound39Stats.drawn++;window.tbRound39Stats.last="hs:done"}
             return st?(st.type+" drawn and saved ("+
@@ -6954,11 +6954,11 @@ function openLayouts(){
       msg="Setup updated: "+name+" — the old saved setup was replaced.";
     }else{
       state.layouts.unshift(entry);window.tbRound73Stats.saved++;
-      msg="Layout saved: "+name;
+      msg="Chart setup saved: "+name;
       if(state.layouts.length>12){
         const dropped=state.layouts.splice(12);
         window.tbRound73Stats.dropped+=dropped.length;
-        msg+=". Oldest layout removed to keep 12: "+
+        msg+=". Oldest chart setup removed to keep 12: "+
           dropped.map(l=>l.name).join(", ")+".";
       }
     }
@@ -7130,12 +7130,12 @@ function updateDataBadge(){
     $("#statusData").textContent="Laptop program running, Zerodha login needed — showing sample prices, labelled. Tap Login needed.";
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha on the laptop.";
   }else{
-    badge.textContent=mode==="IMPORTED"?"MIXED DATA":mode+" DATA";
+    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?"Live prices":mode==="MOCK"?"Test prices":"Sample prices";
     $("#statusData").textContent=
       mode==="LIVE"?"Live prices · Kite Connect via laptop · "+freshnessText():
       mode==="MOCK"?"Test prices · laptop test feed — not real prices":
-      mode==="IMPORTED"?`MIXED · ${state.symbol} IMPORTED (${imported[state.symbol].range}) · indices + other symbols still SAMPLE`:
-      "SAMPLE · not live";
+      mode==="IMPORTED"?`Mixed prices · ${state.symbol} from your price file (${imported[state.symbol].range}) · indices and other shares still sample`:
+      "Sample prices · not live";
     $("#watchHint").textContent=
       mode==="LIVE"?"Live prices via Kite Connect on your laptop.":
       mode==="MOCK"?"Test feed from the laptop — prices are not real.":
@@ -7178,7 +7178,7 @@ function renderConfluence(){
     const dir=a.parts.trend>=18?"up":a.parts.trend<=8?"down":"";
     return`<button class="confChip ${dir} ${tf===state.tf?"active":""}" data-conf="${tf}" title="${tf} direction strength ${a.parts.trend}/30 · speed meter ${a.rsi.toFixed(0)} · ${DataAdapter.mode(state.symbol).toLowerCase()} prices"><span class="dot2"></span>${tf} <span class="ctag">${({"UPTREND":"going up","WEAK TREND":"weak","SIDEWAYS":"sideways","BREAKOUT WATCH":"near recent high","EMA PULLBACK":"near average","OVERBOUGHT":"risen fast","OVERSOLD":"fallen fast"}[a.tags[0]]||a.tags[0]||"")}</span> <span class="cs">${a.score}</span></button>`});
   const agree=tfs.filter(tf=>analyseSymbol(state.symbol,tf).parts.trend>=18).length;
-  el.innerHTML=`<span class="clbl">Timeframes agreeing</span>${parts.join("")}<span class="cnote">${agree} of 3 timeframes trending up · ${DataAdapter.mode(state.symbol).toLowerCase()} prices</span>`;
+  el.innerHTML=`<span class="clbl">Candle sizes agreeing</span>${parts.join("")}<span class="cnote">${agree} of 3 candle sizes going up · ${DataAdapter.mode(state.symbol).toLowerCase()} prices</span>`;
   el.querySelectorAll("[data-conf]").forEach(b=>b.addEventListener("click",()=>loadSymbol(state.symbol,b.dataset.conf)));
 }
 function openScoreBreakdown(){
@@ -7437,7 +7437,7 @@ function renderSearch(){
   searchSel=clamp(searchSel,0,Math.max(res.length-1,0));
   drop.innerHTML=res.length?res.map(([s,n],i)=>
     `<button data-sym="${s}" class="${i===searchSel?"sel":""}"><span><b>${s}</b></span><span class="nm">${n}</span></button>`).join("")
-    :`<button disabled><span class="nm">No match — try a symbol from your watchlists</span></button>`;
+    :`<button disabled><span class="nm">No match — try a share from your lists</span></button>`;
   drop.classList.add("open");
   drop.querySelectorAll("button[data-sym]").forEach(b=>b.addEventListener("click",()=>{
     loadSymbol(b.dataset.sym);drop.classList.remove("open");$("#search").value="";$("#search").blur()}));
@@ -7904,7 +7904,7 @@ function localAnalysisPack(){
        "Verify live price in Kite before any order; Muse places no orders."),
     capital:state.capital,risk_pct:state.riskPct,
     regime:{label,permits,breadth_above_ema50:above+" of 13",advancers:adv+" of 13",
-      index_points:idxPts+" of 2",volatility:"see ATR% per symbol"},
+      index_points:idxPts+" of 2",volatility:"see daily movement % for each share"},
     verdict:passing.length?"SETUPS_AVAILABLE":"NO_TRADE",
     setups_passing_gates:passing,
     watch_setups:setups.filter(s=>s.verdict!=="SETUP").slice(0,6),
@@ -8474,10 +8474,10 @@ function openCallCard(p){
     $("#wiCapV").textContent=fmt(cap,0);$("#wiRiskV").textContent=risk;
     $("#wiShiftV").textContent=shift;
     const w=lcWhatIf(p.entry,p.stop,p.target1,cap,risk,shift);
-    $("#wiOut").innerHTML=`Entry ₹${fmt(w.entry)} · Qty <b>${w.qty}</b> · Capital ₹${fmt(w.capital_needed,0)} · `+
-     `Max loss <b>₹${fmt(w.max_loss,0)}</b> · Net RR <b>1:${w.net_rr.toFixed(2)}</b> · `+
-     `Breakeven move ${w.breakeven_move_pct.toFixed(2)}%`+
-     (w.net_rr<1.8?` <span class="warn">— below 1:1.8 gate at this entry</span>`:"");
+    $("#wiOut").innerHTML=`Buy near ₹${fmt(w.entry)} · Shares <b>${w.qty}</b> · Money needed ₹${fmt(w.capital_needed,0)} · `+
+     `Most you can lose <b>₹${fmt(w.max_loss,0)}</b> · Gain vs risk after charges <b>${w.net_rr<0?"charges are more than the possible gain":"1:"+w.net_rr.toFixed(2)}</b> · `+
+     `Move needed to break even ${w.breakeven_move_pct.toFixed(2)}%`+
+     (w.net_rr<1.8?` <span class="warn">— below our 1.8 rule at this buy price</span>`:"");
   };
   ["wiCap","wiRisk","wiShift"].forEach(id=>$("#"+id).addEventListener("input",paintWi));
   paintWi();
@@ -9303,17 +9303,17 @@ function renderBacktest(){
       drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
       if(window.innerWidth<=900)$("#btOut").scrollIntoView({behavior:"smooth",block:"start"});
       const pcard=[
-        "TradeBrain portfolio backtest report card",
+        "TradeBrain many-shares test report card",
         "========================================",
-        `Universe: ${r.syms.length} tradable shares (ULTRATECH watch-only excluded), max 2 positions, correlation >= 0.70 signals skipped`,
-        `Strategy: ${strategy==="ema"?`EMA ${opts.emaFast}/${opts.emaSlow} crossover`:`RSI ${opts.rsiPeriod} buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-        `Capital: Rs ${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
-        `Final equity: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · win rate ${r.winRate.toFixed(0)}% · profit factor ${r.pf===Infinity?"inf":r.pf.toFixed(2)} · max drawdown ${r.maxDD.toFixed(1)}%`,
-        `Skipped signals: ${r.skippedFull} both slots full · ${r.skippedCorr} correlated · ${r.skippedCash} below one share`,
+        `Shares tested: ${r.syms.length} tradable shares (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
+        `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
+        `Money tested with: Rs ${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
+        `Money at the end: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
+        `Skipped chances: ${r.skippedFull} both places full · ${r.skippedCorr} moved together with an open trade · ${r.skippedCash} not enough money for one share`,
         (()=>{const mc=monteCarlo(r.trades.map(t=>t.pnl),capital);
-          return mc?`Monte Carlo (${mc.paths} reshuffles): median Rs ${fmt(mc.median,0)} · p5 Rs ${fmt(mc.p5,0)} · p95 Rs ${fmt(mc.p95,0)} · ruin risk ${mc.ruinPct.toFixed(1)}% · paths below start ${mc.negPct.toFixed(0)}%`
-                   :"Monte Carlo: fewer than 5 trades, not run."})(),
-        "Assumptions: long-only, signal on confirmed close, fill at next open, Indian costs, trailing correlation gate, no lookahead.",
+          return mc?`Luck check (${mc.paths} reshuffles of the same trades): middle result Rs ${fmt(mc.median,0)} · bad-luck end Rs ${fmt(mc.p5,0)} · good-luck end Rs ${fmt(mc.p95,0)} · chance of losing it all ${mc.ruinPct.toFixed(1)}% · reshuffles ending below the start ${mc.negPct.toFixed(0)}%`
+                   :"Luck check: fewer than 5 trades, not run."})(),
+        "How it was tested: buy side only, decision on the closing price, filled at the next open, Indian charges included, shares moving together skipped, no peeking at future prices.",
         "WARNING: labelled sample or imported candles — this proves the working and the sizing discipline, not an edge.",
         "No order was placed. Draft only."].join("\n");
       const btns=document.createElement("div");btns.className="btnRow";btns.style.maxWidth="520px";
@@ -9322,7 +9322,7 @@ function renderBacktest(){
       $("#btOut").appendChild(btns);
       $("#btCardDl").onclick=()=>download("tradebrain-portfolio-report-card.txt",pcard,"text/plain");
       $("#btCardCopy").onclick=async()=>{try{await navigator.clipboard.writeText(pcard);
-        toast("Portfolio report card copied.")}catch(e){toast("Copy was blocked here — download the card instead.","warn")}};
+        toast("Many-shares report card copied.")}catch(e){toast("Copy was blocked here — download the card instead.","warn")}};
       return;
     }
     const bars=DataAdapter.getBars(sym,"1D");
@@ -9368,16 +9368,16 @@ function renderBacktest(){
     const card=[
       "TradeBrain strategy report card",
       "==============================",
-      `Symbol: ${sym} (${DataAdapter.mode(sym)} daily candles, ${bars.length} bars)`,
-      `Strategy: ${strategy==="ema"?`EMA ${opts.emaFast}/${opts.emaSlow} crossover`:`RSI ${opts.rsiPeriod} buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-      `Capital: Rs ${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
-      `Final equity: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
-      `Trades: ${r.trades.length} · win rate ${r.winRate.toFixed(0)}% · profit factor ${r.pf===Infinity?"inf":r.pf.toFixed(2)} · max drawdown ${r.maxDD.toFixed(1)}%`,
-      `Walk-forward: first half ${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}% (${h1.trades.length} trades) · second half ${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}% (${h2.trades.length} trades)`,
-      "Assumptions: long-only, signal on confirmed close, fill at next open, Indian costs included, stop/target from bar range with gap-at-open exits.",
+      `Share: ${sym} (${DataAdapter.mode(sym).toLowerCase()} daily candles, ${bars.length} candles)`,
+      `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
+      `Money tested with: Rs ${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · exit if wrong ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
+      `Money at the end: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
+      `Trades: ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
+      `Honesty check — first half ${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}% (${h1.trades.length} trades) · second half ${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}% (${h2.trades.length} trades)`,
+      "How it was tested: buy side only, decision on the closing price, filled at the next open, Indian charges included, exit/target from the candle range with gap-at-open exits.",
       DataAdapter.mode(sym)==="SAMPLE"
         ?"WARNING: sample candles — this proves the working, not an edge. Bring real price files from Data & backup before trusting any number."
-        :"Imported bars — still past data. Past simulation does not guarantee future returns.",
+        :"Imported candles — still past prices. A past test does not guarantee future returns.",
       "No order was placed. Draft only."].join("\n");
     const btns=document.createElement("div");btns.className="btnRow";btns.style.maxWidth="520px";
     btns.innerHTML=`<button class="btn" id="btCardDl">Download report card</button>
@@ -9713,16 +9713,16 @@ function equityCharges(entry,exit,qty,product){
 }
 function openChargesCalc(){
   const a=analyse(visible()),price=a.last.close;
-  openModal(`<h2>Position size · charges · breakeven</h2>
-   <p>For ${state.symbol} on ${DataAdapter.mode(state.symbol).toLowerCase()} candles. Charges are indicative Indian equity costs — your broker contract note is the truth. Nothing is ordered from here.</p>
+  openModal(`<h2>Shares, charges and break-even</h2>
+   <p>For ${state.symbol} on ${DataAdapter.mode(state.symbol).toLowerCase()} candles. Charges are close Indian estimates — your broker's bill is the final truth. Nothing is ordered from here.</p>
    <div class="frow">
-     <div class="field"><label>Entry ₹</label><input id="ccEntry" type="number" step="0.05" value="${price.toFixed(2)}"></div>
-     <div class="field"><label>Stop ₹</label><input id="ccStop" type="number" step="0.05" value="${a.stop.toFixed(2)}"></div>
+     <div class="field"><label>Buy at ₹</label><input id="ccEntry" type="number" step="0.05" value="${price.toFixed(2)}"></div>
+     <div class="field"><label>Exit if wrong ₹</label><input id="ccStop" type="number" step="0.05" value="${a.stop.toFixed(2)}"></div>
    </div>
    <div class="frow">
      <div class="field"><label>Target ₹</label><input id="ccTarget" type="number" step="0.05" value="${a.target.toFixed(2)}"></div>
-     <div class="field"><label>Product</label><select id="ccProduct">
-       <option value="delivery">Delivery (swing)</option><option value="intraday">Intraday</option></select></div>
+     <div class="field"><label>Keep how long?</label><select id="ccProduct">
+       <option value="delivery">Keep for days</option><option value="intraday">Same day only</option></select></div>
    </div>
    <div class="frow">
      <div class="field"><label>Money you have ₹</label><input id="ccCapital" type="number" step="500" value="${state.capital}"></div>
@@ -9730,7 +9730,7 @@ function openChargesCalc(){
    </div>
    <div id="ccOut"></div>
    <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button>
-   <button class="btn primary" id="ccPaper">Send sized plan to paper</button></div>`);
+   <button class="btn primary" id="ccPaper">Open this as a practice trade</button></div>`);
   const read=()=>({entry:+$("#ccEntry").value,stop:+$("#ccStop").value,target:+$("#ccTarget").value,
     product:$("#ccProduct").value,capital:+$("#ccCapital").value||state.capital,
     riskPct:+$("#ccRisk").value||state.riskPct});
@@ -9744,22 +9744,22 @@ function openChargesCalc(){
     const beQty=qty>0?equityCharges(v.entry,v.entry,qty,v.product).total/qty:0;
     const be=v.entry+beQty;
     $("#ccOut").innerHTML=qty<=0
-      ?`<div class="empty"><b>Quantity is zero</b>Risk budget ₹${fmt(m.riskAmt,0)} does not cover one share's stop distance ₹${fmt(Math.abs(v.entry-v.stop))}. Widen capital, risk %, or pick a cheaper share — do not shrink the stop to force it.</div>`
+      ?`<div class="empty"><b>No shares fit</b>Your risk limit ₹${fmt(m.riskAmt,0)} does not cover even one share's exit distance ₹${fmt(Math.abs(v.entry-v.stop))}. Add money, raise the risk %, or pick a cheaper share — do not move the exit closer just to force it.</div>`
       :`<div class="statGrid">
-        <div class="stat"><div class="k">Quantity</div><div class="v">${qty}</div></div>
-        <div class="stat"><div class="k">Position value</div><div class="v">₹${fmt(qty*v.entry,0)}</div></div>
-        <div class="stat"><div class="k">Gross RR</div><div class="v">1:${m.rr.toFixed(2)}</div></div>
-        <div class="stat"><div class="k">Net RR after charges</div><div class="v ${netS<0&&netT/Math.abs(netS)>=1.8?"up":"down"}">1:${netS<0?(netT/Math.abs(netS)).toFixed(2):"—"}</div></div>
-        <div class="stat"><div class="k">Breakeven price</div><div class="v">₹${fmt(be)}</div></div>
-        <div class="stat"><div class="k">Move to breakeven</div><div class="v">${(be/v.entry*100-100).toFixed(3)}%</div></div>
-        <div class="stat"><div class="k">Net at target</div><div class="v ${netT>=0?"up":"down"}">${netT>=0?"+":""}₹${fmt(netT,0)}</div></div>
-        <div class="stat"><div class="k">Net at stop</div><div class="v down">₹${fmt(netS,0)}</div></div>
+        <div class="stat"><div class="k">Shares</div><div class="v">${qty}</div></div>
+        <div class="stat"><div class="k">Money needed</div><div class="v">₹${fmt(qty*v.entry,0)}</div></div>
+        <div class="stat"><div class="k">Gain vs risk before charges</div><div class="v">1:${m.rr.toFixed(2)}</div></div>
+        <div class="stat"><div class="k">Gain vs risk after charges</div><div class="v ${netS<0&&netT/Math.abs(netS)>=1.8?"up":"down"}">1:${netS<0?(netT/Math.abs(netS)).toFixed(2):"—"}</div></div>
+        <div class="stat"><div class="k">Price where you break even</div><div class="v">₹${fmt(be)}</div></div>
+        <div class="stat"><div class="k">Move needed to break even</div><div class="v">${(be/v.entry*100-100).toFixed(3)}%</div></div>
+        <div class="stat"><div class="k">Profit at target, after charges</div><div class="v ${netT>=0?"up":"down"}">${netT>=0?"+":""}₹${fmt(netT,0)}</div></div>
+        <div class="stat"><div class="k">Loss at exit, after charges</div><div class="v down">−₹${fmt(Math.abs(netS),0)}</div></div>
       </div>
-      <p style="font-size:11.5px;color:var(--muted);line-height:1.7">Round-trip charges at target <b style="color:var(--text)">₹${fmt(chT.total)}</b> —
-      brokerage ₹${fmt(chT.brokerage)} · STT ₹${fmt(chT.stt)} · exchange ₹${fmt(chT.exch)} · SEBI ₹${fmt(chT.sebi)} ·
-      stamp ₹${fmt(chT.stamp)} · GST ₹${fmt(chT.gst)}${chT.dp?" · DP ₹"+fmt(chT.dp):""}.
-      ${v.product==="delivery"?"Delivery: zero brokerage, STT both sides, DP charge on sell.":"Intraday: brokerage capped ₹20 per order, STT on sell only."}
-      Charges eat ${grossT>0?(chT.total/grossT*100).toFixed(1):"—"}% of the gross target profit at this size — small capital feels costs first, so RR must clear 1.8 <i>after</i> charges.</p>`;
+      <p style="font-size:11.5px;color:var(--muted);line-height:1.7">Buy + sell charges at target <b style="color:var(--text)">₹${fmt(chT.total)}</b> —
+      broker fee ₹${fmt(chT.brokerage)} · tax (STT) ₹${fmt(chT.stt)} · exchange fee ₹${fmt(chT.exch)} · SEBI fee ₹${fmt(chT.sebi)} ·
+      stamp duty ₹${fmt(chT.stamp)} · GST ₹${fmt(chT.gst)}${chT.dp?" · sell charge (DP) ₹"+fmt(chT.dp):""}.
+      ${v.product==="delivery"?"Keep for days: no broker fee, tax (STT) on buy and sell, small sell charge.":"Same-day: broker fee capped at ₹20 per order, tax (STT) on sell only."}
+      Charges eat ${grossT>0?(chT.total/grossT*100).toFixed(1):"—"}% of the target profit at this size — small money feels costs first, so gain vs risk must clear 1.8 <i>after</i> charges.</p>`;
     $("#ccPaper").disabled=qty<=0||META[state.symbol].flag==="WATCH ONLY";
     return{v,qty};
   };
@@ -10036,7 +10036,7 @@ function alertCondText(a){
   }
   return (ALERT_LABELS[a.type]||a.type)
     +(["emaCrossUp","emaCrossDown"].includes(a.type)?"":" "+fmt(a.value))
-    +(knownSymbol(a.symbol)?"":" (symbol not in terminal — paused, delete this alert)")
+    +(knownSymbol(a.symbol)?"":" (share not in this terminal — paused, delete this alert)")
     +(a.paused?" · paused":"");
 }
 function alertHit(a,bars){
@@ -10759,7 +10759,7 @@ function openShot(shot){
      <div>${a?`<p><b>Terminal:</b> ${shot.symbol} close ₹${fmt(a.last.close)} · score ${a.score}/100 ·
        RSI ${a.rsi.toFixed(0)} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} <span class="srcBadge">${DataAdapter.mode(shot.symbol)}</span></p>
        <p>Draft levels from terminal bars: entry ₹${fmt(a.entry)} · stop ₹${fmt(a.stop)} · target ₹${fmt(a.target)}</p>`
-       :`<p class="muted">No terminal bars for ${esc(shot.symbol)} yet — import its CSV to compare.</p>`}
+       :`<p class="muted">No prices for ${esc(shot.symbol)} here yet — add its price file in Data & backup to compare.</p>`}
        ${[["trend","Trend is clear (higher highs/lows or the reverse)"],
           ["sr","Support/resistance levels are visible"],
           ["volume","Volume confirms the move"],
@@ -10778,7 +10778,7 @@ function openShot(shot){
   $$("#modalBox [data-shot-check]").forEach(c=>c.addEventListener("change",()=>{
     shot.checks=shot.checks||{};shot.checks[c.dataset.shotCheck]=c.checked;persist()}));
   $("#shotLoad").onclick=()=>{closeModal();if(META[shot.symbol])loadSymbol(shot.symbol);
-    else toast("Import "+shot.symbol+" CSV first — no terminal bars yet.","warn")};
+    else toast("Add "+shot.symbol+" prices from a file first — none here yet.","warn")};
   $("#shotPlan").onclick=()=>{
     const entry=+$("#shotEntry").value,stop=+$("#shotStop").value,target=+$("#shotTarget").value;
     if(!(entry>0&&stop>0&&target>entry)){toast("Type entry, stop and a target above entry — levels come from your reading, not OCR.","warn");return}
@@ -10789,9 +10789,9 @@ function openShot(shot){
 }
 function handleShotFile(file){
   if(!file||!file.type.startsWith("image/")){toast("Drop a chart screenshot image (PNG/JPG).","warn");return}
-  const sym=(prompt("Symbol in this screenshot? e.g. CUPID",state.symbol)||"").trim().toUpperCase();
-  if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){toast("Screenshot not saved — symbol needed.","warn");return}
-  const tf=(prompt("Timeframe in this screenshot? e.g. 15m / 1D","1D")||"1D").trim();
+  const sym=(prompt("Share in this screenshot? e.g. CUPID",state.symbol)||"").trim().toUpperCase();
+  if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){toast("Screenshot not saved — share name needed.","warn");return}
+  const tf=(prompt("Candle size in this screenshot? e.g. 15m / 1D","1D")||"1D").trim();
   const img=new Image();const url=URL.createObjectURL(file);
   img.onload=()=>{const scale=Math.min(1,1280/img.width);
     const cv=document.createElement("canvas");
@@ -10882,11 +10882,11 @@ function tbWsCleanValue(key,value,adjusted){
     try{
       const u=new URL(String(value||""));
       if(!["http:","https:"].includes(u.protocol)||u.username||u.password)
-        throw new Error("bad backend URL");
+        throw new Error("bad laptop address");
       const clean=(u.origin+u.pathname).replace(/\/+$/,"");
-      if(clean!==value)adjusted.push("backend address");
+      if(clean!==value)adjusted.push("laptop address");
       return clean;
-    }catch(e){adjusted.push("backend address");return "http://127.0.0.1:8765"}
+    }catch(e){adjusted.push("laptop address");return "http://127.0.0.1:8765"}
   }
   if(key==="dataSource"){
     if(value==="sample"||value==="live")return value;
@@ -10964,7 +10964,7 @@ $("#wsFile").addEventListener("change",e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
   const refuse=msg=>{window.tbRound76Stats.refused++;toast(msg,"err")};
   if(file.size>TB_WORKSPACE_MAX_BYTES){
-    refuse(`Restore refused: workspace file is ${tbWsSize(file.size)}, over the 25 MB limit. Current saved data is unchanged.`);
+    refuse(`Restore stopped: that backup file is ${tbWsSize(file.size)}, over the 25 MB limit. Your current saved data is unchanged.`);
     return;
   }
   file.text().then(text=>{
@@ -10972,7 +10972,7 @@ $("#wsFile").addEventListener("change",e=>{
     try{payload=JSON.parse(text)}
     catch(err){refuse("Restore failed: that file is not valid JSON. Current saved data is unchanged.");return}
     if(!tbWsPlain(payload)||payload.app!=="TradeBrain Terminal"||!tbWsPlain(payload.data)){
-      refuse("Restore failed: not a TradeBrain workspace file. Current saved data is unchanged.");return}
+      refuse("Restore stopped: that is not a TradeBrain backup file. Your current saved data is unchanged.");return}
     if("version" in payload){
       if(typeof payload.version!=="number"||!isFinite(payload.version)||payload.version<0){
         refuse("Restore refused: workspace version is unreadable. Current saved data is unchanged.");return}
@@ -11008,7 +11008,7 @@ $("#wsFile").addEventListener("change",e=>{
       adjusted.length?`Adjusted for safety: ${adjusted.join(", ")}.`:"",
       backendEntry||sourceEntry
         ?`After restore: backend ${backendEntry?JSON.parse(backendEntry.raw):"(unchanged default)"} · data source ${sourceEntry?String(JSON.parse(sourceEntry.raw)).toUpperCase():"(not in backup)"}.`:"",
-      `This replaces ${currentCount} current saved section(s). Export the current workspace first if you want a way back.`
+      `This replaces ${currentCount} part(s) of your current saved data. Save a backup of your current data first if you want a way back.`
     ].filter(Boolean);
     if(!confirm(lines.join("\n"))){
       window.tbRound76Stats.cancelled++;
@@ -11418,14 +11418,14 @@ const PALETTE_ACTIONS=[
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
  ["Magnet snap on/off","magnet",()=>$("#magnetBtn").click()],
- ["Charges and breakeven calculator","charges",()=>openChargesCalc()],
+ ["Trading charges — gain after charges and break-even","charges trading",()=>openChargesCalc()],
  ["IPO tracker","ipo",()=>openTab("ipo")],
  ["Capital goal tracker","goal",()=>openTab("paper")],
- ["Saved scanner screens","screens",()=>openTab("scanner")],
+ ["Saved Find-shares filters","screens",()=>openTab("scanner")],
  ["Portfolio backtest (best shares)","portfolio",()=>openTab("backtest")],
  ["Monte Carlo sequence luck","montecarlo",()=>openTab("backtest")],
  ["Import Zerodha tradebook","tradebook",()=>openTab("data")],
- ["Live backend connect","live",()=>setDataSource("live")],
+ ["Connect live prices (laptop)","live",()=>setDataSource("live")],
  ["Sample mode","sample",()=>setDataSource("sample")],
  ["Zerodha login (on your laptop)","login",()=>window.open(backendBase()+"/auth/kite/login","_blank")],
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
@@ -11583,7 +11583,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday121";
+const TB_VERSION="2026.12.27-sunday122";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11598,17 +11598,17 @@ function istParts(now=new Date()){
 }
 const INTRADAY_PHASES=[
  {id:"preopen",label:"Pre-open plan",from:540,to:555,allow:false,
-  guide:"Plan only. Mark opening-range and VWAP levels, size the paper trade, no entries yet."},
+  guide:"Plan only. Mark the first-15-minutes range and today's average price, decide the size, no practice trades yet."},
  {id:"observe",label:"Observe · no chase",from:555,to:570,allow:false,
-  guide:"Opening range forms (first 15 minutes). Observe only — chasing the first move is blocked."},
- {id:"prime",label:"Prime window",from:570,to:690,allow:true,
-  guide:"Best intraday window. Paper setups may trigger if every gate passes."},
+  guide:"The first 15 minutes are forming. Watch only — chasing the first move is blocked."},
+ {id:"prime",label:"Main window",from:570,to:690,allow:true,
+  guide:"Best same-day window. A practice trade may open only if every check passes."},
  {id:"slow",label:"Slow window",from:690,to:810,allow:false,
-  guide:"Midday drift. No new intraday paper entries — ranges lie and charges eat small moves."},
- {id:"second",label:"Second leg",from:810,to:900,allow:true,
-  guide:"Afternoon leg. Paper setups may trigger again if every gate passes."},
- {id:"squareoff",label:"Square-off window",from:900,to:930,allow:false,
-  guide:"No new entries. Square off open intraday paper positions by 15:15 IST."},
+  guide:"Slow midday hours. No new same-day practice trades — small moves lie and charges eat them."},
+ {id:"second",label:"Second window",from:810,to:900,allow:true,
+  guide:"Afternoon window. A practice trade may open again only if every check passes."},
+ {id:"squareoff",label:"Close-by window",from:900,to:930,allow:false,
+  guide:"No new practice trades. Close open same-day practice trades by 3:15 PM IST."},
 ];
 function intradayPhase(parts=istParts()){
   if(parts.day===0||parts.day===6)
@@ -11806,12 +11806,12 @@ function openIntradayPaper(setupId){
   if(s.verdict!=="SETUP"){toast("No trade — checks failed: "+s.reasons.join("; "),"warn");return}
   const counter=intradayCounter();
   if(counter.count>=INTRADAY_MAX_PAPER){
-    toast("Daily cap hit: "+INTRADAY_MAX_PAPER+" intraday PAPER trades already today. No more intraday entries.","warn");return}
+    toast("Daily limit reached: "+INTRADAY_MAX_PAPER+" same-day practice trades already today. No more today.","warn");return}
   const before=state.paper.length;
   openPaper({symbol:state.symbol,side:"long",qty:s.qty,entry:s.entry,stop:s.stop,
     target:s.target,intraday:true,tag:"intraday",engine:s.engine,
     squareOff:INTRADAY_SQUARE_OFF,
-    note:"INTRADAY PAPER · "+s.engine+" · square-off "+INTRADAY_SQUARE_OFF+" IST"});
+    note:"Same-day practice · "+s.engine+" · close by "+INTRADAY_SQUARE_OFF+" IST"});
   if(state.paper.length>before){
     counter.count+=1;store.set("intradayPaper",counter);
     toast("Same-day practice trade recorded ("+counter.count+"/"+INTRADAY_MAX_PAPER+
@@ -11825,7 +11825,7 @@ function closeIntradayPaper(id){
   if(!p)return;
   const ctx=intradayContext(p.symbol);
   p.status="closed";p.exit=ctx?ctx.last:currentPrice(p.symbol);
-  p.note=(p.note||"INTRADAY PAPER")+" · squared off manually";
+  p.note=(p.note||"Same-day practice")+" · closed by you";
   p.closedAt=new Date().toISOString();
   store.set("paper",state.paper);updateBadges();
   toast("Same-day practice "+p.symbol+" closed at ₹"+fmt(p.exit)+
@@ -12015,7 +12015,7 @@ async function fetchMorningBackend(snapshot,force=false){
     morningBackend={snapshot,data,at:Date.now(),err:""};
   }catch(e){
     morningBackend={snapshot,data:null,at:Date.now(),
-      err:"backend down or endpoint missing — local labelled scan shown"};
+      err:"laptop program not reachable — the list below is from this page and labelled"};
   }
   if(activeTab==="intraday"){
     const ae=document.activeElement;
@@ -12029,11 +12029,11 @@ function morningBackendNote(snapshot){
   if(state.dataSource!=="live")
     return "Sample or imported prices — this list uses the prices on this screen; the laptop was not checked.";
   if(morningBackend.snapshot===snapshot&&morningBackend.data)
-    return "Backend /api/morning-scan "+snapshot+" · "+
+    return "Laptop morning scan "+snapshot+" · "+
       String(morningBackend.data.source||"backend").toUpperCase()+
       (morningBackend.data.paper_only===false?"":" · paper only")+
       " · fetched "+new Date(morningBackend.at).toLocaleTimeString("en-IN")+".";
-  if(morningBackend.err)return "Morning-scan backend unavailable ("+morningBackend.err+").";
+  if(morningBackend.err)return "Laptop morning scan not available ("+morningBackend.err+").";
   return "Laptop morning scan not fetched yet — local labelled scan shown.";
 }
 const MORNING_CHECKLIST=[
@@ -12416,10 +12416,10 @@ async function syncInbox(){
     await backendFetch("/api/alerts/inbox",{method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({items:local.slice(0,100)}),timeout:5000});
-    inboxSyncNote="Backend inbox synced "+new Date().toLocaleTimeString("en-IN")+
+    inboxSyncNote="Alerts synced with the laptop "+new Date().toLocaleTimeString("en-IN")+
       " · local copy kept either way.";
   }catch(e){
-    inboxSyncNote="Backend inbox sync unavailable (backend down or endpoint missing) — local inbox only, nothing lost.";
+    inboxSyncNote="Could not sync alerts with the laptop (program not reachable) — alerts on this page only, nothing lost.";
   }
   if(activeTab==="alerts"){
     const el=$("#inboxSyncNote");if(el)el.textContent=inboxSyncNote;
@@ -12722,13 +12722,12 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   A raw code line that could show in the plan box
-   is fixed. Dates everywhere read in plain words
-   (27 Dec 2026), never 2026-12-27. A same-day plan
-   whose charges eat more than the gain now says so
-   in words, not 1:-0.22. The Apps menu now lists
-   every screen, and the ranked table shows ₹ and %
-   on its numbers.</p>
+   Leftover technical words are gone from the
+   charges box, same-day guides, drawing labels,
+   backup messages and laptop messages — every
+   screen now uses the same plain words, and the
+   gain-after-charges truth reads the same
+   everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12904,8 +12903,8 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
     const mwrap=document.createElement("div");mwrap.style.position="relative";
     const mmenu=document.createElement("div");mmenu.id="bottomMoreMenu";mmenu.className="toolsMenuCls";mmenu.style.bottom="calc(100% + 6px)";
     mmenu.style.top="auto";mmenu.style.left="0";mmenu.style.right="auto";
-    [["universe","Universe"],["desk","Morning check"],["backtest","Backtest"],
-     ["options","Options Sim"],["data","Data"],["report","Today’s report"]].forEach(([tab,label])=>{
+    [["universe","All shares"],["desk","Morning check"],["backtest","Test old days"],
+     ["options","Options practice"],["data","Data & backup"],["report","Today’s report"]].forEach(([tab,label])=>{
       const b=document.createElement("button");b.textContent=label;
       b.addEventListener("click",()=>{mmenu.classList.remove("open");openTab(tab)});
       mmenu.appendChild(b)});
@@ -12965,7 +12964,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   shorten();
   const wl=$("#wlTabs");
   if(wl)new MutationObserver(()=>shorten()).observe(wl,{childList:true});
-  const add=$("#wlAddSym");if(add)add.placeholder="Search & add symbol";
+  const add=$("#wlAddSym");if(add)add.placeholder="Search & add a share";
   /* mobile nav: Watchlist / Plans / Chart / Paper / More */
   const nav=$$("#mobileNav button");
   const labels=[["watch","Watchlist"],["plans","Plans"],["chart","Chart"],["paper","Paper"],["more","More"]];
@@ -13112,9 +13111,9 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
         <div class="dashCard"><h3>Positions <button data-dash="plans">Plans</button></h3>
           <div class="dashBig">${active.length} <small>active plan${active.length===1?"":"s"}</small></div>
           <div class="dashRows">
-            <div class="dashRow"><span>Approved, waiting trigger</span><b>${approved.length}</b></div>
-            <div class="dashRow"><span>Ideas on desk</span><b>${ideas.length}</b></div>
-            ${active.slice(0,2).map(x=>`<button class="dashRow" data-dash-sym="${x.symbol}"><span>${x.symbol} · entry ${fmt(x.entry)}</span><b>stop ${fmt(x.stop)}</b></button>`).join("")}
+            <div class="dashRow"><span>Approved, waiting for price</span><b>${approved.length}</b></div>
+            <div class="dashRow"><span>Ideas saved</span><b>${ideas.length}</b></div>
+            ${active.slice(0,2).map(x=>`<button class="dashRow" data-dash-sym="${x.symbol}"><span>${x.symbol} · buy near ₹${fmt(x.entry)}</span><b>exit if wrong ₹${fmt(x.stop)}</b></button>`).join("")}
           </div></div>
         <div class="dashCard"><h3>Market overview <button data-dash="desk">Morning check</button></h3>
           <div class="dashRows" style="border-top:0;margin-top:0">
@@ -13594,7 +13593,7 @@ function renderIndices(){
   idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
     `<span class="kxSampleTag" title="Index values on ${idxMode} prices — not live quotes" hidden>${idxMode}</span>`;
   idxStrip.querySelectorAll(".kxIdx").forEach((el,i)=>{el.style.cursor="pointer";
-    el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" bars — click for chart";
+    el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" candles — click for chart";
     el.addEventListener("click",()=>loadSymbol(i?"SENSEX":"NIFTY"))});
 }
 const mark=document.createElement("button");mark.className="kxMark";mark.title="TradeBrain — Dashboard";
@@ -13961,7 +13960,7 @@ function renderDashboardKx(){
    <h2 class="kxHi">Hi, Vansh</h2><div class="kxHiRule"></div>
    <p class="tbFirstStep">${(typeof currentTab==="function"&&["wl5","wl6","wl7","wl8"].includes(currentTab())&&!(wlUserLists()[currentTab()]||[]).length)?"Your Watchlist "+currentTab().slice(2)+" on the left is empty — search there to add shares, or tap 1 below it for the best shares. Practice money on sample prices; no real order is ever placed here.":"Practice money on sample prices — <span class=\"tbDeskOnly\">tap any share on the left</span><span class=\"tbMobOnly\">tap Watchlist below, then any share</span> to see its chart. No real order is ever placed here."}</p>
    <div class="kxStrip"><span class="kxStripTitle">Morning check</span>
-    <span class="kxStripItem">${setups.length?(setups.every(r=>r.gate.netRR<1.8-1e-9)?`<b>${setups.length} share${setups.length===1?"":"s"}</b> almost ready — charges eat the gain at this size · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`:`<b>${setups.length} share${setups.length===1?"":"s"}</b> look${setups.length===1?"s":""} ready today · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`):`<b>No trade today</b> · no share looks ready`}</span>
+    <span class="kxStripItem">${setups.length?(setups.every(r=>r.gate.netRR<1.8-1e-9)?`<b>${setups.length} share${setups.length===1?"":"s"}</b> almost ready — charges eat the gain at this size · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`:`<b>${setups.length} share${setups.length===1?"":"s"}</b> ready today — gain after charges passes · best <b>${top[0].sym}</b>, score ${top[0].a.score}/100`):`<b>No trade today</b> · no share passes the checks`}</span>
     <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
     <span class="kxStripItem">Average score <b>${avg.toFixed(0)}/100</b></span>
     <button data-go="desk">Open morning check →</button></div>
@@ -14607,7 +14606,7 @@ chartCol.insertBefore(chartFlex,chartWrap);
 chartCol.insertBefore(q("#ohlc"),chartFlex);
 chartFlex.appendChild(chartWrap);
 const splitWrap=q("#splitWrap");if(splitWrap)chartFlex.appendChild(splitWrap);
-const details=document.createElement("aside");details.id="kxDetails";details.setAttribute("aria-label","Symbol details");
+const details=document.createElement("aside");details.id="kxDetails";details.setAttribute("aria-label","Share details");
 chartFlex.appendChild(details);
 /* legend overlay inside chart */
 const legend=document.createElement("div");legend.id="kxLegend";
@@ -14910,7 +14909,7 @@ function renderRangeStrip(){
   rangeStrip.innerHTML=RANGES.map(r=>
     `<button data-range="${r}" class="${kxRange===r?"active":""}">${r}</button>`).join("")+
    `<button id="kxOscToggle" class="${oscOn?"active":""}" title="Show or hide the lower chart (RSI, TB Pulse and similar)" aria-pressed="${oscOn}">Lower chart</button>`+
-   `<span class="kxRangeNote">${modeLabel()} bars · range zooms, interval stays ${TF_LABEL[state.tf]||state.tf}</span>`;
+   `<span class="kxRangeNote">${modeLabel()} candles · range zooms, candle size stays ${TF_LABEL[state.tf]||state.tf}</span>`;
   rangeStrip.querySelectorAll("[data-range]").forEach(b=>b.addEventListener("click",()=>setRange(b.dataset.range)));
   const ot=rangeStrip.querySelector("#kxOscToggle");
   if(ot)ot.addEventListener("click",()=>{
@@ -16331,7 +16330,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday121</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday122</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17462,7 +17461,7 @@ function openChooser(sym){
     const list=Array.isArray(user[tab])?user[tab]:[];
     const on=list.includes(sym);
     if(!on&&list.length>=250){
-      toast("Watchlist "+tab.slice(2)+" is full (250) — remove a symbol first.","warn");return;
+      toast("List "+tab.slice(2)+" is full (250) — remove a share first.","warn");return;
     }
     user[tab]=on?list.filter(x=>x!==sym):[...list,sym];
     store.set("userWatchlists",user);
