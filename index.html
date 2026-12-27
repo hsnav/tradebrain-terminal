@@ -1881,7 +1881,7 @@ const signedNum=(n,d=0)=>{const v=Number(n);if(!isFinite(v))return "—";
 const signedInr=(n,d=0)=>{const v=Number(n);if(!isFinite(v))return "—";
   const r=Number(v.toFixed(d));return (r>0?"+₹":r<0?"−₹":"₹")+fmt(Math.abs(r),d)};
 const engineLabel=e=>({"UPTREND":"price going up","WEAK TREND":"price direction weak",
-  "SIDEWAYS":"price moving sideways","DB-FRESH":"double bottom, neckline broken",
+  "SIDEWAYS":"price moving sideways","DB-FRESH":"double bottom, middle high crossed",
   "DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base",
   "EMA-PB":"pullback to average","LT-RECLAIM":"long-term level reclaimed",
   "TREND-PB":"trend pullback","BREAKOUT":"moving above its recent high"}[e]||e||"plan");
@@ -5593,7 +5593,7 @@ function openDrawingList(){
   const syms=Object.keys(state.drawings).filter(k=>(state.drawings[k]||[]).length);
   const activeInd=IND_DEFS.filter(([k])=>state.indicators[k]);
   openModal(`<h2>Object tree</h2>
-   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged. \u270e Label names any drawing (\u201cWeekly support\u201d) so the bar, this list and the axis title say what it is; text and callout notes get \u270e Edit text, so a typo never means delete + redraw. Empty label clears the name. Double-click a text/callout note to edit it directly.</p>
+   <p>Everything drawn on the chart: indicators on ${state.symbol} and every saved drawing across your shares. Hide keeps a drawing saved but off the chart. Lock protects it — eraser, Delete-last and Clear skip locked drawings until you Unlock. Clone duplicates a drawing shifted up 1%. Delete removes one drawing (Ctrl+Z brings it back). On the chart, click any drawing with the Cursor tool to select it — round handles appear, drag an end to reshape just that end, drag the line itself to move the whole drawing (Shift keeps it straight, Esc cancels mid-drag, Ctrl+Z undoes). Delete removes the selected drawing, not the last one. Ctrl+drag a drawing clones it (the original stays put; a locked drawing can be cloned, the copy comes unlocked). Ctrl+C copies the selected drawing, Ctrl+V pastes it 1% higher already selected. Arrow keys nudge the selected drawing (Shift = bigger step). Switching share or arming another tool clears the selection, so it can never jump onto a different drawing. Locked drawings cannot be moved, reshaped or nudged. \u270e Label names any drawing (\u201cWeekly floor\u201d) so the bar, this list and the axis title say what it is; text and callout notes get \u270e Edit text, so a typo never means delete + redraw. Empty label clears the name. Double-click a text/callout note to edit it directly.</p>
    <h3 style="margin-top:14px">Drawings</h3>
    ${syms.length?syms.map(sym=>`<h3 style="margin-top:12px">${sym} <small class="muted">${DataAdapter.mode(sym).toLowerCase()} prices</small></h3>`+
      state.drawings[sym].map((d,i)=>`<div class="layoutRow"><div class="grow"><b>${esc(safeDrawingLabel(sym,d))}</b>
@@ -7079,7 +7079,7 @@ function refreshNoteBtn(){const n=noteOf(state.symbol);
 function openNoteEditor(){
   const sym=state.symbol,n=noteOf(sym);
   openModal(`<h2>${sym} · note &amp; tag</h2>
-   <p>${META[sym].name} · ${META[sym].sector}. Saved on this device only, shown in your watchlist and in Find shares.</p>
+   <p>${META[sym].name} · ${META[sym].sector}. Saved on this device only, shown in your list and in Find shares.</p>
    <div class="field" style="margin-bottom:9px"><label>Tag</label>
      <select id="noteTag"><option value="">No tag</option>
      ${["Ready","Watching","Avoid"].map(t=>`<option ${n.tag===t?"selected":""}>${t}</option>`).join("")}</select></div>
@@ -7727,23 +7727,23 @@ function candlePatterns(bars){
   const body=Math.abs(b.close-b.open),range=Math.max(b.high-b.low,1e-9);
   const upper=b.high-Math.max(b.open,b.close),lower=Math.min(b.open,b.close)-b.low;
   const pBody=Math.abs(p.close-p.open);
-  if(body/range<.1)out.push({name:"Doji",meaning:"Open and close are nearly equal — buyers and sellers finished balanced. It describes indecision, not the next move."});
+  if(body/range<.1)out.push({name:"Doji",meaning:"The candle opened and closed at nearly the same price — buyers and sellers finished balanced. It shows hesitation, not the next move."});
   if(b.close>b.open&&p.close<p.open&&b.close>=p.open&&b.open<=p.close&&body>pBody)
-    out.push({name:"Bullish engulfing",meaning:"The latest green body fully covers the prior red body — buyers took back the prior session's range. Context and the next bar matter; it is not a reason to buy by itself."});
+    out.push({name:"Bullish engulfing",meaning:"The latest green candle fully covers the red candle before it — buyers took back yesterday's fall. The next candle matters; it is not a reason to buy by itself."});
   if(b.close<b.open&&p.close>p.open&&b.open>=p.close&&b.close<=p.open&&body>pBody)
-    out.push({name:"Bearish engulfing",meaning:"The latest red body fully covers the prior green body — sellers took back the prior session's range. Context and the next bar matter; it is not a sell signal by itself."});
+    out.push({name:"Bearish engulfing",meaning:"The latest red candle fully covers the green candle before it — sellers took back yesterday's rise. The next candle matters; it is not a reason to sell by itself."});
   if(lower>body*2&&upper<range*.18&&body/range>.08)
-    out.push({name:"Hammer shape",meaning:"A long lower wick shows price was pushed down and recovered within the bar. Near support it is worth watching; alone it predicts nothing."});
+    out.push({name:"Hammer shape",meaning:"Price was pushed far down, then recovered before the candle closed. Near a floor it is worth watching; alone it predicts nothing."});
   if(upper>body*2&&lower<range*.18&&body/range>.08)
-    out.push({name:"Shooting-star shape",meaning:"A long upper wick shows price was pushed up and rejected within the bar. Near resistance it is worth watching; alone it predicts nothing."});
+    out.push({name:"Shooting-star shape",meaning:"Price was pushed far up, then fell back before the candle closed. Near a ceiling it is worth watching; alone it predicts nothing."});
   if(b.high<p.high&&b.low>p.low)
-    out.push({name:"Inside bar",meaning:"The whole bar sits inside the prior bar's range — volatility compressed. A later break of either edge is information, not a forecast."});
+    out.push({name:"Inside candle",meaning:"The whole candle sits inside the candle before it — movement has gone quiet. A later move past either edge is information, not a forecast."});
   if(body/range>.82)
-    out.push({name:b.close>b.open?"Bullish marubozu":"Bearish marubozu",meaning:"The body fills almost the whole range with tiny wicks — one side controlled the bar from open to close."});
+    out.push({name:b.close>b.open?"Bullish marubozu":"Bearish marubozu",meaning:"One side controlled the candle from open to close, with almost no push-back."});
   if(q&&q.close<q.open&&Math.abs(p.close-p.open)<Math.abs(q.close-q.open)*.45&&b.close>b.open&&b.close>(q.open+q.close)/2)
-    out.push({name:"Morning-star shape",meaning:"A down bar, a small pause bar, then a strong up bar closing past the midpoint — a possible turn shape that still needs confirmation."});
+    out.push({name:"Morning-star shape",meaning:"A down candle, a small pause, then a strong up candle closing past the halfway mark — a possible turn that still needs the next candle to confirm."});
   if(q&&q.close>q.open&&Math.abs(p.close-p.open)<Math.abs(q.close-q.open)*.45&&b.close<b.open&&b.close<(q.open+q.close)/2)
-    out.push({name:"Evening-star shape",meaning:"An up bar, a small pause bar, then a strong down bar closing past the midpoint — a possible turn shape that still needs confirmation."});
+    out.push({name:"Evening-star shape",meaning:"An up candle, a small pause, then a strong down candle closing past the halfway mark — a possible turn that still needs the next candle to confirm."});
   return out.slice(0,3);
 }
 function windowStats(bars){
@@ -8009,9 +8009,9 @@ function briefMarkdown(p){
   if(p.setups_passing_gates?.length){p.setups_passing_gates.forEach(s=>L.push(
      `### ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · score ${s.score}/100`,
      `- Buy near ₹${fmt(s.entry)} (only if price reaches ₹${fmt(s.trigger||s.entry)}) · Exit if wrong ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
-     `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Max risk ₹${fmt(s.risk_amount,0)}`,
+     `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)}`,
      `- Why: ${String(s.reason||"").replace(/^Why:\s*/,"")}`,`- Plan fails if: ${s.invalidation}`,
-     `- Event risk: ${s.event_risk||"unknown — still to check"}`,
+     `- Result/meeting risk: ${s.event_risk||"not checked yet — check before approving"}`,
      "[RESEARCH: news/results for this share before approving]",""));}
   else{L.push("**Verdict: NO TRADE.** No share passes every check.");
     (p.no_trade_reasons||["No plan pattern found."]).forEach(r=>L.push("- "+r));L.push("");}
@@ -8030,8 +8030,8 @@ function briefMarkdown(p){
   const soon=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
   const events=(p.lifecycle?.upcoming_events||[]).filter(e=>String(e.date)<=soon);
   L.push("","## 7. Company events today / next 2 market days");
-  if(events.length)events.forEach(e=>L.push(`- ${e.symbol} · ${e.type} · ${plainDay(e.date)}`));
-  else L.push("- No company events on the calendar — results/news dates stay **unknown**, check them in research.");
+  if(events.length)events.forEach(e=>L.push(`- ${e.symbol} · ${{results:"Results",board_meeting:"Board meeting",ex_dividend:"Dividend date",ipo_listing:"IPO listing",other:"Other"}[e.type]||e.type} · ${plainDay(e.date)}`));
+  else L.push("- No company events on the calendar — result and news dates are **not checked yet** — check them in research.");
   const wr=p.lifecycle?.weekly_review||{};
   L.push("","## 8. Yesterday / week review",
    `- Finished this week: ${wr.closed_7d??"—"} · trades that won ${wr.win_rate_pct??"—"}% · total result ${wr.total_r??"—"} times the planned risk · costliest habit: ${wr.costliest_habit||"none recorded yet"}`,
@@ -8123,7 +8123,7 @@ function setupCard(s,src){
    </div>
    <p>${esc(s.reason)}</p>
    <p><b>Plan fails if:</b> ${esc(s.invalidation)}<br>
-   <span class="muted">Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)} · News/results check: ${esc(s.event_risk||"unknown")}</span>
+   <span class="muted">Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)} · News/results check: ${esc(s.event_risk||"not checked yet")}</span>
    ${(s.failed_gates||[]).length?`<br><span class="warn">Checks not passed: ${s.failed_gates.join(", ")}</span>`:""}
    ${s.verdict==="SETUP"&&s.net_rr<1.8-1e-9?`<br><span class="warn">Almost ready only: it passes the checks before charges, but ${netShortText(s.net_rr)}. Bigger size or a better price would be needed — do not treat this as ready yet.</span>`:""}
    ${s.also_firing?`<br><span class="muted">Also matches: ${s.also_firing.join(", ")}</span>`:""}</p>
@@ -8281,11 +8281,11 @@ function lcEventRisk(sym){
   const evs=lcEvents().filter(e=>e.symbol===sym&&e.date>=today)
     .sort((x,y)=>x.date<y.date?-1:1);
   if(!evs.length)return{status:"unknown",
-    detail:"unknown — no date on calendar; results/news still to check"};
+    detail:"not checked yet — no result date saved; check news and results before buying"};
   const next=evs[0],sessions=lcSessionsBetween(today,next.date);
   const blackout=(next.type==="results"||next.type==="board_meeting")&&sessions<=2;
   return{status:blackout?"blackout":"upcoming",next_event:next,sessions_until:sessions,
-    detail:`${next.type.replaceAll("_"," ")} on ${next.date} (${sessions} trading day${sessions===1?"":"s"} away)${blackout?" — very close: no new trade until it passes":""}`};
+    detail:`${next.type==="board_meeting"?"board meeting":next.type} on ${plainDay(next.date)} (${sessions} trading day${sessions===1?"":"s"} away)${blackout?" — very close: no new trade until it passes":""}`};
 }
 function lcMakePlan(s,src,regime){
   const qty=Math.max(s.qty||0,0);
@@ -8509,7 +8509,7 @@ function openCallCard(p){
    <p id="wiOut"></p>
    <div class="btnRow">
      <button class="btn" id="ccCopy">Copy as text</button>
-     <button class="btn" id="ccPng">Download PNG</button>
+     <button class="btn" id="ccPng">Download picture</button>
      ${lcPlans().find(x=>x.id===p.id)?"":`<button class="btn primary" id="ccSave">Save as an idea</button>`}
      <button class="btn" onclick="closeModal()">Close</button>
    </div>`);
@@ -8546,21 +8546,21 @@ function lcCallCardPng(p){
   x.fillStyle="#121613";x.fillRect(0,0,960,600);
   x.strokeStyle="#2dd4bf";x.lineWidth=3;x.strokeRect(18,18,924,564);
   x.fillStyle="#e9edea";x.font="700 34px Inter,system-ui,sans-serif";
-  x.fillText(`${p.symbol} · ${p.engine} · ${p.state}`,44,74);
+  x.fillText(`${p.symbol} · ${engineLabel(p.engine)}`,44,74);
   x.font="500 21px Inter,system-ui,sans-serif";x.fillStyle="#9daba2";
-  const lines=[`Score ${p.score}/100 · Regime ${p.regime} · Data ${p.source}`,
-   `Entry zone ₹${fmt(p.entry_zone[0])}–₹${fmt(p.entry_zone[1])} · Trigger ₹${fmt(p.trigger)}`,
-   `Stop ₹${fmt(p.stop)} · Target 1 ₹${fmt(p.target1)} · Target 2 ₹${fmt(p.target2)}`,
-   `Qty ${p.qty} · Capital ₹${fmt(p.capital_needed,0)} · Max loss ₹${fmt(p.max_loss_inr,0)}`,
-   `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} · Valid till ${p.valid_till}`,
-   `Event risk: ${p.event_risk}`,"",
-   "No order placed — you approve it and place any real order in Kite yourself.",
-   "No profit is promised. TradeBrain Terminal."];
+  const lines=[`${planStateLabel(p.state)} · Score ${p.score}/100 · Market mood ${({"NEUTRAL":"mixed","DEFENSIVE":"careful","NO_TRADE_BIAS":"no-trade"}[p.regime]||p.regime)} · ${priceSourceLabel(p.source)}`,
+   `Buy near ₹${fmt(p.entry_zone[0])}–₹${fmt(p.entry_zone[1])} · only if price reaches ₹${fmt(p.trigger)}`,
+   `Exit if wrong ₹${fmt(p.stop)} · First target ₹${fmt(p.target1)} · Second target ₹${fmt(p.target2)}`,
+   `Shares ${p.qty} · Money needed ₹${fmt(p.capital_needed,0)} · Most you can lose ₹${fmt(p.max_loss_inr,0)}`,
+   `Gain vs risk after charges ${Number(p.net_rr)<0?"charges are more than the possible gain":"1:"+Number(p.net_rr).toFixed(2)} · Use by ${plainDay(p.valid_till)}`,
+   `Result/meeting risk: ${p.event_risk}`,"",
+   "No order placed — you approve it and place the order in Kite yourself.",
+   "No profit is promised. TradeBrain."];
   lines.forEach((l,i)=>x.fillText(l,44,128+i*42));
   c.toBlob(b=>{const a=document.createElement("a");
     a.href=URL.createObjectURL(b);a.download=p.symbol+"-plan-summary.png";a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-    toast("Plan summary picture downloaded.")},"image/png");
+    toast("Plan summary picture saved.")},"image/png");
 }
 function renderPlans(){
   const plans=lcPlans(),rd=lcRiskDesk(),wr=lcWeeklyReview();
@@ -8593,7 +8593,7 @@ function renderPlans(){
       Nothing here can place an order.</div>`}
    <div class="card deskCard"><h3>Result and meeting dates · added by hand, never made up</h3>
     <p class="muted" style="font-size:12px">If results or a board meeting fall within 2 trading days, new buying is blocked around that date.
-    If no date is added here, that risk stays “unknown” — it is never assumed safe.</p>
+    If no date is added here, that risk stays “not checked yet” — it is never assumed safe.</p>
     <div class="frow">
       <div class="field"><label>Share</label><input id="evSym" maxlength="20" placeholder="RELIANCE"></div>
       <div class="field"><label>Type</label><select id="evType">
@@ -8601,13 +8601,13 @@ function renderPlans(){
         <option value="ex_dividend">Dividend date</option><option value="ipo_listing">IPO listing</option>
         <option value="other">Other</option></select></div>
       <div class="field"><label>Date</label><input id="evDate" type="date"></div>
-      <div class="field"><label>Note</label><input id="evNote" maxlength="80" placeholder="source / detail"></div>
+      <div class="field"><label>Note</label><input id="evNote" maxlength="80" placeholder="where you saw it"></div>
     </div>
-    <div class="btnRow"><button class="rbtn" id="evAdd">Add event</button></div>
+    <div class="btnRow"><button class="rbtn" id="evAdd">Add date</button></div>
     ${events.length?events.map((e,i)=>`<div class="deskRow"><span><b>${esc(e.symbol)}</b>
       ${esc({results:"Results",board_meeting:"Board meeting",ex_dividend:"Dividend date",ipo_listing:"IPO listing",other:"Other"}[e.type]||e.type)} · ${plainDay(e.date)} ${e.note?"· "+esc(e.note):""}</span>
       <button class="rbtn" data-ev-del="${i}">Delete</button></div>`).join("")
-     :`<p class="muted">No dates added yet — result risk is unknown for every share.</p>`}
+     :`<p class="muted">No dates added yet — result risk is not checked yet for any share.</p>`}
    </div>`;
   $("#lcRefresh").onclick=()=>{renderPlans();toast("Plan prices refreshed from the prices shown here.")};
   $("#evAdd").onclick=()=>{
@@ -9721,7 +9721,7 @@ function importTradebookText(text){
     .sort((a,b)=>b.exitDate.localeCompare(a.exitDate)).slice(0,2000);
   store.set("realJournal",state.realJournal);
   window.__lastTradebook={kind:"ok",
-    msg:`Tradebook read locally: ${r.fills} equity fills → ${r.closed.length} closed trades (${fresh.length} new, ${r.closed.length-fresh.length} already in journal)${r.openLots?`, ${r.openLots} shares still open (not journalled until sold)`:""}${r.skippedSeg?`, ${r.skippedSeg} non-equity rows skipped`:""}${r.bad?`, ${r.bad} bad rows skipped`:""}. P&L is gross, before charges. Tag each trade in Practice book → Mistakes to learn from.`};
+    msg:`Your Zerodha trades file was read in this browser: ${r.fills} buys and sells → ${r.closed.length} finished trades (${fresh.length} new, ${r.closed.length-fresh.length} already in your record)${r.openLots?`, ${r.openLots} shares still held (added to the record once sold)`:""}${r.skippedSeg?`, ${r.skippedSeg} rows that were not shares were left out`:""}${r.bad?`, ${r.bad} damaged rows were left out`:""}. Profit or loss shown is before charges. Note the mistake on each trade in Practice book → Mistakes to learn from it.`};
   toast(`Tradebook imported: ${fresh.length} new finished trades in your record (before charges, saved only on this device).`);
   return r;
 }
@@ -10158,7 +10158,7 @@ function renderAlerts(){
         <button class="btn primary" id="alCreate" style="width:100%">Create alert</button>
       <h3 style="margin-top:14px">How alerts reach you</h3>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0">
-        <input type="checkbox" id="alSound" ${state.alertPrefs.sound?"checked":""}> Play a soft beep when an alert triggers</label>
+        <input type="checkbox" id="alSound" ${state.alertPrefs.sound?"checked":""}> Play a soft beep when an alert fires</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0">
         <input type="checkbox" id="alNotify" ${state.alertPrefs.notify?"checked":""}> Browser notification (this tab must stay open)</label>
       <button class="btn" id="alTest" style="width:100%;margin-top:6px">Test beep + notification</button>
@@ -10302,7 +10302,7 @@ function renderOptions(){
       </div>
       <div id="opErr" role="alert" style="color:var(--down);font-size:12.5px;font-weight:650;min-height:18px;margin:6px 0"></div>
       <button class="btn primary" id="opCalc">Work it out</button>
-      <p style="margin-top:10px">Buying one option: the most you can lose is the money you paid, and the gain can keep growing. The spread choices buy one and sell another — that limits both gain and loss, makes entry cheaper, and stops your gain after a point.</p>
+      <p style="margin-top:10px">Buying one option: the most you can lose is the money you paid, and the gain can keep growing. The spread choices buy one and sell another — that limits both gain and loss, makes it cheaper to start, and stops your gain after a point.</p>
     </div>
     <div class="card"><h3>What it means</h3><div id="opOut"></div></div>
    </div>`;
@@ -10366,7 +10366,7 @@ function renderOptions(){
       <div class="statGrid">
         <div class="stat"><div class="k">Price per share</div><div class="v">₹${fmt(debit)}</div></div>
         <div class="stat"><div class="k">Total money needed</div><div class="v">₹${fmt(debit*qty,0)}</div></div>
-        <div class="stat"><div class="k">NIFTY level to break even</div><div class="v">${breakevens.map(x=>fmt(x,0)).join(" · ")}</div></div>
+        <div class="stat"><div class="k">NIFTY level where you break even</div><div class="v">${breakevens.map(x=>"₹"+fmt(x,0)).join(" · ")}</div></div>
         <div class="stat"><div class="k">Most you can gain</div><div class="v up">${maxProfit===Infinity?"No fixed limit":"₹"+fmt(maxProfit,0)}</div></div>
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
@@ -10576,7 +10576,7 @@ function renderData(){
       shown beside the TradeBrain chart with a reading list. <b>The app does
       not read the picture for you and invents no levels</b> — you read the chart,
       type the levels, and the plan checks still decide.</p>
-      <div class="dropZone" id="shotDrop"><b>Drop chart screenshot here</b><br>PNG/JPG · kept in this browser, latest 6 kept</div>
+      <div class="dropZone" id="shotDrop"><b>Drop a chart screenshot here</b><br>Picture file · kept in this browser, latest 6 kept</div>
       <div class="btnRow" style="margin-top:10px">
         <button class="btn primary" id="shotBtn">Choose screenshot</button></div>
       ${shots().length?`<div class="tableScroll"><table><thead><tr><th>Share</th><th>Timeframe</th><th>Saved</th><th></th></tr></thead>
@@ -10597,7 +10597,7 @@ function renderData(){
       <p style="margin-top:10px">${state.realJournal.length?state.realJournal.length+" finished real trades in your record right now.":"No real trades imported yet — practice record only."} Share trades only; options and futures rows are skipped and counted.</p>
     </div>
     <div class="card"><h3>Backup &amp; restore everything</h3>
-      <p>One backup file with everything saved in this browser: drawings, alerts, practice record, plans, notes, screenshots, settings and imported prices. Damaged or unknown parts are left out. No account, no cloud — but the file can contain your record, plans, notes and screenshots, so <b>keep it private</b>.</p>
+      <p>One backup file with everything saved in this browser: drawings, alerts, practice record, plans, notes, screenshots, settings and imported prices. Damaged parts, and parts we do not recognise, are left out. No account, no cloud — but the file can contain your record, plans, notes and screenshots, so <b>keep it private</b>.</p>
       <div class="btnRow">
         <button class="btn" id="wsExport">Download backup file</button>
         <button class="btn primary" id="wsImport">Restore from backup file</button>
@@ -10853,7 +10853,7 @@ function openShot(shot){
     toast("Prices from your screenshot are in the plan — the gain-vs-risk rule and checks still decide.")};
 }
 function handleShotFile(file){
-  if(!file||!file.type.startsWith("image/")){toast("Drop a chart screenshot image (PNG/JPG).","warn");return}
+  if(!file||!file.type.startsWith("image/")){toast("Drop a chart screenshot picture file.","warn");return}
   const sym=(prompt("Share in this screenshot? e.g. CUPID",state.symbol)||"").trim().toUpperCase();
   if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)){toast("Screenshot not saved — share name needed.","warn");return}
   const tf=(prompt("Candle size in this screenshot? e.g. 15m / 1D","1D")||"1D").trim();
@@ -10885,7 +10885,7 @@ function holidaysHtml(){
   const today=istToday();
   return`<div class="card"><h3>Market holidays — add them yourself</h3>
    <p>Empty by default: only weekends are skipped, and holidays are treated
-   as <b>unknown</b>, never invented. Add market holidays from the exchange
+   as <b>not known yet</b>, never invented. Add market holidays from the exchange
    calendar you check yourself; the market-open chip and day counting will
    use them. Next market day from today: <b>${plainDay(nextSessionStr(today))}</b>.</p>
    ${list.length?`<div class="tableScroll"><table><thead><tr><th>Date</th><th>Name</th><th></th></tr></thead>
@@ -11653,7 +11653,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday132";
+const TB_VERSION="2026.12.27-sunday133";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12792,14 +12792,16 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Every time now reads the same plain
-   way — 9:30 AM IST, no seconds, no
-   numeric dates — including the last
-   backup line and alert times. The
-   Data &amp; backup words match the
-   screens (your own lists, test
-   prices), and practice-trade places read
-   the same everywhere. The
+   The plan-summary picture now reads
+   in the same plain words as the
+   copied plan — buy near, exit if
+   wrong, first and second target,
+   use-by date in plain words. Candle
+   pattern meanings, result-date
+   warnings and the Zerodha trades
+   file message also read plainly,
+   and the laptop program is back in
+   step with this version. The
    gain-after-charges truth still
    reads the same everywhere.</p>
   </div>`;
@@ -15341,8 +15343,8 @@ function exportChartPng(){
     const a=document.createElement("a");
     a.href=shot.toDataURL("image/png");
     a.download="tradebrain-"+state.symbol+"-"+state.tf+".png";a.click();
-    toast("Chart PNG exported ("+modeLabel()+" candles).")}
-  catch(e){toast("PNG export failed in this browser.","warn")}}
+    toast("Chart picture saved ("+modeLabel().toLowerCase()+" prices).")}
+  catch(e){toast("The chart picture could not be made in this browser.","warn")}}
 q("#kxCamBtn").addEventListener("click",exportChartPng);
 q("#kxFsBtn").addEventListener("click",()=>{
   if(document.fullscreenElement)document.exitFullscreen();
@@ -16404,7 +16406,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday132</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday133</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -17058,7 +17060,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
       link.download="tradebrain-"+state.symbol+"-"+state.tf+".png";link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),2000);
       stats.fallback++;
-      toast("Clipboard image blocked here — chart PNG downloaded instead.","warn");
+      toast("Copying the picture was blocked here — the chart picture was saved as a file instead.","warn");
       return "fallback-download";
     }catch(e){
       stats.failed++;stats.last="error";
@@ -19753,7 +19755,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     +'<button type="button" data-sel-act="hide">Hide</button>'
     +'<button type="button" data-sel-act="lock">Lock</button>'
     +'<button type="button" data-sel-act="clone">Clone</button>'
-    +'<button type="button" data-sel-act="label" title="Name this drawing (e.g. Weekly support) — or edit the note text">\u270e Label</button>'
+    +'<button type="button" data-sel-act="label" title="Name this drawing (e.g. Weekly floor) — or edit the note text">\u270e Label</button>'
     +'<button type="button" data-sel-act="alert" aria-pressed="false" title="Alert when price crosses this line — follows the slope, and moves if you move the line">🔔 Alert</button>'
     +'<span class="tbSelStyleLbl">Style:</span>'
     +[["#e0b34c","gold"],["#2dd4bf","teal"],["#2962ff","blue"],
@@ -20145,11 +20147,11 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
     openModal('<h2>'+(isNote?"Edit note text":"Label this drawing")+'</h2>'
       +'<p>'+esc(base)+' on '+esc(sym)+'. '
       +(isNote?"Fix the words — the note stays exactly where it sits."
-              :"Give it the name you will look for later (e.g. Weekly support, Breakout line). It shows in the bar, the Drawing list and the axis title. Leave empty and Save to clear the name.")
+              :"Give it the name you will look for later (e.g. Weekly floor, Breakout line). It shows in the bar, the Drawing list and the axis title. Leave empty and Save to clear the name.")
       +(d.locked?" This drawing is locked — renaming is allowed, move/delete stay blocked until Unlock.":"")
       +'</p><div class="field"><label>'+(isNote?"Text":"Label")+'</label>'
       +'<input id="tbLabelIn" maxlength="'+max+'" value="'+esc(cur)+'" placeholder="'
-      +(isNote?"e.g. Breakout retest held":"e.g. Weekly support")+'"></div>'
+      +(isNote?"e.g. Breakout retest held":"e.g. Weekly floor")+'"></div>'
       +'<div class="btnRow"><button class="btn" id="tbLabelCancel">Cancel</button>'
       +'<button class="btn primary" id="tbLabelSave">Save</button></div>');
     setTimeout(()=>{const i=document.getElementById("tbLabelIn");
