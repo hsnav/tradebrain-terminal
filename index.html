@@ -5471,11 +5471,11 @@ function drawingLabelBase(sym,d){
     return `Arrow ${fmt(d.a.price)} → ${fmt(d.b.price)}`}
   if(d.kind==="highlighter"&&d.pts){
     const st=highlighterStats(d);
-    if(st)return `Highlighter · ${st.n} points · highlighted range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall, centre ${fmt(st.centre)}) · span ~${Math.round(st.spanBars)} bars · covers ${st.covered} of ${st.barsInSpan} candles in span${st.coveragePct!==null?" ("+Math.round(st.coveragePct)+"% touched the band)":""} · ${st.flags.length?"flag: "+st.flags.join(", "):"open sweep"} · ${st.pos} · translucent band, annotation only, levels only`;
+    if(st)return `Highlighter · ${st.n} points · highlighted range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall, centre ${fmt(st.centre)}) · span ~${Math.round(st.spanBars)} candles · covers ${st.covered} of ${st.barsInSpan} candles in span${st.coveragePct!==null?" ("+Math.round(st.coveragePct)+"% touched the band)":""} · ${st.flags.length?"flag: "+st.flags.join(", "):"open sweep"} · ${st.pos} · translucent band, annotation only, levels only`;
     return `Highlighter · ${(d.pts||[]).length} points`}
   if(d.kind==="brush"&&d.pts){
     const st=brushStats(d);
-    if(st)return `Brush freehand · ${st.n} points · sketched range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall) · span ~${Math.round(st.spanBars)} bars · start ${fmt(st.start)} → end ${fmt(st.end)} (${st.changePct>=0?"+":""}${st.changePct.toFixed(1)}%) · ${st.flags.length?"flag: "+st.flags.join(", "):"open stroke"} · ${st.pos} · annotation only, levels only`;
+    if(st)return `Brush freehand · ${st.n} points · sketched range ${fmt(st.lo)} – ${fmt(st.hi)} (${st.heightPct.toFixed(1)}% tall) · span ~${Math.round(st.spanBars)} candles · start ${fmt(st.start)} → end ${fmt(st.end)} (${st.changePct>=0?"+":""}${st.changePct.toFixed(1)}%) · ${st.flags.length?"flag: "+st.flags.join(", "):"open stroke"} · ${st.pos} · annotation only, levels only`;
     return `Brush freehand · ${(d.pts||[]).length} points`}
   if(d.kind==="disjoint"&&d.d){
     const st=disjointStats(d);
@@ -7381,10 +7381,10 @@ function renderWatchlist(){
       if(!v){toast("Type a list name first — the old name is kept.","warn");return}
       const nm=wlNames();
       const dup=["wl5","wl6","wl7","wl8"].find(k=>k!==tab&&nm[k].toLowerCase()===v.toLowerCase());
-      if(dup){toast("\""+v+"\" is already Watchlist "+dup.slice(2)+"'s name — pick a different name.","warn");return}
+      if(dup){toast("\""+v+"\" is already another list's name — pick a different name.","warn");return}
       nm[tab]=v;
       store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
-      toast("Watchlist renamed to "+v+".");renderWatchlist()};
+      toast("List renamed to "+v+".");renderWatchlist()};
   }
 }
 function wlAddSymbol(){
@@ -7548,15 +7548,15 @@ function trainDecision(side){
     for(let i=idx+1;i<=idx+10;i++){const b=bars[i];
       const hitStop=dir>0?b.low<=stop:b.high>=stop;
       const hitTarget=dir>0?b.high>=target:b.low<=target;
-      if(hitStop){r=-1;note="Stop hit first (conservative if both in one bar).";break}
+      if(hitStop){r=-1;note="Exit level hit first (counted as a loss if both levels fall in one candle).";break}
       if(hitTarget){r=1.8;note="Target hit.";break}}
-    if(r===null){r=dir*(bars[idx+10].close-entry)/risk;note="Neither level hit in 10 candles — marked at the 10th close."}
+    if(r===null){r=dir*(bars[idx+10].close-entry)/risk;note="Neither level hit in 10 candles — counted at the 10th candle's close."}
   }
   state.trainLog.unshift({at:Date.now(),symbol:state.symbol,tf:state.tf,side,r:+r.toFixed(2),good,
     barTime:bars[idx].time,mode:DataAdapter.mode(state.symbol)});
   state.trainLog=state.trainLog.slice(0,200);store.set("trainLog",state.trainLog);
   replayTo(idx+10);renderTrain();
-  toast(side==="none"?`No trade — ${note}`:`${side.toUpperCase()} ${state.symbol}: ${r>=0?"+":""}${r.toFixed(2)}R. ${note} (${DataAdapter.mode(state.symbol).toLowerCase()} candles, practice only)`);
+  toast(side==="none"?`No trade — ${note}`:`${side==="long"?"Buy":"Sell-short"} ${state.symbol}: ${r>=0?"gain was "+r.toFixed(2)+" times the risk":"loss was "+Math.abs(r).toFixed(2)+" times the risk"}. ${note} (${DataAdapter.mode(state.symbol).toLowerCase()} candles, practice only)`);
 }
 function stopReplay(){state.replay.playing=false;clearInterval(state.replay.timer);
   const b=$("#rpPlay");if(b)b.textContent="▶ Play"}
@@ -7960,12 +7960,12 @@ function briefMarkdown(p){
   const plans=(p.lifecycle?.plans||[]).filter(pl=>pl.state==="ACTIVE");
   L.push("## 3. Open plans — exits first");
   exits.forEach(x=>L.push(`- **EXIT/ACTION:** ${x.text||x.reason}`));
-  plans.forEach(pl=>L.push(`- ${pl.symbol} ACTIVE · entry ₹${fmt(pl.fill_price||pl.entry)} · stop ₹${fmt(pl.stop)} · T1 ₹${fmt(pl.target1)} · qty ${pl.qty}`));
+  plans.forEach(pl=>L.push(`- ${pl.symbol} ACTIVE · buy near ₹${fmt(pl.fill_price||pl.entry)} · exit if wrong ₹${fmt(pl.stop)} · first target ₹${fmt(pl.target1)} · shares ${pl.qty}`));
   if(!exits.length&&!plans.length)L.push("- No open plans. Nothing to exit.");
-  L.push("","## 4. Gated setups (call cards)");
+  L.push("","## 4. Shares that pass the checks");
   if(p.setups_passing_gates?.length){p.setups_passing_gates.forEach(s=>L.push(
      `### ${s.symbol} · ${s.engine} · score ${s.score}/100`,
-     `- Entry ₹${fmt(s.entry)} (trigger ₹${fmt(s.trigger||s.entry)}) · Stop ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
+     `- Buy near ₹${fmt(s.entry)} (only if price reaches ₹${fmt(s.trigger||s.entry)}) · Exit if wrong ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
      `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Max risk ₹${fmt(s.risk_amount,0)}`,
      `- Why: ${s.reason}`,`- Plan fails if: ${s.invalidation}`,
      `- Event risk: ${s.event_risk||"unknown — still to check"}`,
@@ -8331,8 +8331,8 @@ function lcCallCardText(p){
    `Gain vs risk after charges 1:${Number(p.net_rr).toFixed(2)} · Valid till ${p.valid_till}`,
    `Why: ${p.reason}`,`Invalidation: ${p.invalidation}`,
    `Event risk: ${p.event_risk}`,
-   `Partial plan: book half at Target 1, stop to breakeven; ATR trail after that. Time stop ${p.max_sessions} sessions.`,
-   `No order placed — You approve and orders in Kite himself. No profit is promised.`].join("\n");
+   `Halfway plan: sell half at the first target, then move your exit up to your buy price and follow the price up. Close it within ${p.max_sessions} trading days either way.`,
+   `No order placed — you approve it and place the order in Kite yourself. No profit is promised.`].join("\n");
 }
 function lcSync(path,body){
   if(state.dataSource!=="live")return;
@@ -8546,8 +8546,8 @@ function renderPlans(){
       Open Analysis, tap <b style="display:inline">Trade summary</b> on a share, and save it as an idea.<br>
       Nothing here can place an order.</div>`}
    <div class="card deskCard"><h3>Result and meeting dates · added by hand, never made up</h3>
-    <p class="muted" style="font-size:12px">Results or a board meeting within 2 trading days = no new buying around it.
-    No entry on calendar = event risk stays “unknown”, never assumed clear.</p>
+    <p class="muted" style="font-size:12px">If results or a board meeting fall within 2 trading days, new buying is blocked around that date.
+    If no date is added here, that risk stays “unknown” — it is never assumed safe.</p>
     <div class="frow">
       <div class="field"><label>Share</label><input id="evSym" maxlength="20" placeholder="RELIANCE"></div>
       <div class="field"><label>Type</label><select id="evType">
@@ -8568,11 +8568,11 @@ function renderPlans(){
     const sym=($("#evSym").value||"").trim().toUpperCase();
     const date=$("#evDate").value;
     if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)||!date){
-      toast("Event needs a valid symbol and date.","warn");return}
+      toast("Type a share name and pick a date for this event.","warn");return}
     const evs=lcEvents();evs.push({symbol:sym,type:$("#evType").value,date,
       note:$("#evNote").value.trim()});store.set("events",evs);
     lcSync("/api/lifecycle/event",{event:evs[evs.length-1]});
-    toast(sym+" event added — new buying will be blocked near it.");renderPlans()};
+    toast(sym+" date added — new buying will be blocked near it.");renderPlans()};
   $$("#bottomBody [data-ev-del]").forEach(b=>b.addEventListener("click",()=>{
     const evs=lcEvents();evs.splice(+b.dataset.evDel,1);store.set("events",evs);
     renderPlans()}));
@@ -8954,18 +8954,18 @@ function renderScanner(){
     $("#"+id).addEventListener("change",readFilter));
   $("#sfClear").onclick=()=>{scanFilter={score:0,rsiMin:0,rsiMax:100,rs:0,sector:"",tag:"",verdict:""};renderScanner();toast("Filters cleared — full list shown.")};
   $("#sfSave").onclick=()=>{
-    if(!scanFilterActive(scanFilter)){toast("Set at least one filter first, then save it as a screen.","warn");return}
-    if(state.screens.length>=12){toast("12 saved screens is the cap — delete one first.","warn");return}
-    const name=(prompt("Name this screen (e.g. Strong banks, Pullback watch):")||"").trim().slice(0,32);
+    if(!scanFilterActive(scanFilter)){toast("Set at least one filter first, then save it.","warn");return}
+    if(state.screens.length>=12){toast("12 saved filters is the limit — delete one first.","warn");return}
+    const name=(prompt("Name this saved filter (e.g. Strong banks, Waiting for a dip):")||"").trim().slice(0,32);
     if(!name)return;
     state.screens.push({name,filter:{...scanFilter}});store.set("screens",state.screens);
-    renderScanner();toast("Screen saved: "+name+". One tap re-applies it.")};
+    renderScanner();toast("Saved filter: "+name+". One tap applies it again.")};
   $$("#bottomBody [data-screen]").forEach(b=>b.addEventListener("click",()=>{
     scanFilter={...state.screens[+b.dataset.screen].filter};renderScanner();
-    toast("Screen applied: "+state.screens[+b.dataset.screen].name)}));
+    toast("Saved filter applied: "+state.screens[+b.dataset.screen].name)}));
   $$("#bottomBody [data-screen-del]").forEach(b=>b.addEventListener("click",()=>{
     const gone=state.screens.splice(+b.dataset.screenDel,1)[0];
-    store.set("screens",state.screens);renderScanner();toast("Screen deleted: "+gone.name)}));
+    store.set("screens",state.screens);renderScanner();toast("Saved filter deleted: "+gone.name)}));
 }
 /* ---- backtester ---- */
 function tradeCosts(entry,exit,qty,slipBps){
@@ -10315,7 +10315,7 @@ function renderOptions(){
         ${Array.from({length:11},(_,i)=>K+(i-5)*100).map(k=>{const b=blackScholes(S,k,days,iv);
           const leg=k===K||((side==="bullCall"&&k===K+width)||(side==="bearPut"&&k===K-width));
           return`<tr${leg?' style="background:var(--accent-dim)"':""}><td>${fmt(k,0)}${leg?" · yours":""}</td>
-            <td>${fmt(b.call)}</td><td>${fmt(b.put)}</td><td>${b.deltaCall.toFixed(2)}</td><td>${b.deltaPut.toFixed(2)}</td></tr>`}).join("")}
+            <td>${fmt(b.call)}</td><td>${fmt(b.put)}</td><td>${b.deltaCall.toFixed(2).replace("-","−")}</td><td>${b.deltaPut.toFixed(2).replace("-","−")}</td></tr>`}).join("")}
         </tbody></table></div>
       <h3 style="margin:14px 0 6px">What time and expected movement do to this trade</h3>
       <div class="tableScroll"><table class="opScenarioTable">
@@ -10323,8 +10323,8 @@ function renderOptions(){
         ${[-3,-2,-1,0,1,2,3].map(pc=>{const sp=S*(1+pc/100);
           const v0=valueAt(sp,days,iv),vA=valueAt(sp,Math.max(days-ahead,0),iv),
                 vE=payoffAt(sp),vIv=valueAt(sp,days,iv+3);
-          const cell=v=>`<td class="${v>0.5?"up":v<-0.5?"down":""}">${Math.abs(v)<=0.5?"0":(v>0?"+":"")+fmt(v,0)}</td>`;
-          return`<tr${pc===0?' style="background:var(--accent-dim)"':""}><td>${pc>0?"+":""}${pc}%</td><td>${fmt(sp,0)}</td>${cell(v0)}${cell(vA)}${cell(vE)}${cell(vIv)}</tr>`}).join("")}
+          const cell=v=>`<td class="${v>0.5?"up":v<-0.5?"down":""}">${Math.abs(v)<=0.5?"0":(v>0?"+":"−")+fmt(Math.abs(v),0)}</td>`;
+          return`<tr${pc===0?' style="background:var(--accent-dim)"':""}><td>${pc>0?"+":pc<0?"−":""}${Math.abs(pc)}%</td><td>${fmt(sp,0)}</td>${cell(v0)}${cell(vA)}${cell(vE)}${cell(vIv)}</tr>`}).join("")}
         </tbody></table></div>
       <p style="margin-top:7px">Worked-out values, before charges. Watch the middle column: even if NIFTY does not move, time takes a daily rent from the option price — that is the cost of waiting. The last column shows, in rupees, what happens if expected movement (fear) rises by 3 points.</p>
       <p style="margin-top:8px">The graph shows profit/loss on the last day, before charges, on formula prices. The daily time cost is lower when you also sell one, because the sold one also loses time value. “Most you can lose” assumes the money you paid is the full risk — check the money needed and shares in one set in Kite before any real trade.</p>`;
@@ -10758,7 +10758,7 @@ function openShot(shot){
        <p class="muted">${esc(shot.name||"screenshot")} · ${new Date(shot.at).toLocaleString("en-IN")}</p></div>
      <div>${a?`<p><b>Terminal:</b> ${shot.symbol} close ₹${fmt(a.last.close)} · score ${a.score}/100 ·
        RSI ${a.rsi.toFixed(0)} · ${a.tags.map(t=>({"UPTREND":"Price going up","WEAK TREND":"Price direction weak","BREAKOUT WATCH":"Near its recent high","EMA PULLBACK":"Near its average price","OVERBOUGHT":"Risen very fast","OVERSOLD":"Fallen very fast"}[t]||t)).join(", ")} <span class="srcBadge">${DataAdapter.mode(shot.symbol)}</span></p>
-       <p>Draft levels from terminal bars: entry ₹${fmt(a.entry)} · stop ₹${fmt(a.stop)} · target ₹${fmt(a.target)}</p>`
+       <p>Draft levels from the prices here: buy near ₹${fmt(a.entry)} · exit if wrong ₹${fmt(a.stop)} · target ₹${fmt(a.target)}</p>`
        :`<p class="muted">No prices for ${esc(shot.symbol)} here yet — add its price file in Data & backup to compare.</p>`}
        ${[["trend","Trend is clear (higher highs/lows or the reverse)"],
           ["sr","Support/resistance levels are visible"],
@@ -11583,7 +11583,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday124";
+const TB_VERSION="2026.12.27-sunday125";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11616,7 +11616,7 @@ function intradayPhase(parts=istParts()){
       guide:"Weekend. This screen shows the last trading day's prices for practice and planning."};
   for(const p of INTRADAY_PHASES)if(parts.mins>=p.from&&parts.mins<p.to)return p;
   return{id:"closed",label:"Market closed",from:0,to:0,allow:false,
-    guide:"Outside 9:00–15:30 IST. The desk shows the last session's labelled bars for practice and planning."};
+    guide:"Outside 9:00 AM–3:30 PM IST. This screen shows the last trading day's labelled prices for practice and planning."};
 }
 function intradayCounter(){
   const today=istParts().date;
@@ -12162,8 +12162,7 @@ function renderIntraday(){
    <div class="deskHead"><div><h3>Same-day practice · ${esc(sym)}</h3>
     <p>Time of day, first-15-minutes range, average price today and checked buy plans from the same-day prices shown here
     (${esc(ctx.sessionDay?new Date(ctx.sessionDay+"T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"last trading day")}). This checks the share open in the chart — change the share above to check another one.</p></div>
-    <span class="paperBadge">Same-day · practice only</span>
-    <span class="srcBadge">${esc(String(ctx.source).toLowerCase())} prices</span></div>
+    <span class="paperBadge">Same-day · practice only</span></div>
    <div class="phaseBanner ${phase.allow?"":"noNew"}">
      <div><div class="clock" id="intraClock">${parts.clock} IST</div>
        <div class="muted" style="font-size:11px">India time</div></div>
@@ -12722,11 +12721,12 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   The top label now says sample prices like
-   every other screen, the market open/closed
-   label is always readable (no lone coloured
-   dot), and drawing tools say busiest price
-   and best-fit channel in plain words. The
+   Copied plans and the morning pack now use
+   the same plain words as the screens (buy
+   near, exit if wrong), the same-day screen
+   no longer repeats its sample-prices label,
+   and the last old jargon (bars, symbol,
+   breakeven) is gone from messages. The
    gain-after-charges truth still reads the
    same everywhere.</p>
   </div>`;
@@ -13123,7 +13123,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
             <div class="dashRow"><span>Main 13 shares</span><b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></div>
             <div class="dashRow"><span>Average score of main shares</span><b>${avg.toFixed(0)}/100</b></div>
           </div>
-          <p class="dashNote">Indices and breadth on ${mode.toLowerCase()} bars — check live prices in Kite before any decision.</p></div>
+          <p class="dashNote">Indices and market breadth on ${mode.toLowerCase()} prices — check live prices in Kite before any decision.</p></div>
         <div class="dashCard wide"><h3>Analysis snapshot <button data-dash="analysis">Open analysis</button></h3>
           ${top.length?`<div class="dashRows" style="border-top:0;margin-top:0">${top.map(r=>`
             <button class="dashRow" data-dash-sym="${r.sym}"><span><b>${r.sym}</b> · score ${r.a.score} · ${({"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[r.a.tags[0]]||"")}</span>
@@ -13808,7 +13808,7 @@ function renameList(tab,names){
     if(dup){toast("\""+v+"\" is already Watchlist "+dup.slice(2)+"'s name — pick a different name so lists stay tellable apart.","warn");return}
     nm[tab]=v;
     store.set("watchlistNames",{wl5:nm.wl5,wl6:nm.wl6,wl7:nm.wl7,wl8:nm.wl8});
-    closeModal();toast("Watchlist renamed to "+v+".");renderWatchlist()};
+    closeModal();toast("List renamed to "+v+".");renderWatchlist()};
 }
 function newList(){
   const user=wlUserLists();
@@ -14728,7 +14728,7 @@ function renderLegend(bar){
   const tfTxt=state.tf==="1D"?"1D":state.tf;
   const ohlc=`<span class="${up?"kxTeal":"down"}">Open ₹${fmt(bar.open)} · High ₹${fmt(bar.high)} · Low ₹${fmt(bar.low)} · Close ₹${fmt(bar.close)} ${signed(chg)} (${pctSigned(pct)})</span>`;
   q("#ohlc").innerHTML=`<span class="kxOhlcSym">${esc(state.symbol)} · ${tfTxt} · NSE</span>
-    <span class="kxModeDot" title="${modeLabel()} bars">${modeLabel()}</span> ${ohlc}`;
+    <span class="kxModeDot" title="${modeLabel()} prices">${modeLabel()}</span> ${ohlc}`;
   const indRows=Object.keys(IND_LABELS).filter(k=>state.indicators[k]).map(k=>{
     let [label,col]=IND_LABELS[k];const hidden=kxHiddenInd.has(k);
     /* Round 71: legend name must match the line actually drawn */
@@ -16331,7 +16331,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday124</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday125</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
