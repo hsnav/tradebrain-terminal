@@ -1700,7 +1700,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved chart setups — share, candle size, indicators, two charts">▦ Setups</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this share">✎ Note</button>
-        <button class="tbtn" id="splitBtn" aria-pressed="false" title="Two charts — second timeframe or symbol">⧉ Split</button>
+        <button class="tbtn" id="splitBtn" aria-pressed="false" title="Two charts — second candle size or share">⧉ Split</button>
         <button class="tbtn" id="replayBtn">▶ Replay</button>
       </div>
 
@@ -1713,7 +1713,7 @@ body.dark .dashVerdict{color:var(--text)}
       </div>
       <div id="splitWrap" aria-label="Second chart">
         <div id="splitHead"><span class="slbl">SECOND CHART</span>
-          <select id="splitSym" aria-label="Second chart symbol"></select>
+          <select id="splitSym" aria-label="Second chart share"></select>
           <select id="splitTf" aria-label="Second chart timeframe">
             <option value="5m">5m</option><option value="15m">15m</option>
             <option value="1h">1h</option><option value="1D">1D</option><option value="1W">1W</option>
@@ -6733,7 +6733,7 @@ let chart2=null,splitSeries=[],splitCandle=null,splitBars=[],crossSync=false;
 function splitSymbol(){return state.split.sym==="SAME"?state.symbol:state.split.sym}
 function initSplit(){
   const sel=$("#splitSym");
-  sel.innerHTML=`<option value="SAME">Same symbol</option>`+UNIVERSE.map(([s])=>`<option value="${s}">${s}</option>`).join("");
+  sel.innerHTML=`<option value="SAME">Same share</option>`+UNIVERSE.map(([s])=>`<option value="${s}">${s}</option>`).join("");
   sel.value=state.split.sym; $("#splitTf").value=state.split.tf;
   sel.addEventListener("change",()=>{state.split.sym=sel.value;store.set("split",state.split);renderSplit()});
   $("#splitTf").addEventListener("change",e=>{state.split.tf=e.target.value;store.set("split",state.split);renderSplit()});
@@ -10084,7 +10084,7 @@ function renderAlerts(){
           <option value="volumeSpike">Trading volume jumps (× 20-day average)</option>
           <option value="nearResistance">Price comes within % of the ceiling</option>
           <option value="nearSupport">Price comes within % of the floor</option></select></div>
-        <div class="field"><label>Level</label><input id="alValue" type="number" step="0.05"
+        <div class="field"><label>Price level (₹)</label><input id="alValue" type="number" step="0.05"
           value="${currentPrice(state.symbol).toFixed(2)}"></div>
       </div>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0 10px">
@@ -11429,7 +11429,7 @@ const PALETTE_ACTIONS=[
  ["Mistakes to learn from","mistakes",()=>openTab("paper")],
  ["Watchlist tiles on/off","tiles",()=>$("#tilesBtn").click()],
  ["Focus chart fullscreen","focus",()=>toggleFullscreen()],
- ["Volume profile on/off","vp",()=>{state.showVP=!state.showVP;store.set("showVP",state.showVP);const vt=$("#vpToggle");if(vt)vt.checked=state.showVP;renderVolProfile(visible())}]];
+ ["Busiest-price view on/off","vp",()=>{state.showVP=!state.showVP;store.set("showVP",state.showVP);const vt=$("#vpToggle");if(vt)vt.checked=state.showVP;renderVolProfile(visible())}]];
 let paletteSel=0,paletteItems=[];
 function exportChartPng(){
   try{const shot=chart.takeScreenshot();
@@ -11581,7 +11581,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday118";
+const TB_VERSION="2026.12.27-sunday119";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12498,7 +12498,7 @@ function renderAlerts(){
           <option value="volumeSpike">Trading volume jumps (× 20-day average)</option>
           <option value="nearResistance">Price comes within % of the ceiling</option>
           <option value="nearSupport">Price comes within % of the floor</option></select></div>
-        <div class="field"><label>Level</label><input id="alValue" type="number" step="0.05"
+        <div class="field"><label>Price level (₹)</label><input id="alValue" type="number" step="0.05"
           value="${currentPrice(state.symbol).toFixed(2)}"></div>
       </div>
       <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);margin:4px 0 10px">
@@ -12709,21 +12709,20 @@ function loqChecklistHtml(){
       corrupt.length?"Recovered":quarantine?"Kept aside":"All good",
       corrupt.length||quarantine?"todo":"done",
       corrupt.length
-        ?"Some saved data was damaged and was kept aside, not loaded: "+esc(corrupt.join(", "))+
-          ". The terminal started safely without it; the damaged copies stay in this browser."
+        ?"Some saved settings were damaged and were kept aside, not loaded. "+
+          "The terminal started safely without them; the damaged copies stay in this browser."
         :quarantine?quarantine+" damaged part(s) from earlier are kept aside; everything current loads fine."
         :"Everything saved here loads fine. If anything ever gets damaged, it is kept aside and the terminal starts safely instead of crashing.",
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Practice trades now follow one rule everywhere:
-   if charges eat the gain below our 1.8 rule, the
-   practice trade is stopped with the reason — the
-   same answer in Plan, Morning check, Analysis and
-   Find shares. Holdings zero is plain ₹0, download
-   buttons say file not CSV, and copied plans say
-   buy / exit if wrong / shares in plain words.</p>
+   The share list columns now sort when you tap a
+   column name — price, change, speed, score — tap
+   again to flip the order. Menus no longer stack:
+   opening notifications closes the Apps menu, and
+   the other way round. Damaged saved settings now
+   explain themselves in plain words.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -12785,8 +12784,7 @@ $$(".btab").forEach(b=>{b.setAttribute("role","tab");
    if(window.innerWidth<=900)$("#sheetBack").classList.add("open");
  });}
 if((window.__tbCorrupt||[]).length)
-  setTimeout(()=>toast("Corrupt saved data quarantined ("+
-    window.__tbCorrupt.join(", ")+") — terminal booted on safe defaults. See Data → LOQ checklist.","warn"),900);
+  setTimeout(()=>toast("Some saved settings were damaged, so they were kept aside and safe starting settings were used instead. Nothing else was touched.","warn"),900);
 setTimeout(()=>{generateInbox();syncInboxSoon()},1400);
 setInterval(()=>{generateInbox()},5*60000);
 
@@ -12800,7 +12798,7 @@ initSplit();
 {const vt=$("#vpToggle");if(vt){vt.checked=state.showVP;
   vt.addEventListener("change",()=>{state.showVP=vt.checked;store.set("showVP",state.showVP);
     renderVolProfile(visible());
-    toast(state.showVP?"Busiest-price view on — the amber row is where most trading happened, on the candles you can see.":"Volume profile off.")});}
+    toast(state.showVP?"Busiest-price view on — the amber row is where most trading happened, on the candles you can see." :"Busiest-price view off.")});}
  const lb=$("#layoutBtn");if(lb)lb.addEventListener("click",openLayouts);
  refreshMagnetBtn();
  const mb=$("#magnetBtn");if(mb)mb.addEventListener("click",()=>{
@@ -13616,6 +13614,7 @@ function kxMenu(id,head,items,anchorRight){
   let m=q("#"+id);
   if(m){m.remove();return null}
   qa(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").forEach(x=>x.remove());
+  if(typeof window.tbCloseBell==="function")window.tbCloseBell();
   const am0=q("#avatarMenu");if(am0)am0.classList.remove("open");
   qa("#toolsMenu,#bottomMoreMenu,#indMenu,#searchDrop,#kxSearchDrop,#kxColMenu")
     .forEach(x=>x.classList.remove("open"));
@@ -13742,7 +13741,7 @@ renderWatchlist=function(){
        <span class="kxWltp ${up?"up":"down"}">${fmt(a.last.close)}</span></button>
        <button class="kxDots" data-wl-menu="${esc(sym)}" data-wl-tab="${tab}" aria-label="${esc(sym)} actions" aria-haspopup="menu">⋮</button>
       </div>`}).join("")
-     :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged symbols here</b>
+     :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged shares here</b>
        Tap All above to see the full list.</div>`
      :`<div class="kxWlEmpty"><b>${userList?"This watchlist is empty":"No shares in this list"}</b>
        Search above and tap + to add a share. Being in a list alone does not mean buy it — the checks still decide.</div>`}
@@ -14025,7 +14024,7 @@ function bindDashCommon(){
 }
 /* screener */
 let kxScr={page:1,per:25,q:"",universe:"tracked",preset:"overview",cols:null,
-  minScore:0,sector:"",verdict:"",sort:"score",pills:new Set(),scan:""};
+  minScore:0,sector:"",verdict:"",sort:"score",dir:1,pills:new Set(),scan:""};
 const SCR_SCANS=[["","All searches"],["breakout","Near 1-year high"],["volume","Trading much more than usual"],
   ["oversold","Fallen a lot"],["golden","Long-term turn up"],["setup","Passed checks before charges — gain after charges may be below our 1.8 rule"]];
 function scanMatch(sym,a,scan){
@@ -14067,9 +14066,11 @@ function screenerRows(){
   if(kxScr.pills.has("score65"))rows=rows.filter(r=>r.a.score>=65);
   if(kxScr.pills.has("uptrend"))rows=rows.filter(r=>r.a.parts.trend>=18);
   if(kxScr.scan)rows=rows.filter(r=>scanMatch(r.sym,r.a,kxScr.scan));
-  const s=kxScr.sort;
-  rows.sort((x,y)=>s==="change"?y.a.changePct-x.a.changePct:s==="price"?y.a.last.close-x.a.last.close
-    :s==="symbol"?x.sym.localeCompare(y.sym):y.a.score-x.a.score);
+  const s=kxScr.sort,d=kxScr.dir||1;
+  const rsOf=r=>{try{const v=relStrength(r.sym).rs20;return v===null?-999:v}catch(e){return -999}};
+  rows.sort((x,y)=>d*(s==="change"?y.a.changePct-x.a.changePct:s==="price"?y.a.last.close-x.a.last.close
+    :s==="rsi"?y.a.rsi-x.a.rsi:s==="rs"?rsOf(y)-rsOf(x):s==="trend"?y.a.parts.trend-x.a.parts.trend
+    :s==="symbol"?x.sym.localeCompare(y.sym):y.a.score-x.a.score));
   return rows;
 }
 function renderScreener(){
@@ -14124,11 +14125,13 @@ function renderScreener(){
        <option value="setup" ${kxScr.verdict==="setup"?"selected":""}>Passed checks (before charges)</option>
        <option value="no" ${kxScr.verdict==="no"?"selected":""}>No trade only</option></select></label>
      <label>Sort<select id="kxScrSort">
-       ${[["score","Our score, high first"],["change","Change %, high first"],["price","Price, high first"],["symbol","Share name A–Z"]]
+       ${[["score","Our score, high first"],["change","Change %, high first"],["price","Price, high first"],["rsi","Speed (RSI), high first"],["rs","Vs NIFTY, high first"],["trend","Direction, high first"],["symbol","Share name A–Z"]]
          .map(([v,l])=>`<option value="${v}" ${kxScr.sort===v?"selected":""}>${l}</option>`).join("")}</select></label>
      <button class="kxBtn" id="kxScrClear">Clear all filters</button></div>
    <div class="kxTableWrap"><table class="kxTable"><thead><tr>
-     ${cols.map(c=>`<th class="${["instrument","sector","verdict"].includes(c)?"":"num"}">${SCR_COLS[c]}</th>`).join("")}
+     ${cols.map(c=>{const sk={instrument:"symbol",price:"price",change:"change",score:"score",rsi:"rsi",rs:"rs",trend:"trend"}[c];
+       const arrow=sk&&kxScr.sort===sk?(kxScr.dir===1?(sk==="symbol"?" ↑":" ↓"):(sk==="symbol"?" ↓":" ↑")):"";
+       return`<th class="${["instrument","sector","verdict"].includes(c)?"":"num"}">${sk?`<button class="kxSortTh" data-sort-col="${sk}" title="Sort by ${SCR_COLS[c]} — tap again to flip">${SCR_COLS[c]}${arrow}</button>`:SCR_COLS[c]}</th>`}).join("")}
      <th></th></tr></thead><tbody>
      ${slice.map(r=>{const inWl=(wlUserLists()[["wl5","wl6","wl7","wl8"].includes(currentTab())?currentTab():"wl5"]||[]).includes(r.sym);
        return`<tr data-sym-go="${r.sym}">${cols.map(c=>cell(r,c)).join("")}
@@ -14172,7 +14175,11 @@ function renderScreener(){
   q("#kxScrMinScore").onchange=e=>{kxScr.minScore=+e.target.value||0;rerender()};
   q("#kxScrSector").onchange=e=>{kxScr.sector=e.target.value;rerender()};
   q("#kxScrVerdict").onchange=e=>{kxScr.verdict=e.target.value;rerender()};
-  q("#kxScrSort").onchange=e=>{kxScr.sort=e.target.value;renderScreener()};
+  q("#kxScrSort").onchange=e=>{kxScr.sort=e.target.value;kxScr.dir=1;renderScreener()};
+  qa("#dashboard [data-sort-col]").forEach(b=>b.addEventListener("click",()=>{
+    if(kxScr.sort===b.dataset.sortCol)kxScr.dir=(kxScr.dir||1)*-1;
+    else{kxScr.sort=b.dataset.sortCol;kxScr.dir=1}
+    kxScr.page=1;renderScreener()}));
   q("#kxScrClear").onclick=()=>{Object.assign(kxScr,{minScore:0,sector:"",verdict:"",q:"",scan:""});
     kxScr.pills.clear();rerender()};
   q("#kxScrDownload").onclick=()=>{
@@ -15236,7 +15243,7 @@ q("#kxGearBtn").addEventListener("click",e=>{e.stopPropagation();
         setTimeout(()=>window.dispatchEvent(new Event("resize")),60)}],
     ["Automatic ceiling / floor levels",()=>{const t=q("#levelToggle");if(t){t.checked=!t.checked;
       t.dispatchEvent(new Event("change"))}}],
-    ["Volume profile",()=>{const t=q("#vpToggle");if(t){t.checked=!t.checked;
+    ["Busiest-price view",()=>{const t=q("#vpToggle");if(t){t.checked=!t.checked;
       t.dispatchEvent(new Event("change"))}}],
     ["Data window (Alt+D)",()=>{if(window.tbToggleDataWin)window.tbToggleDataWin()}],
     ["Go to date (Alt+G)",()=>{if(window.tbOpenGoTo)window.tbOpenGoTo()}],
@@ -16098,6 +16105,8 @@ function paint(){
 }
 function toggleBell(){
   if(q("#tbBellPanel")){closeBell();return}
+  document.querySelectorAll(".kxMenu,.kxRowMenu,.kxFlyout,.kxDrop").forEach(x=>x.remove());
+  const am=q("#avatarMenu");if(am)am.classList.remove("open");
   if(typeof generateInbox==="function")try{generateInbox()}catch(e){}
   const panel=document.createElement("div");
   panel.className="tbBellPanel";panel.id="tbBellPanel";
@@ -16313,7 +16322,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday118</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday119</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20896,6 +20905,16 @@ body:has(#bottom.open) #tbVersionMark{opacity:0}
   #planner::-webkit-scrollbar{display:block!important;width:4px}
   #planner::-webkit-scrollbar-thumb{background:rgba(140,150,160,.55);border-radius:2px}
 }
+</style>
+<style>
+/* Round 119 serious fix (27 Dec 2026): screener column names looked
+   tappable but did nothing (sort hid inside Filters); Apps menu and
+   Notifications stacked together; corrupt-data toast spoke in key
+   names; version marker sat over table numbers. Own code. */
+.kxSortTh{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.kxSortTh:hover{color:var(--kx-blue,#387ed1);text-decoration:underline}
+body:has(.kxTableWrap) #tbVersionMark{opacity:0}
+body:has(#gateBack.open) #tbVersionMark{opacity:.85!important}
 </style>
 </body>
 </html>
