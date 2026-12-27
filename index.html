@@ -639,7 +639,7 @@ body.comfort .wsym,body.comfort .wpx{font-size:13.5px}
 
 /* Aur Better 2 Pass 2 fixes */
 #planner{width:300px;max-height:calc(100% - 28px);overflow:auto;scrollbar-width:none}
-#planner::-webkit-scrollbar{display:none}
+#planner::-webkit-scrollbar{width:6px}
 #planner .btnRow{display:grid;grid-template-columns:1fr 1fr}
 #planner .btn{min-height:42px}
 .guardBar,.posDots i{background:#e8e8e8}
@@ -1710,7 +1710,7 @@ body.dark .dashVerdict{color:var(--text)}
         <div id="chart"></div>
         <div id="ohlc" class="num">—</div>
         <div id="drawHint"></div><div id="compareChip" role="status"></div><div id="volProfile" aria-hidden="true"></div>
-        <div id="planner" role="dialog" aria-label="Position planner"></div>
+        <div id="planner" role="dialog" aria-label="Trade plan"></div>
       </div>
       <div id="splitWrap" aria-label="Second chart">
         <div id="splitHead"><span class="slbl">SECOND CHART</span>
@@ -7459,7 +7459,7 @@ $("#formulaLink").addEventListener("click",()=>openModal(`
     <li><b>Speed — 25:</b> speed meter (RSI) 55–72 scores full; risen-too-fast, middle and weak readings score less.</li>
     <li><b>Trend speed (MACD) — 15:</b> trend-speed line above its signal line (9), bars rising (6).</li>
     <li><b>Volume — 15:</b> latest volume compared with its 20-day average.</li>
-    <li><b>Price shape — 15:</b> usual daily movement in a tradable range (8), price near its 20-day high (7).</li>
+    <li><b>Price shape — 15:</b> usual daily movement, not too wild and not dead (8), price near its 20-day high (7).</li>
   </ul>
   <p><b>Ready rule:</b> score 65 or more, trend 18 or more, and gain at least 1.8 times the risk after charges. The exit-if-wrong price sits 1.5 usual daily moves below the buy price, the target 2.7 moves above. Anything else is no trade, with the failed check named. Passing before charges but failing after charges is only "almost ready" — not ready yet.</p>
   <div class="btnRow"><button class="btn primary" onclick="closeModal()">Got it</button></div>`));
@@ -9351,17 +9351,17 @@ function renderBacktest(){
       const pcard=[
         "TradeBrain many-shares test report card",
         "========================================",
-        `Shares tested: ${r.syms.length} tradable shares (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
+        `Shares tested: ${r.syms.length} shares we track (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
         `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-        `Money tested with: Rs ${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
-        `Money at the end: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
+        `Money tested with: ₹${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
+        `Money at the end: ₹${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
         `Skipped chances: ${r.skippedFull} both places full · ${r.skippedCorr} moved together with an open trade · ${r.skippedCash} not enough money for one share`,
         (()=>{const mc=monteCarlo(r.trades.map(t=>t.pnl),capital);
-          return mc?`Luck check (${mc.paths} reshuffles of the same trades): middle result Rs ${fmt(mc.median,0)} · bad-luck end Rs ${fmt(mc.p5,0)} · good-luck end Rs ${fmt(mc.p95,0)} · chance of losing it all ${mc.ruinPct.toFixed(1)}% · reshuffles ending below the start ${mc.negPct.toFixed(0)}%`
+          return mc?`Luck check (${mc.paths} reshuffles of the same trades): middle result ₹${fmt(mc.median,0)} · bad-luck end ₹${fmt(mc.p5,0)} · good-luck end ₹${fmt(mc.p95,0)} · chance of losing it all ${mc.ruinPct.toFixed(1)}% · reshuffles ending below the start ${mc.negPct.toFixed(0)}%`
                    :"Luck check: fewer than 5 trades, not run."})(),
-        "How it was tested: buy side only, decision on the closing price, filled at the next open, Indian charges included, shares moving together skipped, no peeking at future prices.",
-        "WARNING: labelled sample or imported candles — this proves the working and the sizing discipline, not an edge.",
-        "No order was placed. Draft only."].join("\n");
+        "How it was tested: buy side only, decision on the closing price, bought at the next day's open, Indian charges included, shares moving together skipped, no peeking at future prices.",
+        "WARNING: sample or imported prices — this proves the test works and the money sizing is disciplined, not that it will make money.",
+        "No order was placed. Nothing was sent anywhere."].join("\n");
       const btns=document.createElement("div");btns.className="btnRow";btns.style.maxWidth="520px";
       btns.innerHTML=`<button class="btn" id="btCardDl">Download report card</button>
         <button class="btn primary" id="btCardCopy">Copy report card</button>`;
@@ -9412,26 +9412,26 @@ function renderBacktest(){
         </tbody></table></div>`:`<div class="empty"><b>No trades happened</b>Try the other rule, change the numbers, or import real prices in Data &amp; backup.</div>`}`;
     drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
     const card=[
-      "TradeBrain strategy report card",
+      "TradeBrain test report card",
       "==============================",
-      `Share: ${sym} (${DataAdapter.mode(sym).toLowerCase()} daily candles, ${bars.length} candles)`,
+      `Share: ${sym} (${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(sym)]||"sample"} prices, ${bars.length} daily candles)`,
       `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
-      `Money tested with: Rs ${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · exit if wrong ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
-      `Money at the end: Rs ${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
+      `Money tested with: ₹${fmt(capital,0)} · money used per trade ${opts.allocPct}% · price slip allowance ${slip} (0.01% each)${opts.stopPct?` · exit if wrong ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}`,
+      `Money at the end: ₹${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%)`,
       `Trades: ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
       `Honesty check — first half ${h1.ret>=0?"+":""}${h1.ret.toFixed(1)}% (${h1.trades.length} trades) · second half ${h2.ret>=0?"+":""}${h2.ret.toFixed(1)}% (${h2.trades.length} trades)`,
-      "How it was tested: buy side only, decision on the closing price, filled at the next open, Indian charges included, exit/target from the candle range with gap-at-open exits.",
+      "How it was tested: buy side only, decision on the closing price, bought at the next day's open, Indian charges included, exit and target checked against each day's high and low, including days that opened past the exit price.",
       DataAdapter.mode(sym)==="SAMPLE"
-        ?"WARNING: sample candles — this proves the working, not an edge. Bring real price files from Data & backup before trusting any number."
-        :"Imported candles — still past prices. A past test does not guarantee future returns.",
-      "No order was placed. Draft only."].join("\n");
+        ?"WARNING: sample prices — this proves the test works, not that it will make money. Bring real price files from Data & backup before trusting any number."
+        :"Imported prices — still past prices. A past test does not guarantee future profit.",
+      "No order was placed. Nothing was sent anywhere."].join("\n");
     const btns=document.createElement("div");btns.className="btnRow";btns.style.maxWidth="520px";
     btns.innerHTML=`<button class="btn" id="btCardDl">Download report card</button>
       <button class="btn primary" id="btCardCopy">Copy report card</button>`;
     $("#btOut").appendChild(btns);
     $("#btCardDl").onclick=()=>download(`tradebrain-${sym}-report-card.txt`,card,"text/plain");
     $("#btCardCopy").onclick=async()=>{try{await navigator.clipboard.writeText(card);
-      toast("Strategy report card copied.")}catch(e){toast("Copy was blocked here — download the card instead.","warn")}};
+      toast("Report card copied.")}catch(e){toast("Copy was blocked here — download the card instead.","warn")}};
   };
 }
 /* ---- paper book ---- */
@@ -9759,8 +9759,8 @@ function equityCharges(entry,exit,qty,product){
 }
 function openChargesCalc(){
   const a=analyse(visible()),price=a.last.close;
-  openModal(`<h2>Shares, charges and break-even</h2>
-   <p>For ${state.symbol} on ${DataAdapter.mode(state.symbol).toLowerCase()} candles. Charges are close Indian estimates — your broker's bill is the final truth. Nothing is ordered from here.</p>
+  openModal(`<h2>Shares, charges and the no-loss price</h2>
+   <p>For ${state.symbol} on ${({SAMPLE:"sample",IMPORTED:"imported",LIVE:"live",MOCK:"test",STALE:"old"})[DataAdapter.mode(state.symbol)]||"sample"} prices. Charges are close Indian estimates — your broker's bill is the final truth. Nothing is ordered from here.</p>
    <div class="frow">
      <div class="field"><label>Buy at ₹</label><input id="ccEntry" type="number" step="0.05" value="${price.toFixed(2)}"></div>
      <div class="field"><label>Exit if wrong ₹</label><input id="ccStop" type="number" step="0.05" value="${a.stop.toFixed(2)}"></div>
@@ -9796,15 +9796,15 @@ function openChargesCalc(){
         <div class="stat"><div class="k">Money needed</div><div class="v">₹${fmt(qty*v.entry,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk before charges</div><div class="v">1:${m.rr.toFixed(2)}</div></div>
         <div class="stat"><div class="k">Gain vs risk after charges</div><div class="v ${netS<0&&netT/Math.abs(netS)>=1.8?"up":"down"}">1:${netS<0?(netT/Math.abs(netS)).toFixed(2):"—"}</div></div>
-        <div class="stat"><div class="k">Price where you break even</div><div class="v">₹${fmt(be)}</div></div>
-        <div class="stat"><div class="k">Move needed to break even</div><div class="v">${(be/v.entry*100-100).toFixed(3)}%</div></div>
+        <div class="stat"><div class="k">Price where you neither gain nor lose</div><div class="v">₹${fmt(be)}</div></div>
+        <div class="stat"><div class="k">Rise needed just to cover charges</div><div class="v">${(be/v.entry*100-100).toFixed(3)}%</div></div>
         <div class="stat"><div class="k">Profit at target, after charges</div><div class="v ${netT>=0?"up":"down"}">${netT>=0?"+":""}₹${fmt(netT,0)}</div></div>
         <div class="stat"><div class="k">Loss at exit, after charges</div><div class="v down">−₹${fmt(Math.abs(netS),0)}</div></div>
       </div>
       <p style="font-size:11.5px;color:var(--muted);line-height:1.7">Buy + sell charges at target <b style="color:var(--text)">₹${fmt(chT.total)}</b> —
-      broker fee ₹${fmt(chT.brokerage)} · tax (STT) ₹${fmt(chT.stt)} · exchange fee ₹${fmt(chT.exch)} · SEBI fee ₹${fmt(chT.sebi)} ·
-      stamp duty ₹${fmt(chT.stamp)} · GST ₹${fmt(chT.gst)}${chT.dp?" · sell charge (DP) ₹"+fmt(chT.dp):""}.
-      ${v.product==="delivery"?"Keep for days: no broker fee, tax (STT) on buy and sell, small sell charge.":"Same-day: broker fee capped at ₹20 per order, tax (STT) on sell only."}
+      broker fee ₹${fmt(chT.brokerage)} · government tax (STT) ₹${fmt(chT.stt)} · exchange fee ₹${fmt(chT.exch)} · regulator fee (SEBI) ₹${fmt(chT.sebi)} ·
+      stamp duty ₹${fmt(chT.stamp)} · tax on fees (GST) ₹${fmt(chT.gst)}${chT.dp?" · share-removal charge (DP) ₹"+fmt(chT.dp):""}.
+      ${v.product==="delivery"?"Keep for days: no broker fee, government tax (STT) on buy and sell, small share-removal charge.":"Same-day: broker fee at most ₹20 per order, government tax (STT) on sell only."}
       Charges eat ${grossT>0?(chT.total/grossT*100).toFixed(1):"—"}% of the target profit at this size — small money feels costs first, so gain vs risk must clear 1.8 <i>after</i> charges.</p>`;
     $("#ccPaper").disabled=qty<=0||META[state.symbol].flag==="WATCH ONLY";
     return{v,qty};
@@ -10366,7 +10366,7 @@ function renderOptions(){
       <div class="statGrid">
         <div class="stat"><div class="k">Price per share</div><div class="v">₹${fmt(debit)}</div></div>
         <div class="stat"><div class="k">Total money needed</div><div class="v">₹${fmt(debit*qty,0)}</div></div>
-        <div class="stat"><div class="k">NIFTY level where you break even</div><div class="v">${breakevens.map(x=>"₹"+fmt(x,0)).join(" · ")}</div></div>
+        <div class="stat"><div class="k">NIFTY level where you neither gain nor lose</div><div class="v">${breakevens.map(x=>"₹"+fmt(x,0)).join(" · ")}</div></div>
         <div class="stat"><div class="k">Most you can gain</div><div class="v up">${maxProfit===Infinity?"No fixed limit":"₹"+fmt(maxProfit,0)}</div></div>
         <div class="stat"><div class="k">Most you can lose</div><div class="v down">₹${fmt(maxLoss,0)}</div></div>
         <div class="stat"><div class="k">Gain vs risk</div><div class="v">${rr}</div></div>
@@ -10588,7 +10588,7 @@ function renderData(){
     </div>
     ${holidaysHtml()}
     <div class="card"><h3>Your Zerodha trades file → your real record</h3>
-      <p>In Zerodha Console → Reports → Tradebook, download the CSV, then bring it here. Buys and sells are matched into finished trades for “Mistakes to learn from” in the Practice book. The file is read <b>only in this tab</b> — nothing is uploaded, and the record lives only in this browser. Profit/loss is before broker fees and charges, because a tradebook does not carry them. Importing the same file again adds nothing twice.</p>
+      <p>In Zerodha Console → Reports → Tradebook, download the CSV, then bring it here. Buys and sells are matched into finished trades for “Mistakes to learn from” in the Practice book. The file is read <b>only in this tab</b> — nothing is uploaded, and the record lives only in this browser. Profit/loss is before broker fees and charges, because that file does not carry them. Importing the same file again adds nothing twice.</p>
       <div class="btnRow">
         <button class="btn primary" id="tbImportBtn">Choose Zerodha trade file</button>
         <button class="btn" id="tbJournalBtn">Open record &amp; mistake review</button>
@@ -10884,7 +10884,7 @@ function holidaysHtml(){
   const list=store.get("holidays",[]);
   const today=istToday();
   return`<div class="card"><h3>Market holidays — add them yourself</h3>
-   <p>Empty by default: only weekends are skipped, and holidays are treated
+   <p>Nothing added yet: only weekends are skipped, and holidays are treated
    as <b>not known yet</b>, never invented. Add market holidays from the exchange
    calendar you check yourself; the market-open chip and day counting will
    use them. Next market day from today: <b>${plainDay(nextSessionStr(today))}</b>.</p>
@@ -11225,7 +11225,7 @@ function renderReport(){
   const{text}=buildReport();
   $("#bottomBody").innerHTML=weeklyCard()+`
    <div class="card reportCard" style="max-width:900px"><h3>Today's report</h3>
-     <p>Morning check, important prices, checks and practice record in one summary you can copy. Draft only — nothing is sent anywhere. Print gives a clean one-page sheet.</p>
+     <p>Morning check, important prices, checks and practice record in one summary you can copy. Nothing is sent anywhere. Print gives a clean one-page sheet.</p>
      <textarea id="reportText" rows="16" aria-label="Day report text">${esc(text)}</textarea>
      <div class="btnRow" style="max-width:560px">
        <button class="btn" id="reportDl">Download .txt</button>
@@ -11239,7 +11239,7 @@ function renderReport(){
   $("#reportDl").onclick=()=>download("tradebrain-report.txt",$("#reportText").value,"text/plain");
   $("#reportPrint").onclick=()=>{
     const pa=$("#printArea");
-    pa.innerHTML=`<h1>TradeBrain Today’s report</h1><p class="printMeta">${DataAdapter.mode(state.symbol)} data · sample/imported candles, not live prices · draft only, no order placed</p><pre>${$("#reportText").value.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>`;
+    pa.innerHTML=`<h1>TradeBrain Today’s report</h1><p class="printMeta">${({SAMPLE:"Sample",IMPORTED:"Imported",LIVE:"Live",MOCK:"Test",STALE:"Old"})[DataAdapter.mode(state.symbol)]||"Sample"} prices, not live prices · nothing sent anywhere, no order placed</p><pre>${$("#reportText").value.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</pre>`;
     window.print();
   };
 }
@@ -11282,7 +11282,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>Alert sounds/notifications work only while this tab stays open, on sample/imported/replay candles.</li>
     <li>Replay can pause itself at decision points (averages crossing, volume jump, speed-meter move, ceiling/floor touch) — toggle “Pause at decision points”, drag the slider to move through candles.</li>
     <li>Find-shares filters (score, speed meter, strength vs NIFTY, business type, your tag, decision) can be saved with a name.</li>
-    <li>Trading charges (Ctrl+K → “charges”) shows gain after charges and break-even using usual Indian costs. The IPO list holds only your own entries — nothing is copied from websites. Your money goal lives in Practice book.</li>
+    <li>Trading charges (Ctrl+K → “charges”) shows gain after charges and the price where you neither gain nor lose, using usual Indian costs. The IPO list holds only your own entries — nothing is copied from websites. Your money goal lives in Practice book.</li>
     <li>Saving a chart picture writes the share, score and sample/imported label into the image.</li>
     <li>Test old days can run the best shares together: one shared pot of money, at most 2 trades at once, too-similar shares skipped, plus a luck check that shuffles trade order.</li>
     <li>Data &amp; backup reads your Zerodha trade file on this computer into your real record; tag closed trades in Practice book → Mistakes to learn from to see which habit costs most.</li>
@@ -11488,7 +11488,7 @@ const PALETTE_ACTIONS=[
  ["Cross line tool","cross line price date drawing",()=>{if(window.tbArmCross)window.tbArmCross()}],
  ["Remove last drawing","delete drawing remove last",()=>{if(window.tbRemoveLastDrawing)window.tbRemoveLastDrawing()}],
  ["Magnet — snap drawings to prices","magnet snap",()=>$("#magnetBtn").click()],
- ["Trading charges — gain after charges and break-even","charges trading",()=>openChargesCalc()],
+ ["Trading charges — gain after charges and the no-loss price","charges trading break-even breakeven",()=>openChargesCalc()],
  ["IPO list","ipo tracker",()=>openTab("ipo")],
  ["Money goal","goal capital tracker",()=>openTab("paper")],
  ["Saved Find-shares filters","screens",()=>openTab("scanner")],
@@ -11653,7 +11653,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday134";
+const TB_VERSION="2026.12.27-sunday135";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11794,7 +11794,7 @@ function intradaySetups(ctx){
       ["Price has reached the buy level on these prices",stateLabel==="triggered"],
       ["Gain vs risk after same-day charges at least 1:1.8 ("+(netRR<0?"charges are more than the possible gain":"now 1:"+netRR.toFixed(2))+")",netRR>=1.8],
       ["At least 1 share fits "+state.riskPct+"% risk on ₹"+fmt(state.capital,0),qty>=1],
-      ["Share is tradable at your size",META[ctx.sym]?.flag!=="WATCH ONLY"],
+      ["Share can be bought at your money size",META[ctx.sym]?.flag!=="WATCH ONLY"],
       ["No big event too close",ev.status!=="blackout"],
       ["Daily same-day practice limit ("+counter.count+"/"+INTRADAY_MAX_PAPER+" used)",
         counter.count<INTRADAY_MAX_PAPER],
@@ -12792,17 +12792,15 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Help and the drawing tools now
-   speak plainly — turning points,
-   middle lines and edge lines
-   instead of code words, and tool
-   names like Best-fit channel,
-   Two-line channel and Oval. The
-   guide ends with Start using
-   TradeBrain, full-screen has one
-   name everywhere, and the bell,
-   dashboard and Data screens use
-   the same plain words. The
+   The Plan box no longer hides its
+   own note under the buttons, and
+   its scroll bar is visible. The
+   charges box says the price where
+   you neither gain nor lose, with
+   every charge named in plain
+   words. Copied test report cards
+   use the rupee sign and plain
+   words too. The
    gain-after-charges truth still
    reads the same everywhere.</p>
   </div>`;
@@ -16407,7 +16405,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday134</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday135</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -19766,7 +19764,7 @@ body.dark #tbSelBar .tbSelStyleLbl{color:#a7b0bf}
         +' aria-label="Line colour '+c[1]+'" title="Line colour '+c[1]+'"></button>').join("")
     +'<button type="button" data-sel-style="width" title="Line thickness — tap to cycle 1 to 4">Width –</button>'
     +'<button type="button" data-sel-style="dash" title="Line style — tap to cycle solid, dashed, dotted">Line –</button>'
-    +'<button type="button" data-sel-style="reset" title="Back to the default colour, width and line style">Reset style</button>'
+    +'<button type="button" data-sel-style="reset" title="Back to the first colour, width and line style">Reset style</button>'
     +'<button type="button" class="tbSelDel" data-sel-act="delete">Delete</button>'
     +'<button type="button" data-sel-act="close" aria-label="Deselect drawing">✕</button>';
   wrap.appendChild(bar);
@@ -20647,8 +20645,9 @@ body.dark #planner .planOut,body.dark #planner .checkList{border-top-color:#2a2f
 #planner .atrRow .rbtn{background:none;border:0;border-radius:0;box-shadow:none;
   color:#387ed1;font-weight:600;padding:6px 10px 6px 0;min-height:38px}
 #planner .atrRow .rbtn:hover{text-decoration:underline;transform:none}
-#planner .btnRow{position:sticky;bottom:0;background:var(--kx-bg,#fff);
+#planner .btnRow{background:var(--kx-bg,#fff);
   padding:10px 0 4px;border-top:1px solid var(--kx-line,#e6e6e6);margin-top:10px}
+#planner{scrollbar-width:thin}
 body.dark #planner .btnRow{background:#1c202b;border-top-color:#2a2f3d}
 @media(max-width:900px){body:has(#planner.open) #tbVersionMark{display:none}}
 </style>
