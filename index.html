@@ -1599,7 +1599,7 @@ body.dark .dashVerdict{color:var(--text)}
 <div id="gateBack" role="dialog" aria-modal="true" aria-label="Password required">
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
-    <p>This terminal is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
+    <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1621,7 +1621,7 @@ body.dark .dashVerdict{color:var(--text)}
     <div class="badge" id="dataBadge">SAMPLE DATA</div>
     <button class="hbtn primary" id="importBtn">Add prices from file</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
-    <button id="lockBtn" title="Lock terminal">Lock</button>
+    <button id="lockBtn" title="Lock TradeBrain">Lock</button>
     <button class="hbtn" id="helpBtn" aria-label="Help and shortcuts">?</button>
     <input type="file" id="csvFile" accept=".csv,text/csv" multiple hidden>
     <input type="file" id="shotFile" accept="image/*" hidden>
@@ -7869,7 +7869,7 @@ function renderDesk(){
              <small>60 days ${r.rs.rs60===null?"—":signedPct(r.rs.rs60,1)+" vs NIFTY"}</small></div>`).join("")}</div>
        </div>
        <div class="sectorStrip">${sectors.map(s=>`<span>${s.s} <b>${s.avg.toFixed(0)}/100</b></span>`).join("")}</div>
-       <p class="deskNote">Sector numbers are average scores out of 100. A share’s number is how much more or less it moved than NIFTY in the same days, in percent.</p>
+       <p class="deskNote">Business-type numbers are average scores out of 100. A share’s number is how much more or less it moved than NIFTY in the same days, in percent.</p>
      </div>
      <div class="card deskCard"><h3>${state.symbol} · important prices</h3>
        ${levelLine("Ceiling 1",lv.resistance[0],a.last.close,"down")}
@@ -9904,7 +9904,7 @@ function renderIpo(){
    ${closingToday.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);
      const action=i.sample
-       ?"This is a sample entry to show how this screen works — it is not a real IPO. Do not apply anywhere."
+       ?"This is a sample to show how this screen works — it is not a real IPO. Do not apply anywhere."
        :v.verdict==="APPLY"
        ?`Apply for the smallest amount (₹${fmt(lotAmt,0)}) in Kite at the cut-off price, and approve the UPI request before 5:00 PM today. Applying only blocks the money — shares come only if you are allotted.`
        :v.verdict==="DON'T APPLY"
@@ -10573,7 +10573,7 @@ function renderData(){
     </div>
     <div class="card"><h3>Chart screenshot</h3>
       <p>Drop a Kite/TradingView chart screenshot. It stays on this device and is
-      shown beside the terminal chart with a reading list. <b>The app does
+      shown beside the TradeBrain chart with a reading list. <b>The app does
       not read the picture for you and invents no levels</b> — you read the chart,
       type the levels, and the plan checks still decide.</p>
       <div class="dropZone" id="shotDrop"><b>Drop chart screenshot here</b><br>PNG/JPG · stored locally, latest 6 kept</div>
@@ -10868,7 +10868,7 @@ function handleShotFile(file){
       checks:{},levels:null};
     const all=[shot,...shots()].slice(0,6);
     store.set("chartShots",all);wlRegister(sym);
-    toast(sym+" screenshot saved — opening beside the terminal chart.");
+    toast(sym+" screenshot saved — opening beside the TradeBrain chart.");
     if(activeTab==="data")renderData();
     openShot(shot)};
   img.onerror=()=>toast("Could not read that image.","err");
@@ -11272,7 +11272,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>Options are practice only until you clearly approve real options.</li>
     <li>Same-day trading is <b>practice only</b>: time-of-day plan, first-15-minutes range + average price today, at most 2 practice trades/day, closes by itself at 3:15 PM IST. Real same-day trading needs your clear yes — never assumed.</li>
     <li>Alerts (bell, top right) collect shares that pass the checks, almost-ready shares where charges eat the gain, exit/target reached, IPO closing days, result-day warnings, old prices and market-mood changes. Mark done, or remind in 30 minutes; history keeps what you cleared.</li>
-    <li>Data &amp; backup opens with the laptop setup checklist (laptop program, price source, price file, your lists, backup). Damaged saved parts are kept aside and the terminal starts safely; reset downloads your record + plans first.</li>
+    <li>Data &amp; backup opens with the laptop setup checklist (laptop program, price source, price file, your lists, backup). Damaged saved parts are kept aside and TradeBrain starts safely; reset downloads your record + plans first.</li>
     <li>Two-chart view shows a second candle size/share and hides during replay. Notes/tags are per share. Trailing exit lines are practice only and never close a trade by themselves.</li>
     <li>Saved chart setups remember share, candle size, indicators and two-chart view. Magnet snaps drawings to candle prices. The busiest-price view shows where visible candles traded most (amber = busiest price).</li>
     <li>Alert sounds/notifications work only while this tab stays open, on sample/imported/replay candles.</li>
@@ -11649,7 +11649,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday129";
+const TB_VERSION="2026.12.27-sunday130";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12767,7 +12767,7 @@ function loqChecklistHtml(){
       watchlistsCustomised()?"Done":"To do",watchlistsCustomised()?"done":"todo",
       watchlistsCustomised()
         ?"Lists 5–8 are yours now — saved in this browser and in your backup file."
-        :"Lists 5–8 still have the starter shares. Add your own shares so the terminal watches what you actually trade.")}
+        :"Lists 5–8 still have the starter shares. Add your own shares so TradeBrain watches what you actually trade.")}
     ${item("5 · Backup file taken",
       lastBackup?"Done":"To do",lastBackup?"done":"todo",
       lastBackup?"Last backup "+esc(new Date(lastBackup).toLocaleString("en-IN"))+
@@ -12781,20 +12781,22 @@ function loqChecklistHtml(){
         ?"Some saved settings were damaged and were kept aside, not loaded. "+
           "The terminal started safely without them; the damaged copies stay in this browser."
         :quarantine?quarantine+" damaged "+partWord(quarantine)+" from earlier are kept aside; everything current loads fine."
-        :"Everything saved here loads fine. If anything ever gets damaged, it is kept aside and the terminal starts safely instead of crashing.",
+        :"Everything saved here loads fine. If anything ever gets damaged, it is kept aside and TradeBrain starts safely instead of crashing.",
       `<div class="btnRow"><button class="btn" data-loq="journal">Download record + plans</button>
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   One name for the plan summary
-   everywhere, ceiling and floor instead
-   of the old chart words, a plain date
-   and time on the best-shares list, and
-   plan labels you can tap to jump into
-   the box. Laptop error messages also
-   speak plainly now. The
-   gain-after-charges truth still reads
-   the same everywhere.</p>
+   The top bar no longer breaks on a
+   medium screen — the market label,
+   bell and your name circle stay on
+   screen. On a very small phone the
+   practice-money numbers stack instead
+   of sliding off the edge. The share
+   table is called Shares we track
+   everywhere, and ceiling and floor
+   are the same words on every screen.
+   The gain-after-charges truth still
+   reads the same everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -13082,7 +13084,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   mk('Alerts',()=>openTab('alerts',true));
   mk('Data & backup',()=>openTab('data',true));
   mk('Help & shortcuts',()=>document.querySelector('#helpBtn').click());
-  mk('Lock terminal',()=>document.querySelector('#lockBtn').click());
+  mk('Lock TradeBrain',()=>document.querySelector('#lockBtn').click());
   document.body.appendChild(menu);
   av.addEventListener('click',e=>{e.stopPropagation();
     /* Round 65: menu label was hard-coded "sample data" — stale in
@@ -14003,7 +14005,7 @@ const dash=q("#dashboard");
 function pageShell(tabHtml,inner){return tabHtml+`<div class="kxPage">${inner}</div>`}
 function dashTabs(active){
   return`<div class="kxTabs"><button data-dtab="dashboard" class="${active==="dashboard"?"active":""}">Dashboard</button>
-   <button data-dtab="screener" class="${active==="screener"?"active":""}">Stock screener</button></div>`}
+   <button data-dtab="screener" class="${active==="screener"?"active":""}">Shares we track</button></div>`}
 function marginBlock(label,icon,big,sub,sideRows,stmtPage){
   return`<div><div class="kxMarginHead">${icon}<span>${label}</span></div>
    <div class="kxMarginBody"><div><div class="kxBigNum">${big}</div><div class="kxBigSub">${sub}</div></div>
@@ -14060,7 +14062,7 @@ function renderDashboardKx(){
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
-      <small>${i.sample?"sample entry — not a real IPO":("last day to apply "+esc(i.close)+(i.close===today?" · closing today, apply before 5:00 PM":""))}</small></span>
+      <small>${i.sample?"sample — not a real IPO":("last day to apply "+esc(i.close)+(i.close===today?" · closing today, apply before 5:00 PM":""))}</small></span>
       <b>${i.sample?"Sample — do not apply":ipoVerdict(i).verdict==="APPLY"?"Apply":ipoVerdict(i).verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></div>`).join("")
      :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company (SME) IPOs are never taken.</p>`}
    </div>`);
@@ -14388,7 +14390,7 @@ function renderHoldings(){
      <td class="num ${cls(r.netPct)}">${signedPct(r.netPct)}</td>
      <td class="num"><button class="kxDots" data-row-menu="${r.sym}" aria-label="${r.sym} actions">⋮</button></td></tr>`).join("")
     ||`<tr><td colspan="9"><div class="kxEmpty"><b>Nothing here yet</b>
-      Practise a trade from a share's chart or the stock screener — it will show here. Your real shares stay in your broker app; TradeBrain never places orders.</div></td></tr>`}
+      Practise a trade from a share's chart or the Shares we track screen — it will show here. Your real shares stay in your broker app; TradeBrain never places orders.</div></td></tr>`}
    ${all.length?`<tr class="kxTotal"><td></td><td></td><td></td><td class="num">Total</td>
      <td class="num">${fmt(invested)}</td><td class="num">${fmt(cur)}</td>
      <td class="num ${cls(pnl)}">${signed(pnl)}</td><td class="num ${cls(pnlPct)}">${signedPct(pnlPct)}</td><td></td></tr>`:""}
@@ -14495,7 +14497,7 @@ function renderFunds(){
        ["Risk on one trade ("+state.riskPct+"%)","₹"+fmt(state.capital*state.riskPct/100,0)],
        ["Most you can lose in a day ("+state.dayRiskPct+"%)","₹"+fmt(state.capital*state.dayRiskPct/100,0)],
        ["If every open trade goes wrong","₹"+fmt(heat,0)],
-       ["Practice places free",Math.max(0,2-hold.length)+" of 2"],
+       ["Practice trades still free",Math.max(0,2-hold.length)+" of 2"],
        ["Money locked in IPO applications","₹"+fmt(blocked,0)]]
       .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${v}</b></div>`).join("")}
     <p class="kxNote">This page only shows your limits — no money moves here. To change your money, open any share, tap Plan, and set "Money you have" there. Money locked in an IPO application cannot be used for trading until it comes back.</p>
@@ -14540,9 +14542,9 @@ function renderIpoKx(){
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
       return`<tr data-ipo-row="${esc(String(i.id))}"><td>${esc(sym)}
         ${ipoStatusDerived(i)==="Applied"?'<span class="up" style="margin-left:10px;font-size:12.5px;font-weight:600">Applied</span>':""}
-        <span class="kxSub">${esc(i.name)}${i.sample?" · sample entry":""}</span></td>
+        <span class="kxSub">${esc(i.name)}${i.sample?" · sample":""}</span></td>
        <td>${ipoDateRange(i)}</td>
-       <td class="num">${fmt(i.priceLow||i.price||0,0)} - ${fmt(i.price||0,0)}</td>
+       <td class="num">${fmt(i.priceLow||i.price||0,0)}–${fmt(i.price||0,0)}</td>
        <td class="num">${fmt((+i.lot||0)*(+i.price||0),0)}</td>
        <td><b class="${i.sample?"":v.verdict==="APPLY"?"up":v.verdict==="WATCH"?"":"down"}"${!i.sample&&v.verdict==="WATCH"?' style="color:var(--kx-blue)"':""}>${i.sample?"Sample — do not apply":v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply"}</b></td>
        <td><span class="${!i.sample&&status==="Open now"?"up":""}" style="font-weight:600;${i.sample?"color:#999":status==="Coming soon"?"color:var(--kx-blue)":status==="Closed"?"color:#999":""}">${i.sample?"Sample dates":status}</span></td>
@@ -14564,11 +14566,11 @@ function renderIpoKx(){
     const v=ipoVerdict(ipo);
     kxMenu("kxIpoMenuPop",ipo.name,[
       ["Why this view?",()=>openModal(`<h2>${esc(ipo.name)}</h2>
-        <p><b>${ipo.sample?"Sample entry — do not apply anywhere":"Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample entry, not a real IPO":""}</p>
+        <p><b>${ipo.sample?"Sample entry — do not apply anywhere":"Our view: "+(v.verdict==="APPLY"?"Apply":v.verdict==="WATCH"?"Wait — research first":"Don't apply")}</b> · ${esc(ipoStatusDerived(ipo))}${ipo.sample?" · sample, not a real IPO":""}</p>
         <ul>${v.reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>
         <p>${esc(ipo.note||"")}</p>
         <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)],
-      ["Mark Applied",()=>{if(ipo.sample){toast("This is a sample entry — there is nothing real to apply for.","warn");return}
+      ["Mark Applied",()=>{if(ipo.sample){toast("This is a sample — there is nothing real to apply for.","warn");return}
         ipo.status="Applied";store.set("ipos",state.ipos);renderIpoKx();
         toast("Marked applied — ₹"+fmt((+ipo.lot||0)*(+ipo.price||0)*(+ipo.lots||1),0)+" stays blocked until allotment or release.")}],
       ["Mark Skipped",()=>{ipo.status="Skipped";store.set("ipos",state.ipos);renderIpoKx()}],
@@ -14637,7 +14639,7 @@ document.addEventListener("click",e=>{
   else if(p==="more"){closeSheets();
     kxMenu("kxMoreMenu","More",[
       ["IPO & Bids",()=>showPage("ipo")],["Positions",()=>showPage("positions")],
-      ["Stock screener",()=>showPage("screener")],["Funds",()=>showPage("funds")],
+      ["Shares we track",()=>showPage("screener")],["Funds",()=>showPage("funds")],
       ["Analysis",()=>openTab("analysis",true)],
       ["My plans",()=>openTab("plans",true)],
       ["All shares",()=>openTab("universe",true)],
@@ -14654,7 +14656,7 @@ document.addEventListener("click",e=>{
       ["Guide",()=>showGuide(0)],
       ["Dark / Light theme",()=>{const t=q("#themeBtn");if(t)t.click()}],
       ["Help & shortcuts",()=>q("#helpBtn").click()],
-      ["Lock terminal",()=>q("#lockBtn").click()]],
+      ["Lock TradeBrain",()=>q("#lockBtn").click()]],
       {getBoundingClientRect:()=>({bottom:innerHeight-64,left:Math.max(8,innerWidth-252),right:innerWidth-10})})}
   else showPage(p);
 },true);
@@ -14758,8 +14760,8 @@ function chartTab(tab){
         ["Price vs 50-day average","₹"+fmt(a.last.close)+" vs ₹"+fmt(e50||0)],
         ["Speed meter (RSI, 0–100)",a.rsi.toFixed(0)+" — near 50 is the middle"],
         ["Usual daily movement","₹"+fmt(a.atr)+" ("+(a.atr/a.last.close*100).toFixed(2)+"% a day)"],
-        ["Support — price often stops falling near",lv.support&&lv.support[0]?"₹"+fmt(lv.support[0].price):"—"],
-        ["Resistance — price often stops rising near",lv.resistance&&lv.resistance[0]?"₹"+fmt(lv.resistance[0].price):"—"],
+        ["Floor — price often stops falling near",lv.support&&lv.support[0]?"₹"+fmt(lv.support[0].price):"—"],
+        ["Ceiling — price often stops rising near",lv.resistance&&lv.resistance[0]?"₹"+fmt(lv.resistance[0].price):"—"],
         ["Decision",unifiedGate(sym,a).pass?(unifiedGate(sym,a).netRR<1.8-1e-9?"Almost ready — passes checks before charges, but "+netShortText(unifiedGate(sym,a).netRR):"Ready — every check passes, charges included"):"No trade — "+unifiedGate(sym,a).failed.join("; ")]]
        .map(([k,v])=>`<div class="kxQRow"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}
      <p style="margin-top:22px;display:flex;gap:22px;flex-wrap:wrap">
@@ -16261,7 +16263,7 @@ function currentLoc(){
   const nav=q("#kiteNav button.active");
   let page=PAGE_OF[nav?nav.textContent.trim():"Dashboard"]||"dashboard";
   const tab=q("#dashboard .kxTabs button.active,#dashboard .kxTab.active");
-  if(page==="dashboard"&&tab&&/screener/i.test(tab.textContent))page="screener";
+  if(page==="dashboard"&&tab&&/shares we track/i.test(tab.textContent))page="screener";
   return{kind:"page",page};
 }
 function sameLoc(a,b){return a&&b&&a.kind===b.kind&&a.page===b.page&&a.symbol===b.symbol}
@@ -16397,7 +16399,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday129</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday130</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -20581,7 +20583,7 @@ if(menu&&!menu.querySelector("[data-tb-guide]")){
   g.addEventListener("click",function(){menu.classList.remove("open");
     if(typeof showGuide==="function")showGuide(0)});
   var lock=[].slice.call(menu.querySelectorAll("button"))
-    .find(function(b){return b.textContent.trim()==="Lock terminal"});
+    .find(function(b){return b.textContent.trim()==="Lock TradeBrain"});
   if(lock)menu.insertBefore(g,lock);else menu.appendChild(g);
 }
 })();
@@ -20995,6 +20997,39 @@ body:has(#bottom.open) #tbVersionMark{opacity:0}
 .kxSortTh:hover{color:var(--kx-blue,#387ed1);text-decoration:underline}
 body:has(.kxTableWrap) #tbVersionMark{opacity:0}
 body:has(#gateBack.open) #tbVersionMark{opacity:.85!important}
+</style>
+
+<style>
+/* Round 130 serious fix (27 Dec 2026): at 1024px the top bar broke —
+   logo overlapped the Dashboard nav word, the market chip was cut at
+   the right edge, Help/bell/avatar were off-screen (screenshot).
+   Medium screens now shed the second index, then Go to / Apps / Help,
+   and shrink nav padding; the market label stays readable. */
+@media(max-width:1400px){
+  header .kxIdx:nth-child(2){display:none!important}
+  #kiteNav button{padding:10px 8px;font-size:13px}
+  header{gap:10px}
+}
+@media(max-width:1180px){
+  .kxCentre{display:none!important}
+  #tbHelpBtn{display:none!important}
+  #kiteNav button{padding:10px 7px;font-size:12.5px}
+  header{padding:0 14px 0 clamp(14px,3vw,40px);gap:8px}
+}
+/* Round 130: at 320px the practice-money side column (Money in use /
+   Started with / See practice record) slid off the right edge
+   (right=378 on a 320 screen). Stack it under the big number. */
+@media(max-width:1000px){
+  #kiteNav button{padding:10px 5px;font-size:12px}
+  .kxIdx{font-size:11.5px}
+  header{gap:6px;padding:0 10px}
+}
+@media(max-width:560px){
+  .kxMarginBody{flex-direction:column;gap:18px}
+  .kxMarginSide{border-left:0;padding-left:0;min-width:0}
+  .kxHoldFlex{flex-direction:column;gap:18px}
+  .kxHoldSide{border-left:0;padding-left:0;margin-left:0}
+}
 </style>
 </body>
 </html>
