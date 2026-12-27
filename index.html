@@ -6822,7 +6822,7 @@ function renderSplit(){
   if(bars.length>n)chart2.timeScale().setVisibleLogicalRange({from:bars.length-n,to:bars.length+2});
   else chart2.timeScale().fitContent();
   const a=analyse(bars),chg=bars.length>1?(bars[bars.length-1].close/bars[bars.length-2].close-1)*100:0;
-  $("#splitMeta").innerHTML=`<b>${sym}</b> · ${tf} · ${fmt(a.last.close)} <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span> · Score ${a.score} · ${DataAdapter.mode(sym).toLowerCase()} bars`;
+  $("#splitMeta").innerHTML=`<b>${sym}</b> · ${tf} · ₹${fmt(a.last.close)} <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span> · Our score ${a.score} · ${DataAdapter.mode(sym).toLowerCase()} prices`;
 }
 /* ===== Aur Better 6 Pass 1: saved layouts + volume profile ===== */
 /* Round 73: saved-layout integrity. Probe73 proved corrupt saved layouts
@@ -7952,7 +7952,7 @@ function localAnalysisPack(){
     setups_passing_gates:passing,
     watch_setups:setups.filter(s=>s.verdict!=="SETUP").slice(0,6),
     no_trade_reasons:passing.length?[]:Object.entries(failCounts)
-      .sort((a,b)=>b[1]-a[1]).slice(0,4).map(([g,n])=>`${g} (${n} candidate${n===1?"":"s"})`),
+      .sort((a,b)=>b[1]-a[1]).slice(0,4).map(([g,n])=>`${g} (${n} share${n===1?"":"s"})`),
     watchlist:rows.map(({sym,a,rs})=>({symbol:sym,sector:META[sym].sector,
       watch_only:META[sym].flag==="WATCH ONLY",last_close:a.last.close,
       change_pct:a.changePct,rsi14:a.rsi,atr_pct:a.atr/a.last.close*100,
@@ -8011,7 +8011,7 @@ function briefMarkdown(p){
   if(!exits.length&&!plans.length)L.push("- No open plans. Nothing to exit.");
   L.push("","## 4. Shares that pass the checks");
   if(p.setups_passing_gates?.length){p.setups_passing_gates.forEach(s=>L.push(
-     `### ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · score ${s.score}/100`,
+     `### ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · ${(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts))?"setup score":"our score"} ${s.score}/100`,
      `- Buy near ₹${fmt(s.entry)} (only if price reaches ₹${fmt(s.trigger||s.entry)}) · Exit if wrong ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}`,
      `- Gain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Money needed ₹${fmt(s.capital_needed,0)} · Most you can lose ₹${fmt(s.risk_amount,0)}`,
      `- Why: ${String(s.reason||"").replace(/^Why:\s*/,"")}`,`- Plan fails if: ${s.invalidation}`,
@@ -8021,13 +8021,13 @@ function briefMarkdown(p){
     (p.no_trade_reasons||["No plan pattern found."]).forEach(r=>L.push("- "+r));L.push("");}
   L.push("## 5. Shares to watch (not ready to buy yet)");
   if(p.watch_setups?.length)p.watch_setups.forEach(s=>L.push(
-    `- ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · score ${s.score} · buy near ₹${fmt(s.trigger||s.entry)} · not passing: ${(s.failed_gates||[]).join(", ")||"watch only for now"}`));
+    `- ${s.symbol} · ${ENGINE_PLAIN[s.engine]||s.engine} · ${(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts))?"setup score":"our score"} ${s.score} · buy near ₹${fmt(s.trigger||s.entry)} · not passing: ${(s.failed_gates||[]).join(", ")||"watch only for now"}`));
   else L.push("- Nothing close to passing.");
   L.push("","## 6. IPO — big companies only");
   const closing=p.ipo?.closing_today||[];
   if(closing.length)closing.forEach(i=>{L.push(
     i.sample?`- Sample IPO entry closing today: ${i.name} — not a real IPO, do not apply.`:
-    `- **CLOSING TODAY: ${i.name}** — our view ${i.verdict} · approve UPI by ${i.mandate_deadline||"5:00 PM IST"}`);
+    `- **CLOSING TODAY: ${i.name}** — our view ${{APPLY:"Apply",WATCH:"Wait — research first","DON'T APPLY":"Don't apply"}[i.verdict]||i.verdict} · approve the UPI request by ${i.mandate_deadline||"5:00 PM IST"}`);
     (i.reasons||[]).forEach(r=>L.push("  - "+r));});
   else L.push("- No big-company IPO closing today on record.");
   if(p.ipo?.capital_blocked)L.push(`- Money blocked in IPOs you applied for: ₹${fmt(p.ipo.capital_blocked,0)}`);
@@ -8115,11 +8115,12 @@ async function fetchBackendPack(){
 const ENGINE_PLAIN={"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, middle line broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high","OR-BREAKOUT":"above the first-15-minutes range","VWAP-RECLAIM":"back above today's average price","VWAP-PULLBACK":"near today's average price, holding"};
 const MOOD_PLAIN={RISK_ON:"market supporting buys",NEUTRAL:"mixed market",DEFENSIVE:"weak market",NO_TRADE_BIAS:"market against buying"};
 function setupCard(s,src){
+  const scoreName=(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts))?"Setup score":"Our score";
   return`<div class="card deskCard setupCard" data-an-sym="${s.symbol}" role="button" tabindex="0"
     aria-label="Open ${s.symbol} chart with plan levels">
    <h3>${s.symbol} <span class="tagchip ${s.verdict==="SETUP"?"hot":"watch"}">${ENGINE_PLAIN[s.engine]||s.engine}</span>
      <span class="verdict ${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"almost":"setup"):"no"}">${s.verdict==="SETUP"?(s.net_rr<1.8-1e-9?"Almost ready":"Ready"):"Watch only"}</span>
-     <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">Score ${s.score}/100</button></h3>
+     <button class="scoreBtn" data-an-score="${s.symbol}" title="Why this score? Tap for the breakdown">${scoreName} ${s.score}/100</button></h3>
    <div class="lv">
      <div><span>Buy near</span><b>₹${fmt(s.entry)}</b></div>
      <div><span>Exit if wrong</span><b class="down">₹${fmt(s.stop)}</b></div>
@@ -8142,7 +8143,7 @@ function setupCard(s,src){
 function paintAnalysis(p){
   analysisPack=p;
   const srcRaw=String(p.source||"").toUpperCase();
-  const src=srcRaw.includes("SAMPLE")?"Sample prices":srcRaw.includes("IMPORT")?"Imported prices":srcRaw.includes("LIVE")?"Live prices":"Laptop analysis";
+  const src=srcRaw.includes("SAMPLE")?"Sample prices":srcRaw.includes("IMPORT")?"Imported prices":srcRaw.includes("LIVE")?"Live prices":(srcRaw.includes("MOCK")||srcRaw.includes("TEST"))?"Test prices":"Laptop analysis";
   const def=p.regime.label==="DEFENSIVE"||p.regime.label==="NO_TRADE_BIAS";
   const all=[...(p.setups_passing_gates||[]),...(p.watch_setups||[])];
   $("#bottomBody").innerHTML=`
@@ -8181,7 +8182,7 @@ function paintAnalysis(p){
    ${attributionHtml(p.attribution||localAttribution(),src)}
    <div class="card deskCard"><h3>All tracked shares, ranked <span class="srcBadge">${esc(src)}</span></h3>
     <div class="anTableWrap"><table><thead><tr><th>Share</th><th>Price now (₹)</th><th>Change %</th>
-     <th>Speed meter (RSI)</th><th>Vs NIFTY %</th><th>Do candle sizes agree?</th><th>Score</th><th>Our view</th><th>Price source</th></tr></thead>
+     <th>Speed meter (RSI)</th><th>Vs NIFTY %</th><th>Do candle sizes agree?</th><th>${(all[0]?.score_parts&&("setup" in all[0].score_parts||"rr" in all[0].score_parts))||(p.watchlist[0]?.score_parts&&("setup" in p.watchlist[0].score_parts||"rr" in p.watchlist[0].score_parts))?"Setup score":"Our score"}</th><th>Our view</th><th>Price source</th></tr></thead>
     <tbody>${p.watchlist.map(w=>w.last_close===undefined?
       `<tr><td><b>${w.symbol}</b></td><td colspan="7" class="muted">not enough price history</td><td>${w.quality?.grade||"C"}</td></tr>`:
       `<tr class="clickable" data-an-row="${w.symbol}"><td><b>${w.symbol}</b>${w.watch_only?' <span class="tagchip watch">Watch only</span>':""}
@@ -8210,13 +8211,19 @@ function paintAnalysis(p){
     e.stopPropagation();const sym=b.dataset.anScore;
     const s=findSetup(sym),w=p.watchlist.find(x=>x.symbol===sym);
     const parts=s?.score_parts||w?.score_parts||{};
-    openModal(`<h2>${sym} · score ${s?.score??w?.score??"—"}/100</h2>
-     <p>${esc(src)} prices. How the score is made: price direction, speed,
-     trend speed, trading volume and price structure — the parts are below.
-     The laptop score can differ a little from the one worked out on this screen.</p>
-     ${Object.entries(parts).map(([k,v])=>`<div class="partRow"><span>${esc(({trend:"Price direction",momentum:"Speed",macd:"Trend speed",volume:"Trading volume",structure:"Price structure"})[k]||k)}</span>
-       <span class="partBar"><i style="width:${clamp(v/25*100,0,100)}%"></i></span>
-       <span class="num"><b>${v}</b></span></div>`).join("")}
+    const laptopScore=("setup" in parts||"rr" in parts);
+    const partLabels=laptopScore?{trend:"Price direction",setup:"Plan pattern strength",rr:"Gain vs risk",liquidity:"Easy to buy and sell",base_rate:"How often this pattern worked before"}
+      :{trend:"Price direction",momentum:"Speed",macd:"Trend speed",volume:"Trading volume",structure:"Price structure"};
+    const partMax=laptopScore?{trend:25,setup:25,rr:20,liquidity:15,base_rate:15}
+      :{trend:30,momentum:25,macd:15,volume:15,structure:15};
+    openModal(`<h2>${sym} · ${laptopScore?"setup score":"our score"} ${s?.score??w?.score??"—"}/100</h2>
+     <p>${esc(src)}. ${laptopScore
+       ?"This is the laptop setup score — it needs 60 or more. It is a different measure from our score on the chart screen (which needs 65), so the two numbers will not match."
+       :"This is our score worked out on this screen — it needs 65 or more. The laptop setup score is a different measure (needs 60), so the two numbers will not match."}
+     The parts are below.</p>
+     ${Object.entries(parts).map(([k,v])=>`<div class="partRow"><span>${esc(partLabels[k]||k)}</span>
+       <span class="partBar"><i style="width:${clamp(v/(partMax[k]||25)*100,0,100)}%"></i></span>
+       <span class="num"><b>${v}</b>/${partMax[k]||25}</span></div>`).join("")}
      ${s?`<p><b>${esc(ENGINE_PLAIN[s.engine]||s.engine)}</b> — ${esc(String(s.reason||"").replace(/^Why:\s*/,""))}</p>
      <p>Checks not passed: ${(s.failed_gates||[]).join(", ")||"none"} · Gain vs risk after charges 1:${s.net_rr.toFixed(2)}.</p>`:""}
      <div class="btnRow"><button class="btn primary" onclick="closeModal()">Close</button></div>`)}));
@@ -8231,6 +8238,12 @@ function paintAnalysis(p){
     toast(s.symbol+" plan lines shown on the chart: buy, exit, target.")}));
   $$("#bottomBody [data-an-paper]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anPaper);if(!s)return;
+    if(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts)){
+      if(s.verdict!=="SETUP"){toast("Practice trade stopped — "+s.symbol+" is watch only on the laptop check. Wait for the buy level.","warn");return}
+      if(!(s.qty>=1)){toast("Practice trade stopped — even 1 share of "+s.symbol+" does not fit your money size.","warn");return}
+      if(s.net_rr<1.8-1e-9){toast("Practice trade stopped — gain vs risk after charges is only 1:"+s.net_rr.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size.","warn");return}
+      openPaper({symbol:s.symbol,side:"long",entry:s.entry,stop:s.stop,
+        target:s.target,qty:s.qty,engine:s.engine});return}
     const g=unifiedGate(s.symbol);
     if(!g.pass){toast("Practice trade stopped — "+s.symbol+" is not ready: "+g.failed.join("; ")+".","warn");return}
     if(g.netRR<1.8-1e-9){toast("Practice trade stopped — gain vs risk after charges is only 1:"+g.netRR.toFixed(2)+" — below our 1.8 rule, charges eat the gain at this size.","warn");return}
@@ -8239,7 +8252,7 @@ function paintAnalysis(p){
       target:s.target,qty:g.qty,engine:s.engine})}));
   $$("#bottomBody [data-an-copy]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCopy);if(!s)return;
-    copy(`${s.symbol} plan (${src} prices, draft only)\nBuy near ${fmt(s.entry)} · Exit if wrong ${fmt(s.stop)} · Target ${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · Score ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
+    copy(`${s.symbol} plan (${src}, draft only)\nBuy near ₹${fmt(s.entry)} · Exit if wrong ₹${fmt(s.stop)} · Target ₹${fmt(s.target)}\nGain vs risk after charges 1:${s.net_rr.toFixed(2)} · Shares ${s.qty} · ${(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts))?"Setup score":"Our score"} ${s.score}/100\nPlan fails if: ${s.invalidation}\nNo order placed — you approve and place any order yourself in Kite.`,
       "Plan copied.")}));
   $$("#bottomBody [data-an-call]").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();const s=findSetup(b.dataset.anCall);if(!s)return;
@@ -9322,10 +9335,10 @@ function renderBacktest(){
       <div class="muted" style="font-size:12px;margin-bottom:8px">Best shares together · ${r.syms.length} shares tested (ULTRATECH watch-only, left out) · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · shared money ₹${fmt(capital,0)} · risk ${riskPct}% on one trade · max 2 trades open · shares moving together skipped${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}</div>
       <div class="statGrid">
         ${btStat("Money at the end","₹"+fmt(r.final,0))}
-        ${btStat("Gain or loss",(r.ret>=0?"+":"")+r.ret.toFixed(1)+"%",r.ret>=0?"up":"down")}
+        ${btStat("Gain or loss",Math.round(r.ret*10)===0?"0.0%":(r.ret>0?"+":"")+r.ret.toFixed(1)+"%",Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
         ${btStat("Trades",r.trades.length)}
         ${btStat("Trades that won",r.winRate.toFixed(0)+"%")}
-        ${btStat("Profit vs loss",r.pf===Infinity?"∞":r.pf.toFixed(2))}
+        ${btStat("Profit vs loss",r.pf===Infinity?"no losing trade":r.pf.toFixed(2))}
         ${btStat("Worst fall from peak",r.maxDD.toFixed(1)+"%","down")}
       </div>
       <canvas class="plot" id="btEquity"></canvas>
@@ -9346,12 +9359,12 @@ function renderBacktest(){
       ${r.trades.length?`<div class="tableScroll" style="max-height:210px;overflow:auto"><table>
         <thead><tr><th>Share</th><th>Bought</th><th>Sold</th><th>Why</th><th>Shares</th><th>Profit/loss ₹</th></tr></thead><tbody>
         ${r.trades.slice(-30).reverse().map(t=>`<tr><td><b>${t.symbol}</b></td>
-          <td>${dstr0(t.entryTime)} @ ${fmt(t.entry)}</td>
-          <td>${dstr0(t.exitTime)} @ ${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
+          <td>${dstr0(t.entryTime)} @ ₹${fmt(t.entry)}</td>
+          <td>${dstr0(t.exitTime)} @ ₹${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
           <td>${({signal:"rule said sell",stop:"exit-if-wrong hit",target:"target hit",end:"test ended"})[t.why]||t.why||"rule said sell"}</td><td>${t.qty}</td>
-          <td class="${t.pnl>=0?"up":"down"}">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td></tr>`).join("")}
+          <td class="${Math.round(t.pnl*100)===0?"":t.pnl>0?"up":"down"}">${signedInr(t.pnl)}</td></tr>`).join("")}
         </tbody></table></div>`:""}`;
-      drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
+      drawPlot($("#btEquity"),r.equity,r.ret>0?"#3ecf8e":r.ret<0?"#e0655f":"#8a8a8a");
       if(window.innerWidth<=900)$("#btOut").scrollIntoView({behavior:"smooth",block:"start"});
       const pcard=[
         "TradeBrain many-shares test report card",
@@ -9359,7 +9372,7 @@ function renderBacktest(){
         `Shares tested: ${r.syms.length} shares we track (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
         `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
         `Money tested with: ₹${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · price slip allowance ${slip} (0.01% each)`,
-        `Money at the end: ₹${fmt(r.final,0)} (${r.ret>=0?"+":""}${r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
+        `Money at the end: ₹${fmt(r.final,0)} (${Math.round(r.ret*10)===0?"0.0":(r.ret>0?"+":"")+r.ret.toFixed(1)}%) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${r.maxDD.toFixed(1)}%`,
         `Skipped chances: ${r.skippedFull} both places full · ${r.skippedCorr} moved together with an open trade · ${r.skippedCash} not enough money for one share`,
         (()=>{const mc=monteCarlo(r.trades.map(t=>t.pnl),capital);
           return mc?`Luck check (${mc.paths} reshuffles of the same trades): middle result ₹${fmt(mc.median,0)} · bad-luck end ₹${fmt(mc.p5,0)} · good-luck end ₹${fmt(mc.p95,0)} · chance of losing it all ${mc.ruinPct.toFixed(1)}% · reshuffles ending below the start ${mc.negPct.toFixed(0)}%`
@@ -9386,10 +9399,10 @@ function renderBacktest(){
       <div class="muted" style="font-size:12px;margin-bottom:8px">${sym} · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · ${bars.length} days tested · ${DataAdapter.mode(sym).toLowerCase()} prices · money used per trade ${opts.allocPct}%${opts.stopPct?` · stop ${opts.stopPct}%`:""}${opts.targetPct?` · target ${opts.targetPct}%`:""}</div>
       <div class="statGrid">
         ${btStat("Money at the end","₹"+fmt(r.final,0))}
-        ${btStat("Gain or loss",(r.ret>=0?"+":"")+r.ret.toFixed(1)+"%",r.ret>=0?"up":"down")}
+        ${btStat("Gain or loss",Math.round(r.ret*10)===0?"0.0%":(r.ret>0?"+":"")+r.ret.toFixed(1)+"%",Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
         ${btStat("Trades",r.trades.length)}
         ${btStat("Trades that won",r.winRate.toFixed(0)+"%")}
-        ${btStat("Profit vs loss",r.pf===Infinity?"∞":r.pf.toFixed(2))}
+        ${btStat("Profit vs loss",r.pf===Infinity?"no losing trade":r.pf.toFixed(2))}
         ${btStat("Worst fall from peak",r.maxDD.toFixed(1)+"%","down")}
       </div>
       <canvas class="plot" id="btEquity"></canvas>
@@ -9410,10 +9423,10 @@ function renderBacktest(){
       ${r.trades.length?`<div class="tableScroll" style="max-height:210px;overflow:auto"><table>
         <thead><tr><th>Bought</th><th>Sold</th><th>Why</th><th>Shares</th><th>Charges ₹</th><th>Profit/loss ₹</th></tr></thead><tbody>
         ${r.trades.slice(-30).reverse().map(t=>`<tr>
-          <td>${dstr(t.entryTime)} @ ${fmt(t.entry)}</td>
-          <td>${dstr(t.exitTime)} @ ${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
+          <td>${dstr(t.entryTime)} @ ₹${fmt(t.entry)}</td>
+          <td>${dstr(t.exitTime)} @ ₹${fmt(t.exit)}${t.openEnded?" (end)":""}</td>
           <td>${({signal:"rule said sell",stop:"exit-if-wrong hit",target:"target hit",end:"test ended"})[t.why]||t.why||"rule said sell"}</td><td>${t.qty}</td><td>${fmt(t.costs)}</td>
-          <td class="${t.pnl>=0?"up":"down"}">${t.pnl>=0?"+":""}${fmt(t.pnl)}</td></tr>`).join("")}
+          <td class="${Math.round(t.pnl*100)===0?"":t.pnl>0?"up":"down"}">${signedInr(t.pnl)}</td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No trades happened</b>Try the other rule, change the numbers, or import real prices in Data &amp; backup.</div>`}`;
     drawPlot($("#btEquity"),r.equity,r.ret>=0?"#3ecf8e":"#e0655f");
     const card=[
@@ -11268,7 +11281,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li><kbd>/</kbd> search a share · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
     <li><kbd>1</kbd>–<kbd>5</kbd> candle sizes 5m / 15m / 1h / 1D / 1W</li>
     <li><kbd>H</kbd> horizontal line · <kbd>T</kbd> trend line · <kbd>L</kbd> buy plan · <kbd>S</kbd> sell-short plan</li>
-    <li><kbd>R</kbd> past-days replay on/off · <kbd>Space</kbd> play/pause in past-days replay, next share on chart · <kbd>Shift+Space</kbd> previous share (watchlist order, wraps) · <kbd>→</kbd> step</li>
+    <li><kbd>R</kbd> past-days replay on/off · <kbd>Space</kbd> play/pause in past-days replay, next share on chart · <kbd>Shift+Space</kbd> previous share (list order, wraps) · <kbd>→</kbd> step</li>
     <li><kbd>F</kbd> full-screen chart on/off · the <b>✕ Exit full-screen</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
     <li><kbd>M</kbd> Morning check · <kbd>N</kbd> Same-day · <kbd>?</kbd> this help · <kbd>Ctrl+K</kbd> or <kbd>~</kbd> search box</li>
     <li><kbd>[</kbd> <kbd>]</kbd> previous / next share · <kbd>G</kbd> measure move · <kbd>Shift+click</kbd> chart = measure from that point · <kbd>Ctrl+Z</kbd> undo drawing</li>
@@ -11293,7 +11306,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
     <li>Saving a chart picture writes the share, score and sample/imported label into the image.</li>
     <li>Test old days can run the best shares together: one shared pot of money, at most 2 trades at once, too-similar shares skipped, plus a luck check that shuffles trade order.</li>
     <li>Data &amp; backup reads your Zerodha trade file on this computer into your real record; tag closed trades in Practice book → Mistakes to learn from to see which habit costs most.</li>
-    <li>Watchlist rows show change + score at a glance. Press <kbd>F</kbd> for a full-screen chart with no side panels; <kbd>Esc</kbd> comes back.</li>
+    <li>Share list rows show change + our score at a glance. Press <kbd>F</kbd> for a full-screen chart with no side panels; <kbd>Esc</kbd> comes back.</li>
   </ul>
   <div class="btnRow"><button class="btn" id="helpGuide">Getting-started guide</button><button class="btn primary" onclick="closeModal()">Start</button></div>`);
   $("#helpGuide").onclick=()=>{closeModal();showGuide(0)}});
@@ -11660,7 +11673,7 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday140";
+const TB_VERSION="2026.12.27-sunday141";
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -12799,19 +12812,22 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   Chart line labels now say what
-   they are in plain words with rupee
-   prices — no code names on the
-   price scale. Your real trades
-   record reads plainly too, with
-   plain dates and signed rupees.
-   Past-days replay, its stop-and-
-   think notes and flag marks speak
-   in candles, not bars. Empty lists
-   and notifications use the same
-   plain names as the screens. The
-   gain-after-charges truth still
-   reads the same everywhere.</p>
+   Two different scores no longer
+   share one name: the score on
+   this screen is our score (needs
+   65), the laptop score is the
+   setup score (needs 60) — each
+   breakdown now shows its own
+   parts. A laptop Ready card's
+   Practice button follows the
+   card itself. Every lower-screen
+   tab name fits on desktop, test
+   results show signed rupees with
+   a plain zero, and the laptop
+   pack is refreshed to this
+   version. The gain-after-charges
+   truth still reads the same
+   everywhere.</p>
   </div>`;
 }
 function exportJournalPlans(){
@@ -15777,6 +15793,8 @@ body.dark .planOut,body.dark .checkList{background:#222735!important;color:#d6db
 #bottom:not(.open){height:0!important;min-height:0!important;overflow:hidden;border:0!important}
 body.panelOpen #bottomTabs>div{display:none!important}
 body.panelOpen #collapseBtn{position:sticky;right:0;background:var(--kx-bg,#fff);flex:none}
+@media(min-width:901px){#bottomTabs{flex-wrap:wrap;height:auto;min-height:40px;overflow:visible;padding-top:4px;padding-bottom:4px}
+body.panelOpen #collapseBtn{position:static}}
 .kxBarEmpty{background:transparent!important;background-image:none!important;border:0!important;justify-items:start;text-align:left}
 .tbWlTools{order:3}
 #planner{max-height:calc(100% - 16px);overflow-y:auto}
@@ -16415,7 +16433,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday140</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain v2026.12.27-sunday141</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
