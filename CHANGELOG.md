@@ -1,3 +1,42 @@
+## 2026.12.28-monday181 — Market mood / sector sentiment + delta hataya (28 Dec 2026)
+Reel (StockMojo Intraday Booster) pattern: market sentiment, sector
+performance, gainers/losers, advance-decline ratio. Dashboard par
+"Market mood — shares we track": mood score -100..+100
+(adv-dec)/(adv+dec), rising/falling/flat bar, advance-decline
+ratio, business-type strength chart (average move + up/down count,
+share count saath), rising most / falling most top-5, sector click
+screener filter, share click chart. Universe sirf tracked pool
+164 (main 13 + discovery 151) — panel par saaf, whole NSE nahi.
+Live mein sirf Zerodha quote wale counted (X of 164), missing
+excluded, sample se kabhi nahi bhara; pool quotes ek batch mein.
+Inflow/outflow data nahi hai, isliye lists price move only labelled.
+Display/context only, Ready gate mein nahi, profit guarantee nahi.
+Saath mein Vansh ke kehne par round 180 delta poora hataya
+(chart button, reading, backend tick-rule, test, changelog entry);
+options delta purana hai woh raha. Version monday181.
+Publish parent karega, zip nahi badalni.
+
+## 2026.12.28-monday179 — Order-block zones + Edge Report (28 Dec 2026)
+Reel wala free Order Block Terminal (tredye-noti) research kiya,
+code copy nahi, apna banaya. Chart par demand/supply zones status
+ke saath (price zone mein / test nahi hua / test hua zone ne roka),
+close far edge ke paar toh zone gayab, forming candle se zone
+nahi banta. Strip mein aaj ka up-volume %. Alerts mein Edge
+Report: alert ke baad 5/15/30/60 minute price kya hua, blank
+matlab dekha nahi, guess kabhi nahi. OI build-up imaandaar khaali
+(Kite equity feed mein futures OI nahi). Display only, Ready gate
+mein nahi, profit guarantee nahi. Publish parent karega.
+
+## 2026.12.28-monday178 — fresh-user POV audit (28 Dec 2026)
+Vansh: ek user ki tarah use kar, sab buttons dekh, POV se dekh.
+Desktop+phone poora chalaya: 13 tabs, dashboard/chart 90-90 button,
+watchlist, search, phone tabs. Dikkat mili aur fix: analysis levels
+mein space gayab tha (Target₹ chipka) — grid spacing; chart strip
+right se cut hoti thi — wrap; range buttons par aria-pressed+title.
+Range/watchlist dead-detection canvas ki wajah se jhoothi thi, asal
+click se active badla prove. Audit178 20/20, backend tests pass.
+Publish parent karega, zip nahi badalni.
+
 ## 2026.12.28-monday177 — Analyse pehle khule share ka + cancel har jagah (28 Dec 2026)
 Vansh: chart khol ke Analyse dabao toh umeed usi share ke analysis ki,
 lekin baaki best shares ka aata tha; buy/sell scene mein trade cancel

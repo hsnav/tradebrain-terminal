@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday177";
+  var PAGE_VERSION = "2026.12.28-monday181";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1643,7 +1643,14 @@ body.dark .dashVerdict{color:var(--text)}
   text-transform:none!important;font-size:11px!important;font-weight:700}
 .rbtn{background:none!important;border:none!important;box-shadow:none!important;
   color:var(--blue,#387ed1)!important;font-weight:600;padding:6px 4px!important;min-height:32px}
+/* Round 178 fresh-user POV: analysis levels spacing, strip wrap */
+.deskCard .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0;font-variant-numeric:tabular-nums}
+.deskCard .lv>div{display:flex;flex-direction:column;gap:2px}
+.deskCard .lv span{color:var(--muted);font-size:12px}
+@media(max-width:900px){.deskCard .lv{grid-template-columns:repeat(2,1fr)}}
+#chartRead{flex-wrap:wrap;row-gap:2px}
 </style>
+
 
 </head>
 <body>
@@ -1651,7 +1658,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday177</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday181</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2409,6 +2416,92 @@ function tbPathReading(bars){
     "). Display only — not part of the Ready check, not a reason to buy";
 }
 
+
+/* Round 179: order-block demand/supply zones + Edge Report.
+   Research: tredye-noti README (public, MIT claimed; GitHub license
+   NOASSERTION) — concept pattern only, NO code copied, own params:
+   impulse >=1.6x 14-bar average range over 1-3 closed candles breaking
+   the prior 10-bar high/low; zone = last opposite candle high-low.
+   Forming candle never creates/removes a zone. Close through the far
+   edge = zone finished. DISPLAY ONLY: not in Ready gate, no profit
+   claim, no order. OI: Kite equity feed has no futures OI here —
+   shown honestly empty, never invented. */
+function tbOrderBlocks(bars){
+  const n=bars.length;if(n<30)return[];
+  const closed=n-1; /* last bar may be forming — detection uses closed only */
+  const atr=atrVals(bars,14);
+  const out=[];
+  for(let i=14;i<closed;i++){
+    let avg=0;for(let j=i-14;j<i;j++)avg+=bars[j].high-bars[j].low;avg/=14;
+    if(!(avg>0))continue;
+    for(const dir of[1,-1]){
+      for(let len=1;len<=3;len++){
+        const s=i,e=i+len-1;if(e>=closed)break;
+        const move=dir>0?bars[e].close-bars[s].open:bars[s].open-bars[e].close;
+        if(move<1.6*avg)continue;
+        let prior=dir>0?-Infinity:Infinity;
+        for(let j=Math.max(0,s-10);j<s;j++)
+          prior=dir>0?Math.max(prior,bars[j].high):Math.min(prior,bars[j].low);
+        if(dir>0?bars[e].close<=prior:bars[e].close>=prior)continue;
+        /* last opposite candle at/before impulse start */
+        let z=-1;
+        for(let j=s;j>=Math.max(0,s-3);j--){
+          if(dir>0?bars[j].close<bars[j].open:bars[j].close>bars[j].open){z=j;break}}
+        if(z<0)continue;
+        const top=bars[z].high,bot=bars[z].low;
+        if(!(top>bot))continue;
+        if(out.some(o=>o.dir===dir&&Math.abs(o.top-top)<1e-9&&Math.abs(o.bot-bot)<1e-9))continue;
+        /* invalidation + retest on closed bars after impulse */
+        let dead=false,retested=false;
+        for(let j=e+1;j<closed;j++){
+          if(dir>0?bars[j].close<bot:bars[j].close>top){dead=true;break}
+          if(bars[j].low<=top&&bars[j].high>=bot&&
+             (dir>0?bars[j].close>top:bars[j].close<bot))retested=true;
+        }
+        if(dead)continue;
+        const last=bars[n-1].close;
+        const inZone=last>=bot&&last<=top;
+        const status=inZone?"in zone now":retested?"tested, zone held":"not tested yet";
+        const a=atr[closed-1]||avg,width=(top-bot)/(a||1);
+        const age=closed-1-e;
+        const vAvg=bars.slice(Math.max(0,s-20),s).reduce((x,b)=>x+(b.volume||0),0)/Math.max(1,Math.min(20,s));
+        const vImp=bars.slice(s,e+1).reduce((x,b)=>x+(b.volume||0),0)/len;
+        let q=100;
+        if(width<0.4||width>1.8)q-=15;
+        if(age>40)q-=15;else if(age>20)q-=8;
+        if(move/avg>4)q-=15;
+        if(vAvg>0&&vImp<vAvg*0.8)q-=10;
+        const dist=inZone?0:Math.min(Math.abs(last-top),Math.abs(last-bot))/last*100;
+        out.push({dir,top,bot,status,quality:Math.max(0,q),age,dist,
+          impulse:Math.round(move/avg*10)/10,idx:z});
+        break; /* one block per impulse start/dir */
+      }
+    }
+  }
+  /* nearest demand below/around + nearest supply above/around, max 2 */
+  const last=bars[n-1].close;
+  const pick=dir=>out.filter(o=>o.dir===dir)
+    .sort((a,b)=>a.dist-b.dist||b.quality-a.quality)[0]||null;
+  return[pick(1),pick(-1)].filter(Boolean);
+}
+function tbObReading(bars){
+  const obs=tbOrderBlocks(bars);
+  if(!obs.length)return"Order blocks: no clean demand/supply zone on this chart right now (display only)";
+  return obs.map(o=>(o.dir>0?"Demand zone":"Supply zone")+" ₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
+    " ("+o.status+", quality "+o.quality+"/100)").join("; ")+
+    " — display only, not part of the Ready check, not a reason to buy";
+}
+function tbUpVolumePct(bars){
+  /* today's up-candle volume share — bar approximation, stated plainly */
+  if(!bars.length)return null;
+  const day=b=>new Date(b.time*1000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  const today=day(bars[bars.length-1]);
+  let up=0,tot=0;
+  for(const b of bars){if(day(b)!==today)continue;
+    tot+=b.volume||0;if(b.close>=b.open)up+=b.volume||0}
+  return tot>0?Math.round(up/tot*100):null;
+}
+
 function tbPulseReading(bars){
   const pu=tbPulseVals(bars);let i=pu.score.length-1;
   while(i>0&&pu.score[i]===null)i--;
@@ -2497,6 +2590,8 @@ function rsiDivergence(bars){const rsi=rsiVals(bars.map(b=>b.close)),{highs,lows
   for(let k=1;k<H.length;k++){const[i1,p1]=H[k-1],[i2,p2]=H[k];
     if(i2-i1<=60&&p2>p1&&rsi[i2]<rsi[i1]-2)out.push({index:i2,kind:"bearish"})}
   return out.sort((a,b)=>a.index-b.index)}
+
+
 function indicatorReading(bars){
   const last=v=>{for(let i=v.length-1;i>=0;i--)if(v[i]!==null)return v[i];return null};
   const ts=last(trendStrengthVals(bars)),mo=last(momentumVals(bars)),
@@ -2510,7 +2605,7 @@ function indicatorReading(bars){
   if(recent)bits.push(recent.kind==="bullish"
     ?"selling looks like it is slowing down (only an observation, not a prediction)"
     :"buying looks like it is cooling down (only an observation, not a prediction)");
-  bits.push(tbPulseReading(bars));bits.push(tbPathReading(bars));
+  bits.push(tbPulseReading(bars));bits.push(tbPathReading(bars));bits.push(tbObReading(bars));
   return bits.join(", ")+"."||"Not enough price history yet."}
 function heikinAshi(bars){const out=[];let po=null,pc=null;
   for(const b of bars){const c=(b.open+b.high+b.low+b.close)/4;
@@ -2762,7 +2857,7 @@ const state={
   indicators:store.get("indicators",{ema20:true,ema50:true,sma50:false,bollinger:false,vwap:false,volume:true}),
   osc:store.get("osc","rsi"), tool:"cursor",
   drawings:sanitizeDrawings(store.get("drawings",{})),           // {SYM:[{kind:'hline',price}|{kind:'trend',a:{time,price},b:{...}}]}
-  paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]),
+  paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]), alertOutcomes:store.get("alertOutcomes",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
   indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), compare:store.get("compare",""),
@@ -2847,6 +2942,7 @@ if(!store.get("levelsDefault169",false)){
       out.armedAfter=isFinite(Number(a.armedAfter))?Number(a.armedAfter):null}
     return out;
   });
+  state.alertOutcomes=Array.isArray(state.alertOutcomes)?state.alertOutcomes.filter(o=>o&&typeof o==="object"&&typeof o.symbol==="string"&&Number(o.price)>0&&Number(o.at)>0).slice(0,60).map(o=>({symbol:o.symbol.slice(0,24),type:String(o.type||""),value:Number(o.value)||0,at:Number(o.at),price:Number(o.price),marks:(o.marks&&typeof o.marks==="object")?o.marks:{}})):[];
   state.alertLog=Array.isArray(state.alertLog)
     ?state.alertLog.filter(x=>typeof x==="string").slice(0,30):[];
   const pr=(state.alertPrefs&&typeof state.alertPrefs==="object")?state.alertPrefs:{};
@@ -4722,6 +4818,17 @@ function renderChartAnalysis(){
     price:l.price,color:i?"rgba(62,207,142,.40)":"rgba(62,207,142,.85)",
     lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
     axisLabelVisible:true,title:lvlTitle(i?"Floor 2":"Floor",l)})));
+  const obs=tbOrderBlocks(bars);
+  obs.forEach(o=>{
+    const col=o.dir>0?"rgba(62,207,142,":"rgba(224,101,95,";
+    const nm=o.dir>0?"Demand zone":"Supply zone";
+    priceLines.push(priceSeries.createPriceLine({price:o.top,color:col+"0.9)",
+      lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
+      axisLabelVisible:true,title:nm+" top · "+o.status}));
+    priceLines.push(priceSeries.createPriceLine({price:o.bot,color:col+"0.55)",
+      lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible:true,title:nm+" bottom"}));
+  });
   const sw=swingPts(bars);
   const hiLine=tbAutoTrendLine(sw.highs,bars,"rgba(224,101,95,.55)");
   const loLine=tbAutoTrendLine(sw.lows,bars,"rgba(62,207,142,.55)");
@@ -4804,6 +4911,9 @@ function renderChartAnalysis(){
       pct(lv.support[0].price).toFixed(1)+"%)"
       :"Floor <b>none below</b> (price at its lows)");
     bits.push(...dayBits);
+    obs.forEach(o=>bits.push((o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+fmt(o.top)+"</b> ("+o.status+")"));
+    if(state.tf!=="1D"&&state.tf!=="1W"){const uv=tbUpVolumePct(bars);
+      if(uv!==null)bits.push("Up-volume today <b>"+uv+"%</b>")}
     if(a)bits.push("Our score <b>"+a.score+"/100</b>");
     strip.innerHTML=bits.join("<span class=\"crDot\">·</span>")+
       (planBit?"<span class=\"crDot\">·</span>"+planBit:"");
@@ -10845,6 +10955,55 @@ function alertHit(a,bars){
     return !!target&&Math.abs(target.price/price-1)*100<=a.value;}
   return false;
 }
+
+/* Round 179 Edge Report: what price did after each fired alert.
+   Outcomes are recorded in this browser when an alert fires; 5/15/30/60
+   minute marks fill only while the tab stays open and sees the price —
+   missing marks stay blank with the reason, never back-filled by guess. */
+function tbEdgeRecord(a,price){
+  try{
+    state.alertOutcomes=Array.isArray(state.alertOutcomes)?state.alertOutcomes:[];
+    state.alertOutcomes.unshift({symbol:a.symbol,type:a.type,value:a.value,
+      at:Date.now(),price,marks:{}});
+    state.alertOutcomes=state.alertOutcomes.slice(0,60);
+    store.set("alertOutcomes",state.alertOutcomes);
+  }catch(e){}
+}
+function tbEdgeUpdate(){
+  try{
+    if(!Array.isArray(state.alertOutcomes)||!state.alertOutcomes.length)return;
+    let changed=false;const now=Date.now();
+    for(const o of state.alertOutcomes){
+      if(!o||!(o.price>0))continue;
+      const mins=(now-o.at)/60000;
+      for(const h of[5,15,30,60]){
+        if(mins>=h&&o.marks&&o.marks[h]===undefined){
+          let p=null;
+          try{p=currentPrice(o.symbol)}catch(e){}
+          if(p>0){o.marks[h]=Math.round((p/o.price-1)*10000)/100;changed=true}
+        }
+      }
+    }
+    if(changed)store.set("alertOutcomes",state.alertOutcomes);
+  }catch(e){}
+}
+function tbEdgeHtml(){
+  const rows=Array.isArray(state.alertOutcomes)?state.alertOutcomes:[];
+  if(!rows.length)return `<h3 style="margin-top:14px">Edge report — after your alerts</h3>
+    <div class="empty"><b>No alert outcomes yet</b>When an alert fires here, this report records what price did after it (5, 15, 30 and 60 minutes, while this tab stays open). Nothing is guessed.</div>`;
+  const cell=v=>v===undefined?"—":((v>=0?"+":"")+v.toFixed(2)+"%");
+  const done=rows.filter(o=>o.marks&&o.marks[60]!==undefined);
+  const fav=done.filter(o=>o.type==="priceBelow"||o.type==="rsiBelow"||o.type==="emaCrossDown"
+    ?o.marks[60]<0:o.marks[60]>0).length;
+  const summary=done.length?`<p>${done.length} alert${done.length>1?"s":""} with a full 60-minute record · price moved the alert's way in ${fav} of them. Small numbers prove nothing — this is your own record, not a promise.</p>`
+    :`<p>Marks fill at 5, 15, 30 and 60 minutes while this tab stays open. Blank means not seen yet — never guessed.</p>`;
+  return `<h3 style="margin-top:14px">Edge report — after your alerts</h3>${summary}
+    <div class="tableScroll"><table><thead><tr><th>Share</th><th>Alert</th><th>Price then</th><th>+5m</th><th>+15m</th><th>+30m</th><th>+60m</th></tr></thead><tbody>
+    ${rows.slice(0,15).map(o=>`<tr><td><b>${esc(o.symbol)}</b></td><td>${esc(ALERT_LABELS[o.type]||o.type)}</td><td>₹${fmt(o.price)}</td><td>${cell(o.marks&&o.marks[5])}</td><td>${cell(o.marks&&o.marks[15])}</td><td>${cell(o.marks&&o.marks[30])}</td><td>${cell(o.marks&&o.marks[60])}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p style="margin-top:8px">Open-interest build-up is not shown: the Kite equity feed here carries no futures open interest, so that column would be invented. It stays empty until a real source is connected.</p>`;
+}
+
 function renderAlerts(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
@@ -10879,6 +11038,7 @@ function renderAlerts(){
         ${state.alerts.map(a=>`<tr><td><b>${a.symbol}</b></td><td>${alertCondText(a)}${a.repeat?" · repeats":""}</td>
           <td><button class="rbtn" data-del-alert="${a.id}">Delete</button></td></tr>`).join("")}
         </tbody></table></div>`:`<div class="empty"><b>No alerts yet</b>Create one in the form here. It watches the prices shown here while this tab stays open.</div>`}
+      ${tbEdgeHtml()}
       ${state.alertLog.length?`<h3 style="margin-top:14px">Alerts that fired</h3><ul style="margin:0;padding-left:16px;color:var(--muted);font-size:12px;line-height:1.7">
         ${state.alertLog.slice(0,8).map(l=>`<li>${l}</li>`).join("")}</ul>`:""}
     </div>
@@ -10943,7 +11103,8 @@ function alertBeep(){try{alertAudio=alertAudio||new(window.AudioContext||window.
     o.connect(g).connect(alertAudio.destination);o.start(t+i*0.14);o.stop(t+i*0.14+0.24)});
 }catch(e){}}
 function checkAlerts(){
-  if(!Array.isArray(state.alerts)||!state.alerts.length)return;
+  tbEdgeUpdate();
+  if(!Array.isArray(state.alerts)||!state.alerts.length){tbEdgeUpdate();return}
   const keep=[];
   for(const a of state.alerts){
    try{
@@ -10958,7 +11119,7 @@ function checkAlerts(){
       :a.type==="priceBelow"?price<a.value:null;
     const hit=(priceHit!==null?priceHit:alertHit(a,bars))&&a.lastFiredBar!==barTime;
     if(hit){const msg=`${a.symbol} alert: ${alertCondText(a)} — now ₹${fmt(price)} · speed meter (RSI) ${an.rsi.toFixed(0)} · our score ${an.score}/100 (${({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"}[DataAdapter.mode(a.symbol)]||"sample prices")})`;
-      state.alertLog.unshift(plainTimeIST(new Date())+" · "+msg);
+      state.alertLog.unshift(plainTimeIST(new Date())+" · "+msg);tbEdgeRecord(a,price);
       inboxPush({kind:"trigger",severity:"critical",symbol:a.symbol,
         title:a.symbol+" alert fired: "+(ALERT_LABELS[a.type]||a.type),
         body:msg});
@@ -11872,7 +12033,7 @@ function wireHolidays(){
    allowlisted, previewed, size/version checked, readback-verified,
    and rolled back to the exact prior saved data on any write fail.
    No Buy/Sell/order item added; SAMPLE labels stay honest. */
-const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","showLevels","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
+const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","showLevels","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
 const TB_WORKSPACE_MAX_BYTES=25*1024*1024;
 window.tbRound76Stats={exports:0,restores:0,refused:0,cancelled:0,rolledBack:0,
   ignoredSections:0,skippedExportSections:0};
@@ -12618,8 +12779,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday177";
-/* TB-BACKEND:2026.12.28-monday177 */
+const TB_VERSION="2026.12.28-monday181";
+/* TB-BACKEND:2026.12.28-monday181 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13564,6 +13725,7 @@ function renderAlerts(){
           <button class="rbtn" data-del-alert="${a.id}" aria-label="Delete alert for ${esc(a.symbol)}">Delete</button></div>
         </div>`}).join("")
         :`<div class="empty tbEmpty"><b>No price alerts yet</b>Create one in the form here. It watches the prices shown here while this tab stays open.</div>`}
+      ${tbEdgeHtml()}
       ${state.alertLog.length?`<h3 style="margin-top:18px">Alerts that fired</h3>
         ${state.alertLog.slice(0,8).map(l=>`<div class="tbLogRow">${esc(l)}</div>`).join("")}`:""}
     </div>
@@ -15117,7 +15279,7 @@ function renderDashboardKx(){
     <span class="kxStripItem">Main 13 shares <b><span class="up">${adv} up</span> · <span class="down">${dec} down</span></b></span>
     <span class="kxStripItem">Average our score <b>${avg.toFixed(0)}/100</b></span>
     <button data-go="desk">Open morning check →</button></div>
-   <div class="tbBreadth" aria-label="How the main shares and business types are doing"></div>
+   <div class="tbBreadth" aria-label="Market mood of the shares we track"></div>
    <div class="kxMarginGrid" style="grid-template-columns:minmax(0,560px)">
     ${marginBlock("Practice money",ico.equity,"₹"+fmt(state.capital,0),"Money you can practise with — not real broker money",
       [["Money in use","₹0"],["Started with","₹"+fmt(state.capital,0)]],"funds")}
@@ -16063,7 +16225,7 @@ const RANGES=["1D","5D","1M","3M","6M","YTD","1Y","All"];
 function renderRangeStrip(){
   const oscOn=document.body.classList.contains("kxOsc");
   rangeStrip.innerHTML=RANGES.map(r=>
-    `<button data-range="${r}" class="${kxRange===r?"active":""}">${r}</button>`).join("")+
+    `<button data-range="${r}" class="${kxRange===r?"active":""}" aria-pressed="${kxRange===r}" title="Show ${r} on the chart">${r}</button>`).join("")+
    `<button id="kxOscToggle" class="${oscOn?"active":""}" title="Show or hide the lower chart (speed meter, TradeBrain Pulse and similar)" aria-pressed="${oscOn}">Lower chart</button>`+
    `<span class="kxRangeNote">${modeLabel()} candles · range zooms, candle size stays ${TF_LABEL[state.tf]||state.tf}</span>`;
   rangeStrip.querySelectorAll("[data-range]").forEach(b=>b.addEventListener("click",()=>setRange(b.dataset.range)));
@@ -16922,6 +17084,49 @@ body.panelOpen #collapseBtn{position:static}}
 .tbSector{border:0;background:transparent;padding:6px 2px;font-size:12.5px;cursor:pointer;
   color:var(--kx-grey,#999);min-height:36px}
 .tbSector:hover{color:var(--kx-blue,#387ed1);text-decoration:underline}
+/* round 181: market mood panel — open rows, no boxes */
+.tbBreadth{display:block}
+.tbMoodHead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.tbMoodHead h3{margin:0;font-size:16px}
+.tbMoodHead .tbMoodSrc{font-size:12px;color:var(--kx-grey,#999)}
+.tbMoodHead button{margin-left:auto;border:0;background:transparent;color:var(--kx-blue,#387ed1);
+  cursor:pointer;font-size:12.5px;min-height:36px;padding:6px 2px}
+.tbMoodHead button:hover{text-decoration:underline}
+.tbMoodLine{font-size:13.5px;margin:6px 0 2px;color:var(--kx-text,#444)}
+.tbMoodBar{display:flex;height:10px;border-radius:99px;overflow:hidden;margin:8px 0 6px;background:#e8e8e8}
+body.dark .tbMoodBar{background:#2a2f3a}
+.tbMoodBar .up{background:#089981}.tbMoodBar .down{background:#df514c}
+.tbMoodBar .flat{background:#bdbdbd}
+.tbMoodCounts{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--kx-grey,#999)}
+.tbMoodCounts b{color:var(--kx-text,#444)}
+.tbMoodGrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px 36px;margin-top:14px}
+@media(max-width:900px){.tbMoodGrid{grid-template-columns:minmax(0,1fr)}}
+.tbMoodGrid h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--kx-grey,#999);font-weight:600}
+.tbSecRow{display:grid;grid-template-columns:118px minmax(0,1fr) 64px 74px;gap:10px;align-items:center;
+  width:100%;border:0;border-bottom:1px solid var(--kx-line,#eee);background:transparent;
+  padding:5px 2px;font-size:12.5px;cursor:pointer;text-align:left;color:var(--kx-text,#444);min-height:34px}
+body.dark .tbSecRow{border-bottom-color:#262b36}
+.tbSecRow:hover{color:var(--kx-blue,#387ed1)}
+.tbSecRow .tbSecName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbSecRow .tbSecName small{color:var(--kx-grey,#999)}
+.tbSecTrack{position:relative;height:8px;background:#f0f0f0;border-radius:99px}
+body.dark .tbSecTrack{background:#2a2f3a}
+.tbSecTrack i{position:absolute;top:0;bottom:0;border-radius:99px}
+.tbSecTrack i.up{background:#089981}.tbSecTrack i.down{background:#df514c}
+.tbSecTrack::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#c9c9c9}
+.tbSecRow .tbSecVal{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.tbSecRow .tbSecCnt{text-align:right;color:var(--kx-grey,#999);font-variant-numeric:tabular-nums}
+.tbMoodList{margin-bottom:12px}
+.tbMoodRow{display:flex;gap:10px;align-items:baseline;width:100%;border:0;
+  border-bottom:1px solid var(--kx-line,#eee);background:transparent;padding:5px 2px;
+  font-size:12.5px;cursor:pointer;text-align:left;color:var(--kx-text,#444);min-height:34px}
+body.dark .tbMoodRow{border-bottom-color:#262b36}
+.tbMoodRow:hover{color:var(--kx-blue,#387ed1)}
+.tbMoodRow small{color:var(--kx-grey,#999);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbMoodRow b{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbMoodNote{font-size:12px;color:var(--kx-grey,#999);line-height:1.6;margin:10px 0 0}
+
 /* screener star + scan label */
 .kxStar{background:none;border:0;color:#bbb;font-size:17px;cursor:pointer;padding:6px;min-width:38px;min-height:40px}
 .kxStar.on{color:#e0a100}.kxStar:hover{color:#e0a100}
@@ -17009,32 +17214,162 @@ const chipObs=new MutationObserver(()=>{
   if(el)chipObs.observe(el,{childList:true,subtree:true})});
 setInterval(()=>{addChips(q("#dashboard"));addChips(q("#bottomBody"))},4000);
 
-/* breadth + sector strip on dashboard */
-function fillBreadth(){
+/* Round 181: market mood / sector sentiment from our tracked pool.
+   Reel pattern (StockMojo Intraday Booster): sentiment, sector
+   strength, gainers vs losers, advance-decline. Own code.
+   Universe is ONLY the shares we track (main 13 + 151 discovery
+   pool = 164) and the panel says so — never the whole NSE market.
+   Live: only shares with a real Zerodha quote are counted, missing
+   ones excluded with the counted number shown. No inflow/outflow
+   money data here, so gainers/losers are price moves, labelled.
+   Display/context only: not in the Ready gate, not a buy reason. */
+function tbPoolSyms(){
+  const core=UNIVERSE.map(u=>u[0]).filter(s=>s!=="NIFTY"&&s!=="BANKNIFTY");
+  const pool=(typeof POOL_SEED!=="undefined"?POOL_SEED:[]).map(p=>p[0]);
+  return[...new Set([...core,...pool])];
+}
+function tbMoodSource(){
+  if(state.dataSource==="live"&&liveStatus&&liveStatus.connected)
+    return liveStatus.mode==="mock"?"test prices":"live prices from Zerodha";
+  const imp=typeof imported!=="undefined"&&Object.keys(imported).length;
+  return imp?"your imported prices where you gave them, sample prices for the rest"
+            :"sample prices — not the real market";
+}
+function tbDayChange(sym){
+  if(state.dataSource==="live"&&liveStatus&&liveStatus.connected){
+    const qq=liveQuotes[sym];
+    if(qq&&qq.ltp>0&&qq.ohlc&&qq.ohlc.close>0)
+      return{chg:(qq.ltp-qq.ohlc.close)/qq.ohlc.close*100,price:qq.ltp};
+    return null; /* no real quote yet — excluded, never sample-filled */
+  }
+  const b=DataAdapter.getBars(sym,"1D");
+  if(!b||b.length<2)return null;
+  const last=b[b.length-1],prev=b[b.length-2];
+  if(!(prev.close>0))return null;
+  return{chg:(last.close-prev.close)/prev.close*100,price:last.close};
+}
+function tbPoolMood(){
+  const syms=tbPoolSyms(),rows=[];
+  for(const sym of syms){
+    const d=tbDayChange(sym);if(!d)continue;
+    rows.push({sym,sector:(META[sym]&&META[sym].sector)||"Other",
+      name:(META[sym]&&META[sym].name)||sym,chg:d.chg,price:d.price});
+  }
+  const adv=rows.filter(r=>r.chg>0.005).length,
+        dec=rows.filter(r=>r.chg<-0.005).length,
+        flat=rows.length-adv-dec;
+  const score=(adv+dec)?Math.round((adv-dec)/(adv+dec)*100):0;
+  const secMap={};
+  rows.forEach(r=>{(secMap[r.sector]=secMap[r.sector]||[]).push(r)});
+  const sectors=Object.entries(secMap).map(([name,list])=>({
+    name,n:list.length,
+    avg:list.reduce((t,r)=>t+r.chg,0)/list.length,
+    adv:list.filter(r=>r.chg>0.005).length,
+    dec:list.filter(r=>r.chg<-0.005).length,
+  })).sort((a,b)=>b.avg-a.avg);
+  const sorted=[...rows].sort((a,b)=>b.chg-a.chg);
+  return{pool:syms.length,counted:rows.length,adv,dec,flat,score,
+    ratio:dec?adv/dec:null,sectors,
+    gainers:sorted.filter(r=>r.chg>0.005).slice(0,5),
+    losers:sorted.filter(r=>r.chg<-0.005).slice(-5).reverse()};
+}
+let tbMoodFetching=false;
+function fillBreadth(force){
   const el=q("#dashboard .tbBreadth");
-  if(!el||el.dataset.done)return;
+  if(!el)return;
+  const age=Date.now()-(+el.dataset.at||0);
+  if(force!==true&&el.dataset.done&&age<60000)return;
   try{
-    const rows=deskRows();
-    const adv=rows.filter(r=>r.a.changePct>0).length,
-          dec=rows.filter(r=>r.a.changePct<0).length;
-    const above=rows.filter(r=>{const b=DataAdapter.getBars(r.sym,"1D");
-      const e=emaVals(b.map(x=>x.close),50).at(-1);return e&&r.a.last.close>e}).length;
-    const sec={};rows.forEach(r=>{(sec[META[r.sym].sector]=sec[META[r.sym].sector]||[]).push(r.a.changePct)});
-    const secs=Object.entries(sec).map(([s,v])=>[s,v.reduce((t,x)=>t+x,0)/v.length])
-      .sort((a,b)=>b[1]-a[1]);
+    const m=tbPoolMood();
+    /* live: pull pool quotes in one batch when counted is short or
+       stale, then refill once — counted number stays honest. */
+    if(state.dataSource==="live"&&liveStatus&&liveStatus.connected&&
+       !liveStatus.login_needed&&!tbMoodFetching&&
+       typeof fetchLiveQuotes==="function"){
+      const stale=tbPoolSyms().filter(s=>!liveQuotes[s]||
+        Date.now()-(liveQuoteAt[s]||0)>=60000);
+      if(stale.length&&(force===true||m.counted<m.pool||age>=60000)){
+        tbMoodFetching=true;
+        fetchLiveQuotes(stale).catch(()=>null).then(()=>{
+          tbMoodFetching=false;
+          const e2=q("#dashboard .tbBreadth");
+          if(e2){e2.dataset.done="";fillBreadth(true)}
+        });
+      }
+    }
+    const moodWord=!m.counted?"No prices counted yet"
+      :m.score>=40?"Most tracked shares are rising today"
+      :m.score<=-40?"Most tracked shares are falling today"
+      :m.score>10?"More tracked shares rising than falling"
+      :m.score<-10?"More tracked shares falling than rising"
+      :"Tracked shares are split today";
+    const maxAbs=Math.max(0.5,...m.sectors.map(s=>Math.abs(s.avg)));
+    const secRow=s=>{
+      const w=Math.min(50,Math.abs(s.avg)/maxAbs*50);
+      const bar=s.avg>=0
+        ?'<i class="up" style="left:50%;width:'+w+'%"></i>'
+        :'<i class="down" style="right:50%;width:'+w+'%"></i>';
+      return '<button class="tbSecRow" data-sector="'+esc(s.name)+
+        '" title="See only '+esc(s.name)+' shares">'+
+        '<span class="tbSecName">'+esc(s.name)+' <small>'+s.n+
+        (s.n===1?" share":" shares")+'</small></span>'+
+        '<span class="tbSecTrack">'+bar+'</span>'+
+        '<span class="tbSecVal '+(s.avg>0.005?"up":s.avg<-0.005?"down":"")+'">'+
+        (s.avg>0.005?"+":s.avg<-0.005?"−":"")+Math.abs(s.avg).toFixed(2)+'%</span>'+
+        '<span class="tbSecCnt">'+s.adv+' up · '+s.dec+' down</span></button>';
+    };
+    const moodRow=r=>'<button class="tbMoodRow" data-mood-sym="'+esc(r.sym)+
+      '" title="Open '+esc(r.sym)+' chart"><span><b>'+esc(r.sym)+
+      '</b> <small>'+esc(r.name)+' · '+esc(r.sector)+'</small></span>'+
+      '<b class="'+(r.chg>=0?"up":"down")+'">₹'+fmt(r.price)+' '+
+      (r.chg>=0?"+":"−")+Math.abs(r.chg).toFixed(2)+'%</b></button>';
     el.innerHTML=
-      '<span class="tbBItem">Above their 50-day average price <b>'+above+' of '+rows.length+'</b></span>'+
-      secs.map(([s,v])=>'<button class="tbSector" data-sector="'+esc(s)+'" title="See only '+esc(s)+'">'+
-        esc(s)+' <b class="'+(v>=0?"up":"down")+'">'+(v>=0?"+":"−")+Math.abs(v).toFixed(2)+'%</b></button>').join("");
-    el.dataset.done="1";
+      '<div class="tbMoodHead"><h3>Market mood — shares we track</h3>'+
+      '<span class="tbMoodSrc">'+m.counted+' of '+m.pool+
+      ' tracked shares counted · '+esc(tbMoodSource())+'</span>'+
+      '<button data-mood-refresh title="Fetch fresh prices and recount">Refresh</button></div>'+
+      '<p class="tbMoodLine"><b>'+moodWord+'</b> · mood score <b>'+
+      (m.score>0?"+":"")+m.score+'</b> of 100</p>'+
+      '<div class="tbMoodBar" aria-label="'+m.adv+' rising, '+m.dec+
+      ' falling, '+m.flat+' flat">'+
+      '<span class="up" style="flex:'+(m.adv||0.001)+'"></span>'+
+      '<span class="flat" style="flex:'+(m.flat||0.001)+'"></span>'+
+      '<span class="down" style="flex:'+(m.dec||0.001)+'"></span></div>'+
+      '<div class="tbMoodCounts"><span><b class="up">'+m.adv+' rising</b></span>'+
+      '<span><b class="down">'+m.dec+' falling</b></span>'+
+      '<span><b>'+m.flat+' flat</b></span>'+
+      '<span>Advance-decline ratio <b>'+
+      (m.ratio===null?"—":m.ratio.toFixed(2))+'</b></span></div>'+
+      '<div class="tbMoodGrid"><div><h4>Business types today — strongest first</h4>'+
+      m.sectors.map(secRow).join("")+'</div>'+
+      '<div><div class="tbMoodList"><h4>Rising most today</h4>'+
+      (m.gainers.length?m.gainers.map(moodRow).join("")
+        :'<p class="tbMoodNote">No tracked share is rising right now.</p>')+
+      '</div><div class="tbMoodList"><h4>Falling most today</h4>'+
+      (m.losers.length?m.losers.map(moodRow).join("")
+        :'<p class="tbMoodNote">No tracked share is falling right now.</p>')+
+      '</div></div></div>'+
+      '<p class="tbMoodNote">This counts only the '+m.pool+
+      ' shares we track (main 13 + discovery pool), not the whole NSE market. '+
+      'Business-type move is the plain average of our tracked shares in it, '+
+      'not the NSE sector index. Rising/falling lists are price moves only — '+
+      'we have no money inflow/outflow data here. One day is a snapshot, '+
+      'not proof money is rotating. Mood is context only: not part of the '+
+      'Ready check, not a reason to buy.</p>';
+    el.dataset.done="1";el.dataset.at=String(Date.now());
     el.querySelectorAll("[data-sector]").forEach(b=>b.addEventListener("click",()=>{
       if(window.showPage)showPage("screener");
       setTimeout(()=>{const sel=q("#kxScrSector");
         if(sel){sel.value=b.dataset.sector;sel.dispatchEvent(new Event("change"))}},60);
     }));
+    el.querySelectorAll("[data-mood-sym]").forEach(b=>b.addEventListener("click",()=>{
+      if(typeof loadSymbol==="function")loadSymbol(b.dataset.moodSym);
+    }));
+    const rf=el.querySelector("[data-mood-refresh]");
+    if(rf)rf.addEventListener("click",()=>{el.dataset.done="";fillBreadth(true)});
   }catch(e){}
 }
-new MutationObserver(fillBreadth).observe(q("#dashboard"),{childList:true,subtree:true});
+new MutationObserver(()=>fillBreadth()).observe(q("#dashboard"),{childList:true,subtree:true});
 fillBreadth();
 
 /* hover legend values at crosshair bar */
@@ -17535,7 +17870,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday177</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday181</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
