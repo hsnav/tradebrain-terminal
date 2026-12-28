@@ -58,6 +58,9 @@ class Backend:
             self.cfg.data_dir / "analysis.sqlite3")
         self._analysis_cache = {}
         self._mock_cache = {}
+        self._scan_lock = threading.Lock()
+        self._scan_thread = None
+        self._scan_error = ""
         self.open_plans = []
         self.lifecycle_store = lifecycle_engine.LifecycleStore(
             self.cfg.data_dir / "lifecycle.sqlite3")
@@ -230,11 +233,19 @@ class Backend:
                 return
             self.last_tick_at = time.time()
             epoch = tick.get("exchange_time") or self.last_tick_at
-            for ev in self.builder.on_tick(sym, tick["ltp"], epoch,
-                                           tick.get("cum_volume")):
-                self.broadcast({"type": "bar", "mode": "live", **ev})
+            # Round 164: tick SABSE PEHLE, aur forming-bar event
+            # bilkul nahi — pehle har tick par 6 timeframe ke bar
+            # event + tick = 7 event jaate the (161 share tez market
+            # mein ~11,000 event/sec), 500 wali queue bhar kar tick
+            # chup-chaap gir jaate the, price late dikhta tha aur
+            # refresh par taaza aata tha. Forming candle page tick
+            # se khud banata hai; sirf BAND candle ka event jaata hai.
             self.broadcast({"type": "tick", "mode": "live", "symbol": sym,
                             "ltp": tick["ltp"], "time": epoch})
+            for ev in self.builder.on_tick(sym, tick["ltp"], epoch,
+                                           tick.get("cum_volume")):
+                if ev.get("closed"):
+                    self.broadcast({"type": "bar", "mode": "live", **ev})
 
         def on_state(ok, note):
             self.ticker_connected = ok
@@ -519,16 +530,70 @@ class Backend:
                  for s in symbols}
         return daily, by_tf
 
+    def _scan_bars(self, symbol):
+        """Daily bars for the big scan: today's cached candles first
+        (forming candle overlaid by the tick builder), Zerodha only
+        when the cache is not from the latest trading day. A 161-share
+        scan must not fire 161 historical calls every time."""
+        if not self.cfg.mock and self.connected:
+            cached = self.cache.get(symbol, "1D")
+            if cached and cached[-1]["time"] >= expected_last_bucket(
+                    "1D", time.time(), self.holiday_dates()):
+                bars = [dict(b) for b in cached]
+                forming = self.builder.bars.get((symbol, "1D"))
+                if forming and bars and forming["time"] == bars[-1]["time"]:
+                    bars[-1] = dict(forming)
+                elif forming and bars and forming["time"] > bars[-1]["time"]:
+                    bars.append(dict(forming))
+                return bars
+        return self.bars(symbol, "1D")
+
     def rotate_universe(self, capital=10000):
         pool = list(dict.fromkeys(universe_engine.CORE
                                   + self.universe["discovery"]))
-        daily = {s: self.bars(s, "1D") for s in pool + ["NIFTY"]}
+        daily = {}
+        for s in pool + ["NIFTY"]:
+            try:
+                daily[s] = self._scan_bars(s)
+            except Exception:
+                daily[s] = []  # ek share fail = woh scan se bahar, baaki chale
         self.universe, report = universe_engine.rotate(
             self.universe, daily, capital)
         self.universe_store.save(self.universe)
         self._analysis_cache = {}
         self._mock_cache = {}
         return report
+
+    def scan_state(self):
+        st = universe_engine.scan_status(self.universe)
+        st["running"] = bool(self._scan_thread
+                             and self._scan_thread.is_alive())
+        st["error"] = self._scan_error
+        return st
+
+    def maybe_auto_scan(self, capital=10000):
+        """Har 3-4 din backend khud saare tracked share scan kare.
+        Live mein background thread (161 share, Kite limit 3/sec —
+        analysis pack hang nahi hona chahiye); test prices mein turant."""
+        if not universe_engine.scan_status(self.universe)["due"]:
+            return False
+        if self.cfg.mock:
+            self.rotate_universe(capital)
+            return True
+        if not self.connected:
+            return False  # login ke baad pehle pack par khud chalega
+        with self._scan_lock:
+            if self._scan_thread and self._scan_thread.is_alive():
+                return False
+            def run():
+                try:
+                    self.rotate_universe(capital)
+                    self._scan_error = ""
+                except Exception as e:  # scan fail = purani list + wajah screen par
+                    self._scan_error = str(e)
+            self._scan_thread = threading.Thread(target=run, daemon=True)
+            self._scan_thread.start()
+            return True
 
     # -- lifecycle -----------------------------------------------------
     def _latest_prices(self, symbols, daily=None):
@@ -879,8 +944,7 @@ class Backend:
                (self.alert_inbox.list_alerts(limit=1) or [{}])[0].get("id"))
         if key in self._analysis_cache:
             return self._analysis_cache[key]
-        if not self.universe["active_best"]:
-            self.rotate_universe(capital)
+        self.maybe_auto_scan(capital)
         symbols = list(dict.fromkeys(
             universe_engine.CORE
             + [e["symbol"] for e in self.universe["active_best"]]))
@@ -905,7 +969,8 @@ class Backend:
             open_positions=open_positions,
             journal=journal, symbols=symbols,
             include_backtest=opts.get("include_backtest", True),
-            universe_state=universe_engine.universe_summary(self.universe))
+            universe_state={**universe_engine.universe_summary(self.universe),
+                            "scan": self.scan_state()})
         pack["pack_version"] = 2
         # event calendar enrichment + blackout gate (never invented events)
         settings = self.lifecycle_store.load_settings()
@@ -1032,7 +1097,14 @@ class Backend:
             try:
                 q.put_nowait(event)
             except queue.Full:
-                pass
+                # Round 164: queue bhari ho toh SABSE PURANA event
+                # girao, naya kabhi nahi — taaza price hi kaam ka
+                # hai, purana price screen par atka nahi rehna chahiye.
+                try:
+                    q.get_nowait()
+                    q.put_nowait(event)
+                except (queue.Empty, queue.Full):
+                    pass
 
     def start_mock(self):
         prices = {s: mock_bars(s, "1D")[-1]["close"] for s in SYMBOLS}
@@ -1045,13 +1117,15 @@ class Backend:
             while not self._stop.is_set():
                 for tick in self.mock_feed.tick():
                     self.last_tick_at = tick["time"]
-                    for ev in self.builder.on_tick(
-                            tick["symbol"], tick["ltp"], tick["time"],
-                            tick["cum_volume"]):
-                        self.broadcast({"type": "bar", "mode": "mock", **ev})
                     self.broadcast({"type": "tick", "mode": "mock",
                                     "symbol": tick["symbol"],
                                     "ltp": tick["ltp"], "time": tick["time"]})
+                    for ev in self.builder.on_tick(
+                            tick["symbol"], tick["ltp"], tick["time"],
+                            tick["cum_volume"]):
+                        if ev.get("closed"):
+                            self.broadcast({"type": "bar", "mode": "mock",
+                                            **ev})
                 self._stop.wait(1.0)
 
         threading.Thread(target=loop, daemon=True, name="mock-feed").start()
@@ -1231,8 +1305,10 @@ def make_handler(backend: Backend):
                     return self._json({"mode": backend.mode,
                                        **pack["engine_backtest"]})
                 if path == "/api/universe":
+                    backend.maybe_auto_scan()
                     return self._json({"mode": backend.mode,
-                        **universe_engine.universe_summary(backend.universe)})
+                        **universe_engine.universe_summary(backend.universe),
+                        "scan": backend.scan_state()})
                 if path == "/api/universe/discovery":
                     report = backend.rotate_universe()
                     return self._json({"mode": backend.mode, **report,
@@ -1460,14 +1536,31 @@ def make_handler(backend: Backend):
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Connection", "keep-alive")
                 self.end_headers()
+                # Round 164: chhote tick packet Nagle ki wajah se
+                # 40-200ms ruk sakte hain — NODELAY se turant jaaye.
+                try:
+                    import socket as _sock
+                    self.connection.setsockopt(
+                        _sock.IPPROTO_TCP, _sock.TCP_NODELAY, 1)
+                except OSError:
+                    pass
                 self.wfile.write(b"event: status\ndata: "
                                  + json.dumps(backend.status()).encode() + b"\n\n")
                 self.wfile.flush()
                 while True:
                     try:
                         event = q.get(timeout=15)
-                        payload = json.dumps(event).encode()
-                        self.wfile.write(b"data: " + payload + b"\n\n")
+                        # Jo aur event taiyaar hain, ek saath bhejo —
+                        # ek flush, koi intezaar nahi.
+                        batch = [event]
+                        while len(batch) < 200:
+                            try:
+                                batch.append(q.get_nowait())
+                            except queue.Empty:
+                                break
+                        self.wfile.write(b"".join(
+                            b"data: " + json.dumps(e).encode() + b"\n\n"
+                            for e in batch))
                     except queue.Empty:
                         self.wfile.write(b": heartbeat\n\n")
                     self.wfile.flush()

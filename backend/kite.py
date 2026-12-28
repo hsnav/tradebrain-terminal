@@ -303,6 +303,10 @@ class KiteTicker(threading.Thread):
         path = (f"/?api_key={urllib.parse.quote(self.api_key)}"
                 f"&access_token={urllib.parse.quote(self.access_token)}")
         raw = socket.create_connection((host, 443), timeout=15)
+        try:
+            raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
         self.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
         key = base64.b64encode(os.urandom(16)).decode()
         handshake = (
