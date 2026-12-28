@@ -1603,7 +1603,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday163</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday164</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -10745,9 +10745,13 @@ async function connectLive(announce=true){
    hokar kabhi fire hi nahi hota tha — chart ki aakhri candle aur
    price line tick ke saath hilti hi nahi thi (Vansh, live din).
    Ab timer pending ho toh reset nahi, chart har ~250ms taaza. */
+let liveChartPaintAt=0;
 function scheduleLiveChartRefresh(){
+  const now=Date.now();
+  if(now-liveChartPaintAt>=80){liveChartPaintAt=now;refreshLiveView();return}
   if(liveRenderTimer)return;
-  liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;refreshLiveView()},250);
+  liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;
+    liveChartPaintAt=Date.now();refreshLiveView()},80-(now-liveChartPaintAt));
 }
 /* Round 163 (Vansh live din: 'saare shares left mein baari baari
    pop up se ho rhe hai'): tick/bar par poori list innerHTML se
@@ -10755,15 +10759,31 @@ function scheduleLiveChartRefresh(){
    replay hoti thi. Ab sirf number paint hote hain jagah par —
    row na hilti hai, na pop karti hai, order bhi nahi badalta.
    Poori list sirf tab banti hai jab list/tab/sort badle. */
-function paintLivePrices(){
-  document.querySelectorAll(".wrow[data-sym]").forEach(row=>{
-    const sym=row.dataset.sym;let a;try{a=analyseSymbol(sym)}catch(e){return}
-    if(!a||!a.last)return;
-    const chg=a.last.close-a.last.close/(1+a.changePct/100);
+const tbPrevClose={};
+function tbLivePx(sym){
+  const q=liveQuotes[sym];
+  if(q&&q.ohlc&&q.ohlc.close>0)tbPrevClose[sym]=q.ohlc.close;
+  if(q&&q.ltp>0){
+    if(!tbPrevClose[sym]){try{const a=analyseSymbol(sym);
+      if(a&&a.last)tbPrevClose[sym]=a.last.close/(1+a.changePct/100)}catch(e){}}
+    const prev=tbPrevClose[sym]||q.ltp;
+    return{close:q.ltp,changePct:prev?(q.ltp-prev)/prev*100:0}}
+  let a;try{a=analyseSymbol(sym)}catch(e){return null}
+  return a&&a.last?{close:a.last.close,changePct:a.changePct}:null;
+}
+function paintLivePrices(onlySyms){
+  const rows=onlySyms&&onlySyms.size
+    ?[...onlySyms].flatMap(sym=>[...document.querySelectorAll(
+        '.wrow[data-sym="'+sym+'"]')])
+    :document.querySelectorAll(".wrow[data-sym]");
+  rows.forEach(row=>{
+    const sym=row.dataset.sym;const a=tbLivePx(sym);
+    if(!a||!a.close)return;
+    const chg=a.close-a.close/(1+a.changePct/100);
     const up=a.changePct>=0,sign=chg>0?"+":chg<0?"\u2212":"";
     const set=(sel,txt)=>{const el=row.querySelector(sel);
       if(el&&el.textContent!==txt)el.textContent=txt};
-    set(".kxWltp",fmt(a.last.close));
+    set(".kxWltp",fmt(a.close));
     set(".kxWchg",sign+fmt(Math.abs(chg)));
     set(".kxWpct",sign+Math.abs(a.changePct).toFixed(2)+"%");
     set(".kxWarrow",up?"\u2303":"\u2304");
@@ -10779,30 +10799,41 @@ function paintLivePrices(){
   /* header indices bhi jagah par — poora strip dobara nahi */
   const idx=document.querySelectorAll("#idxStrip .kxIdx");
   ["NIFTY","SENSEX"].forEach((sym,i)=>{
-    const el=idx[i];if(!el)return;let a;try{a=analyseSymbol(sym)}catch(e){return}
-    if(!a||!a.last)return;
-    const chg=a.last.close-a.last.close/(1+a.changePct/100);
+    if(onlySyms&&onlySyms.size&&!onlySyms.has(sym))return;
+    const el=idx[i];if(!el)return;const a=tbLivePx(sym);
+    if(!a||!a.close)return;
+    const chg=a.close-a.close/(1+a.changePct/100);
     const b=el.querySelector("b"),c=el.querySelector(".kxChg");
-    if(b&&b.textContent!==fmt(a.last.close))b.textContent=fmt(a.last.close);
+    if(b&&b.textContent!==fmt(a.close))b.textContent=fmt(a.close);
     if(b)b.className=chg>=0?"up":"down";
     if(c){const t=(chg>0?"+":chg<0?"\u2212":"")+fmt(Math.abs(chg))+
       " ("+(chg>0?"+":chg<0?"\u2212":"")+Math.abs(a.changePct).toFixed(2)+"%)";
       if(c.textContent!==t)c.textContent=t}
   });
 }
-let liveScanPaintAt=0;
-function scheduleLiveWatchRefresh(){
-  if(liveWatchTimer)return;
-  liveWatchTimer=setTimeout(()=>{liveWatchTimer=null;
-    if(document.querySelector(".wrow[data-sym]"))paintLivePrices();
-    else renderWatchlist();
-    if(Date.now()-liveScanPaintAt>5000)renderConfluence();
+let liveScanPaintAt=0,liveWatchPaintAt=0,liveAlertCheckAt=0;
+const livePendingSyms=new Set();
+function tbPaintWatchNow(){
+  liveWatchPaintAt=Date.now();
+  const syms=new Set(livePendingSyms);livePendingSyms.clear();
+  if(document.querySelector(".wrow[data-sym]"))paintLivePrices(syms);
+  else renderWatchlist();
+  if(Date.now()-liveScanPaintAt>5000){liveScanPaintAt=Date.now();
+    renderConfluence();
     /* Find-shares table tick par dobara nahi banti — 5s mein ek
        baar taaza, taaki padhte waqt rows na hilein. */
     if(typeof activeTab!=="undefined"&&activeTab==="scanner"&&
-       typeof renderScanner==="function"&&Date.now()-liveScanPaintAt>5000){
-      liveScanPaintAt=Date.now();renderScanner()}
-    checkAlerts()},400);
+       typeof renderScanner==="function")renderScanner()}
+  if(Date.now()-liveAlertCheckAt>800){liveAlertCheckAt=Date.now();
+    checkAlerts()}
+}
+function scheduleLiveWatchRefresh(sym){
+  if(sym)livePendingSyms.add(sym);
+  const now=Date.now();
+  if(now-liveWatchPaintAt>=50){tbPaintWatchNow();return}
+  if(liveWatchTimer)return;
+  liveWatchTimer=setTimeout(()=>{liveWatchTimer=null;tbPaintWatchNow()},
+    50-(now-liveWatchPaintAt));
 }
 function startLiveStream(){
   if(liveES)liveES.close();
@@ -10833,10 +10864,10 @@ function startLiveStream(){
         if(ev.symbol===state.symbol&&!state.replay.on)scheduleLiveChartRefresh();}
       /* Round 158: alert price cross hote hi fire ho — candle band
          hone ka intezaar nahi (Monday live din ki jaanch mein pakda). */
-      if(!window.tbAlertTickTimer)window.tbAlertTickTimer=setTimeout(()=>{
-        window.tbAlertTickTimer=null;checkAlerts()},800);
-      scheduleLiveWatchRefresh();
-      updateLivePill();return}
+      scheduleLiveWatchRefresh(ev.symbol);
+      if(Date.now()-(window.tbPillAt||0)>1000){window.tbPillAt=Date.now();
+        updateLivePill()}
+      return}
     if(ev.type!=="bar")return;
     if(ev.bar&&ev.tf!=="1D"&&ev.tf!=="1W"&&!tbInSession(ev.bar.time+30))return;
     liveLastTick=Date.now();
@@ -10847,13 +10878,14 @@ function startLiveStream(){
         if(arr.length>6000)arr.splice(0,arr.length-6000)}
     }
     if(ev.closed){
-      Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
-      scheduleLiveWatchRefresh();
+      Object.keys(analysisCache).forEach(k=>{
+        if(k.startsWith(ev.symbol+"|"))delete analysisCache[k]});
+      scheduleLiveWatchRefresh(ev.symbol);
     }
     if(ev.symbol===state.symbol&&ev.tf===state.tf&&!state.replay.on){
       scheduleLiveChartRefresh();
     }else if(ev.tf==="1D"){
-      scheduleLiveWatchRefresh();
+      scheduleLiveWatchRefresh(ev.symbol);
     }
     updateLivePill();
   };
@@ -12020,8 +12052,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday163";
-/* TB-BACKEND:2026.12.28-monday163 */
+const TB_VERSION="2026.12.28-monday164";
+/* TB-BACKEND:2026.12.28-monday164 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;

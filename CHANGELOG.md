@@ -1,3 +1,20 @@
+## 2026.12.28-monday164 — price late update band, tick turant screen par (28 Dec 2026)
+Vansh live din: prices bahut late update ho rahe the, refresh karne
+par taaza aata tha. Teen jad mili: (1) backend har tick par 6
+timeframe ke bar event + tick = 7 event bhejta tha (161 share tez
+market mein ~11,000 event/sec), 500 wali queue bhar kar tick
+chup-chaap gir jaate the; (2) page price paint timer par rakhta
+tha (list 400ms, chart 250ms) — Chrome timer roke toh price ek
+tick peeche/atka rehta tha; (3) band candle par poora analysis
+cache saaf hokar har share ki ginati dobara hoti thi. Ab: tick
+sabse pehle, sirf band candle ka event, queue bhari ho toh purana
+girao naya rakho, TCP_NODELAY + batch flush; page tick aate hi
+turant paint (list 50ms, chart 80ms coalesce), sirf tick hue share
+paint, analyse ginati paint mein nahi. Naap: pehle tick paint 8s+
+nahi hota tha (ek tick peeche), ab akela tick median 17ms, burst
+ke baad 66ms, chart 18ms, phone 4ms. Audit164 11/11, backend
+196/196, node-check 67+67.
+
 ## 2026.12.28-monday163 — left list pop band, Kite jaisa shaant update (28 Dec 2026)
 Vansh live din: price update par saare share left mein baari-baari
 pop up ho rahe the. Jad: har bar event par poori list innerHTML se
