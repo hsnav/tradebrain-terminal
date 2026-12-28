@@ -77,6 +77,7 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:50px;flex:
 #sourceSel{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 8px;font-size:11.5px;font-weight:700;color:var(--text)}
 .livePill{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:6px 10px;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
 .livePill.live{color:var(--up);border-color:rgba(62,207,142,.5)}
+.livePill.closed{color:var(--muted);border-color:var(--line)}
 .livePill.mock{color:var(--amber);border-color:rgba(224,179,76,.5)}
 .livePill.off,.livePill.login{color:var(--down);border-color:rgba(224,101,95,.45)}
 @media(max-width:900px){#sourceSel{display:none}.livePill{padding:5px 8px}}
@@ -1602,7 +1603,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday161</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday162</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1998,6 +1999,28 @@ function sanitizeImported(raw){
 let imported=sanitizeImported(store.get("imported",{}));   // {SYM:{bars:[...],range:"...",at:ts}}
 /* Live backend (local Python server, Kite Connect behind it). Bars arrive
    over REST + SSE; secrets never reach this page. MOCK is labelled MOCK. */
+const TB_KNOWN_HOLIDAYS={"2026-12-25":"Christmas","2027-01-26":"Republic Day"};
+/* Round 162: IST session ghadi — 9:15-3:30 trading din par hi
+   tick price hilayega; shaam/weekend/chhutti par aakhri price
+   freeze, analysis khula. Backend bhi yahi niyam rakhta hai. */
+function tbIstParts(epochSec){
+  const d=new Date((epochSec||Date.now()/1000)*1000+19800000);
+  return{y:d.getUTCFullYear(),mo:d.getUTCMonth(),da:d.getUTCDate(),
+    mins:d.getUTCHours()*60+d.getUTCMinutes(),day:d.getUTCDay(),
+    iso:d.toISOString().slice(0,10)}}
+function tbInSession(epochSec){
+  if(!epochSec)return liveStatus?liveStatus.market_open!==false:true;
+  const p=tbIstParts(epochSec);
+  return p.day>=1&&p.day<=5&&!holidaySet().has(p.iso)&&
+    p.mins>=555&&p.mins<930}
+function tbBucketStart(epochSec,tf){
+  const p=tbIstParts(epochSec);
+  const dayStart=Date.UTC(p.y,p.mo,p.da)/1000-19800;
+  if(tf==="1D")return dayStart;
+  if(tf==="1W")return dayStart-((p.day+6)%7)*86400;
+  const step={"1m":1,"5m":5,"15m":15,"1h":60}[tf]||15;
+  const startMin=555+Math.floor((Math.min(Math.max(p.mins,555),929)-555)/step)*step;
+  return dayStart+startMin*60}
 const liveCache={};            // "SYM|tf" -> bars from backend
 let liveStatus=null;           // /api/status payload
 let liveQuotes={};             // SYM -> {ltp,ohlc} from /api/quote + ticks
@@ -7272,9 +7295,10 @@ function updateDataBadge(){
     $("#statusData").textContent="Laptop program running, Zerodha login needed — showing sample prices, labelled. Tap Login needed.";
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha on the laptop.";
   }else{
-    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?"Live prices":mode==="MOCK"?"Test prices":"No live price yet";
+    const mktClosed=liveStatus&&liveStatus.market_open===false;
+    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?(mktClosed?"Last prices · market closed":"Live prices"):mode==="MOCK"?"Test prices":"No live price yet";
     $("#statusData").textContent=
-      mode==="LIVE"?"Live prices · Kite Connect via laptop · "+freshnessText():
+      mode==="LIVE"?(mktClosed?"Market closed · last prices frozen at the close · analysis stays open":"Live prices · Kite Connect via laptop · "+freshnessText()):
       mode==="MOCK"?"Test prices · made-up prices from the laptop — not real prices":
       mode==="IMPORTED"?`Mixed prices · ${state.symbol} from your price file (${imported[state.symbol].range}) · indices and other shares still sample`:
       "No live price yet";
@@ -7300,8 +7324,10 @@ function updateLivePill(){
   else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed — tap"}
   else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="Test prices"}
   else if(liveStatus&&liveStatus.connected){
-    const stale=liveLastTick&&Date.now()-liveLastTick>20000&&liveStatus.market_open;
-    cls=stale?"login":"live";txt=stale?"Live · old prices":"Live · "+freshnessText();
+    if(liveStatus.market_open===false){cls="closed";
+      txt="Market closed · last prices"}
+    else{const stale=liveLastTick&&Date.now()-liveLastTick>20000&&liveStatus.market_open;
+      cls=stale?"login":"live";txt=stale?"Live · old prices":"Live · "+freshnessText();}
   }
   pill.className="livePill "+cls;pill.textContent=txt;
   const fn=document.querySelector("#footNote");
@@ -8394,7 +8420,10 @@ const LC_STATES=["IDEA","APPROVED","ACTIVE","EXITED","EXPIRED"];
 function lcPlans(){return store.get("plans",[])}
 function lcSavePlans(p){store.set("plans",p)}
 function lcEvents(){return store.get("events",[])}
-function holidaySet(){return new Set(store.get("holidays",[]).map(h=>h.date))}
+function holidaySet(){const s=new Set(store.get("holidays",[]).map(h=>h.date));
+  Object.keys(TB_KNOWN_HOLIDAYS).forEach(d=>s.add(d));return s}
+function tbHolidayName(iso){const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);
+  return h?(h.name||"Exchange holiday"):(TB_KNOWN_HOLIDAYS[iso]||"")}
 function isTradingDayStr(iso){const d=new Date(iso+"T00:00:00Z");const day=d.getUTCDay();
   return day!==0&&day!==6&&!holidaySet().has(iso)}
 function nextSessionStr(iso){const d=new Date(iso+"T00:00:00Z");
@@ -10659,6 +10688,8 @@ async function ensureLiveQuotes(syms){
 async function connectLive(announce=true){
   try{
     liveStatus=await backendFetch("/api/status",{timeout:3000});
+    try{if(typeof liveStatus.market_open==="boolean")
+      tbPrevMarketOpen=liveStatus.market_open}catch(e){}
     showUpdateNotice(liveStatus);
   }catch(e){
     liveStatus=null;updateDataBadge();
@@ -10731,16 +10762,26 @@ function startLiveStream(){
   liveES.onmessage=e=>{
     let ev;try{ev=JSON.parse(e.data)}catch(err){return}
     if(ev.type==="tick"){
-      if(liveStatus&&liveStatus.market_open===false)return;
+      /* Round 162: freeze tick ke apne time se — status purana ho
+         toh bhi 3:30 ke baad ka tick price nahi hilayega, aur
+         9:15 ka pehla tick status taaza hone ka intezaar nahi karega. */
+      if(!tbInSession(ev.time))return;
       liveLastTick=Date.now();
       if(ev.symbol&&ev.ltp>0){liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
         /* tick aate hi current candle ka close/high/low hilao, har
-           timeframe par — bar event ka intezaar nahi. */
+           timeframe par — bar event ka intezaar nahi. Naya din ho
+           toh nayi candle banao; kal ki band candle par aaj ka
+           price kabhi mat likho (raat bhar tab khula rehne par). */
         for(const tf of ["1m","5m","15m","1h","1D","1W"]){
           const arr=liveCache[ev.symbol+"|"+tf];
-          if(arr&&arr.length){const b=arr[arr.length-1];
-            b.close=ev.ltp;if(ev.ltp>b.high)b.high=ev.ltp;
-            if(ev.ltp<b.low)b.low=ev.ltp;}}
+          if(arr&&arr.length){const start=tbBucketStart(ev.time,tf);
+            let b=arr[arr.length-1];
+            if(b.time<start){b={time:start,open:ev.ltp,high:ev.ltp,
+              low:ev.ltp,close:ev.ltp,volume:0};arr.push(b);
+              if(arr.length>6000)arr.splice(0,arr.length-6000)}
+            if(b.time===start){b.close=ev.ltp;
+              if(ev.ltp>b.high)b.high=ev.ltp;
+              if(ev.ltp<b.low)b.low=ev.ltp;}}}
         if(ev.symbol===state.symbol&&!state.replay.on)scheduleLiveChartRefresh();}
       /* Round 158: alert price cross hote hi fire ho — candle band
          hone ka intezaar nahi (Monday live din ki jaanch mein pakda). */
@@ -10748,6 +10789,7 @@ function startLiveStream(){
         window.tbAlertTickTimer=null;checkAlerts()},800);
       updateLivePill();return}
     if(ev.type!=="bar")return;
+    if(ev.bar&&ev.tf!=="1D"&&ev.tf!=="1W"&&!tbInSession(ev.bar.time+30))return;
     liveLastTick=Date.now();
     const key=ev.symbol+"|"+ev.tf,arr=liveCache[key];
     if(arr&&arr.length){
@@ -11929,8 +11971,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday161";
-/* TB-BACKEND:2026.12.28-monday161 */
+const TB_VERSION="2026.12.28-monday162";
+/* TB-BACKEND:2026.12.28-monday162 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13203,7 +13245,8 @@ updateLivePill();
    beech mein band bhi ho sakta hai — pill kabhi jhootha Live na dikhaye.
    Har 30s status jaanch, tab par wapas aane par turant, 2 baar jawab
    na mile toh Laptop off, login chahiye ho toh pill turant badle. */
-let tbStatusFails=0,tbLoginToastShown=false;
+let tbStatusFails=0,tbLoginToastShown=false,tbPrevMarketOpen=null,tbTransitionBusy=false;
+window.tbPollStatusNow=()=>tbPollStatus();
 async function tbPollStatus(){
   if(state.dataSource!=="live")return;
   try{
@@ -13211,7 +13254,22 @@ async function tbPollStatus(){
     if(!st)return;
     const wasDown=tbStatusFails>=1||!liveStatus;
     const wasLoginNeeded=!!(liveStatus&&liveStatus.login_needed);
-    tbStatusFails=0;liveStatus=st;showUpdateNotice(st);
+    tbStatusFails=0;
+    /* Round 162: market band/khulna pakdo — 3:30 par aakhri close
+       taaza karke freeze, 9:15 par quote+bars taaza karke wahi se
+       shuru. Tab raat bhar khula rahe toh bhi subah purane price
+       par analysis nahi hoga. */
+    const mktFlip=tbPrevMarketOpen!==null&&st.connected&&
+      typeof st.market_open==="boolean"&&st.market_open!==tbPrevMarketOpen;
+    if(typeof st.market_open==="boolean")tbPrevMarketOpen=st.market_open;
+    liveStatus=st;showUpdateNotice(st);
+    if(mktFlip&&!tbTransitionBusy){tbTransitionBusy=true;
+      Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+      toast(st.market_open
+        ?"Market open — live prices taaza ho rahe hain."
+        :"Market closed — last prices frozen. Analysis stays open.");
+      connectLive(false).finally(()=>{tbTransitionBusy=false;
+        updateLivePill();updateDataBadge()});}
     if(st.login_needed){
       updateLivePill();updateDataBadge();
       if(!tbLoginToastShown){tbLoginToastShown=true;
@@ -13219,7 +13277,7 @@ async function tbPollStatus(){
       return;
     }
     tbLoginToastShown=false;
-    updateLivePill();
+    updateLivePill();updateDataBadge();
     /* Round 159: subah login hote hi poora reconnect — warna pill
        Live dikhta tha par price purane aur tick stream band rehta tha. */
     if((wasDown||wasLoginNeeded)&&st.connected)connectLive(false);
@@ -17190,7 +17248,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}))}
   function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-  function holidayName(iso){try{const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);return h?(h.name||"Exchange holiday"):""}catch(e){return ""}}
+  function holidayName(iso){try{return tbHolidayName(iso)}catch(e){return ""}}
   function trading(iso){try{return isTradingDayStr(iso)}catch(e){const d=new Date(iso+"T00:00:00Z").getUTCDay();return d>=1&&d<=5}}
   function nextOpen(ist){
     let d=new Date(ist); 

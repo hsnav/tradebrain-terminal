@@ -1,3 +1,16 @@
+## 2026.12.28-monday162 — market-hours poora din Kite jaisa (28 Dec 2026)
+Vansh: system subah se dopahar market time par proper chale, fir
+band, taaki dhang se analysis ho. Nakli ghadi se poora din jaancha
+aur kamiyaan mili: shaam ko pill jhootha "Live" bolta tha, 3:30
+band/khulne par price taaza nahi hote the, agle din ka pehla tick
+kal ki band candle par likh jata tha (tab raat bhar khula rahe),
+26 Jan chhutti par market open dikhta tha, aur shaam ko purana
+cache analysis ko kal ke close par le jata tha. Ab: tick apne time
+se freeze (3:30 ke baad price nahi hilta), band hote hi aakhri
+close taaza karke "Market closed · last prices", analysis/report
+shaam ko khula, 9:15 khulte hi quote+bars taaza aur nayi candle,
+chhutti/weekend har jagah band. Audit162 21/21, backend 193/193.
+
 ## 2026.12.28-monday161 — search saare NSE share + asal IPO + sample band + 3:30 freeze (28 Dec 2026)
 Vansh ke laptop par backend ke paas poori 10,414 share list thi,
 lekin frontend search purane login_needed par ruk kar chup-chaap
