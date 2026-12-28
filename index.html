@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday173";
+  var PAGE_VERSION = "2026.12.28-monday174";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1651,7 +1651,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday173</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday174</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1781,7 +1781,7 @@ body.dark .dashVerdict{color:var(--text)}
         <div id="oscTabs">
           <button data-osc="rsi" class="active">Speed meter (RSI 14)</button>
           <button data-osc="macd">Trend speed (MACD)</button>
-          <button data-osc="stoch">Speed position (Stochastic)</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="mfi">Money flow (MFI)</button><button data-osc="cmf">Money-flow strength (CMF)</button><button data-osc="squeeze">Squeeze — tight movement</button><button data-osc="adx">Direction strength (ADX)</button><button data-osc="atr">Daily movement (ATR)</button><button data-osc="obv">Volume total (OBV)</button><button data-osc="cci">Distance from average (CCI)</button><button data-osc="williams">Range position (Williams %R)</button><button data-osc="aroon">New high/low age (Aroon)</button><button data-osc="trend">Price direction</button><button data-osc="momentum">Speed of movement</button><button data-osc="volpress">Trading volume</button><button data-osc="volatility">Movement size</button><button data-osc="scoreline">Our score</button><button id="oscToggle" aria-label="Hide lower chart">▾</button>
+          <button data-osc="stoch">Speed position (Stochastic)</button><button data-osc="tbpulse">TB Pulse</button><button data-osc="tbpath">Path Quality</button><button data-osc="mfi">Money flow (MFI)</button><button data-osc="cmf">Money-flow strength (CMF)</button><button data-osc="squeeze">Squeeze — tight movement</button><button data-osc="adx">Direction strength (ADX)</button><button data-osc="atr">Daily movement (ATR)</button><button data-osc="obv">Volume total (OBV)</button><button data-osc="cci">Distance from average (CCI)</button><button data-osc="williams">Range position (Williams %R)</button><button data-osc="aroon">New high/low age (Aroon)</button><button data-osc="trend">Price direction</button><button data-osc="momentum">Speed of movement</button><button data-osc="volpress">Trading volume</button><button data-osc="volatility">Movement size</button><button data-osc="scoreline">Our score</button><button id="oscToggle" aria-label="Hide lower chart">▾</button>
         </div>
         <div id="osc"></div>
       </div>
@@ -2344,6 +2344,71 @@ function tbPulseVals(bars){
   });
   return{score,trend:trendA,momentum:momA,volume:volA,structure:structA,zone,squeezeOn:sq.on};
 }
+
+/* TradeBrain Path Quality Pulse (TPQP) — round 174 display only.
+   Efficiency ratio is Perry Kaufman's (1995, KAMA engine) — named, not
+   claimed as ours. Structure: multi-horizon signed ER 5/10/20/40 +
+   ATR-normalised displacement + close-location + horizon agreement +
+   capped volume (extreme = climax penalty) + chase penalty; direction
+   score and path quality/regime are separate outputs; quality-adaptive
+   ratchet trailing band. Causal, no repaint, warm-up null.
+   DISPLAY ONLY: not in Ready gate, not a reason to buy, no profit claim.
+   Research/rounds: workspace/tradebrain-indicator/REPORT-DEEP.md */
+function tbPathVals(bars){
+  const closes=bars.map(b=>b.close),vols=bars.map(b=>b.volume||0);
+  const e20=emaVals(closes,20),e50=emaVals(closes,50),atr=atrVals(bars,14);
+  const H=[5,10,20,40],W=[0.15,0.25,0.35,0.25];
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ser=(i,n)=>{let path=0;for(let j=i-n+1;j<=i;j++)path+=Math.abs(closes[j]-closes[j-1]);
+    return path>0?(closes[i]-closes[i-n])/path:0};
+  const score=[],quality=[],regime=[],band=[],bandState=[];
+  let state=null,bd=null;
+  bars.forEach((b,i)=>{
+    if(i<40||atr[i]===null||e20[i]===null){score.push(null);quality.push(null);regime.push(null);band.push(null);bandState.push(null);return}
+    if(atr[i]<=0){score.push(0);quality.push(0);regime.push("chop");band.push(null);bandState.push(state);return}
+    const ers=H.map(h=>ser(i,h));
+    const erMix=ers.reduce((s,e,k)=>s+W[k]*e,0);
+    let raw=2.6*erMix;
+    const disp=(closes[i]-closes[i-20])/(atr[i]*Math.sqrt(20));
+    raw+=0.8*(clamp(disp,-2,2)/2);
+    let cloc=0;for(let j=i-9;j<=i;j++){const rng=bars[j].high-bars[j].low;
+      cloc+=rng>0?((bars[j].close-bars[j].low)/rng-0.5)*2:0}cloc/=10;
+    raw+=0.55*cloc;
+    const signs=ers.map(e=>e>0.05?1:e<-0.05?-1:0);
+    const agree=Math.abs(signs.reduce((a,x)=>a+x,0))/4;
+    raw*=(0.75+0.25*agree);
+    let vavg=0;for(let j=i-19;j<=i;j++)vavg+=vols[j];vavg/=20;
+    const rvol=vavg>0?vols[i]/vavg:1,dir=erMix>=0?1:-1;
+    if(rvol>3)raw-=dir*Math.min((rvol-3)*0.12,0.45);
+    else raw+=dir*clamp(rvol-1,-0.5,1)*0.18;
+    if(e50[i]!==null){const ext=(closes[i]-e50[i])/atr[i];
+      if(Math.abs(ext)>3)raw-=Math.sign(ext)*Math.min(Math.abs(ext)-3,3)*0.22}
+    const sc=Math.round(100*Math.tanh(raw)*10)/10;
+    const q=Math.round(100*clamp(0.55*Math.abs(erMix)+0.25*agree+0.20*Math.min(Math.abs(sc)/70,1),0,1)*10)/10;
+    const atrPct=closes[i]>0?atr[i]/closes[i]*100:0;
+    score.push(sc);quality.push(q);
+    regime.push(atrPct>3.5&&q<45?"volatile":q>=42?"trend":q<=26?"chop":"forming");
+    const m=3.8-2.1*(q/100),lower=e20[i]-m*atr[i],upper=e20[i]+m*atr[i];
+    if(state===null){state=closes[i]>=e20[i]?"up":"down";bd=state==="up"?lower:upper}
+    else if(state==="up"){bd=Math.max(bd,lower);if(closes[i]<bd&&sc<10){state="down";bd=upper}}
+    else{bd=Math.min(bd,upper);if(closes[i]>bd&&sc>-10){state="up";bd=lower}}
+    band.push(Math.round(bd*100)/100);bandState.push(state);
+  });
+  return{score,quality,regime,band,bandState};
+}
+function tbPathReading(bars){
+  const p=tbPathVals(bars);let i=p.score.length-1;
+  while(i>0&&p.score[i]===null)i--;
+  if(p.score[i]===null)return"Path Quality: not enough price history yet (display only)";
+  const s=p.score[i];
+  const base=s>=45?"strong clean up-move":s>=20?"up-move, fairly clean":
+    s>-20?"no clean direction (chop)":s>-45?"down-move, fairly clean":"strong clean down-move";
+  return "Path Quality is "+signedNum(s)+" ("+base+"; path quality "+
+    Math.round(p.quality[i])+"/100, "+p.regime[i]+
+    (p.band[i]!==null?"; trailing band "+p.bandState[i]+" at ₹"+fmt(p.band[i]):"")+
+    "). Display only — not part of the Ready check, not a reason to buy";
+}
+
 function tbPulseReading(bars){
   const pu=tbPulseVals(bars);let i=pu.score.length-1;
   while(i>0&&pu.score[i]===null)i--;
@@ -2445,7 +2510,7 @@ function indicatorReading(bars){
   if(recent)bits.push(recent.kind==="bullish"
     ?"selling looks like it is slowing down (only an observation, not a prediction)"
     :"buying looks like it is cooling down (only an observation, not a prediction)");
-  bits.push(tbPulseReading(bars));
+  bits.push(tbPulseReading(bars));bits.push(tbPathReading(bars));
   return bits.join(", ")+"."||"Not enough price history yet."}
 function heikinAshi(bars){const out=[];let po=null,pc=null;
   for(const b of bars){const c=(b.open+b.high+b.low+b.close)/4;
@@ -2801,7 +2866,7 @@ const IND_DEFS=[
  ["pivots","Daily pivot levels","#e0a100"],
  ["avwap","Average price from a chosen point","#d98cb3"],
  ["hma","Fast average 21 days (Hull)","#26a69a"],["chandelier","Moving exit line (Chandelier)","#f23645"],
- ["tbpulse","TradeBrain Pulse zones","#387ed1"]];
+ ["tbpulse","TradeBrain Pulse zones","#387ed1"],["tbpath","Path Quality band (display only)","#e0b34c"]];
 function toast(msg,kind=""){const box=$("#toasts");
   if([...box.children].some(t=>t.textContent===msg))return;
   if(/^You are already on /.test(msg))[...box.children].forEach(t=>{if(/^You are already on /.test(t.textContent))t.remove()});
@@ -3044,6 +3109,9 @@ function renderChart(fit=true){
     addLine(seg(pv.s2),"rgba(8,153,129,.35)");}
   if(state.indicators.avwap){addLine(avwapVals(bars).vals,"#d98cb3",2)}
   if(state.indicators.hma)addLine(hullVals(closes,21),"#26a69a",2);
+  if(state.indicators.tbpath){const pq=tbPathVals(bars);
+    addLine(bars.map((b,i)=>pq.bandState[i]==="up"?pq.band[i]:null),"rgba(8,153,129,.8)",2);
+    addLine(bars.map((b,i)=>pq.bandState[i]==="down"?pq.band[i]:null),"rgba(242,54,69,.8)",2);}
   if(state.indicators.chandelier){const ce=chandelierVals(bars);
     addLine(ce.longStop,"rgba(8,153,129,.75)",1);
     addLine(ce.shortStop,"rgba(242,54,69,.75)",1);}
@@ -3157,6 +3225,18 @@ function renderOsc(bars){
     const ar=aroonVals(bars);
     line(ar.up,"#089981",2);line(ar.down,"#f23645",2);
     [70,30].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(224,179,76,.4)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
+      crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
+  }else if(state.osc==="tbpath"){
+    const pq=tbPathVals(bars);
+    const hist=oscChart.addHistogramSeries({priceLineVisible:false,lastValueVisible:true});
+    hist.setData(bars.map((b,i)=>pq.score[i]===null?null:{time:b.time,value:pq.score[i],
+      color:pq.score[i]>=45?"rgba(8,153,129,.85)":pq.score[i]>=20?"rgba(8,153,129,.55)":
+        pq.score[i]<=-45?"rgba(242,54,69,.85)":pq.score[i]<=-20?"rgba(242,54,69,.55)":
+        "rgba(160,160,160,.55)"}).filter(Boolean));
+    oscSeries.push(hist);
+    line(pq.quality,"rgba(224,179,76,.8)",1);
+    [45,0,-45].forEach(v=>{const s=oscChart.addLineSeries({color:"rgba(120,120,120,.45)",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,
       crosshairMarkerVisible:false});s.setData(bars.map(b=>({time:b.time,value:v})));oscSeries.push(s)});
   }else if(state.osc==="tbpulse"){
@@ -7223,7 +7303,7 @@ function renderSplit(){
 window.tbRound73Stats={applied:0,saved:0,updated:0,deleted:0,dropped:0,rejected:0};
 const TB_LAYOUT_TFS=["1m","5m","15m","1h","1D","1W"];
 const TB_LAYOUT_TYPES=["candles","heikin","line","area"];
-const TB_LAYOUT_OSC=["tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
+const TB_LAYOUT_OSC=["tbpath","tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
 function tbLayoutCleanText(v,max){
   return typeof v==="string"?v.replace(/[\u0000-\u001f]/g," ").trim().slice(0,max):"";
 }
@@ -12403,8 +12483,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday173";
-/* TB-BACKEND:2026.12.28-monday173 */
+const TB_VERSION="2026.12.28-monday174";
+/* TB-BACKEND:2026.12.28-monday174 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15644,7 +15724,7 @@ const IND_LABELS={ema20:["Average 20 days","#089981"],ema50:["Average 50 days","
  donchian:["20-day high-low channel","#9d8fd0"],
  keltner:["Average + movement channel","#089981"],pivots:["Daily pivot levels","#e0a100"],
  avwap:["Average from chosen point","#d98cb3"],hma:["Fast average 21 days","#26a69a"],
- chandelier:["Moving exit line","#f23645"],tbpulse:["TradeBrain Pulse","#387ed1"]};
+ chandelier:["Moving exit line","#f23645"],tbpulse:["TradeBrain Pulse","#387ed1"],tbpath:["Path Quality band (display only)","#e0b34c"]};
 let kxHiddenInd=new Set(store.get("kxHiddenInd",[]));
 function renderLegend(bar){
   const bars=state.visibleBars&&state.visibleBars.length?state.visibleBars:DataAdapter.getBars(state.symbol,state.tf);
@@ -15861,7 +15941,7 @@ function setRange(r){
 const IND_CATS=[["Trend",["ema20","ema50","sma20","sma50","hma","ribbon","supertrend","ichimoku","psar"]],
  ["Speed",["divergence"]],["Volume",["volume","vwap","vwapBands","avwap"]],
  ["Price movement",["bollinger","atrBands","donchian","keltner"]],
- ["Levels",["pivots","swingMarks","chandelier"]],["Our composites",["tbpulse"]]];
+ ["Levels",["pivots","swingMarks","chandelier"]],["Our composites",["tbpulse","tbpath"]]];
 let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
 /* Round 72: template integrity — a saved template must carry its indicator
    settings (periods) with it, corrupt saved templates must never crash the
@@ -15869,7 +15949,7 @@ let kxIndFav=new Set(store.get("kxIndFav",["ema20","ema50","volume"]));
    Pattern: TradingView indicator templates (set + inputs, apply replaces,
    same-name save overwrites, delete from menu) — own code. */
 window.tbRound72Stats={applied:0,saved:0,updated:0,deleted:0,dropped:0};
-const TB_OSC_KEYS=["tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
+const TB_OSC_KEYS=["tbpath","tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
 function tbSanitizeIndSettings(raw){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
   const d={emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20};
@@ -15922,7 +16002,7 @@ function openIndicators(){
    <p class="kxNote" style="margin:0 0 6px">Favourites are shortcuts — the same switches appear again in their groups below.</p>${fav.map(row).join("")}`:""}
    ${IND_CATS.map(([cat,keys])=>`<div class="kxMenuHead">${cat}</div>${keys.map(row).join("")}`).join("")}
    <div class="kxMenuHead">Lower chart</div>
-   ${[["tbpulse","TradeBrain Pulse"],["rsi","Speed meter (RSI "+state.indSettings.rsi+")"],["macd","Trend speed (MACD)"],["stoch","Price position (Stochastic)"],
+   ${[["tbpath","Path Quality (display only)"],["tbpulse","TradeBrain Pulse"],["rsi","Speed meter (RSI "+state.indSettings.rsi+")"],["macd","Trend speed (MACD)"],["stoch","Price position (Stochastic)"],
       ["mfi","Money flow 14"],["cmf","Buying/selling pressure 20"],["squeeze","Tight-range pressure"],
       ["adx","Trend strength (ADX 14)"],["atr","Usual daily movement (ATR 14)"],
       ["obv","Volume balance"],["cci","Price stretch (CCI "+(state.indSettings.cciPeriod||20)+")"],["williams","Price position (Williams %R)"],["aroon","Trend age (Aroon 25)"],
@@ -17260,7 +17340,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday173</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday174</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

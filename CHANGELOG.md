@@ -1,3 +1,16 @@
+## 2026.12.28-monday174 — Path Quality Pulse chart par display (28 Dec 2026)
+Vansh: "daal de jo indicator tune banaya hai". TPQP (multi-horizon
+signed Kaufman efficiency ratio — Perry Kaufman 1995, naam ke saath —
+displacement, close-location, agreement, capped volume/climax
+penalty, chase penalty, quality/regime alag, quality-adaptive
+ratchet band) terminal chart par sirf display: lower chart "Path
+Quality" score histogram + quality line, Indicators mein band
+overlay toggle, plain reading. Ready gate mein NAHI joda, profit
+guarantee nahi, "display only — not a reason to buy" har reading
+mein. JS/Python parity jaanch pass (score 91.5 vs 91.4 seeding farak).
+Professional/repos gehra research saath jaari
+(tradebrain-indicator/RESEARCH-PRO-174.md). Publish parent karega.
+
 ## 2026.12.28-monday173 — master audit ke bache defect (28 Dec 2026)
 Master prompt par poori jaanch mein mile: analysis strip ke
 buy/exit/target, ceiling/floor aur today range ke price round ho
