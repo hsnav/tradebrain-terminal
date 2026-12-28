@@ -1,3 +1,26 @@
+## 2026.12.28-monday165 — har share scan, best ranked, 3-4 din rescan (28 Dec 2026)
+Vansh: proper price mil gaye hain toh har share ka kam se kam ek
+baari analysis ho taaki best share nikle, har 3-4 din ya hafte mein
+ek din dobara scan ho, jo chal rahe hain woh rahein nahi toh haten,
+proper trader ki tarah. Jad mili: rotation sirf tab chalta tha jab
+best list khaali ho — rescan kabhi nahi; ranked list save nahi hoti
+thi; aur purani state file mein discovery sirf 38 share reh gayi thi
+(seed baad mein 151 hua), scan utno ka hi hota tha. Ab: saare 164
+tracked share (main 13 + discovery + custom) ek scan mein, ranked
+list upar ke 40 save, best 20 aur ranked par charges-ke-baad gain vs
+risk + Ready/Almost ready (amber)/Watch only/No plan yet, kamzor
+bench reason ke saath, taaza upar. Scan har 3 din due: backend khud
+background mein chalata hai (live mein 161+ share, Kite limit 3/sec —
+analysis pack hang nahi hota; aaj ke cached daily candles pehle),
+screen par Analysis aur All shares dono jagah "Best-share scan: N
+shares checked on <date>. Next scan <date>" saaf dikhta hai, due/
+running/fail wajah ke saath. Min-stay 7 se 3 din taaki kamzor share
+3-4 din wale scan mein sach mein hate. Profit guarantee kahin nahi;
+best list buy list nahi hai. Audit165 19/19 (164 scan, ranked top 40,
+Ready kabhi 1.8 se neeche nahi, 4 din purana scan khud taaza, phone
+sheet, overflow 0, console error 0), backend 201/201, node-check
+67+67. Publish parent karega, auto-update se jayega.
+
 ## 2026.12.28-monday164 — price late update band, tick turant screen par (28 Dec 2026)
 Vansh live din: prices bahut late update ho rahe the, refresh karne
 par taaza aata tha. Teen jad mili: (1) backend har tick par 6

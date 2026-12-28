@@ -1603,7 +1603,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday164</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday165</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -8107,6 +8107,7 @@ function localAnalysisPack(){
     risk_state:{open_positions:state.paper.filter(p=>p.status==="open").length,
       slots_left:Math.max(0,2-state.paper.filter(p=>p.status==="open").length)},
     pack_version:2,
+    universe:{scan:localScanInfo()},
     lifecycle:{plans:lcPlans().map(pl=>({...pl,mark:lcMark(pl)})),
       risk_desk:lcRiskDesk(),
       exit_instructions:lcPlans().filter(pl=>pl.state==="ACTIVE")
@@ -8257,6 +8258,35 @@ async function fetchBackendPack(){
   }finally{clearTimeout(timer)}
 }
 const ENGINE_PLAIN={"UPTREND":"price going up","WEAK TREND":"price weak","SIDEWAYS":"price sideways","DB-FRESH":"double bottom, middle line broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high","OR-BREAKOUT":"above the first-15-minutes range","VWAP-RECLAIM":"back above today's average price","VWAP-PULLBACK":"near today's average price, holding"};
+/* Round 165: best-share scan kab hua, agli kab — har screen par saaf.
+   Backend epoch seconds bhejta hai, local state milliseconds. */
+function scanWhen(t){if(!t)return"not yet";const ms=t<1e12?t*1000:t;
+  return plainDateTimeIST(ms)}
+function localScanInfo(){const st=universeState();
+  const last=st.lastRotation||null;
+  const next=last?last+3*86400000:null;
+  return{last_scan_at:last?last/1000:null,next_scan_at:next?next/1000:null,
+    interval_days:3,due:!last||Date.now()>=next,running:false,error:"",
+    scanned:st.lastScanned||null,eligible:st.lastEligible||null}}
+function scanStripHtml(scan){
+  if(!scan)return"";
+  const due=scan.due&&!scan.running;
+  return`<div class="regimeBanner" style="margin-bottom:12px"><div>
+    <div class="rl">Best-share scan</div>
+    <p>${scan.scanned?esc(scan.scanned)+" shares checked":"Every tracked share is checked"}${scan.last_scan_at?" on "+esc(scanWhen(scan.last_scan_at)):""}.
+    Next scan ${scan.next_scan_at?esc(scanWhen(scan.next_scan_at)):"soon"} — every 3-4 days, by itself.
+    Weak shares move out with the reason named, fresh shares move up.
+    Being in the best list never means buy, and no profit is guaranteed.</p></div>
+    ${scan.running?'<span class="verdict almost">Scan running…</span>'
+      :due?'<span class="verdict almost">Scan due — it runs by itself on the laptop, or tap Rank on laptop in All shares</span>'
+      :'<span class="verdict setup">Scan up to date</span>'}
+    ${scan.error?`<span class="warn">Last scan could not finish: ${esc(scan.error)} — the old list stays until it succeeds.</span>`:""}
+   </div>`}
+function planViewHtml(view,netRR){
+  if(view==="Ready"&&netRR>=1.8-1e-9)return'<span class="verdict setup">Ready</span>';
+  if(view==="Almost ready")return'<span class="verdict almost">Almost ready — charges eat the gain</span>';
+  if(view==="Watch only")return'<span class="verdict no">Watch only</span>';
+  return'<span class="verdict no">No plan yet</span>'}
 const MOOD_PLAIN={RISK_ON:"market supporting buys",NEUTRAL:"mixed market",DEFENSIVE:"weak market",NO_TRADE_BIAS:"market against buying"};
 function setupCard(s,src){
   const scoreName=(s.score_parts&&("setup" in s.score_parts||"rr" in s.score_parts))?"Setup score":"Our score";
@@ -8307,6 +8337,7 @@ function paintAnalysis(p){
        practice trades you can still open: ${p.risk_state?.slots_left??"—"} of 2</span>
      <span class="verdict ${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"setup":"almost"):"no"}">${p.verdict==="SETUPS_AVAILABLE"?((p.setups_passing_gates||[]).some(s=>s.net_rr>=1.8-1e-9)?"Ready shares found":"Almost ready — charges eat the gain"):"No trade today"}</span>
    </div>
+   ${scanStripHtml(p.universe?.scan)}
    ${lcRiskStripHtml(p.lifecycle?.risk_desk?.can_trade!==undefined?p.lifecycle.risk_desk:p.lifecycle?.risk_desk?{
       capital:p.lifecycle.risk_desk.capital,risk_per_trade:p.lifecycle.risk_desk.risk_per_trade_inr,
       day_limit:p.lifecycle.risk_desk.day_limit_inr,day_pnl:p.lifecycle.risk_desk.day_pnl,
@@ -8888,7 +8919,7 @@ function poolBars(sym,base){
   return out.map(b=>({time:b.time,open:b.open*k,high:b.high*k,low:b.low*k,close:b.close*k,volume:b.volume}));
 }
 function universeState(){return store.get("universe",{active:[],bench:{},custom:[],caution:{},lastRotation:null})}
-function localRotation(){
+function localRotation(forceScan=false){
   const st=universeState();
   const core=UNIVERSE.filter(([s])=>s!=="NIFTY"&&s!=="BANKNIFTY").map(([s])=>s);
   const pool=[...POOL_SEED.map(([s,sec,base])=>({sym:s,sector:sec,base})),
@@ -8911,8 +8942,18 @@ function localRotation(){
     const atrPct=a.atr/a.last.close*100;
     const volFit=atrPct>=1&&atrPct<=3.2?10:7;
     const parts={liquidity:liq,trend,relative_strength:Math.round(rs),momentum_quality:mom,volatility_fit:volFit,consistency:4};
-    return{sym,sector,score:Math.round(Object.values(parts).reduce((x,y)=>x+y,0)),
-      parts,rejects,eligible:!rejects.length,close:a.last.close,rsi:a.rsi,rs20,
+    let gate=null;try{gate=unifiedGate(sym,a)}catch(e){}
+    const netRR=gate?gate.netRR:null;
+    const plan_verdict=!gate?"No plan yet"
+      :gate.pass&&netRR>=1.8-1e-9?"Ready"
+      :netRR<1.8-1e-9&&gate.failed.every(f=>/possible gain/.test(f))?"Almost ready"
+      :"Watch only";
+    return{sym,symbol:sym,name:(META[sym]&&META[sym].name)||sym,sector,
+      score:Math.round(Object.values(parts).reduce((x,y)=>x+y,0)),
+      parts,rejects,eligible:!rejects.length,close:a.last.close,
+      last_close:a.last.close,net_rr:netRR===null?null:Math.round(netRR*100)/100,
+      plan_verdict,entry:a.entry,stop:a.stop,target:a.target,
+      rsi:a.rsi,rs20,
       reasons:[trend>=19?"price direction is healthy":null,rs20>3?`moved ${rs20.toFixed(1)}% more than NIFTY in 20 days`:null,
         liq>=20?"easy to buy and sell":""].filter(Boolean)};
   };
@@ -8939,9 +8980,15 @@ function localRotation(){
     return{symbol:sym,score:row?.score??0,why}});
   chosen.forEach(c=>delete st.bench[c.sym]);
   st.active=chosen.sort((x,y)=>y.score-x.score).map(c=>({symbol:c.sym,score:c.score,
+    name:c.name,last_close:c.last_close,net_rr:c.net_rr,plan_verdict:c.plan_verdict,
+    entry:c.entry,stop:c.stop,target:c.target,
     sector:c.sector,since:incumbents.get(c.sym)?.since||Date.now(),reasons:c.reasons,parts:c.parts}));
-  st.lastRotation=Date.now();store.set("universe",st);
+  ranked.forEach((r,i)=>{r.rank=i+1;r.in_best=chosenSyms.has(r.sym)});
+  if(forceScan||!st.lastRotation)st.lastRotation=Date.now();
+  st.lastScanned=ranked.length;st.lastEligible=eligible.length;
+  store.set("universe",st);
   return{ranked,active:st.active,promoted,demoted,bench:st.bench,core,
+    scan:localScanInfo(),
     discovery:pool.map(p=>p.sym),source:DataAdapter.mode(state.symbol).toLowerCase()+" prices"};
 }
 let universeReport=null;
@@ -8955,14 +9002,15 @@ function paintUniverse(rep){
    <div class="deskHead"><div><h3>All shares · best ones first</h3>
     <p>Our main 13 shares are always watched. Other shares earn a place in the
     best 20 by list score (only for choosing this list — different from our score) — <b>being in the best 20 never means buy</b>. Buy only when a
-    share passes every check and the gain can be at least 1.8 times the risk.
-    Today’s top riser is not automatically a buy.</p></div>
+    share passes every check and the gain after charges can be at least 1.8 times the risk.
+    Today’s top riser is not automatically a buy, and no profit is guaranteed.</p></div>
     <div class="deskActions">
       <button class="rbtn" id="uniRotate">Rank shares again</button>
       <button class="rbtn" id="uniBackend" title="Needs TradeBrain running on your laptop (start-tradebrain.bat)">Rank on laptop</button>
     </div></div>
+   ${scanStripHtml(rep.scan||localScanInfo())}
    <div class="regimeBanner"><div><div class="rl">Best shares · ${rep.active.length}</div>
-     <p>List last refreshed ${st.lastRotation?plainDateTimeIST(st.lastRotation):"now"}</p></div>
+     <p>Every tracked share is scanned every 3-4 days. Weak shares move out, fresh shares move up.</p></div>
      <span class="srcBadge">${esc(String(rep.source))}</span></div>
    ${rep.promoted?.length||rep.demoted?.length?`<div class="anGrid">
      <div class="card deskCard"><h3>Moved up</h3>${rep.promoted.length?rep.promoted.map(p=>
@@ -8973,14 +9021,34 @@ function paintUniverse(rep){
         <span class="deskScore">${p.score}</span></div>`).join(""):'<p class="muted">None this time.</p>'}</div></div>`:""}
    <div class="card deskCard" style="margin-bottom:12px"><h3>Best shares — in order</h3>
      <div class="anTableWrap"><table><thead><tr><th>#</th><th>Share</th><th>Business type</th>
-     <th>List score</th><th>Why it is in the list</th><th></th></tr></thead><tbody>
+     <th>Price (₹)</th><th>List score</th><th>Gain vs risk after charges</th><th>Our view</th>
+     <th>Why it is in the list</th><th></th></tr></thead><tbody>
      ${rep.active.map((e,i)=>`<tr><td>${i+1}</td><td><b>${e.symbol}</b>
-       ${rep.core.includes(e.symbol)?'<span class="tagchip">main 13</span>':'<span class="tagchip hot">new find</span>'}</td>
+       ${rep.core.includes(e.symbol)?'<span class="tagchip">main 13</span>':'<span class="tagchip hot">new find</span>'}
+       <div style="font-size:10px;color:var(--faint)">${esc(e.name||"")}</div></td>
        <td>${esc(e.sector||"")}</td>
+       <td>${e.last_close?fmt(e.last_close):"—"}</td>
        <td><button class="scoreBtn" data-uni-score="${e.symbol}">${e.score}</button></td>
+       <td>${e.net_rr===null||e.net_rr===undefined?"no plan yet":"1:"+Number(e.net_rr).toFixed(2)}</td>
+       <td>${planViewHtml(e.plan_verdict,e.net_rr)}</td>
        <td style="font-size:11.5px;color:var(--muted)">${esc((e.reasons||[]).join("; ")||"ranked in")}</td>
        <td><button class="rbtn" data-uni-bench="${e.symbol}">Remove</button></td></tr>`).join("")}
-     </tbody></table></div></div>
+     </tbody></table></div>
+     <p class="deskNote">"Almost ready" means the checks pass before charges but charges eat too much
+     of the gain — treat it as not ready yet. Only "Ready" with gain vs risk after charges
+     at least 1:1.8 can even be considered, and still only on your yes in Kite.</p></div>
+   ${rep.ranked&&rep.ranked.length?`<div class="card deskCard" style="margin-bottom:12px">
+     <h3>Ranked — top ${Math.min(40,rep.ranked.length)} of ${rep.ranked.length} shares checked</h3>
+     <div class="anTableWrap"><table><thead><tr><th>#</th><th>Share</th><th>List score</th>
+     <th>Gain vs risk after charges</th><th>Our view</th><th>Where it stands</th></tr></thead><tbody>
+     ${rep.ranked.slice(0,40).map((r,i)=>`<tr><td>${r.rank||i+1}</td>
+       <td><b>${esc(r.symbol||r.sym)}</b><div style="font-size:10px;color:var(--faint)">${esc(r.name||"")}</div></td>
+       <td>${r.score}</td>
+       <td>${r.net_rr===null||r.net_rr===undefined?"—":"1:"+Number(r.net_rr).toFixed(2)}</td>
+       <td>${r.eligible?planViewHtml(r.plan_verdict,r.net_rr):'<span class="verdict no">Kept out</span>'}</td>
+       <td style="font-size:11.5px;color:var(--muted)">${r.in_best?"in the best list"
+         :(r.rejects&&r.rejects.length)?esc(r.rejects[0]):"waiting — must earn a place"}</td></tr>`).join("")}
+     </tbody></table></div></div>`:""}
    <div class="anGrid">
      <div class="card deskCard"><h3>Other shares we watch · ${rep.discovery.length} names</h3>
        <p class="muted" style="font-size:12px;line-height:1.6">${rep.discovery.map(esc).join(" · ")}</p>
@@ -9008,7 +9076,7 @@ function paintUniverse(rep){
        not change every day.</p>
      </div>
    </div>`;
-  $("#uniRotate").onclick=()=>{paintUniverse(localRotation());toast("Shares ranked again on the prices shown here.")};
+  $("#uniRotate").onclick=()=>{paintUniverse(localRotation(true));toast("All tracked shares scanned again on the prices shown here.")};
   $("#uniBackend").onclick=async()=>{toast("Ranking shares on the laptop…");
     try{const r=await fetch(state.backendUrl+"/api/universe/rotate",{method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({capital:state.capital})});
@@ -9016,6 +9084,7 @@ function paintUniverse(rep){
       const u=await (await fetch(state.backendUrl+"/api/universe")).json();
       paintUniverse({ranked:rep2.ranked,active:u.active_best,promoted:rep2.promoted,
         demoted:rep2.demoted,bench:u.bench,core:u.core,discovery:u.discovery,
+        scan:rep2.scan||u.scan,
         source:rep2.mode+" prices · laptop ranking"});
       toast("Laptop ranking loaded — the label shows test or live prices.")}
     catch(e){toast("Laptop program not reachable — ranking from prices shown here stays, labelled.","warn")}};
@@ -9048,7 +9117,8 @@ function paintUniverse(rep){
     store.set("universe",st2);paintUniverse(localRotation());
     toast(b.dataset.uniReenter+" is back in the ranking.")}));
 }
-function renderUniverse(){paintUniverse(universeReport&&universeReport.active.length?universeReport:localRotation())}
+function renderUniverse(){const info=localScanInfo();
+  paintUniverse(universeReport&&universeReport.active.length&&!info.due?universeReport:localRotation(info.due))}
 
 
 /* ---- scanner ---- */
@@ -12059,8 +12129,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday164";
-/* TB-BACKEND:2026.12.28-monday164 */
+const TB_VERSION="2026.12.28-monday165";
+/* TB-BACKEND:2026.12.28-monday165 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
