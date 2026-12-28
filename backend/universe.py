@@ -331,8 +331,10 @@ MIN_AVG_VOLUME = 50_000
 MIN_PRICE = 20                   # penny reject
 MAX_ACTIVE = 20
 SECTOR_CAP = 4
-MIN_STAY_DAYS = 7
+MIN_STAY_DAYS = 3                # round 165: scan har 3-4 din, stay bhi utna hi
 REPLACE_GAP = 8                  # challenger must beat incumbent by this
+SCAN_INTERVAL_DAYS = 3           # Vansh 28 Dec: har 3-4 din dobara scan
+RANKED_KEEP = 40                 # ranked list ke upar ke itne share save hote hain
 
 
 def sector_of(symbol, state=None):
@@ -346,7 +348,47 @@ def sector_of(symbol, state=None):
 def default_state():
     return {"core": CORE, "discovery": sorted(DISCOVERY_SEED),
             "custom": {}, "active_best": [], "bench": {}, "caution": {},
-            "history": [], "last_rotation_at": None}
+            "history": [], "last_rotation_at": None,
+            "last_scan": None, "last_ranked": []}
+
+
+def scan_status(state, now=None):
+    """Kab scan hua, agli scan kab, due hai ya nahi — screen ke liye saaf."""
+    now = now or time.time()
+    last = state.get("last_rotation_at")
+    nxt = (last + SCAN_INTERVAL_DAYS * 86400) if last else None
+    return {"last_scan_at": last, "next_scan_at": nxt,
+            "interval_days": SCAN_INTERVAL_DAYS,
+            "due": bool(last is None or now >= nxt),
+            "scanned": (state.get("last_scan") or {}).get("scanned"),
+            "eligible": (state.get("last_scan") or {}).get("eligible")}
+
+
+def _plan_view(symbol, bars, nifty, capital):
+    """Best plan ka charges-ke-baad gain/risk + plain view. Koi guarantee nahi."""
+    if len(bars) < 60:
+        return {"net_rr": None, "plan_verdict": "No plan yet",
+                "engine": None, "entry": None, "stop": None,
+                "target": None, "qty": None, "breakeven_win_rate": None}
+    a = A.analyse_symbol(symbol, bars, nifty)
+    setups = A.detect_setups(symbol, bars, a, capital=capital)
+    if not setups:
+        return {"net_rr": None, "plan_verdict": "No plan yet",
+                "engine": None, "entry": None, "stop": None,
+                "target": None, "qty": None, "breakeven_win_rate": None}
+    s = setups[0]
+    if s["verdict"] == "SETUP" and s["net_rr"] >= A.NET_RR_GATE - 1e-9:
+        view = "Ready"
+    elif set(s["failed_gates"]) <= {"net_rr"} and s["category"] != "WATCH":
+        # checks pass, sirf charges gain kha rahe hain — amber, ready nahi
+        view = "Almost ready"
+    else:
+        view = "Watch only"
+    return {"net_rr": round(s["net_rr"], 2), "plan_verdict": view,
+            "engine": s["engine"], "entry": round(s["entry"], 2),
+            "stop": round(s["stop"], 2), "target": round(s["target"], 2),
+            "qty": s["qty"],
+            "breakeven_win_rate": s.get("breakeven_win_rate")}
 
 
 class UniverseStore:
@@ -363,6 +405,17 @@ class UniverseStore:
                         return default_state()
                     state = {**default_state(), **raw}
                     state["core"] = CORE
+                    # Round 165 jad: purani state file mein discovery chhoti
+                    # reh gayi thi (seed baad mein bada hua) — scan sirf
+                    # utne hi share karta tha. Naye seed share khud juden,
+                    # bench (hataye hue) wapas na aayen.
+                    bench = state.get("bench") or {}
+                    for sym in DISCOVERY_SEED:
+                        if sym not in state["discovery"] and sym not in bench:
+                            state["discovery"].append(sym)
+                    for sym in state.get("custom") or {}:
+                        if sym not in state["discovery"]:
+                            state["discovery"].append(sym)
                     return state
                 except (ValueError, OSError, TypeError):
                     pass
@@ -540,6 +593,14 @@ def rotate(state, bars_by_symbol, capital=10000, now=None, max_active=MAX_ACTIVE
             continue
         chosen.append(s)
         sector_count[sector] = sector_count.get(sector, 0) + 1
+    # charges-ke-baad gain/risk upar ke ranked + best list ke liye
+    plan_syms = {c["symbol"] for c in chosen}
+    plan_syms |= {s["symbol"] for s in eligible[:RANKED_KEEP]}
+    for s in scored:
+        if s["symbol"] in plan_syms:
+            s.update(_plan_view(s["symbol"],
+                                bars_by_symbol.get(s["symbol"]) or [],
+                                nifty, capital))
     chosen_syms = {c["symbol"] for c in chosen}
     promoted, demoted = [], []
     for c in chosen:
@@ -560,28 +621,65 @@ def rotate(state, bars_by_symbol, capital=10000, now=None, max_active=MAX_ACTIVE
     state["active_best"] = [
         {"symbol": c["symbol"], "score": c["score"], "parts": c["parts"],
          "sector": sector_of(c["symbol"], state),
+         "name": NAMES.get(c["symbol"], c["symbol"]),
+         "last_close": c.get("last_close"),
+         "net_rr": c.get("net_rr"), "plan_verdict": c.get("plan_verdict"),
+         "engine": c.get("engine"), "entry": c.get("entry"),
+         "stop": c.get("stop"), "target": c.get("target"),
+         "qty": c.get("qty"),
+         "breakeven_win_rate": c.get("breakeven_win_rate"),
          "since": incumbents.get(c["symbol"], {}).get("since", now),
          "reasons": c["reasons"], "flags": c["flags"]}
         for c in sorted(chosen, key=lambda x: -x["score"])]
+    ranked_rows = []
+    for rank, s in enumerate(scored, 1):
+        ranked_rows.append({
+            "rank": rank, "symbol": s["symbol"],
+            "name": NAMES.get(s["symbol"], s["symbol"]),
+            "sector": sector_of(s["symbol"], state),
+            "score": s["score"], "parts": s.get("parts") or {},
+            "rejects": s.get("rejects") or [], "flags": s.get("flags") or [],
+            "reasons": s.get("reasons") or [],
+            "eligible": bool(s.get("eligible")),
+            "last_close": s.get("last_close"),
+            "in_best": s["symbol"] in chosen_syms,
+            "net_rr": s.get("net_rr"),
+            "plan_verdict": s.get("plan_verdict"),
+            "engine": s.get("engine"), "entry": s.get("entry"),
+            "stop": s.get("stop"), "target": s.get("target"),
+            "qty": s.get("qty"),
+            "breakeven_win_rate": s.get("breakeven_win_rate")})
+    state["last_ranked"] = ranked_rows[:RANKED_KEEP]
+    state["last_scan"] = {
+        "at": now, "scanned": len(scored), "eligible": len(eligible),
+        "promoted": [p["symbol"] for p in promoted],
+        "demoted": [d["symbol"] for d in demoted],
+        "next_scan_at": now + SCAN_INTERVAL_DAYS * 86400,
+        "interval_days": SCAN_INTERVAL_DAYS}
     report = {"at": now, "promoted": promoted, "demoted": demoted,
               "active_best": [c["symbol"] for c in state["active_best"]],
-              "ranked": [{k: s.get(k) for k in
-                          ("symbol", "score", "parts", "rejects", "flags",
-                           "reasons", "eligible")} for s in scored],
+              "ranked": ranked_rows,
+              "scan": {**state["last_scan"], "due": False,
+                       "last_scan_at": now},
               "rule": "Best shares list is for watching, not a buy list. Buy only "
                       "when a setup reaches its buy level, passes every check, and "
-                      "gain vs risk after charges is at least 1:1.8."}
+                      "gain vs risk after charges is at least 1:1.8. "
+                      "No profit is guaranteed."}
     state["history"] = (state["history"] + [
         {"at": now, "promoted": promoted, "demoted": demoted}])[-26:]
     state["last_rotation_at"] = now
     return state, report
 
 
-def universe_summary(state):
+def universe_summary(state, now=None):
     return {"core": CORE, "discovery": state["discovery"],
             "active_best": state["active_best"], "bench": state["bench"],
             "caution": state["caution"], "custom": state["custom"],
             "last_rotation_at": state["last_rotation_at"],
-            "tiers_note": "Core always tracked · Discovery ranked weekly · "
-                          "Active Best (max 20) eligible for setups · Bench "
-                          "dropped with reason, can re-enter. Best list != buy list."}
+            "scan": scan_status(state, now),
+            "last_scan": state.get("last_scan"),
+            "ranked": state.get("last_ranked") or [],
+            "tiers_note": "Core always tracked · every tracked share scanned "
+                          "every 3-4 days · Active Best (max 20) eligible for "
+                          "setups · Bench dropped with reason, can re-enter. "
+                          "Best list != buy list. No profit is guaranteed."}
