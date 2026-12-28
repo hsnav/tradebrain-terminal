@@ -1,3 +1,95 @@
+## 2026.12.28-monday173 — master audit ke bache defect (28 Dec 2026)
+Master prompt par poori jaanch mein mile: analysis strip ke
+buy/exit/target, ceiling/floor aur today range ke price round ho
+jaate the (decimals gayab) — ab 2 decimals; charges poora gain kha
+jaayein toh net negative par label "Almost ready" aata tha — ab
+"Not ready — charges eat the whole gain" saaf; 1D/1W legend date
+UTC se ek din peeche dikhti thi — ab IST; Ctrl+K palette mein
+search count/reason nahi dikhta tha — footer ab "Searching 10,414
+NSE shares" ya wajah bolta hai. Audit-master 11/11, backend
+229/229. Publish parent karega, auto-update se jayega.
+
+## 2026.12.28-monday172 — master prompt chart, tick per share (28 Dec 2026)
+Vansh: "prompt bana phele ek ab tu aise nhi sahi karega tu ek master
+prompt bana aur rounds chala fir fix kr sab proper research kr aur
+dekh kaise hote hai interface". MASTER-PROMPT-CHART.md banaya:
+Kite/TradingView research (public web, clean-room) se time axis IST
+session-anchored, price axis decimals per-symbol tick, analysis
+display default on clutter cap ke saath, live tick turant, list
+shaant in-place, search saare 10,414, auto-update 15 minute — har
+hisse ka acceptance test likha. 168 wide chhantni, 169 analysis
+display, 170 IST time, 171 decimals usi prompt ke round the. Master
+round mein bache gap fix: minMove 0.05 hardcode hata — backend
+search ab Zerodha master ka per-symbol tick_size bhejta hai, page
+yaad rakhta hai, chart ka minMove usi se (na mile toh NSE price-band
+fallback 0.01/0.05/0.10/0.50/1/5), axis price Indian grouping +
+2 decimals har chart par, VWAP/bands sirf intraday (1D/1W band),
+aur phone OHLC legend par 1000 se upar decimals band wala chhupa
+bug bhi fix. Audit-master 11/11 (tick band, grouping 11,792.10 /
+1,23,456.70, search tick yaad, chart minMove 0.10, VWAP daily band,
+phone overflow 0, console 0), screenshots READ axis decimals saaf,
+backend 229/229, node-check 68+68. Publish parent karega,
+auto-update se jayega.
+
+## 2026.12.28-monday171 — chart price axis decimals ke saath (28 Dec 2026)
+Vansh: "kite mei kholu graph toh proper right side mei decimals ke
+saath display krta hai price". Screenshot mein IndusInd ~1009 par
+right axis 1011/1010 bina decimal tha, current price label bhi
+1009. Jad: candle series ka priceFormat precision close>=1000 par
+0 tha. Ab main candle, line, area aur split chart — sab par
+precision 2, minMove 0.05 (NSE tick): axis par 1,010.05 /
+1,009.50 / 1,009.00 aur current price label bhi decimals ke saath,
+Kite jaisa. Audit171 11/11 (candle/line/area/1m/split precision,
+phone overflow 0, zero console error), screenshot mein axis
+decimals saaf padhe.
+
+## 2026.12.28-monday170 — chart ke niche wala time IST (28 Dec 2026)
+Vansh: "niche ka na bottom line chart kholne ke baad jo time dikha
+rha hai woh glt dikha rha hai" — 1m chart par 08:30-09:56 jab
+dopahar thi. Jad: candle time sahi epoch tha (backend IST-aware),
+lekin chart library axis UTC mein label karti hai aur formatter
+laga hi nahi tha. Ab main, lower aur split — teeno chart ke axis
+aur crosshair par IST time dikhta hai, browser ka timezone jo bhi
+ho: 12:40 IST wali candle par 12:40, market open 09:15, close
+15:30, din/mahina/saal bhi IST se. Har timeframe (1m/5m/15m/1h/
+1D/1W) par aakhri candle aaj ke bucket par jaanchi, tick se nayi
+candle sahi IST bucket par banti hai.
+
+## 2026.12.28-monday169 — chart par professional analysis display (28 Dec 2026)
+Vansh: "proper display kar jaise professional traders karte hai
+properly chart pe bana ke kuch kuch jinse unko analysis hoti hai".
+Jad mili: ceiling/floor lines default band thi (toggle Indicators
+menu mein dhundhna padta tha) aur buy/exit/target lines sirf planner
+kholne par aati thi, isliye chart khaali lagta tha. Ab analysis
+display default ON hai (purana saved band ek baari on, uske baad
+toggle ki marzi): ceiling/floor dono levels % door aur touches ke
+saath, swing high/low se auto trend lines, intraday par yesterday
+close + today high/low, volume thoda bada. Plan lines (Buy near /
+Exit if wrong / First target) chart khulte hi aati hain lekin sirf
+tab jab score+trend check pass ho — nakli plan kabhi nahi; manual
+planner lines hamesha upar. Chart ke upar ek saaf line: trend,
+ceiling/floor (highs par "none above" imaandaar), today range,
+our score, Ready/Almost ready (amber, charges ke baad gain vs risk
+1.8 se neeche ho toh "not ready yet"), ya No plan yet wajah ke
+saath. Lines patli/dashed, candles dhakti nahi. Profit guarantee
+kahin nahi. Audit169 19/19 (strip ceiling/floor/trend/score/plan,
+intraday today range, toggle off/on, desktop+phone overflow 0,
+console error 0), screenshots READ desktop+phone.
+
+## 2026.12.28-monday168 — 10k+ share wide chhantni, pool bada (28 Dec 2026)
+Vansh: "analysis scan 164 share ka ho par ek baari 10k plus jitne
+share hai unme se badiya chhat ke nikaal le na". Ab hafte mein ek
+baari poora NSE master (10,414 share) quote/volume se chhanta hai
+(200/chunk, quote limit 1/sec, kul ~1 minute — 10k ki history
+ghanto legi isliye pehle chhantni quote se): penny, illiquid
+(turnover ₹50 lakh/volume 25,000 se kam), wide spread, aur aaj
+12% se zyada uthe hue chase share bahar, har wajah gini hui.
+Top 300 liquid share scan pool mein judte hain (164 -> ~464),
+fir gehra analysis unpar bhi har 3-4 din. Bench wale wapas nahi
+aate. Screen strip par saaf: kitne share dekhe, kitne rakhe,
+pool kitna bada hua. Wide list buy list nahi, profit guarantee
+kahin nahi; Ready sirf charges-ke-baad 1:1.8 par.
+
 ## 2026.12.28-monday167 — refresh par purana page nahi, khud taaza load (28 Dec 2026)
 Vansh: "refresh agar krdo toh saala wapas se purana jo tune daal
 rkha tha wohi aajata hai". Jad: backend sirf akela

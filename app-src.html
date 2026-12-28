@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday167";
+  var PAGE_VERSION = "2026.12.28-monday173";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -158,6 +158,17 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:50px;flex:
 .menu input{accent-color:var(--accent)}
 .menu .sw{width:14px;height:3px;border-radius:2px;margin-left:auto}
 #chartWrap{flex:1;position:relative;min-height:260px}
+/* Round 169: professional analysis strip — one quiet line above the
+   chart, never covering candles. Scrolls sideways on phone. */
+#chartRead{display:flex;gap:14px;align-items:center;overflow-x:auto;
+  white-space:nowrap;padding:5px 10px;font-size:11.5px;color:var(--muted);
+  scrollbar-width:none}
+#chartRead::-webkit-scrollbar{display:none}
+#chartRead b{color:var(--text);font-weight:650}
+#chartRead .crUp{color:#3ecf8e}#chartRead .crDn{color:#e0655f}
+#chartRead .crAmber{color:#e0b34c}
+#chartRead .crDot{opacity:.45}
+
 #chart{position:absolute;inset:0}
 #oscWrap{height:132px;flex:none;border-top:1px solid var(--line);position:relative;display:none}
 #oscWrap.open{display:block}
@@ -1640,7 +1651,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday167</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday173</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1738,7 +1749,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="levelToggle"> Automatic ceiling / floor levels<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Where trading was busiest (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
+          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Where trading was busiest (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved chart setups — share, candle size, indicators, two charts">▦ Setups</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this share">✎ Note</button>
@@ -1747,6 +1758,7 @@ body.dark .dashVerdict{color:var(--text)}
       </div>
 
       <div id="confluence" aria-label="Do candle sizes agree"></div>
+      <div id="chartRead" aria-label="Chart analysis summary"></div>
       <div id="chartWrap">
         <div id="chart"></div>
         <div id="ohlc" class="num">—</div>
@@ -2591,6 +2603,7 @@ async function liveSearchShares(q){
       const sym=String(r.symbol||"").toUpperCase();
       if(sym&&!META[sym])META[sym]={name:r.name||sym,base:1000,flag:"",sector:"Other"};
       else if(sym&&r.name&&META[sym].name===sym)META[sym].name=r.name;
+      if(sym)tbRememberTick(sym,r.tick_size);
       return sym}).filter(Boolean);
     if(out.length||attempt===1)return out;
     await new Promise(r=>setTimeout(r,700));
@@ -2680,7 +2693,7 @@ const state={
   paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",false), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
   layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
@@ -2689,6 +2702,11 @@ const state={
   dataSource:"live", backendUrl:store.get("backendUrl","http://127.0.0.1:8765"),
   bars:[], visibleBars:[]
 };
+/* Round 169: analysis lines default ON — saved purana false
+   ek baari on kar do, uske baad toggle ki marzi chalegi. */
+if(!store.get("levelsDefault169",false)){
+  state.showLevels=true;store.set("showLevels",true);
+  store.set("levelsDefault169",true)}
 /* Round 71: sanitize indicator settings — a corrupt/partial saved
    object (string, missing key, out of range) must never NaN a line. */
 (function(){
@@ -2847,21 +2865,74 @@ function closeModal(){const back=$("#modalBack");if(!back.classList.contains("op
   if(op&&document.contains(op)&&op.getClientRects().length)setTimeout(()=>op.focus(),30)}
 $("#modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeModal()});
 
+
+/* Round 170 (Vansh 28 Dec): chart ke niche wala time galat dikh raha
+   tha — 1m chart par 08:30-09:56 jab dopahar thi. Jad: candle time
+   sahi epoch hai (backend IST-aware), lekin LightweightCharts axis
+   UTC mein label karta hai aur humne formatter lagaya hi nahi tha.
+   Ab har chart (main, lower, split) axis + crosshair par IST time
+   dikhayega, browser ka timezone jo bhi ho. Daily candle ka time
+   IST aadhi raat ka epoch hai, isliye din/mahina/saal bhi IST se. */
+const TB_MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function tbIstDate(epochSec){
+  if(epochSec&&typeof epochSec==="object")
+    return new Date(Date.UTC(epochSec.year,(epochSec.month||1)-1,epochSec.day||1));
+  return new Date(Number(epochSec)*1000+19800000)}
+function tbIstTickLabel(time,tickMarkType){
+  const d=tbIstDate(time),pad=n=>String(n).padStart(2,"0");
+  const T=LightweightCharts.TickMarkType;
+  if(tickMarkType===T.Year)return String(d.getUTCFullYear());
+  if(tickMarkType===T.Month)return TB_MONTHS[d.getUTCMonth()];
+  if(tickMarkType===T.DayOfMonth)return String(d.getUTCDate());
+  const hm=pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());
+  return tickMarkType===T.TimeWithSeconds?hm+":"+pad(d.getUTCSeconds()):hm}
+function tbIstCrosshairLabel(epochSec){
+  const d=tbIstDate(epochSec),pad=n=>String(n).padStart(2,"0");
+  return d.getUTCDate()+" "+TB_MONTHS[d.getUTCMonth()]+" "+
+    pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+" IST"}
+
+/* Master round (MASTER-PROMPT-CHART.md §2): price axis decimals ke
+   saath, minMove share ke apne tick se. Zerodha master ka tick_size
+   search se aakar yaad rehta hai; na mile toh NSE price-band fallback.
+   Precision hamesha 2 — 1,009.53 kabhi 1010 nahi. */
+const tbTickSizes=store.get("tickSizes",{})||{};
+function tbRememberTick(sym,tick){
+  const t=Number(tick);
+  if(!sym||!isFinite(t)||t<=0||t>100)return;
+  if(tbTickSizes[sym]!==t){tbTickSizes[sym]=t;store.set("tickSizes",tbTickSizes)}}
+function tbTickSize(sym,price){
+  const t=Number(tbTickSizes[sym]);
+  if(isFinite(t)&&t>0)return t;
+  const p=Math.abs(Number(price))||0;
+  if(p<250)return 0.01;
+  if(p<=1000)return 0.05;
+  if(p<=5000)return 0.10;
+  if(p<=10000)return 0.50;
+  if(p<=20000)return 1;
+  return 5}
+function tbPriceFormat(sym,price){
+  return{type:"price",precision:2,minMove:tbTickSize(sym,price)}}
+function tbAxisPrice(v){
+  return Number(v).toLocaleString("en-IN",
+    {minimumFractionDigits:2,maximumFractionDigits:2})}
+const TB_IST_LOCALIZATION={locale:"en-IN",timeFormatter:tbIstCrosshairLabel,priceFormatter:tbAxisPrice};
 const chartEl=$("#chart");
 const chart=LightweightCharts.createChart(chartEl,{
+  localization:TB_IST_LOCALIZATION,
   layout:{background:{color:"transparent"},textColor:"#9daba2",fontFamily:"Inter,system-ui,sans-serif",fontSize:11,attributionLogo:true},
   grid:{vertLines:{color:"rgba(255,255,255,.035)"},horzLines:{color:"rgba(255,255,255,.035)"}},
   rightPriceScale:{borderColor:"#232c27",scaleMargins:{top:0.06,bottom:0.17}},
-  timeScale:{borderColor:"#232c27",timeVisible:true,secondsVisible:false,rightOffset:3},
+  timeScale:{borderColor:"#232c27",timeVisible:true,secondsVisible:false,rightOffset:3,tickMarkFormatter:tbIstTickLabel},
   crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
     vertLine:{color:"rgba(45,212,191,.35)",labelBackgroundColor:"#173a34"},
     horzLine:{color:"rgba(45,212,191,.35)",labelBackgroundColor:"#173a34"}}
 });
 const oscChart=LightweightCharts.createChart($("#osc"),{
+  localization:TB_IST_LOCALIZATION,
   layout:{background:{color:"transparent"},textColor:"#9daba2",fontFamily:"Inter,system-ui,sans-serif",fontSize:10,attributionLogo:false},
   grid:{vertLines:{color:"rgba(255,255,255,.03)"},horzLines:{color:"rgba(255,255,255,.03)"}},
   rightPriceScale:{borderColor:"#232c27"},
-  timeScale:{borderColor:"#232c27",visible:false},
+  timeScale:{borderColor:"#232c27",visible:false,tickMarkFormatter:tbIstTickLabel},
   crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});
 let priceSeries=null, volumeSeries=null, overlaySeries=[], oscSeries=[], priceLines=[], trendSeries=[];
 function clearSeries(list){list.forEach(s=>{try{chart.removeSeries(s)}catch(e){}});return[]}
@@ -2908,18 +2979,18 @@ function renderChart(fit=true){
   if(state.type==="candles"||state.type==="heikin"){
     priceSeries=chart.addCandlestickSeries({upColor:"#3ecf8e",downColor:"#e0655f",
       borderUpColor:"#3ecf8e",borderDownColor:"#e0655f",wickUpColor:"#3ecf8e",wickDownColor:"#e0655f",
-      priceLineColor:"rgba(233,237,234,.5)",priceFormat:{type:"price",precision:bars[bars.length-1].close>=1000?0:2,minMove:bars[bars.length-1].close>=1000?1:0.05}});
+      priceLineColor:"rgba(233,237,234,.5)",priceFormat:tbPriceFormat(state.symbol,bars.length?bars[bars.length-1].close:0)});
     priceSeries.setData(state.type==="heikin"?heikinAshi(bars):bars);
   }else if(state.type==="line"){
-    priceSeries=chart.addLineSeries({color:"#2dd4bf",lineWidth:2});
+    priceSeries=chart.addLineSeries({color:"#2dd4bf",lineWidth:2,priceFormat:tbPriceFormat(state.symbol,bars.length?bars[bars.length-1].close:0)});
     priceSeries.setData(bars.map(b=>({time:b.time,value:b.close})));
   }else{
-    priceSeries=chart.addAreaSeries({lineColor:"#2dd4bf",topColor:"rgba(45,212,191,.28)",bottomColor:"rgba(45,212,191,.02)",lineWidth:2});
+    priceSeries=chart.addAreaSeries({lineColor:"#2dd4bf",topColor:"rgba(45,212,191,.28)",bottomColor:"rgba(45,212,191,.02)",lineWidth:2,priceFormat:tbPriceFormat(state.symbol,bars.length?bars[bars.length-1].close:0)});
     priceSeries.setData(bars.map(b=>({time:b.time,value:b.close})));
   }
   if(state.indicators.volume){
     volumeSeries=chart.addHistogramSeries({priceFormat:{type:"volume"},priceScaleId:"vol",lastValueVisible:false,priceLineVisible:false});
-    chart.priceScale("vol").applyOptions({scaleMargins:{top:0.90,bottom:0}});
+    chart.priceScale("vol").applyOptions({scaleMargins:{top:0.84,bottom:0}});
     volumeSeries.setData(bars.map(b=>({time:b.time,value:b.volume,
       color:b.close>=b.open?"rgba(62,207,142,.32)":"rgba(224,101,95,.32)"})));
   }
@@ -2931,11 +3002,11 @@ function renderChart(fit=true){
   if(state.indicators.sma50)addLine(smaVals(closes,50),"#7aa7d9");
   if(state.indicators.bollinger){const bb=bollingerVals(closes);
     addLine(bb.up,"rgba(157,143,208,.8)");addLine(bb.mid,"rgba(157,143,208,.45)");addLine(bb.lo,"rgba(157,143,208,.8)");}
-  if(state.indicators.vwap)addLine(vwapVals(bars),"#d98cb3");
+  if(state.indicators.vwap&&state.tf!=="1D"&&state.tf!=="1W")addLine(vwapVals(bars),"#d98cb3");
   if(state.indicators.ribbon){[[9,"rgba(62,207,142,.85)"],[21,"rgba(45,212,191,.8)"],
     [50,"rgba(224,179,76,.85)"],[200,"rgba(122,167,217,.9)"]]
     .forEach(([p,c])=>addLine(emaVals(closes,p),c,p===200?2:1))}
-  if(state.indicators.vwapBands){const vw=vwapVals(bars),atr=atrVals(bars);
+  if(state.indicators.vwapBands&&state.tf!=="1D"&&state.tf!=="1W"){const vw=vwapVals(bars),atr=atrVals(bars);
     addLine(bars.map((b,i)=>vw[i]!==null&&atr[i]?vw[i]+atr[i]:null),"rgba(217,140,179,.55)");
     addLine(bars.map((b,i)=>vw[i]!==null&&atr[i]?vw[i]-atr[i]:null),"rgba(217,140,179,.55)")}
   if(state.indicators.atrBands){const atr=atrVals(bars),e21=emaVals(closes,21);
@@ -3109,9 +3180,9 @@ function updateLegend(bar){
   const chg=(bar.close-bar.open)/bar.open*100;
   const d=new Date(bar.time*1000);
   const when=state.tf==="1D"||state.tf==="1W"
-    ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})
+    ?d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})
     :d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"});
-  const mob=window.innerWidth<=900, dec=mob?(bar.close>=1000?0:2):2;
+  const dec=2; /* master round: OHLC legend bhi decimals ke saath, phone par bhi */
   $("#ohlc").innerHTML=`${when} · Open <b>₹${fmt(bar.open,dec)}</b> · High <b>₹${fmt(bar.high,dec)}</b> · Low <b>₹${fmt(bar.low,dec)}</b> · Close <b>₹${fmt(bar.close,dec)}</b> <span class="${Number(chg.toFixed(2))>0?"up":Number(chg.toFixed(2))<0?"down":""}">${signedPct(chg)}</span>`;
 }
 chart.subscribeCrosshairMove(p=>{
@@ -4513,6 +4584,145 @@ function tbWrapStyleCreators(){
     }
   }catch(e){}
 }
+
+/* Round 169 (Vansh 28 Dec): professional traders chart par hi analysis
+   bana ke dekhte hain — ceiling/floor, trend lines, buy near / exit
+   if wrong / first target, average lines, volume. Pehle ceiling/floor
+   default band tha (toggle dhundhna padta tha) aur plan lines sirf
+   planner kholne par aati thi, isliye chart khaali lagta tha. Ab
+   analysis display default ON hai: S/R dono levels % door + touches
+   ke saath, swing high/low se auto trend lines, plan lines tabhi jab
+   score+trend check pass ho (nakli plan kabhi nahi), charges ke baad
+   gain/risk strip mein saaf, Almost ready amber jab 1.8 se neeche.
+   Manual planner lines hamesha upar rehti hain. Lines patli/dashed,
+   candles dhakti nahi. Toggle Indicators menu mein wahi hai. */
+function tbAutoTrendLine(pts,bars,color){
+  const seg=pts.filter(([i])=>i>=bars.length-160);
+  if(seg.length<2)return null;
+  const use=seg.slice(-4);
+  const n=use.length;let sx=0,sy=0,sxx=0,sxy=0;
+  use.forEach(([i,p])=>{sx+=i;sy+=p;sxx+=i*i;sxy+=i*p});
+  const den=n*sxx-sx*sx;if(!den)return null;
+  const slope=(n*sxy-sx*sy)/den,intercept=(sy-slope*sx)/n;
+  const i0=use[0][0],i1=bars.length-1;
+  const p0=intercept+slope*i0,p1=intercept+slope*i1;
+  if(!(p0>0&&p1>0))return null;
+  const s=chart.addLineSeries({color,lineWidth:1,
+    lineStyle:LightweightCharts.LineStyle.Dashed,priceLineVisible:false,
+    lastValueVisible:false,crosshairMarkerVisible:false,
+    autoscaleInfoProvider:()=>null});
+  s.setData([{time:bars[i0].time,value:p0},{time:bars[i1].time,value:p1}]);
+  trendSeries.push(s);
+  return{slope,now:p1};
+}
+function renderChartAnalysis(){
+  const strip=document.getElementById("chartRead");
+  const bars=state.visibleBars||[];
+  if(!priceSeries||bars.length<=20){if(strip)strip.innerHTML="";return}
+  const last=bars[bars.length-1];
+  if(!state.showLevels){if(strip)strip.innerHTML=
+    "<span>Chart analysis lines are off — turn them on in Indicators.</span>";
+    return}
+  const lv=swingLevels(bars);
+  const pct=p=>(p/last.close-1)*100;
+  const lvlTitle=(name,l)=>name+" "+(pct(l.price)>=0?"+":"")+
+    pct(l.price).toFixed(1)+"%"+(l.touches>1?" · "+l.touches+" touches":"");
+  lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+    price:l.price,color:i?"rgba(224,101,95,.40)":"rgba(224,101,95,.85)",
+    lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
+    axisLabelVisible:true,title:lvlTitle(i?"Ceiling 2":"Ceiling",l)})));
+  lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+    price:l.price,color:i?"rgba(62,207,142,.40)":"rgba(62,207,142,.85)",
+    lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
+    axisLabelVisible:true,title:lvlTitle(i?"Floor 2":"Floor",l)})));
+  const sw=swingPts(bars);
+  const hiLine=tbAutoTrendLine(sw.highs,bars,"rgba(224,101,95,.55)");
+  const loLine=tbAutoTrendLine(sw.lows,bars,"rgba(62,207,142,.55)");
+  /* Intraday: kal ka close + aaj ka high/low — professional chart ki
+     pehli teen linein. Daily par ye S/R se doharati hain, isliye nahi. */
+  let dayBits=[];
+  if(state.tf!=="1D"&&state.tf!=="1W"){
+    const q=(typeof liveQuotes!=="undefined")?liveQuotes[state.symbol]:null;
+    const prevClose=q&&q.ohlc&&q.ohlc.close>0?q.ohlc.close:null;
+    if(prevClose)priceLines.push(priceSeries.createPriceLine({
+      price:prevClose,color:"rgba(157,171,162,.65)",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+      title:"Yesterday close"}));
+    const dayBars=bars.filter(b=>
+      new Date(b.time*1000).toLocaleDateString("en-CA",
+        {timeZone:"Asia/Kolkata"})===
+      new Date(last.time*1000).toLocaleDateString("en-CA",
+        {timeZone:"Asia/Kolkata"}));
+    if(dayBars.length>2){
+      const dh=Math.max(...dayBars.map(b=>b.high));
+      const dl=Math.min(...dayBars.map(b=>b.low));
+      priceLines.push(priceSeries.createPriceLine({price:dh,
+        color:"rgba(224,179,76,.55)",lineWidth:1,
+        lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+        title:"Today high"}));
+      priceLines.push(priceSeries.createPriceLine({price:dl,
+        color:"rgba(224,179,76,.55)",lineWidth:1,
+        lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:true,
+        title:"Today low"}));
+      dayBits.push("Today <b>₹"+fmt(dl)+"–₹"+fmt(dh)+"</b>");
+    }
+  }
+  /* Plan lines: wahi entry/stop/target jo analysis engine deta hai,
+     sirf jab score+trend pass ho. Manual planner lines hon toh wohi
+     dikhengi, auto plan unke upar nahi chadhega. */
+  let a=null,planBit="";
+  try{a=analyseSymbol(state.symbol)}catch(e){}
+  if(a&&a.setup&&!planLines.length){
+    const m=planMaths("long",a.entry,a.stop,a.target,
+      state.capital,state.riskPct);
+    const net=netRRFor(a.entry,a.stop,a.target,Math.max(m.qty,1));
+    const ready=net>=1.8-1e-9;
+    priceLines.push(priceSeries.createPriceLine({price:a.entry,
+      color:"#e9edea",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,
+      title:"Buy near"}));
+    priceLines.push(priceSeries.createPriceLine({price:a.stop,
+      color:"#e0655f",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+      title:"Exit if wrong"}));
+    priceLines.push(priceSeries.createPriceLine({price:a.target,
+      color:"#3ecf8e",lineWidth:1,
+      lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+      title:"First target"}));
+    planBit="<span class=\""+(ready?"crUp":net>0?"crAmber":"crDn")+"\"><b>"+
+      (ready?"Ready":net>0?"Almost ready":"Not ready")+"</b></span> Buy near <b>₹"+
+      fmt(a.entry)+"</b> · Exit if wrong <b>₹"+fmt(a.stop)+
+      "</b> · First target <b>₹"+fmt(a.target)+
+      "</b> · gain vs risk after charges <b>1:"+net.toFixed(2)+"</b>"+
+      (ready?"":net>0?" (below our 1.8 rule — not ready yet)"
+        :" (charges eat the whole gain — not ready)");
+  }else if(a){
+    planBit="<span>No plan yet — "+esc(a.reason||"checks do not pass")+
+      ". Lines appear only when a plan passes.</span>";
+  }
+  if(strip){
+    const trendTxt=loLine&&hiLine
+      ?(loLine.slope>0&&hiLine.slope>0?"Trend up"
+        :loLine.slope<0&&hiLine.slope<0?"Trend down":"Trend sideways")
+      :loLine?(loLine.slope>0?"Trend up":"Trend down"):"";
+    const bits=[];
+    if(trendTxt)bits.push("<b>"+trendTxt+"</b>");
+    bits.push(lv.resistance[0]?"Ceiling <b>₹"+
+      fmt(lv.resistance[0].price)+"</b> ("+
+      (pct(lv.resistance[0].price)>=0?"+":"")+
+      pct(lv.resistance[0].price).toFixed(1)+"%)"
+      :"Ceiling <b>none above</b> (price at its highs)");
+    bits.push(lv.support[0]?"Floor <b>₹"+
+      fmt(lv.support[0].price)+"</b> ("+
+      pct(lv.support[0].price).toFixed(1)+"%)"
+      :"Floor <b>none below</b> (price at its lows)");
+    bits.push(...dayBits);
+    if(a)bits.push("Our score <b>"+a.score+"/100</b>");
+    strip.innerHTML=bits.join("<span class=\"crDot\">·</span>")+
+      (planBit?"<span class=\"crDot\">·</span>"+planBit:"");
+  }
+}
+
 function renderDrawings(){
   tbWrapStyleCreators();
   trendSeries=clearSeries(trendSeries);
@@ -5539,15 +5749,7 @@ function renderDrawings(){
         color:"#2dd4bf",shape:"circle",text:String(d.name).slice(0,24)}])}catch(e){}
     }}catch(e){/* round64: incomplete drawing skipped, still deletable in List */}});
   window.__tbCurDraw=null; /* round68: S-R/alert/plan lines below keep their own style */
-  if(state.showLevels&&priceSeries&&state.visibleBars.length>20){
-    const lv=swingLevels(state.visibleBars);
-    lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({price:l.price,
-      color:i?"rgba(224,101,95,.42)":"rgba(224,101,95,.8)",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-      axisLabelVisible:i===0,title:"Ceiling"})));
-    lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({price:l.price,
-      color:i?"rgba(62,207,142,.42)":"rgba(62,207,142,.8)",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-      axisLabelVisible:i===0,title:"Floor"})));
-  }
+  renderChartAnalysis();
   if(planLines.length&&priceSeries)planLines.forEach(pl=>{
     priceLines.push(priceSeries.createPriceLine(pl))});
   /* Round 20: active price alerts for this symbol draw as dashed lines
@@ -6968,10 +7170,11 @@ function renderSplit(){
   const sym=splitSymbol(),tf=state.split.tf,bars=DataAdapter.getBars(sym,tf);
   if(!chart2){
     chart2=LightweightCharts.createChart($("#chart2"),{
+      localization:TB_IST_LOCALIZATION,
       layout:{background:{color:"transparent"},textColor:"#9daba2",fontFamily:"Inter,system-ui,sans-serif",fontSize:11,attributionLogo:false},
       grid:{vertLines:{color:"rgba(255,255,255,.035)"},horzLines:{color:"rgba(255,255,255,.035)"}},
       rightPriceScale:{borderColor:"#232c27",scaleMargins:{top:0.08,bottom:0.1}},
-      timeScale:{borderColor:"#232c27",timeVisible:true,secondsVisible:false,rightOffset:3},
+      timeScale:{borderColor:"#232c27",timeVisible:true,secondsVisible:false,rightOffset:3,tickMarkFormatter:tbIstTickLabel},
       crosshair:{mode:LightweightCharts.CrosshairMode.Normal,
         vertLine:{color:"rgba(122,167,217,.4)",labelBackgroundColor:"#1c2a3a"},
         horzLine:{color:"rgba(122,167,217,.4)",labelBackgroundColor:"#1c2a3a"}}});
@@ -6980,7 +7183,7 @@ function renderSplit(){
   }
   splitSeries.forEach(s=>{try{chart2.removeSeries(s)}catch(e){}}); splitSeries=[];
   const cs=chart2.addCandlestickSeries({upColor:"#3ecf8e",downColor:"#e0655f",
-    borderUpColor:"#3ecf8e",borderDownColor:"#e0655f",wickUpColor:"#3ecf8e88",wickDownColor:"#e0655f88"});
+    borderUpColor:"#3ecf8e",borderDownColor:"#e0655f",wickUpColor:"#3ecf8e88",wickDownColor:"#e0655f88",priceFormat:tbPriceFormat(sym,bars.length?bars[bars.length-1].close:0)});
   cs.setData(bars.map(b=>({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close})));
   splitSeries.push(cs); splitCandle=cs; splitBars=bars;
   if(!chart2.__crossHooked){chart2.__crossHooked=true;
@@ -8332,6 +8535,7 @@ function scanStripHtml(scan){
     <div class="rl">Best-share scan</div>
     <p>${scan.scanned?esc(scan.scanned)+" shares checked":"Every tracked share is checked"}${scan.last_scan_at?" on "+esc(scanWhen(scan.last_scan_at)):""}.
     Next scan ${scan.next_scan_at?esc(scanWhen(scan.next_scan_at)):"soon"} — every 3-4 days, by itself.
+    ${scan.wide?`Wide check: ${esc(Number(scan.wide.total).toLocaleString("en-IN"))} NSE shares looked at, ${esc(scan.wide.kept)} liquid shares kept — scan pool is now ${esc(scan.wide.pool_size||scan.pool_size||"")} shares. Weak and hard-to-trade shares were left out. `:""}
     Weak shares move out with the reason named, fresh shares move up.
     Being in the best list never means buy, and no profit is guaranteed.</p></div>
     ${scan.running?'<span class="verdict almost">Scan running…</span>'
@@ -12079,6 +12283,12 @@ function renderPalette(){
     },220);
   }
   paletteSel=clamp(paletteSel,0,Math.max(paletteItems.length-1,0));
+  const pfoot=$("#paletteFoot");
+  if(pfoot)pfoot.textContent=(state.dataSource==="live"
+    ?(liveSearchMeta.partial&&liveSearchMeta.error
+      ?"Full list not loaded yet. "+liveSearchMeta.error
+      :"Searching "+(liveSearchMeta.total||shareTotal||10414).toLocaleString("en-IN")+" NSE shares · ")
+    :"")+"↑↓ move · Enter open · Esc close";
   $("#paletteList").innerHTML=paletteItems.length?paletteItems.map((it,i)=>
     `<button data-pi="${i}" class="${i===paletteSel?"sel":""}"><span><b>${it.label}</b></span><span class="hint">${it.hint}</span></button>`).join("")
     :`<div class="empty"><b>No match</b>Try a share name from your lists, or “find shares”.</div>`;
@@ -12186,8 +12396,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday167";
-/* TB-BACKEND:2026.12.28-monday167 */
+const TB_VERSION="2026.12.28-monday173";
+/* TB-BACKEND:2026.12.28-monday173 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -17043,7 +17253,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday167</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday173</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
