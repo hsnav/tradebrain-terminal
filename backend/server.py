@@ -1196,13 +1196,26 @@ def make_handler(backend: Backend):
                 self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+        def _no_cache(self):
+            # Round 167: refresh par purana page wapas aata tha.
+            # Sirf no-store kaafi nahi pada — har purane browser
+            # ke liye Pragma/Expires bhi, aur version header taaki
+            # page khud jaanch sake woh taaza hai ya purana.
+            self.send_header(
+                "Cache-Control",
+                "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+            self.send_header("X-TradeBrain-Version",
+                             updater_engine.BACKEND_VERSION)
+
         def _json(self, obj, status=200):
             body = json.dumps(obj).encode()
             self.send_response(status)
             self._cors()
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self._no_cache()
             self.end_headers()
             self.wfile.write(body)
 
@@ -1212,7 +1225,7 @@ def make_handler(backend: Backend):
             self._cors()
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self._no_cache()
             self.end_headers()
             self.wfile.write(body)
 
@@ -1291,7 +1304,7 @@ def make_handler(backend: Backend):
                     self._cors()
                     self.send_header("Content-Type", "text/markdown; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
-                    self.send_header("Cache-Control", "no-store")
+                    self._no_cache()
                     self.end_headers()
                     self.wfile.write(body)
                     return
@@ -1319,6 +1332,9 @@ def make_handler(backend: Backend):
                     return self._json(backend.ipo_view())
                 if path == "/api/version":
                     return self._json({
+                        "page_version": updater_engine.local_index_info(
+                            APP_ROOT)["version"],
+                        "backend_version": updater_engine.BACKEND_VERSION,
                         "version": intraday_engine.VERSION,
                         "features": intraday_engine.FEATURES,
                         "mode": backend.mode, "paper_only_intraday": True,
@@ -1562,7 +1578,7 @@ def make_handler(backend: Backend):
             self._cors()
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self._no_cache()
             self.end_headers()
             self.wfile.write(body)
 
@@ -1574,6 +1590,7 @@ def make_handler(backend: Backend):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self._no_cache()
             self.end_headers()
             self.wfile.write(body)
 
@@ -1585,7 +1602,7 @@ def make_handler(backend: Backend):
                 self.send_response(200)
                 self._cors()
                 self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Cache-Control", "no-store")
+                self._no_cache()
                 self.send_header("Connection", "keep-alive")
                 self.end_headers()
                 # Round 164: chhote tick packet Nagle ki wajah se
