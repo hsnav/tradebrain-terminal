@@ -21,6 +21,11 @@ IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
 SESSION_OPEN_MIN = 9 * 60 + 15          # 09:15 IST
 SESSION_CLOSE_MIN = 15 * 60 + 30        # 15:30 IST
+# Exchange holidays verified from the NSE calendar check on
+# 27 Dec 2026 (Christmas 2026, Republic Day 2027). Other holidays
+# stay manual (Data & backup) — never invented. Round 162: these
+# must close the market everywhere, not only in the header chip.
+KNOWN_HOLIDAYS = {"2026-12-25": "Christmas", "2027-01-26": "Republic Day"}
 TF_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1D": 86400, "1W": 604800}
 TF_KITE_INTERVAL = {"1m": "minute", "5m": "5minute", "15m": "15minute", "1h": "60minute",
                     "1D": "day", "1W": "day"}
@@ -150,12 +155,60 @@ def bucket_start(epoch: float, tf: str) -> int:
                            second=0, microsecond=0).timestamp())
 
 
-def in_session(epoch: float) -> bool:
+def _holiday_dates(holidays=None) -> set:
+    out = set(KNOWN_HOLIDAYS)
+    for h in holidays or []:
+        d = h.get("date") if isinstance(h, dict) else h
+        if d:
+            out.add(str(d)[:10])
+    return out
+
+
+def is_trading_day(epoch: float, holidays=None) -> bool:
     dt = ist_dt(epoch)
-    if dt.weekday() >= 5:
+    return dt.weekday() < 5 and dt.date().isoformat() not in _holiday_dates(holidays)
+
+
+def in_session(epoch: float, holidays=None) -> bool:
+    """9:15-15:30 IST on a trading day (weekend/holiday = closed)."""
+    if not is_trading_day(epoch, holidays):
         return False
+    dt = ist_dt(epoch)
     mins = dt.hour * 60 + dt.minute
     return SESSION_OPEN_MIN <= mins < SESSION_CLOSE_MIN
+
+
+def last_trading_day(epoch: float, holidays=None):
+    """IST date of the latest session that has started by `epoch`:
+    today once 9:15 has passed on a trading day, else the previous
+    trading day. Evening/weekend analysis reads that day's close."""
+    dt = ist_dt(epoch)
+    day = dt.date()
+    mins = dt.hour * 60 + dt.minute
+    if not (is_trading_day(epoch, holidays) and mins >= SESSION_OPEN_MIN):
+        day -= timedelta(days=1)
+        while day.weekday() >= 5 or day.isoformat() in _holiday_dates(holidays):
+            day -= timedelta(days=1)
+    return day
+
+
+def expected_last_bucket(tf: str, epoch: float, holidays=None) -> int:
+    """Start epoch of the newest bar that should exist at `epoch`.
+    Used to tell a fresh evening cache from yesterday's stale one."""
+    day = last_trading_day(epoch, holidays)
+    if tf == "1D":
+        return int(datetime(day.year, day.month, day.day, tzinfo=IST).timestamp())
+    if tf == "1W":
+        monday = day - timedelta(days=day.weekday())
+        return int(datetime(monday.year, monday.month, monday.day,
+                            tzinfo=IST).timestamp())
+    if in_session(epoch, holidays) and ist_dt(epoch).date() == day:
+        return bucket_start(epoch, tf)
+    step = TF_SECONDS[tf] // 60
+    start_min = SESSION_CLOSE_MIN - step
+    return int(datetime(day.year, day.month, day.day,
+                        start_min // 60, start_min % 60,
+                        tzinfo=IST).timestamp())
 
 
 class BarBuilder:
@@ -165,12 +218,22 @@ class BarBuilder:
     def __init__(self):
         self.bars: dict[tuple[str, str], dict] = {}
         self._last_cum_vol: dict[str, float] = {}
+        self._last_day: dict[str, object] = {}
         self._lock = threading.Lock()
 
     def on_tick(self, symbol: str, ltp: float, epoch: float,
                 cum_volume: float | None = None) -> list[dict]:
         events = []
         with self._lock:
+            # Round 162: a new trading day starts clean — yesterday's
+            # forming bars and cumulative volume must not leak into
+            # today's first candle (tab/backend left on overnight).
+            day = ist_dt(epoch).date()
+            if self._last_day.get(symbol) != day:
+                self._last_day[symbol] = day
+                self._last_cum_vol.pop(symbol, None)
+                for tf in TF_SECONDS:
+                    self.bars.pop((symbol, tf), None)
             delta = 0.0
             if cum_volume is not None:
                 prev = self._last_cum_vol.get(symbol)

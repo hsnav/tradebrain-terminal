@@ -16,8 +16,9 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core import (IST, SYMBOLS, TF_SECONDS, BarBuilder, BarCache, Config,
-                  MockFeed, TokenStore, in_session, mock_bars)
+from core import (IST, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS, BarBuilder,
+                  BarCache, Config, MockFeed, TokenStore,
+                  expected_last_bucket, in_session, mock_bars)
 from kite import KiteClient, KiteError, KiteTicker, parse_instruments, resolve_tokens
 import analysis as analysis_engine
 import lifecycle as lifecycle_engine
@@ -107,11 +108,15 @@ class Backend:
         return bool(self.kite and self.kite.access_token
                     and self.tokens_store.load())
 
-    def status(self) -> dict:
+    def holiday_dates(self) -> set:
+        return set(KNOWN_HOLIDAYS) | self.import_store.holiday_dates()
+
+    def status(self, now: float | None = None) -> dict:
+        now = time.time() if now is None else now
         saved = self.tokens_store.load() if not self.cfg.mock else None
         stale = (self.last_tick_at is not None
-                 and time.time() - self.last_tick_at > 20
-                 and in_session(time.time()))
+                 and now - self.last_tick_at > 20
+                 and in_session(now, self.holiday_dates()))
         return {
             "mode": self.mode, "configured": self.cfg.configured,
             "connected": self.connected,
@@ -121,7 +126,7 @@ class Backend:
             "ticker_note": self.ticker_note,
             "last_tick_at": self.last_tick_at,
             "stale": bool(stale),
-            "market_open": in_session(time.time()),
+            "market_open": in_session(now, self.holiday_dates()),
             "instruments_resolved": len(self.instrument_tokens),
             "instruments_count": len(self.instruments),
             "instruments_loading": self.instruments_loading,
@@ -130,7 +135,10 @@ class Backend:
             "orders": "off — no order can be placed from here",
             "update": updater_engine.status_info(APP_ROOT),
             "imported": self.import_store.status(),
-            "holidays": self.import_store.holidays(),
+            "holidays": ([{"date": d, "name": n, "note": "exchange holiday"}
+                          for d, n in sorted(KNOWN_HOLIDAYS.items())]
+                         + [h for h in self.import_store.holidays()
+                            if h["date"] not in KNOWN_HOLIDAYS]),
         }
 
     # -- live wiring ---------------------------------------------------
@@ -215,8 +223,10 @@ class Backend:
             sym = token_to_symbol.get(tick["token"])
             if not sym:
                 return
-            # 3:30 ke baad aakhri price freeze; agle din wahi se shuru
-            if not in_session(tick.get("exchange_time") or time.time()):
+            # 3:30 ke baad aakhri price freeze; agle din wahi se shuru.
+            # Chhutti/weekend par bhi koi tick price nahi hilata.
+            if not in_session(tick.get("exchange_time") or time.time(),
+                              self.holiday_dates()):
                 return
             self.last_tick_at = time.time()
             epoch = tick.get("exchange_time") or self.last_tick_at
@@ -441,9 +451,13 @@ class Backend:
                 + (f" — {self.instruments_error}" if self.instruments_error
                    else ""), status=502)
         cached = self.cache.get(symbol, tf)
-        fresh_enough = cached and (time.time() - cached[-1]["time"]
-                                   < TF_SECONDS[tf] * 2)
-        if fresh_enough and not in_session(time.time()):
+        # Round 162: shaam ko cache tabhi chalega jab usme aaj ki
+        # (ya aakhri trading din ki) band candle ho. Pehle umar
+        # naapi jati thi — kal ki daily candle shaam ko bhi "fresh"
+        # lagti thi aur analysis kal ke close par hota tha.
+        fresh_enough = cached and cached[-1]["time"] >= expected_last_bucket(
+            tf, time.time(), self.holiday_dates())
+        if fresh_enough and not in_session(time.time(), self.holiday_dates()):
             bars = cached
         else:
             bars = self.kite.historical(token, tf)
