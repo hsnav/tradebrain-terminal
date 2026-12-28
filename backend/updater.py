@@ -1,6 +1,6 @@
 """TradeBrain self-update (round 155) — no more zip downloads.
 
-On laptop-program start (and every few hours while it runs) this checks
+On laptop-program start (and every 15 minutes while it runs) this checks
 TradeBrain's own GitHub Pages site for a newer version and, only if one
 is really there, brings it in by itself:
 
@@ -42,9 +42,12 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday165"
+BACKEND_VERSION = "2026.12.28-monday166"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
+# Round 166: 6 ghante wala check matlab naye fix laptop tak
+# der se pahunchte the aur Vansh ko fark dikhta hi nahi tha.
+UPDATE_CHECK_INTERVAL_SECONDS = 15 * 60
 
 # The ONLY files an update may ever replace, relative to the app root.
 ALLOWED_FILES = (
@@ -298,11 +301,16 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
             _remember(root, result)
             return result
         applied = _apply(root, downloads, version)
+        backend_changed = any(p in BACKEND_FILES for p in applied)
         result.update(
             updated=True, version=version,
-            backend_changed=any(p in BACKEND_FILES for p in applied),
-            message=("TradeBrain updated itself to the newest version. "
-                     "No zip needed — your keys and saved data were not touched."))
+            backend_changed=backend_changed,
+            # Backend file badli hai toh chal raha program purana code
+            # hai — restart chahiye, aur woh khud hoga (round 166).
+            restart_needed=backend_changed,
+            message=(f"New version v{version} is ready — refresh this "
+                     "page to use it. No zip needed; your keys and "
+                     "saved data were not touched."))
         log(f"TradeBrain updated itself to {version} "
             f"({len(applied)} file(s)). No zip needed.")
         _remember(root, result)
@@ -343,8 +351,9 @@ def _index_only(root, base, timeout, local, log, result) -> dict:
                 "automatically yet — tell muse; your keys and data are safe.")
         else:
             result["message"] = (
-                "TradeBrain updated itself to the newest version. "
-                "No zip needed — your keys and saved data were not touched.")
+                f"New version v{info['version']} is ready — refresh "
+                "this page to use it. No zip needed; your keys and "
+                "saved data were not touched.")
         log(f"TradeBrain updated itself to {info['version']}. No zip needed.")
         _remember(root, result)
         return result
@@ -364,6 +373,7 @@ def _remember(root: Path, result: dict) -> None:
         state["applied_version"] = result["version"]
         state["applied_at"] = state["last_check_at"]
         state["applied_message"] = result["message"]
+        state["applied_backend_changed"] = bool(result.get("backend_changed"))
         state["restart_needed"] = bool(result.get("restart_needed"))
     _write_state(root, state)
 
@@ -372,33 +382,51 @@ def status_info(root) -> dict:
     """What /api/status shows the screen about updates."""
     root = Path(root)
     state = read_state(root)
+    applied = state.get("applied_version", "")
+    # Restart ke baad chal raha backend hi applied version hai —
+    # tab "restart needed" purani state file se jhooth nahi bolega.
+    restart_needed = bool(state.get("restart_needed")) and \
+        version_key(applied) > version_key(BACKEND_VERSION)
     return {
         "version": local_index_info(root)["version"] or BACKEND_VERSION,
         "backend_version": BACKEND_VERSION,
-        "applied_version": state.get("applied_version", ""),
+        "applied_version": applied,
         "applied_at": state.get("applied_at", ""),
         "message": state.get("applied_message", ""),
-        "restart_needed": bool(state.get("restart_needed")),
+        "restart_needed": restart_needed,
         "last_check_at": state.get("last_check_at", ""),
+        "check_interval_seconds": UPDATE_CHECK_INTERVAL_SECONDS,
     }
 
 
-def start_periodic(root, interval_seconds=6 * 3600, log=None) -> None:
-    """While the laptop program runs, check again every few hours.
+def start_periodic(root, interval_seconds=UPDATE_CHECK_INTERVAL_SECONDS,
+                   log=None, on_backend_updated=None) -> None:
+    """While the laptop program runs, check every 15 minutes.
 
-    Files are swapped on disk; the running program keeps its loaded code,
-    so the screen is told to refresh (and to reopen the program once if
-    the laptop-program part changed)."""
+    Round 166: pehle ye 6 ghante tha, isliye din mein publish hue fix
+    laptop tak pahunchte hi nahi the aur screen par fark dikhta nahi
+    tha. Ab naya version mile toh files khud aa jaati hain; backend
+    badla ho toh on_backend_updated se program khud restart hota hai
+    (Vansh ko band karke phir kholna nahi padta), aur screen ko
+    /api/status se banner dikhta hai: refresh karo."""
     def loop():
         while True:
             time.sleep(interval_seconds)
             result = check_and_apply(root, log=log)
-            if result.get("updated") and result.get("backend_changed"):
-                state = read_state(Path(root))
-                state["restart_needed"] = True
+            state = read_state(Path(root))
+            if result.get("updated"):
                 state["applied_message"] = (
-                    "A newer TradeBrain is ready. Close and reopen the "
-                    "laptop program once to finish updating — no zip needed.")
+                    f"New version v{result['version']} is ready — "
+                    "refresh this page to use it. No zip needed.")
                 _write_state(Path(root), state)
-                result["restart_needed"] = True
+            # Restart baaki ho (is check mein, ya pichhla restart
+            # kisi wajah se na hua ho) toh khud restart karo.
+            if on_backend_updated and state.get("restart_needed") and \
+                    version_key(state.get("applied_version", "")) > \
+                    version_key(BACKEND_VERSION):
+                try:
+                    on_backend_updated()
+                except Exception:
+                    log("Update restart could not start; this version "
+                        "keeps working and it will try again.")
     threading.Thread(target=loop, daemon=True, name="tb-updater").start()

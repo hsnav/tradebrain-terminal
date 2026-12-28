@@ -31,6 +31,54 @@ ROOT = Path(__file__).parent
 APP_ROOT = ROOT.parent
 TERMINAL = APP_ROOT / "index.html"
 
+# Round 166: update ke baad laptop program khud restart ho — Vansh ko
+# kaali window band karke bat phir chalana na pade. main() ise set
+# karta hai; manual "Check for update now" bhi yahi use karta hai.
+_self_restart = None
+
+
+def _make_self_restart(server):
+    """Ek baar wala restart: jawab screen tak pahunchne do, port
+    chhodo, naya program wahi console mein chalao, purana band."""
+    started = threading.Event()
+
+    def restart():
+        if started.is_set():
+            return
+        started.set()
+
+        def run():
+            import os
+            import subprocess
+            import sys
+            time.sleep(1.0)
+            try:
+                server.shutdown()
+                server.server_close()
+            except Exception:
+                pass
+            env = dict(os.environ, TB_UPDATE_RESTARTED="1")
+            kwargs = {}
+            if os.name == "nt":  # Windows: purana band ho toh naya na mare
+                kwargs["creationflags"] = getattr(
+                    subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            try:
+                subprocess.Popen(
+                    [sys.executable, str(Path(__file__).resolve())],
+                    env=env, cwd=str(APP_ROOT), close_fds=True, **kwargs)
+            except Exception:
+                print("Update restart could not start — close and "
+                      "reopen start-tradebrain.bat once.", flush=True)
+                return
+            print("TradeBrain updated itself and restarted — refresh "
+                  "the page to use the new version.", flush=True)
+            os._exit(0)
+
+        threading.Thread(target=run, daemon=True,
+                         name="tb-self-restart").start()
+
+    return restart
+
 
 class Backend:
     def __init__(self, config: Config):
@@ -1479,15 +1527,19 @@ def make_handler(backend: Backend):
                     result = updater_engine.check_and_apply(
                         APP_ROOT, log=lambda m: print(m, flush=True))
                     if result.get("updated") and result.get("backend_changed"):
+                        # Round 166: program khud restart hoga, Vansh ko
+                        # band karke phir kholna nahi padega.
+                        result["restart_needed"] = True
+                        result["message"] = (
+                            f"New version v{result['version']} is ready — "
+                            "the laptop program is restarting itself. "
+                            "Refresh this page in a few seconds.")
                         state = updater_engine.read_state(APP_ROOT)
                         state["restart_needed"] = True
-                        state["applied_message"] = (
-                            "A newer TradeBrain is ready. Close and reopen "
-                            "the laptop program once to finish updating — "
-                            "no zip needed.")
+                        state["applied_message"] = result["message"]
                         updater_engine._write_state(APP_ROOT, state)
-                        result["restart_needed"] = True
-                        result["message"] = state["applied_message"]
+                        if _self_restart is not None:
+                            _self_restart()
                     return self._json(result)
                 if path == "/api/plans":
                     backend.open_plans = body.get("open_plans") or []
@@ -1600,10 +1652,13 @@ def main():
     print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
     print(f"Prices: {prices}.")
     print("Open the address above in your browser. No orders can be placed from here.")
-    print("Updates: TradeBrain checks for a newer version by itself — "
-          "no zip to download, ever.")
+    print("Updates: TradeBrain checks for a newer version every "
+          "15 minutes by itself — no zip to download, ever.")
+    global _self_restart
+    _self_restart = _make_self_restart(server)
     updater_engine.start_periodic(
-        APP_ROOT, log=lambda m: print(m, flush=True))
+        APP_ROOT, log=lambda m: print(m, flush=True),
+        on_backend_updated=_self_restart)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
