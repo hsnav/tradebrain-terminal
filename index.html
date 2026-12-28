@@ -582,9 +582,9 @@ header{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255
 #planner.open{animation:popIn .24s var(--spring)}
 .modalBack.open .modal{animation:popIn .26s var(--spring)}
 @keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
-.wrow{animation:rowIn .32s var(--ease) both;animation-delay:calc(var(--i,0)*22ms)}
+.wrow{animation:none}
 @keyframes rowIn{from{opacity:0;transform:translateX(7px)}to{opacity:1;transform:none}}
-.wrow:hover{transform:translateX(2px)}
+.wrow:hover{transform:none}
 .card{transition:border-color .18s,transform .18s var(--ease),box-shadow .18s}
 .card:hover{border-color:var(--line2);box-shadow:0 14px 30px rgba(0,0,0,.38)}
 .scoreChip{cursor:pointer}
@@ -1603,7 +1603,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday162</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday163</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -10756,11 +10756,59 @@ function scheduleLiveChartRefresh(){
   if(liveRenderTimer)return;
   liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;refreshLiveView()},250);
 }
+/* Round 163 (Vansh live din: 'saare shares left mein baari baari
+   pop up se ho rhe hai'): tick/bar par poori list innerHTML se
+   dobara banane se har row ki entrance animation baari-baari
+   replay hoti thi. Ab sirf number paint hote hain jagah par —
+   row na hilti hai, na pop karti hai, order bhi nahi badalta.
+   Poori list sirf tab banti hai jab list/tab/sort badle. */
+function paintLivePrices(){
+  document.querySelectorAll(".wrow[data-sym]").forEach(row=>{
+    const sym=row.dataset.sym;let a;try{a=analyseSymbol(sym)}catch(e){return}
+    if(!a||!a.last)return;
+    const chg=a.last.close-a.last.close/(1+a.changePct/100);
+    const up=a.changePct>=0,sign=chg>0?"+":chg<0?"\u2212":"";
+    const set=(sel,txt)=>{const el=row.querySelector(sel);
+      if(el&&el.textContent!==txt)el.textContent=txt};
+    set(".kxWltp",fmt(a.last.close));
+    set(".kxWchg",sign+fmt(Math.abs(chg)));
+    set(".kxWpct",sign+Math.abs(a.changePct).toFixed(2)+"%");
+    set(".kxWarrow",up?"\u2303":"\u2304");
+    const ltp=row.querySelector(".kxWltp");
+    if(ltp)ltp.className="kxWltp "+(up?"up":"down")+
+      (ltp.classList.contains("tbFlashUp")?" tbFlashUp":
+       ltp.classList.contains("tbFlashDown")?" tbFlashDown":"");
+    const ar=row.querySelector(".kxWarrow");
+    if(ar)ar.className="kxWarrow "+(up?"up":"down");
+    const ws=row.querySelector(".wsym");
+    if(ws){ws.classList.toggle("up",up);ws.classList.toggle("down",!up)}
+  });
+  /* header indices bhi jagah par — poora strip dobara nahi */
+  const idx=document.querySelectorAll("#idxStrip .kxIdx");
+  ["NIFTY","SENSEX"].forEach((sym,i)=>{
+    const el=idx[i];if(!el)return;let a;try{a=analyseSymbol(sym)}catch(e){return}
+    if(!a||!a.last)return;
+    const chg=a.last.close-a.last.close/(1+a.changePct/100);
+    const b=el.querySelector("b"),c=el.querySelector(".kxChg");
+    if(b&&b.textContent!==fmt(a.last.close))b.textContent=fmt(a.last.close);
+    if(b)b.className=chg>=0?"up":"down";
+    if(c){const t=(chg>0?"+":chg<0?"\u2212":"")+fmt(Math.abs(chg))+
+      " ("+(chg>0?"+":chg<0?"\u2212":"")+Math.abs(a.changePct).toFixed(2)+"%)";
+      if(c.textContent!==t)c.textContent=t}
+  });
+}
+let liveScanPaintAt=0;
 function scheduleLiveWatchRefresh(){
   if(liveWatchTimer)return;
-  liveWatchTimer=setTimeout(()=>{liveWatchTimer=null;renderWatchlist();
-    renderConfluence();
-    if(typeof activeTab!=="undefined"&&activeTab==="scanner"&&typeof renderScanner==="function")renderScanner();
+  liveWatchTimer=setTimeout(()=>{liveWatchTimer=null;
+    if(document.querySelector(".wrow[data-sym]"))paintLivePrices();
+    else renderWatchlist();
+    if(Date.now()-liveScanPaintAt>5000)renderConfluence();
+    /* Find-shares table tick par dobara nahi banti — 5s mein ek
+       baar taaza, taaki padhte waqt rows na hilein. */
+    if(typeof activeTab!=="undefined"&&activeTab==="scanner"&&
+       typeof renderScanner==="function"&&Date.now()-liveScanPaintAt>5000){
+      liveScanPaintAt=Date.now();renderScanner()}
     checkAlerts()},400);
 }
 function startLiveStream(){
@@ -10794,6 +10842,7 @@ function startLiveStream(){
          hone ka intezaar nahi (Monday live din ki jaanch mein pakda). */
       if(!window.tbAlertTickTimer)window.tbAlertTickTimer=setTimeout(()=>{
         window.tbAlertTickTimer=null;checkAlerts()},800);
+      scheduleLiveWatchRefresh();
       updateLivePill();return}
     if(ev.type!=="bar")return;
     if(ev.bar&&ev.tf!=="1D"&&ev.tf!=="1W"&&!tbInSession(ev.bar.time+30))return;
@@ -11978,8 +12027,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday162";
-/* TB-BACKEND:2026.12.28-monday162 */
+const TB_VERSION="2026.12.28-monday163";
+/* TB-BACKEND:2026.12.28-monday163 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -17416,10 +17465,10 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
   const st=document.createElement("style");
   st.textContent=".kxWltp,#idxStrip .kxIdx b{border-radius:4px;padding:1px 4px;margin:-1px -4px;"+
     "transition:background-color .7s ease}"+
-    ".tbFlashUp{background-color:rgba(8,153,129,.22)!important}"+
-    ".tbFlashDown{background-color:rgba(223,81,76,.22)!important}"+
-    "body.dark .tbFlashUp{background-color:rgba(8,153,129,.38)!important}"+
-    "body.dark .tbFlashDown{background-color:rgba(223,81,76,.38)!important}";
+    ".tbFlashUp{background-color:rgba(8,153,129,.13)!important}"+
+    ".tbFlashDown{background-color:rgba(223,81,76,.13)!important}"+
+    "body.dark .tbFlashUp{background-color:rgba(8,153,129,.24)!important}"+
+    "body.dark .tbFlashDown{background-color:rgba(223,81,76,.24)!important}";
   document.head.appendChild(st);
   ["kxGroupBox","idxStrip"].forEach(id=>{
     const el=document.getElementById(id);
@@ -21731,7 +21780,7 @@ body.dark .scanCard:hover,body.dark .setupCard:hover,body.dark .card:hover{
 .kxTable tbody tr:nth-child(even){background:rgba(56,126,209,.028)}
 body.dark .kxTable tbody tr:nth-child(even){background:rgba(91,155,213,.045)}
 @keyframes tbRowIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.kxTable tbody tr{animation:tbRowIn .34s var(--tb-ease) both}
+.kxTable tbody tr{animation:none}
 .kxTable tbody tr:nth-child(2){animation-delay:.03s}.kxTable tbody tr:nth-child(3){animation-delay:.06s}
 .kxTable tbody tr:nth-child(4){animation-delay:.09s}.kxTable tbody tr:nth-child(5){animation-delay:.12s}
 .kxTable tbody tr:nth-child(6){animation-delay:.15s}.kxTable tbody tr:nth-child(n+7){animation-delay:.18s}
@@ -21739,7 +21788,7 @@ body.dark .kxTable tbody tr:nth-child(even){background:rgba(91,155,213,.045)}
 
 /* ---- share list: deeper card, rows arrive, price hierarchy ---- */
 .kxGroupBox{border:1px solid var(--tb-edge);border-radius:18px;box-shadow:var(--tb-shadow2)}
-.wrowWrap{animation:tbRowIn .36s var(--tb-ease) both}
+.wrowWrap{animation:none}
 .wrowWrap:nth-child(2){animation-delay:.03s}.wrowWrap:nth-child(3){animation-delay:.06s}
 .wrowWrap:nth-child(4){animation-delay:.09s}.wrowWrap:nth-child(5){animation-delay:.12s}
 .wrowWrap:nth-child(6){animation-delay:.15s}.wrowWrap:nth-child(7){animation-delay:.18s}

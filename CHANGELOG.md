@@ -1,3 +1,16 @@
+## 2026.12.28-monday163 — left list pop band, Kite jaisa shaant update (28 Dec 2026)
+Vansh live din: price update par saare share left mein baari-baari
+pop up ho rahe the. Jad: har bar event par poori list innerHTML se
+dobara banti thi aur har row ki entrance animation stagger ke saath
+replay hoti thi. Ab tick/bar par sirf number jagah par paint hote
+hain — row na hilti hai, na pop karti hai, order nahi badalta;
+row/table entrance animation band; tick aate hi list price bhi
+badalta hai (pehle sirf bar par); Find-shares table 5s mein ek
+baar taaza taaki padhte waqt rows na hilein; flash halka.
+Audit163 19/19 (tez tick stream mein row nodes/jagah/order wahi,
+10 number badle), dashboard/search 10,414/IPO/analysis/plan/alert/
+phone sab jaancha.
+
 ## 2026.12.28-monday162 — market-hours poora din Kite jaisa (28 Dec 2026)
 Vansh: system subah se dopahar market time par proper chale, fir
 band, taaki dhang se analysis ho. Nakli ghadi se poora din jaancha
