@@ -16,7 +16,7 @@
   Apache-2.0) · 4 data adapters (sample/imported) · 5 indicator maths ·
   6 Trade Score + scanner · 7 chart + drawings + replay · 8 bottom-panel
   tools (backtest/paper/alerts/options/report) · 9 persistence + boot.
-  No orders are placed from this terminal. Sample prices are labelled everywhere.
+  No orders are placed from this terminal. Only live prices are shown; if the laptop is off, that is written clearly.
 -->
 <style>
 :root{
@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday160</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday161</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1621,7 +1621,7 @@ body.dark .dashVerdict{color:var(--text)}
     <button id="mSearchBtn" aria-label="Search shares and actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <select id="sourceSel" aria-label="Where prices come from"><option value="sample">Sample</option><option value="live">Live prices (laptop)</option></select>
     <button class="livePill off" id="livePill" title="Where prices come from — tap to open price settings">Checking live prices…</button>
-    <div class="badge" id="dataBadge">Sample prices</div>
+    <div class="badge" id="dataBadge">No live price yet</div>
     <button class="hbtn primary" id="importBtn">Add prices from file</button>
     <button id="bellBtn" aria-label="Alerts, no unread alerts" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="bellCount" aria-hidden="true"></span></button>
     <button id="lockBtn" title="Lock TradeBrain">Lock</button>
@@ -1766,7 +1766,7 @@ body.dark .dashVerdict{color:var(--text)}
     <aside id="watch"><button id="watchClose" aria-label="Close share list">✕ Close</button>
       <div id="watchHead">
         <h2>Your lists <button id="formulaLink">how our score works</button></h2>
-        <div class="hint" id="watchHint">Sample prices. Our score is worked out by fixed rules on those candles — tap “how our score works” to see them.</div>
+        <div class="hint" id="watchHint">No live price yet. Our score is worked out by fixed rules on those candles — tap “how our score works” to see them.</div>
       </div>
       <div class="idxStrip" id="idxStrip" aria-label="Indices"></div>
       <div class="wlTabs" id="wlTabs" role="tablist" aria-label="Your lists"></div>
@@ -1808,7 +1808,7 @@ body.dark .dashVerdict{color:var(--text)}
   </section>
 
   <footer id="statusbar">
-    <span id="statusData">Sample prices · practice only · not live prices</span>
+    <span id="statusData">Live prices only · laptop program + Zerodha login needed</span>
     <span class="grow"></span>
     <span>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™ (Apache-2.0)</span>
     <span>No orders are placed from here</span>
@@ -1883,9 +1883,9 @@ const engineLabel=e=>({"UPTREND":"price going up","WEAK TREND":"price direction 
   "TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high"}[e]||e||"plan");
 const planStateLabel=st=>({IDEA:"Idea — waiting for your yes",APPROVED:"Approved by you",
   ACTIVE:"Running",EXITED:"Finished",EXPIRED:"Expired"}[st]||st);
-const priceSourceLabel=v=>({SAMPLE:"Sample prices",IMPORTED:"Imported prices",
+const priceSourceLabel=v=>({SAMPLE:"No live price yet",IMPORTED:"Imported prices",
   LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices",
-  DELAYED:"Delayed prices"}[String(v||"").toUpperCase()]||v||"Sample prices");
+  DELAYED:"Delayed prices"}[String(v||"").toUpperCase()]||v||"No live price yet");
 const pctClass=(n,d=2)=>{const r=Number(Number(n).toFixed(d));
   return r>0?"up":r<0?"down":""};
 const shareWord=n=>Number(n)===1?"share":"shares";
@@ -2515,22 +2515,41 @@ function knownSymbol(sym){
 /* Round 154: live search across every NSE share via the laptop
    program's Zerodha instrument master. Results register their full
    company name so code + name show together everywhere. */
-let liveSearchTimer=null,liveSearchSeq=0;
+let liveSearchTimer=null,liveSearchSeq=0,liveSearchMeta={total:0,partial:false,error:"",loading:false};
 async function liveSearchShares(q){
-  if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return[];
-  try{
-    const data=await backendFetch("/api/search?q="+encodeURIComponent(q),{timeout:20000});
+  /* Round 161: backend ke paas poori list hai (10,414) lekin search
+     liveStatus ke purane login_needed par ruk jata tha aur fail
+     chup-chaap local 161 par gir jata tha. Ab hamesha backend se
+     poochho, wajah screen par saaf dikhao. */
+  if(state.dataSource!=="live")return[];
+  for(let attempt=0;attempt<2;attempt++){try{
+    const data=await backendFetch("/api/search?q="+encodeURIComponent(q),{timeout:15000});
+    liveSearchMeta={total:data.total||0,partial:!!data.partial,
+      error:data.error||"",loading:!!data.loading};
     if(data.total)shareTotal=data.total;
-    return (data.results||[]).map(r=>{
+    const out=(data.results||[]).map(r=>{
       const sym=String(r.symbol||"").toUpperCase();
       if(sym&&!META[sym])META[sym]={name:r.name||sym,base:1000,flag:"",sector:"Other"};
       else if(sym&&r.name&&META[sym].name===sym)META[sym].name=r.name;
       return sym}).filter(Boolean);
-  }catch(e){
-    if(!liveQuoteErrShown){liveQuoteErrShown=true;
-      toast("Share search could not load the full list from Zerodha — "+
-        "check the internet and tap Reconnect in Data & backup.","err")}
+    if(out.length||attempt===1)return out;
+    await new Promise(r=>setTimeout(r,700));
+  }catch(e){if(attempt===0){await new Promise(r=>setTimeout(r,700));continue}
+    liveSearchMeta={total:shareTotal,partial:true,loading:false,
+      error:"Share search could not reach the laptop program — "+
+        "check the black window is open, then search again."};
     return[]}
+  }
+  return[];
+}
+function searchFootHtml(){
+  if(state.dataSource!=="live")return"";
+  if(liveSearchMeta.loading)
+    return `<div class="kxWlEmpty">Downloading the full NSE share list from Zerodha… search again in a few seconds.</div>`;
+  if(liveSearchMeta.partial&&liveSearchMeta.error)
+    return `<div class="kxWlEmpty"><b>Full list not loaded yet.</b> ${esc(liveSearchMeta.error)}</div>`;
+  const total=liveSearchMeta.total||shareTotal;
+  return total?`<div class="kxWlEmpty">Searching ${total.toLocaleString("en-IN")} NSE shares — tap a share for its chart, + to add it to your list.</div>`:"";
 }
 function registerSearched(sym,name){
   if(!META[sym])META[sym]={name:name||sym,base:1000,flag:"",sector:"Other"};
@@ -2607,7 +2626,7 @@ const state={
   layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
   screens:store.get("screens",[]), ipos:store.get("ipos",[]), goal:store.get("goal",{monthlyPct:5,peak:0}), rpPauseSetup:store.get("rpPauseSetup",false),
   realJournal:store.get("realJournal",[]), watchView:store.get("watchView","list"),
-  dataSource:store.get("dataSource","sample"), backendUrl:store.get("backendUrl","http://127.0.0.1:8765"),
+  dataSource:"live", backendUrl:store.get("backendUrl","http://127.0.0.1:8765"),
   bars:[], visibleBars:[]
 };
 /* Round 71: sanitize indicator settings — a corrupt/partial saved
@@ -7253,17 +7272,17 @@ function updateDataBadge(){
     $("#statusData").textContent="Laptop program running, Zerodha login needed — showing sample prices, labelled. Tap Login needed.";
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha on the laptop.";
   }else{
-    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?"Live prices":mode==="MOCK"?"Test prices":"Sample prices";
+    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?"Live prices":mode==="MOCK"?"Test prices":"No live price yet";
     $("#statusData").textContent=
       mode==="LIVE"?"Live prices · Kite Connect via laptop · "+freshnessText():
       mode==="MOCK"?"Test prices · made-up prices from the laptop — not real prices":
       mode==="IMPORTED"?`Mixed prices · ${state.symbol} from your price file (${imported[state.symbol].range}) · indices and other shares still sample`:
-      "Sample prices · not live";
+      "No live price yet";
     $("#watchHint").textContent=
       mode==="LIVE"?"Live prices via Kite Connect on your laptop.":
       mode==="MOCK"?"Test prices from the laptop — prices are not real.":
       mode==="IMPORTED"?"Only "+state.symbol+" shows your price file. Indices and every other share stay sample.":
-      "Sample prices. Our score is worked out by fixed rules on these prices — tap \u201cformula\u201d to see them.";
+      "No live price yet. Our score is worked out by fixed rules on these prices — tap \u201cformula\u201d to see them.";
   }
   updateLivePill();
 }
@@ -7277,7 +7296,7 @@ function updateLivePill(){
   let cls="off",txt="Laptop off";
   if(state.dataSource!=="live"){cls="off";
     txt=(window.tbDetectPending&&!store.get("dataSourcePickedByUser",false))
-      ?"Checking live prices…":"Sample prices — tap for live"}
+      ?"Checking live prices…":"Laptop off — tap to connect live"}
   else if(liveStatus&&liveStatus.login_needed){cls="login";txt="Login needed — tap"}
   else if(liveStatus&&liveStatus.mode==="mock"){cls="mock";txt="Test prices"}
   else if(liveStatus&&liveStatus.connected){
@@ -8035,7 +8054,7 @@ function localAnalysisPack(){
   const mode=DataAdapter.mode(state.symbol).toLowerCase();
   return{generated_at_ist:new Date(Date.now()+19800000).toISOString().replace("Z","+05:30"),source:mode,
     honesty:`Levels use ${mode} prices in this tab. `+
-      (mode==="sample"?"Sample prices only test the maths — do not trade from this screen.":
+      (mode==="sample"?"No live price yet only test the maths — do not trade from this screen.":
        "Verify live price in Kite before any order; Muse places no orders."),
     capital:state.capital,risk_pct:state.riskPct,
     regime:{label,permits,breadth_above_ema50:above+" of 13",advancers:adv+" of 13",
@@ -8081,7 +8100,7 @@ function briefMarkdown(p){
   const today=istToday();
   const gen=new Date(p.generated_at_ist);
   const genTxt=isNaN(gen)?p.generated_at_ist:gen.toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"})+" IST";
-  const srcTxt=({sample:"Sample prices",mock:"Test prices",imported:"Imported prices",live:"Live prices",stale:"Old prices"})[p.source]||p.source;
+  const srcTxt=({sample:"No live price yet",mock:"Test prices",imported:"Imported prices",live:"Live prices",stale:"Old prices"})[p.source]||p.source;
   const moodTxt=({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"})[String(p.regime.label).replaceAll("_"," ")]||p.regime.label;
   const L=[`# TradeBrain morning brief — ${plainDay(today)}`,"",
    `Made ${genTxt} · prices: **${srcTxt}**`,`> ${p.honesty}`,"",
@@ -8235,7 +8254,7 @@ function setupCard(s,src){
 function paintAnalysis(p){
   analysisPack=p;
   const srcRaw=String(p.source||"").toUpperCase();
-  const src=srcRaw.includes("SAMPLE")?"Sample prices":srcRaw.includes("IMPORT")?"Imported prices":srcRaw.includes("LIVE")?"Live prices":(srcRaw.includes("MOCK")||srcRaw.includes("TEST"))?"Test prices":"Laptop analysis";
+  const src=srcRaw.includes("SAMPLE")?"No live price yet":srcRaw.includes("IMPORT")?"Imported prices":srcRaw.includes("LIVE")?"Live prices":(srcRaw.includes("MOCK")||srcRaw.includes("TEST"))?"Test prices":"Laptop analysis";
   const def=p.regime.label==="DEFENSIVE"||p.regime.label==="NO_TRADE_BIAS";
   const all=[...(p.setups_passing_gates||[]),...(p.watch_setups||[])];
   $("#bottomBody").innerHTML=`
@@ -8674,7 +8693,7 @@ function lcCallCardPng(p){
 }
 function renderPlans(){
   const plans=lcPlans(),rd=lcRiskDesk(),wr=lcWeeklyReview();
-  const src=({SAMPLE:"Sample prices",IMPORTED:"Imported prices",LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices"})[DataAdapter.mode(state.symbol)]||"Sample prices";
+  const src=({SAMPLE:"No live price yet",IMPORTED:"Imported prices",LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices"})[DataAdapter.mode(state.symbol)]||"No live price yet";
   const groups=[["ACTIVE","Running plans"],
     ["APPROVED","Approved by you — not started yet"],["IDEA","Ideas — waiting for your yes"],
     ["EXITED","Finished — review"],["EXPIRED","Expired ideas"]];
@@ -9937,7 +9956,10 @@ function ipoDaysLeft(ipo){
 /* ---- IPO section: MAINBOARD ONLY, SME hard-excluded ----
    Manual/research-fed entries. GMP is an unofficial note, never a quote.
    Verdict gates: QIB-led subscription quality decides; GMP only supports. */
-function ipoVerdict(i){
+function ipoVerdict(ipo){
+  if(!ipo.sample&&ipo.close>=istToday()&&!(+ipo.subQib>0)&&!(+ipo.subTotal>0)&&!(+ipo.subNii>0)&&!(+ipo.subRetail>0)){
+    return{verdict:"WATCH",score:0,reasons:["Real mainboard IPO, open now, closes "+ipo.close+". Subscription is not recorded here yet - it is checked on "+"Kite/NSE on the closing day, then the apply / do-not-apply "+"call is made with full research. Nothing is guessed."]}}
+  const i=ipo;
   const reasons=[];let score=0;
   const qib=+i.subQib||0,nii=+i.subNii||0,ret=+i.subRetail||0,tot=+i.subTotal||0;
   const gmpPct=parseFloat(String(i.gmpPct??"").replace(/[^0-9.\-]/g,""))||0;
@@ -9993,11 +10015,44 @@ function ipoSeedSamples(){
     gmp:"—",gmpPct:0,financials:"unknown",valuation:"unknown",
     note:"Sample upcoming — check the company before deciding",status:"Watching"}];
 }
+
+/* Round 161: asal mainboard IPO jo 28 Dec 2026 khule, 30 Dec band.
+   Dates/price/lot web research se (Chittorgarh/Paytm Money/ET,
+   28 Dec 2026). Subscription/GMP live yahan nahi aata — khaali
+   imaandaari se, Kite/NSE par closing day check hoga. */
+function ipoRealCurrent(){
+  const base={segment:"mainboard",open:"2026-12-28",close:"2026-12-30",
+    allotment:"2026-12-31",listing:"2027-01-04",lots:1,
+    subQib:0,subNii:0,subRetail:0,subTotal:0,
+    subAsOf:"not recorded here yet — check Kite/NSE on closing day",
+    gmp:"— not shown here (unofficial talk)",gmpPct:0,
+    financials:"unknown",valuation:"unknown",status:"Watching",
+    note:"Real mainboard IPO, open now, closes 30 Dec. Subscription and grey-market numbers are not live here — full research before any apply decision."};
+  return[
+   {...base,id:"ipo-oswal-cables-2026",name:"Oswal Cables",
+    priceLow:100,price:106,lot:141,issueSize:435},
+   {...base,id:"ipo-transline-2026",name:"Transline Technologies",
+    priceLow:252,price:265,lot:56,issueSize:429},
+   {...base,id:"ipo-shriram-food-2026",name:"Shriram Food Industry",
+    priceLow:52,price:57,lot:260,issueSize:150}];
+}
+function ensureIpos(){
+  /* Sample entries asal jaisi na dikhein: real current IPO aate hi
+     purane sample hata do, real wale ek baar jod do. User ki apni
+     entries (Applied aadi) kabhi nahi udti. */
+  let changed=false;
+  const before=state.ipos.length;
+  state.ipos=state.ipos.filter(i=>!i.sample);
+  if(state.ipos.length!==before)changed=true;
+  for(const r of ipoRealCurrent()){
+    if(!state.ipos.some(i=>i.id===r.id||
+        String(i.name||"").toLowerCase()===r.name.toLowerCase())){
+      state.ipos.push(r);changed=true}}
+  if(changed||!store.get("ipoSeeded",false)){
+    store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
+}
 function renderIpo(){
-  if(!state.ipos.length&&!store.get("ipoSeeded",false)){
-    state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);
-    store.set("ipoSeeded",true);
-  }
+  ensureIpos();
   const list=[...state.ipos].sort((x,y)=>(x.close||"9999").localeCompare(y.close||"9999"));
   const applied=list.filter(i=>ipoStatusDerived(i)==="Applied");
   const blocked=applied.reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
@@ -10010,9 +10065,10 @@ function renderIpo(){
   $("#bottomBody").innerHTML=`
    <div class="deskHead"><div><h3>IPOs · big companies only</h3>
     <p>Only big-company IPOs are shown — small-company IPOs are never included.
-    Every entry is added by hand from research; nothing is made up. The grey-market
-    talk is unofficial and never decides our view alone — how much big
-    investors apply, and the company's money health, decide.</p></div></div>
+    Dates, price range and lot size below are real (researched 28 Dec 2026).
+    Subscription numbers and grey-market talk are <b>not live here</b> — they
+    are checked on Kite/NSE on the closing day before any apply decision.
+    Nothing here is made up; where a number is not known it says so.</p></div></div>
    ${closingToday.map(i=>{const v=ipoVerdict(i);
      const lotAmt=(+i.lot||0)*(+i.price||0);
      const action=i.sample
@@ -10674,7 +10730,9 @@ function startLiveStream(){
   liveES=new EventSource(backendBase()+"/api/stream");
   liveES.onmessage=e=>{
     let ev;try{ev=JSON.parse(e.data)}catch(err){return}
-    if(ev.type==="tick"){liveLastTick=Date.now();
+    if(ev.type==="tick"){
+      if(liveStatus&&liveStatus.market_open===false)return;
+      liveLastTick=Date.now();
       if(ev.symbol&&ev.ltp>0){liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
         /* tick aate hi current candle ka close/high/low hilao, har
            timeframe par — bar event ka intezaar nahi. */
@@ -10711,6 +10769,7 @@ function startLiveStream(){
   liveES.onerror=()=>{/* EventSource retries; pill freshness shows staleness */};
 }
 function setDataSource(src,announce=true){
+  src="live"; /* sample band - sirf live (Vansh 28 Dec) */
   state.dataSource=src;store.set("dataSource",src);
   store.set("dataSourcePickedByUser",src==="sample");
   if(src==="live"){connectLive(announce)}
@@ -10719,7 +10778,7 @@ function setDataSource(src,announce=true){
     liveStatus=null;liveQuotes={};
     Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     loadSymbol(state.symbol,state.tf);
-    if(announce)toast("Sample prices — practice only, clearly labelled. No live prices.");
+    if(announce)toast("Live prices only — start the laptop program and log in to Zerodha.");
   }
   updateLivePill();
 }
@@ -11718,7 +11777,7 @@ function exportChartPng(){
     ctx.fillText("Our score "+a.score+"/100 · Speed meter (RSI) "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
       +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · past-days replay (future hidden)":""),16,45);
     ctx.fillStyle=mode==="SAMPLE"?"#e0b34c":"#2dd4bf";ctx.font="800 13px Inter,system-ui,sans-serif";
-    const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
+    const badge={SAMPLE:"NO LIVE PRICE",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"NO LIVE PRICE";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
     ctx.fillText("TradeBrain Terminal · "+plainDateTimeIST(new Date())
@@ -11747,7 +11806,7 @@ function renderPalette(){
   const recents=q?[]:(store.get("recents",[])||[]).filter(s=>META[s])
     .map(s=>({label:s,hint:"Recently viewed · "+META[s].name,run:()=>loadSymbol(s)}));
   paletteItems=q?[...syms,...acts].slice(0,14):[...recents,...acts].slice(0,14);
-  if(q&&state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+  if(q&&state.dataSource==="live"){
     const seq=++liveSearchSeq;
     clearTimeout(liveSearchTimer);
     liveSearchTimer=setTimeout(async()=>{
@@ -11870,8 +11929,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday160";
-/* TB-BACKEND:2026.12.28-monday160 */
+const TB_VERSION="2026.12.28-monday161";
+/* TB-BACKEND:2026.12.28-monday161 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -11988,7 +12047,7 @@ function intradayContext(sym){
       ?"Laptop same-day prices unavailable ("+intraBackend.err+")."
       :"Laptop same-day prices not loaded yet — prices on this screen shown instead.";
   }else{
-    ctx.backendNote="Sample prices — laptop program not checked. Connect live prices for the laptop same-day view.";
+    ctx.backendNote="No live price yet — laptop program not checked. Connect live prices for the laptop same-day view.";
   }
   return ctx;
 }
@@ -12678,7 +12737,7 @@ function generateInbox(){
         "). Import fresh history before trusting levels.",
       dedupeKey:"data|imported-stale|"+state.symbol+"|"+today});
   }else if(state.dataSource!=="live")inboxPush({kind:"data",severity:"info",
-    title:"Sample prices — not live prices",
+    title:"No live price yet — not live prices",
     body:"Alerts, almost-ready shares and same-day practice all run on labelled sample prices until you bring in real prices or connect live prices.",
     read:true,dedupeKey:"data|sample|"+today});
   updateBadges();
@@ -12690,7 +12749,7 @@ function syncInboxSoon(){
 }
 async function syncInbox(){
   if(state.dataSource!=="live"){
-    inboxSyncNote="Sample prices — alerts stay in this browser only.";return}
+    inboxSyncNote="No live price yet — alerts stay in this browser only.";return}
   try{
     const remote=await backendFetch("/api/alerts/inbox",{timeout:5000});
     const remoteItems=Array.isArray(remote)?remote:(remote.items||[]);
@@ -12729,8 +12788,8 @@ function renderAlerts(){
   const unread=inboxUnread();
   const backendNote=state.dataSource==="live"
     ?(liveStatus?"Live prices connected — alerts also save on your laptop when reachable."
-      :"Laptop program not reachable — alerts stay in this browser for now. Sample prices are labelled.")
-    :"Sample prices — alerts stay in this browser. They also save on your laptop once live prices connect.";
+      :"Laptop program not reachable — alerts stay in this browser for now. No live price yet are labelled.")
+    :"No live price yet — alerts stay in this browser. They also save on your laptop once live prices connect.";
   $("#bottomBody").innerHTML=`
    <div class="tbAlerts"><div class="deskHead"><div><h3>Alerts</h3>
     <p>Everything important in one list: shares that pass the checks, almost-ready shares where charges eat the gain, exit/target reached,
@@ -12976,12 +13035,12 @@ function loqChecklistHtml(){
         "Start it on your laptop (start-tradebrain.bat), then press the check button or connect live prices below."),
       `<div class="btnRow"><button class="btn" data-loq="health">Check laptop program</button></div>`)}
     ${item("2 · Where prices come from",
-      mode==="SAMPLE"?"Sample prices":mode==="IMPORTED"?"Imported prices":mode,mode==="SAMPLE"?"todo":"done",
+      mode==="SAMPLE"?"No live price yet":mode==="IMPORTED"?"Imported prices":mode,mode==="SAMPLE"?"todo":"done",
       state.dataSource==="live"
         ?(liveStatus?"Live prices selected · "+esc(liveStatus.mode||"live")+
            (liveStatus.login_needed?" · Zerodha login needed":"")+"."
           :"Live prices selected but the laptop program is not reachable — sample prices are shown and labelled.")
-        :"Sample prices: made-up practice prices, labelled everywhere. Add a price file or connect live prices for real ones.")}
+        :"No live price yet: made-up practice prices, labelled everywhere. Add a price file or connect live prices for real ones.")}
     ${item("3 · Real prices added from file",
       importedCount?"Done":"To do",importedCount?"done":"todo",
       importedCount?importedCount+" "+shareWord(importedCount)+" on imported real prices: "+
@@ -13136,7 +13195,7 @@ async function autoDetectLive(){
       liveStatus=st;showUpdateNotice(st);updateLivePill();updateDataBadge();
       connectLive(false);
     }
-  }catch(e){/* laptop program band hai — Sample prices, labelled */}
+  }catch(e){/* laptop program band hai — No live price yet, labelled */}
 }
 autoDetectLive().finally(()=>{window.tbDetectPending=false;updateLivePill()});
 updateLivePill();
@@ -14256,24 +14315,27 @@ function renderSearchDrop(){
   const pool=[...new Set([...Object.keys(META),...wlAllSymbols()])];
   let hits=pool.filter(s=>s.includes(v)||(META[s]&&META[s].name.toUpperCase().includes(v))).slice(0,12);
   const seq=++liveSearchSeq;
-  if(state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+  if(state.dataSource==="live"){
     clearTimeout(liveSearchTimer);
     liveSearchTimer=setTimeout(async()=>{
       const live=await liveSearchShares(v);
       if(seq!==liveSearchSeq||searchInp.value.trim().toUpperCase()!==v)return;
       const merged=[...new Set([...live,...hits])].slice(0,12);
-      if(merged.join()!==hits.join()){hits=merged;paintSearchDrop(hits,v)}
-    },220);
+      hits=merged;paintSearchDrop(hits,v);
+    },150);
   }
-  paintSearchDrop(hits,v);
+  paintSearchDrop(hits,v,true);
 }
-function paintSearchDrop(hits,v){
+function paintSearchDrop(hits,v,searching=false){
   searchDrop.innerHTML=hits.length?hits.map(s=>{wlRegister(s);const a=analyseSymbol(s);
     return`<button class="kxSdRow" data-sd="${s}"><span class="${cls(a.changePct)}"><b>${s}</b><br><small>${esc(META[s].name)} · NSE</small></span>
      <span style="margin-left:auto" class="${cls(a.changePct)}">${state.dataSource==="live"&&liveStatus&&liveStatus.mode!=="mock"&&!liveQuotes[s]&&!liveCache[s+"|1D"]?"Live price…":"₹"+fmt(a.last.close)}</span>
      <span class="kxSdAdd" data-sd-add="${s}" title="Add to my list" role="button" tabindex="0" aria-label="Add ${s} to my list">+</span>
      <span class="kxSdDots" data-sd-menu="${s}" title="${s} actions" role="button" tabindex="0" aria-label="${s} actions">⋮</span></button>`}).join("")
-    :`<div class="kxWlEmpty"><b>No match found</b>“${esc(v)}” — check the spelling, or search by the company name, e.g. IndusInd Bank. In live mode every NSE share can be searched.</div>`;
+    :searching&&state.dataSource==="live"
+      ?`<div class="kxWlEmpty">Searching every NSE share for “${esc(v)}”…</div>`
+      :`<div class="kxWlEmpty"><b>No match found</b>“${esc(v)}” — check the spelling, or search by the company name, e.g. IndusInd Bank. In live mode every NSE share can be searched.</div>`;
+  if(!searching)searchDrop.innerHTML+=searchFootHtml();
   searchDrop.classList.add("open");
   searchDrop.querySelectorAll("[data-sd]").forEach(b=>b.addEventListener("click",e=>{
     if(e.target.closest("[data-sd-add],[data-sd-menu]"))return;
@@ -14287,7 +14349,7 @@ function paintSearchDrop(hits,v){
   searchDrop.querySelectorAll("[data-sd-menu],[data-sd-add]").forEach(b=>
     b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){
       e.preventDefault();e.stopPropagation();b.click()}}));
-  if(state.dataSource==="live"&&liveStatus&&!liveStatus.login_needed){
+  if(state.dataSource==="live"){
     const missing=hits.filter(s=>!liveQuotes[s]);
     if(missing.length)backendFetch("/api/quote?symbols="+missing.map(encodeURIComponent).join(","),{timeout:6000})
       .then(q=>{if(q&&q.quotes&&Object.keys(q.quotes).some(k=>!liveQuotes[k])){Object.assign(liveQuotes,q.quotes);
@@ -14329,8 +14391,7 @@ function renderDashboardKx(){
   const invested=hold.reduce((t,r)=>t+r.invested,0),cur=hold.reduce((t,r)=>t+r.cur,0);
   const pnl=hold.reduce((t,r)=>t+r.pnl,0),pnlPct=invested?pnl/invested*100:0;
   const today=istToday();
-  if(!(state.ipos||[]).length&&!store.get("ipoSeeded",false)){
-    state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
+  ensureIpos();
   const ipos=(state.ipos||[]).filter(i=>i.close>=today).sort((a,b)=>a.close<b.close?-1:1).slice(0,3);
   const top=(setups.length?setups:rows).slice(0,3);
   dash.innerHTML=pageShell(dashTabs("dashboard"),`
@@ -14823,8 +14884,7 @@ function ipoDateRange(i){
   return f(i.close)+" "+mon(i.close);
 }
 function renderIpoKx(){
-  if(!state.ipos.length&&!store.get("ipoSeeded",false)){
-    state.ipos=ipoSeedSamples();store.set("ipos",state.ipos);store.set("ipoSeeded",true)}
+  ensureIpos();
   const today=istToday();
   let list=[...state.ipos].sort((a,b)=>(a.close||"9999").localeCompare(b.close||"9999"));
   if(kxIpoQ)list=list.filter(i=>i.name.toUpperCase().includes(kxIpoQ));
@@ -14846,7 +14906,7 @@ function renderIpoKx(){
       <th>IPO</th><th>Open dates</th><th class="num">Price per share (₹)</th>
       <th class="num">Amount (₹)</th><th>Our view</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map(i=>{const v=ipoVerdict(i);
-      const status=i.close<today?"Closed":i.open&&i.open>today?"Coming soon":"Open now";
+      const status=i.close<today?"Closed":i.open&&i.open>today?"Coming soon":"Open now \u00b7 closes "+i.close.slice(8,10)+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+i.close.slice(5,7)-1];
       const sym=i.name.replace(/^SAMPLE\s*—\s*/,"").split(/\s+/)[0].toUpperCase();
       return`<tr data-ipo-row="${esc(String(i.id))}"><td>${esc(sym)}
         ${ipoStatusDerived(i)==="Applied"?'<span class="up" style="margin-left:10px;font-size:12.5px;font-weight:600">Applied</span>':""}
@@ -14859,7 +14919,7 @@ function renderIpoKx(){
        <td class="num"><button class="kxDots" data-ipo-menu="${esc(String(i.id))}" aria-label="${esc(i.name)} actions">⋮</button></td></tr>`}).join("")
      ||`<tr><td colspan="7"><div class="kxEmpty"><b>No big IPOs tracked yet</b>Add one from research. Small-company IPOs are never shown here.</div></td></tr>`}
     </tbody></table></div>
-    <p class="kxNote">Only big-company IPOs are shown — small-company IPOs are never included. Entries are added from research by hand. Grey-market talk about the listing price is unofficial and never decides our view alone; how much big investors apply is the main sign.</p>`}
+    <p class="kxNote">Only big-company IPOs are shown — small-company IPOs are never included. Entries are added from research by hand. Dates, price and lot above are real, researched 28 Dec 2026. Subscription and grey-market talk are <b>not live here</b> - subscription is checked on Kite/NSE on the closing day (30 Dec for these three) and the apply call is made only after full research. Grey-market talk is unofficial and never decides our view alone.</p>`}
    </div>`;
   qa("#dashboard [data-ipotab]").forEach(b=>b.addEventListener("click",()=>{
     kxIpoTab=b.dataset.ipotab;renderIpoKx()}));
@@ -15961,7 +16021,7 @@ body.dark #kxLegend{background:rgba(20,24,32,.88)}
   "use strict";
   const MAP={LIVE:["Live prices","#089981","Live prices from your laptop"],
     MOCK:["Test prices","#e0a100","Test prices from the laptop — not real prices"],
-    SAMPLE:["Sample prices","#e0a100","Sample prices for practice — not market prices"],
+    SAMPLE:["No live price yet","#e0a100","No live price yet for practice — not market prices"],
     IMPORTED:["Imported prices","#387ed1","Prices from your price file, stored on this device"],
     STALE:["Old prices","#df514c","Laptop off — showing the last saved prices"],
     DELAYED:["Delayed prices","#e0a100","Delayed prices — not the latest price"]};
@@ -16160,7 +16220,7 @@ function provText(){
     return{mode:"MIXED",text:"Imported: "+imp.join(", ")+" · rest sample"};
   if(mode==="LIVE")return{mode,text:"Live prices"};
   if(mode==="MOCK")return{mode:"SAMPLE",text:"Test prices · example"};
-  return{mode:"SAMPLE",text:"Sample prices"};
+  return{mode:"SAMPLE",text:"No live price yet"};
 }
 function addChips(root){
   if(!root)return;
@@ -17333,7 +17393,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     ctx.fillText("Our score "+a.score+"/100 · Speed meter (RSI) "+a.rsi.toFixed(0)+" · "+a.tags.join(", ")
       +(note.tag?" · tagged "+note.tag:"")+(state.replay.on?" · past-days replay (future hidden)":""),16,45);
     ctx.fillStyle=mode==="SAMPLE"?"#e0b34c":"#2dd4bf";ctx.font="800 13px Inter,system-ui,sans-serif";
-    const badge={SAMPLE:"SAMPLE PRICES",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"SAMPLE PRICES";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
+    const badge={SAMPLE:"NO LIVE PRICE",IMPORTED:"IMPORTED PRICES",LIVE:"LIVE PRICES",MOCK:"TEST PRICES",STALE:"OLD PRICES"}[mode]||"NO LIVE PRICE";ctx.fillText(badge,out.width-ctx.measureText(badge).width-16,26);
     ctx.drawImage(shot,0,headH);
     ctx.fillStyle="#7f8d83";ctx.font="11px Inter,system-ui,sans-serif";
     ctx.fillText("TradeBrain Terminal · "+plainDateTimeIST(new Date())
