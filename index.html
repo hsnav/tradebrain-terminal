@@ -1602,7 +1602,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.27-sunday159</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday160</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1694,7 +1694,7 @@ body.dark .dashVerdict{color:var(--text)}
           <button data-type="area">Area</button>
         </div>
         <div class="seg" id="tfSeg" aria-label="Candle size">
-          <button data-tf="5m">5m</button><button data-tf="15m">15m</button>
+          <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button>
           <button data-tf="1h">1h</button><button data-tf="1D" class="active">1D</button>
           <button data-tf="1W">1W</button>
         </div>
@@ -1719,7 +1719,7 @@ body.dark .dashVerdict{color:var(--text)}
         <div id="splitHead"><span class="slbl">SECOND CHART</span>
           <select id="splitSym" aria-label="Second chart share"></select>
           <select id="splitTf" aria-label="Second chart candle size">
-            <option value="5m">5m</option><option value="15m">15m</option>
+            <option value="1m">1m</option><option value="5m">5m</option><option value="15m">15m</option>
             <option value="1h">1h</option><option value="1D">1D</option><option value="1W">1W</option>
           </select>
           <span id="splitMeta"></span>
@@ -1923,7 +1923,7 @@ function lastWeekdayUTC(){const d=new Date();d.setUTCHours(0,0,0,0);
    scaled so the last close sits near the symbol's realistic base price. */
 function sampleBars(symbol,tf){
   const base=META[symbol].base, rand=rng(seedFrom(symbol+"|"+tf+"|v4"));
-  const cfg={"5m":{n:375,step:300,vol:.0011},"15m":{n:300,step:900,vol:.0019},
+  const cfg={"1m":{n:375,step:60,vol:.0006},"5m":{n:375,step:300,vol:.0011},"15m":{n:300,step:900,vol:.0019},
     "1h":{n:280,step:3600,vol:.0036},"1D":{n:260,step:86400,vol:.0115},"1W":{n:170,step:604800,vol:.026}}[tf];
   const times=[];
   if(tf==="1D"||tf==="1W"){
@@ -6912,7 +6912,7 @@ function renderSplit(){
    Wickline (MIT) saved layouts restore every chart plus arrangement/sync
    and delete from the list. Storage is untrusted input: sanitize first. */
 window.tbRound73Stats={applied:0,saved:0,updated:0,deleted:0,dropped:0,rejected:0};
-const TB_LAYOUT_TFS=["5m","15m","1h","1D","1W"];
+const TB_LAYOUT_TFS=["1m","5m","15m","1h","1D","1W"];
 const TB_LAYOUT_TYPES=["candles","heikin","line","area"];
 const TB_LAYOUT_OSC=["tbpulse","rsi","macd","stoch","mfi","cmf","squeeze","adx","atr","obv","cci","williams","aroon","trend","momentum","volpress","volatility","scoreline"];
 function tbLayoutCleanText(v,max){
@@ -7200,6 +7200,15 @@ function trailInfo(p,price){
 
 /* load / watchlist / search */
 function loadSymbol(sym,tf){
+  /* Round 160: live market din mein 1D chart par aaj ki chaal dikhti
+     hi nahi (Vansh ka screenshot). Chart khulte hi ek baar 15 minute
+     candle par le jao; woh khud 1D dabaye toh uski marzi chalegi. */
+  if(!tf&&state.dataSource==="live"&&liveStatus&&liveStatus.connected&&
+     liveStatus.market_open&&(state.tf==="1D"||state.tf==="1W")&&
+     !sessionStorage.getItem("tbLiveTf160")){
+    sessionStorage.setItem("tbLiveTf160","1");tf="15m";
+    setTimeout(()=>toast("Live market — 15 minute candles so today's move is clear. Tap 1D above for daily candles."),600);
+  }
   state.symbol=sym; if(tf)state.tf=tf;
   store.set("symbol",sym);store.set("tf",state.tf);
   /* Recently viewed (Kite in-chart search pattern): last 12 charts,
@@ -10631,7 +10640,7 @@ async function connectLive(announce=true){
     Promise.all(coreSyms.map(sym=>fetchLiveBars(sym,"1D")
       .then(()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
         renderWatchlist()}).catch(()=>null)));
-    Promise.all(["5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
+    Promise.all(["1m","5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
   }catch(e){/* per-symbol failures leave that symbol labelled sample */}
   Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
   startLiveStream();
@@ -10651,13 +10660,37 @@ async function connectLive(announce=true){
     liveStatus.instruments_error?"warn":undefined);
   return true;
 }
+/* Round 160: throttle, debounce nahi. Asal tick 400ms se jaldi
+   aate hain; clearTimeout wala debounce timer har tick par reset
+   hokar kabhi fire hi nahi hota tha — chart ki aakhri candle aur
+   price line tick ke saath hilti hi nahi thi (Vansh, live din).
+   Ab timer pending ho toh reset nahi, chart har ~250ms taaza. */
+function scheduleLiveChartRefresh(){
+  if(liveRenderTimer)return;
+  liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;refreshLiveView()},250);
+}
+function scheduleLiveWatchRefresh(){
+  if(liveWatchTimer)return;
+  liveWatchTimer=setTimeout(()=>{liveWatchTimer=null;renderWatchlist();
+    renderConfluence();
+    if(typeof activeTab!=="undefined"&&activeTab==="scanner"&&typeof renderScanner==="function")renderScanner();
+    checkAlerts()},400);
+}
 function startLiveStream(){
   if(liveES)liveES.close();
   liveES=new EventSource(backendBase()+"/api/stream");
   liveES.onmessage=e=>{
     let ev;try{ev=JSON.parse(e.data)}catch(err){return}
     if(ev.type==="tick"){liveLastTick=Date.now();
-      if(ev.symbol&&ev.ltp>0)liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
+      if(ev.symbol&&ev.ltp>0){liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
+        /* tick aate hi current candle ka close/high/low hilao, har
+           timeframe par — bar event ka intezaar nahi. */
+        for(const tf of ["1m","5m","15m","1h","1D","1W"]){
+          const arr=liveCache[ev.symbol+"|"+tf];
+          if(arr&&arr.length){const b=arr[arr.length-1];
+            b.close=ev.ltp;if(ev.ltp>b.high)b.high=ev.ltp;
+            if(ev.ltp<b.low)b.low=ev.ltp;}}
+        if(ev.symbol===state.symbol&&!state.replay.on)scheduleLiveChartRefresh();}
       /* Round 158: alert price cross hote hi fire ho — candle band
          hone ka intezaar nahi (Monday live din ki jaanch mein pakda). */
       if(!window.tbAlertTickTimer)window.tbAlertTickTimer=setTimeout(()=>{
@@ -10673,17 +10706,12 @@ function startLiveStream(){
     }
     if(ev.closed){
       Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
-      clearTimeout(liveWatchTimer);
-      liveWatchTimer=setTimeout(()=>{renderWatchlist();renderConfluence();
-        if(typeof activeTab!=="undefined"&&activeTab==="scanner"&&typeof renderScanner==="function")renderScanner();
-        checkAlerts();},300);
+      scheduleLiveWatchRefresh();
     }
     if(ev.symbol===state.symbol&&ev.tf===state.tf&&!state.replay.on){
-      clearTimeout(liveRenderTimer);
-      liveRenderTimer=setTimeout(refreshLiveView,400);
+      scheduleLiveChartRefresh();
     }else if(ev.tf==="1D"){
-      clearTimeout(liveWatchTimer);
-      liveWatchTimer=setTimeout(renderWatchlist,1500);
+      scheduleLiveWatchRefresh();
     }
     updateLivePill();
   };
@@ -11438,7 +11466,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h3>Keyboard</h3>
   <ul>
     <li><kbd>/</kbd> search a share · <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> pick</li>
-    <li><kbd>1</kbd>–<kbd>5</kbd> candle sizes 5m / 15m / 1h / 1D / 1W</li>
+    <li><kbd>1</kbd>–<kbd>6</kbd> candle sizes 1m / 5m / 15m / 1h / 1D / 1W</li>
     <li><kbd>H</kbd> horizontal line · <kbd>T</kbd> trend line · <kbd>L</kbd> buy plan · <kbd>S</kbd> sell-short plan</li>
     <li><kbd>R</kbd> past-days replay on/off · <kbd>Space</kbd> play/pause in past-days replay, next share on chart · <kbd>Shift+Space</kbd> previous share (list order, wraps) · <kbd>→</kbd> step</li>
     <li><kbd>F</kbd> full-screen chart on/off · the <b>✕ Exit full-screen</b> button (top right) or <kbd>Esc</kbd> always brings you back · <kbd>Esc</kbd> closes the topmost panel/dialog</li>
@@ -11486,14 +11514,14 @@ document.addEventListener("keydown",e=>{
   if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT")return;
   if(e.ctrlKey||e.metaKey)return;
   if(e.altKey&&!(e.key>="1"&&e.key<="8"))return;
-  const tfs=["5m","15m","1h","1D","1W"];
+  const tfs=["1m","5m","15m","1h","1D","1W"];
   if(e.key==="/"){e.preventDefault();$("#search").focus()}
   else if(e.key==="~"){e.preventDefault();openPalette()} /* Kite universal-search pattern (~), own code */
   else if(e.altKey&&e.key>="1"&&e.key<="8"){e.preventDefault();
     store.set("watchTab","wl"+e.key);renderWatchlist();
     if(window.innerWidth<=900)openSheet("#watch","watch");
     toast("List "+e.key+" · "+wlNames()["wl"+e.key])}
-  else if(e.key>="1"&&e.key<="5")loadSymbol(state.symbol,tfs[+e.key-1]);
+  else if(e.key>="1"&&e.key<="6")loadSymbol(state.symbol,tfs[+e.key-1]);
   else if(e.key==="a"||e.key==="A"){openTab("analysis",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
   else if(e.key==="p"||e.key==="P"){openTab("plans",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
   else if(e.key==="i"||e.key==="I"){openTab("ipo",true);if(window.innerWidth<=900)$("#sheetBack").classList.add("open")}
@@ -11849,8 +11877,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.27-sunday159";
-/* TB-BACKEND:2026.12.27-sunday159 */
+const TB_VERSION="2026.12.28-monday160";
+/* TB-BACKEND:2026.12.28-monday160 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14979,7 +15007,7 @@ let kxRange=store.get("kxRange","6M");
 const legacyTools=document.createElement("div");legacyTools.id="kxLegacyTools";
 while(toolbar.firstChild)legacyTools.appendChild(toolbar.firstChild);
 chartCol.appendChild(legacyTools);
-const TF_LABEL={"5m":"5m","15m":"15m","1h":"1h","1D":"1D","1W":"1W"};
+const TF_LABEL={"1m":"1m","5m":"5m","15m":"15m","1h":"1h","1D":"1D","1W":"1W"};
 toolbar.innerHTML=`
  <button class="kxChartSearch" id="kxChartSearch" title="Search a share">${ico.search}<span id="kxChartSym">${esc(state.symbol)}</span></button>
  <button class="kxToolBtn" id="kxAddWatch" title="Add to my list" aria-label="Add to my list">
@@ -15094,8 +15122,7 @@ function renderLegend(bar){
      <span>${label}</span>
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
      <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
-  legend.innerHTML=`<div class="kxLegHead">${esc(state.symbol)} · ${esc((META[state.symbol]||{}).name||state.symbol)} · ${tfTxt} · NSE</div>
-    <div class="kxLegOhlc">${ohlc}</div>${indRows}`;
+  legend.innerHTML=indRows;
   legend.querySelectorAll("[data-leg-eye]").forEach(b=>b.addEventListener("click",()=>{
     const k=b.dataset.legEye;
     kxHiddenInd.has(k)?kxHiddenInd.delete(k):kxHiddenInd.add(k);
@@ -15213,7 +15240,7 @@ function railFlyout(groupId,anchor){
     if(!m.contains(e.target)){m.remove();document.removeEventListener("click",h)}}),0);
 }
 /* timeframe dropdown */
-const TF_GROUPS=[["Minutes",[["5m","5 minutes"],["15m","15 minutes"]]],
+const TF_GROUPS=[["Minutes",[["1m","1 minute"],["5m","5 minutes"],["15m","15 minutes"]]],
  ["Hours",[["1h","1 hour"]]],["Days",[["1D","1 day"]]],["Weeks",[["1W","1 week"]]],
  ["Months",[["1M","1 month — made from daily candles"]]]];
 let kxTfFav=new Set(store.get("kxTfFav",["1D","15m"]));
@@ -15277,7 +15304,7 @@ function renderRangeStrip(){
 function setRange(r){
   kxRange=r;store.set("kxRange",r);renderRangeStrip();
   const bars=visible();if(!bars.length)return;
-  const perDay={"5m":75,"15m":25,"1h":7,"1D":1,"1W":0.2}[state.tf]||1;
+  const perDay={"1m":375,"5m":75,"15m":25,"1h":7,"1D":1,"1W":0.2}[state.tf]||1;
   let n;
   if(r==="All")n=bars.length;
   else if(r==="YTD"){const y=new Date(bars.at(-1).time*1000).getUTCFullYear();
@@ -17177,7 +17204,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
    manual calendar. Own code, no signal claim. */
 (function(){
   "use strict";
-  const TFMIN={"5m":5,"15m":15,"1h":60};
+  const TFMIN={"1m":1,"5m":5,"15m":15,"1h":60};
   function istNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}))}
   function isoOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
   function trading(iso){try{return isTradingDayStr(iso)}catch(e){const d=new Date(iso+"T00:00:00Z").getUTCDay();return d>=1&&d<=5}}
@@ -21453,6 +21480,16 @@ button.kxQRow:hover{transform:translateX(2px)}
 .kxMenu button,.kxRowMenu button{border-radius:8px;transition:background-color .13s var(--tb-ease),color .13s var(--tb-ease),transform .13s var(--tb-ease)}
 .kxMenu button:hover,.kxRowMenu button:hover{transform:translateX(2px)}
 
+/* Round 160: legend chhota kone mein, candle na dhake */
+#kxLegend{top:6px;left:52px;font-size:11px;line-height:1.35;
+  background:rgba(10,14,12,.55);border-radius:8px;padding:4px 8px;
+  backdrop-filter:blur(3px);max-width:190px}
+body:not(.dark) #kxLegend{background:rgba(255,255,255,.72)}
+#kxLegend:empty{display:none}
+.kxLegRow{padding:0;gap:5px}
+.kxLegDot{width:7px;height:7px}
+.kxLegRow button{padding:0 2px;font-size:10px}
+@media(max-width:900px){#kxLegend{left:48px;font-size:10px;max-width:150px}}
 /* chart: toolbar depth, glass legend, living range strip */
 #chartCol{background:linear-gradient(180deg,var(--tb-soft),var(--kx-bg) 180px)}
 body.dark #chartCol{background:linear-gradient(180deg,#1e2432,#1c202b 180px)}
