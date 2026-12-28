@@ -21,12 +21,12 @@ IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
 SESSION_OPEN_MIN = 9 * 60 + 15          # 09:15 IST
 SESSION_CLOSE_MIN = 15 * 60 + 30        # 15:30 IST
-TF_SECONDS = {"5m": 300, "15m": 900, "1h": 3600, "1D": 86400, "1W": 604800}
-TF_KITE_INTERVAL = {"5m": "5minute", "15m": "15minute", "1h": "60minute",
+TF_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1D": 86400, "1W": 604800}
+TF_KITE_INTERVAL = {"1m": "minute", "5m": "5minute", "15m": "15minute", "1h": "60minute",
                     "1D": "day", "1W": "day"}
 # Kite historical span caps per request (days), conservative.
-TF_SPAN_DAYS = {"5m": 100, "15m": 200, "1h": 400, "1D": 2000, "1W": 2000}
-TF_HISTORY_DAYS = {"5m": 30, "15m": 60, "1h": 180, "1D": 730, "1W": 730}
+TF_SPAN_DAYS = {"1m": 60, "5m": 100, "15m": 200, "1h": 400, "1D": 2000, "1W": 2000}
+TF_HISTORY_DAYS = {"1m": 7, "5m": 30, "15m": 60, "1h": 180, "1D": 730, "1W": 730}
 
 # symbol -> (exchange, base price for mock, documented token or None)
 SYMBOLS = {
@@ -239,8 +239,8 @@ def mock_bars(symbol: str, tf: str, now: float | None = None) -> list[dict]:
     by every layer above; never presented as real prices."""
     base = SYMBOLS[symbol][1]
     rand = _seeded(symbol, tf)
-    counts = {"5m": 375, "15m": 300, "1h": 280, "1D": 260, "1W": 170}
-    vol = {"5m": .0011, "15m": .0019, "1h": .0036, "1D": .0115, "1W": .026}[tf]
+    counts = {"1m": 375, "5m": 375, "15m": 300, "1h": 280, "1D": 260, "1W": 170}
+    vol = {"1m": .0006, "5m": .0011, "15m": .0019, "1h": .0036, "1D": .0115, "1W": .026}[tf]
     now = now or time.time()
     times, t = [], bucket_start(now, tf)
     step = TF_SECONDS[tf]
