@@ -1,3 +1,18 @@
+## 2026.12.28-monday167 — refresh par purana page nahi, khud taaza load (28 Dec 2026)
+Vansh: "refresh agar krdo toh saala wapas se purana jo tune daal
+rkha tha wohi aajata hai". Jad: backend sirf akela
+"Cache-Control: no-store" bhejta tha (Pragma/Expires nahi), aur
+page khud backend se version mila kar jaanchta hi nahi tha —
+browser cache/back-forward cache se purana page laut aaye toh
+wohi chalta rehta tha. Ab: har jawab (page, data, stream, login
+page) sakht no-cache headers ke saath (no-store, no-cache,
+must-revalidate, max-age=0 + Pragma + Expires 0) aur version
+header; page shuru hote hi laptop program se version milata hai,
+backend naya aur page purana ho toh cache-bust ke saath khud
+taaza load (ek version par ek koshish, loop nahi); back/forward
+cache se laute toh reload. /api/version ab page+backend version
+sach bolta hai. Manifest har file size+SHA256 match jaancha.
+
 ## 2026.12.28-monday166 — auto-update har 15 minute, saaf banner, saaf version (28 Dec 2026)
 Vansh live din: "koi fark hi nhi rha wahi waisa ka waisa hai, auto
 update toh ho nahi rha hai". Jad mili: update check sirf bat start
