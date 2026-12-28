@@ -1,3 +1,15 @@
+## 2026.12.28-monday175 — refresh/watchlist par purana chart/rates fix (28 Dec 2026)
+Vansh: refresh ke baad CUPID chart purana dikhta tha, watchlist se
+direct kholne par purane rates, sirf search se naye aate the. Jad:
+bars cache hote hi ensureLiveBars laut jata tha, quote sirf missing
+par aata tha, aur kx watchlist quote maangti hi nahi thi (override
+mein gir gaya tha). Fix: chart khulna (refresh, watchlist click,
+search — sab loadSymbol) hamesha taaza quote + bars layega; har
+fetch ka samay yaad, 60s se purana watchlist/search quote khud
+taaza; khula chart har minute taaza. Audit175 15/15 nakli backend
+par (410 -> watchlist click 455.50 -> refresh 470.25). Publish
+parent karega, zip nahi badalni.
+
 ## 2026.12.28-monday174 — Path Quality Pulse chart par display (28 Dec 2026)
 Vansh: "daal de jo indicator tune banaya hai". TPQP (multi-horizon
 signed Kaufman efficiency ratio — Perry Kaufman 1995, naam ke saath —

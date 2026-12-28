@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday174";
+  var PAGE_VERSION = "2026.12.28-monday175";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1651,7 +1651,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday174</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday175</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -7612,11 +7612,11 @@ function loadSymbol(sym,tf){
   $$("#tfSeg button").forEach(b=>b.classList.toggle("active",b.dataset.tf===state.tf));
   $$("#typeSeg button").forEach(b=>b.classList.toggle("active",b.dataset.type===state.type));
   updateDataBadge(); renderChart(true); renderWatchlist(); renderConfluence(); if(state.split.on)renderSplit();
-  if(state.dataSource==="live"){ensureLiveBars(sym,state.tf);
-    if(!liveQuotes[sym])backendFetch("/api/quote?symbols="+encodeURIComponent(sym),{timeout:6000})
-      .then(q=>{if(q&&q.quotes)Object.assign(liveQuotes,q.quotes);
-        Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
-        renderWatchlist();renderSymPrice()}).catch(()=>{})}
+  /* Round 175 (Vansh: refresh/watchlist se purana chart/rates,
+       search se naye): chart khulna = hamesha taaza quote+bars.
+       Pehle bars cache hote hi ensureLiveBars laut jata tha aur
+       quote sirf missing par aata tha — purana hi dikhta rehta. */
+  if(state.dataSource==="live")refreshSymbolFresh(sym,state.tf);
   {const w=$("#chartWrap");w.classList.remove("fadeSwap");void w.offsetWidth;w.classList.add("fadeSwap")}
   renderSymPrice(); refreshNoteBtn();
 }
@@ -11060,16 +11060,64 @@ async function backendFetch(path,opts={}){
     return data;
   }finally{clearTimeout(t)}
 }
+/* Round 175: taazgi ki ghadi. Cache hai iska matlab taaza hai
+   nahi — har fetch ka samay yaad rakho, 60s se purana dobara lao,
+   chart khulne par bina shart taaza lao. */
+const liveBarsAt={},liveQuoteAt={},liveBarsInFlight={};
+const TB_FRESH_MS=60000;
+function tbClearAnalysis(sym){
+  Object.keys(analysisCache).forEach(k=>{
+    if(k.startsWith(sym+"|"))delete analysisCache[k]})}
 async function fetchLiveBars(sym,tf){
-  const data=await backendFetch(`/api/bars?symbol=${sym}&tf=${tf}`);
-  if(Array.isArray(data.bars)&&data.bars.length)
-    liveCache[sym+"|"+tf]=data.bars.slice(-6000); /* bar cache cap: 6,000/symbol/tf */
-  return liveCache[sym+"|"+tf]||null;
+  const key=sym+"|"+tf;
+  if(liveBarsInFlight[key])return liveBarsInFlight[key];
+  liveBarsInFlight[key]=(async()=>{
+    try{
+      const data=await backendFetch(`/api/bars?symbol=${sym}&tf=${tf}`);
+      if(Array.isArray(data.bars)&&data.bars.length){
+        liveCache[key]=data.bars.slice(-6000); /* bar cache cap: 6,000/symbol/tf */
+        liveBarsAt[key]=Date.now();tbClearAnalysis(sym);}
+      return liveCache[key]||null;
+    }finally{delete liveBarsInFlight[key]}
+  })();
+  return liveBarsInFlight[key];
+}
+async function fetchLiveQuotes(syms){
+  const list=[...new Set(syms)].filter(Boolean);
+  if(!list.length)return null;
+  try{
+    const q=await backendFetch("/api/quote?symbols="+
+      list.map(encodeURIComponent).join(","),{timeout:15000});
+    if(q&&q.quotes&&Object.keys(q.quotes).length){
+      Object.assign(liveQuotes,q.quotes);
+      Object.keys(q.quotes).forEach(s=>tbClearAnalysis(s));}
+    return q;
+  }finally{
+    /* koshish ka samay bhi yaad — warna watchlist render har baar
+       quote maang kar loop bana degi; chart click phir bhi force
+       taaza layega. */
+    list.forEach(s=>liveQuoteAt[s]=Date.now());}
+}
+/* Chart khulna (refresh ke baad wala pehla chart, watchlist click,
+   search click — sab loadSymbol se aate hain) hamesha taaza
+   quote + usi candle-size ke bars + daily bars layega. */
+async function refreshSymbolFresh(sym,tf){
+  if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return;
+  const jobs=[fetchLiveQuotes([sym]).catch(()=>null),
+    fetchLiveBars(sym,tf).catch(()=>null)];
+  if(tf!=="1D")jobs.push(fetchLiveBars(sym,"1D").catch(()=>null));
+  await Promise.all(jobs);
+  if(state.symbol===sym&&!state.replay.on){
+    state.bars=DataAdapter.getBars(sym,state.tf);
+    renderChart(true);renderSymPrice();renderConfluence();updateDataBadge();
+  }
+  renderWatchlist();
 }
 async function ensureLiveBars(sym,tf){
-  if(liveCache[sym+"|"+tf]||!liveStatus||liveStatus.login_needed)return;
+  if(!liveStatus||liveStatus.login_needed)return;
+  if(liveCache[sym+"|"+tf]&&
+     Date.now()-(liveBarsAt[sym+"|"+tf]||0)<TB_FRESH_MS)return;
   try{await fetchLiveBars(sym,tf);
-    Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     if(state.symbol===sym&&state.tf===tf&&!state.replay.on){
       state.bars=DataAdapter.getBars(sym,tf);
       renderChart(true);renderSymPrice();renderConfluence();updateDataBadge();
@@ -11085,14 +11133,14 @@ function refreshLiveView(){
 let liveQuoteErrShown=false,shareTotal=0;
 async function ensureLiveQuotes(syms){
   if(state.dataSource!=="live"||!liveStatus||liveStatus.login_needed)return;
-  const missing=[...new Set(syms)].filter(s=>s&&!liveQuotes[s]);
+  /* Round 175: sirf missing nahi — 60s se purana quote bhi taaza,
+     warna watchlist ke rates ghanto purane khade rehte the. */
+  const missing=[...new Set(syms)].filter(s=>s&&
+    (!liveQuotes[s]||Date.now()-(liveQuoteAt[s]||0)>=TB_FRESH_MS));
   if(!missing.length)return;
   try{
-    const q=await backendFetch("/api/quote?symbols="+
-      missing.map(encodeURIComponent).join(","),{timeout:15000});
+    const q=await fetchLiveQuotes(missing);
     if(q&&q.quotes&&Object.keys(q.quotes).length){
-      Object.assign(liveQuotes,q.quotes);
-      Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
       renderWatchlist();renderSymPrice();
       if(document.body.classList.contains("dashOn")&&window.showPage)showPage("dashboard");
     }
@@ -11126,9 +11174,7 @@ async function connectLive(announce=true){
        candles of every share (rate-limited) kept the screen on old
        prices for a minute — that was the 'price update nahi hue' bug. */
     try{
-      const q=await backendFetch("/api/quote?symbols="+
-        allSyms.map(encodeURIComponent).join(","),{timeout:20000});
-      if(q&&q.quotes)liveQuotes=q.quotes;
+      await fetchLiveQuotes(allSyms);
     }catch(e){ensureLiveQuotes(allSyms)}
     Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     renderWatchlist();renderSymPrice();
@@ -11265,6 +11311,7 @@ function startLiveStream(){
       if(!tbInSession(ev.time))return;
       liveLastTick=Date.now();
       if(ev.symbol&&ev.ltp>0){liveQuotes[ev.symbol]={...(liveQuotes[ev.symbol]||{}),ltp:ev.ltp};
+        liveQuoteAt[ev.symbol]=Date.now();
         /* tick aate hi current candle ka close/high/low hilao, har
            timeframe par — bar event ka intezaar nahi. Naya din ho
            toh nayi candle banao; kal ki band candle par aaj ka
@@ -12476,8 +12523,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday174";
-/* TB-BACKEND:2026.12.28-monday174 */
+const TB_VERSION="2026.12.28-monday175";
+/* TB-BACKEND:2026.12.28-monday175 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13796,6 +13843,11 @@ async function tbPollStatus(){
   }
 }
 setInterval(tbPollStatus,30000);
+/* Round 175: khula chart har minute taaza quote+bars — tick stream
+   ruk bhi jaye toh chart purane price par atka nahi rahega. */
+setInterval(()=>{if(state.dataSource==="live"&&liveStatus&&
+    liveStatus.connected&&liveStatus.market_open&&!state.replay.on&&
+    !document.hidden)refreshSymbolFresh(state.symbol,state.tf)},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tbPollStatus()});
 window.addEventListener("focus",tbPollStatus);
 if(!store.get("seenGuide",false))setTimeout(()=>showGuide(0),450);
@@ -14734,6 +14786,10 @@ renderWatchlist=function(){
      :`<div class="kxWlEmpty"><b>${userList?"This list is empty":"No shares in this list"}</b>
        Search above and tap + to add a share. Being in a list alone does not mean buy it — the checks still decide.</div>`}
    </div>`;
+  /* Round 175: kx watchlist quote maangti hi nahi thi (purani
+     renderWatchlist maangti thi, override mein gir gaya) — rates
+     connect ke samay par atke rehte the. 60s se purane taaza. */
+  if(state.dataSource==="live")ensureLiveQuotes(syms);
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
   box.querySelectorAll("[data-flag-filter]").forEach(b=>b.addEventListener("click",()=>{
@@ -14914,10 +14970,10 @@ function paintSearchDrop(hits,v,searching=false){
     b.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){
       e.preventDefault();e.stopPropagation();b.click()}}));
   if(state.dataSource==="live"){
-    const missing=hits.filter(s=>!liveQuotes[s]);
-    if(missing.length)backendFetch("/api/quote?symbols="+missing.map(encodeURIComponent).join(","),{timeout:6000})
-      .then(q=>{if(q&&q.quotes&&Object.keys(q.quotes).some(k=>!liveQuotes[k])){Object.assign(liveQuotes,q.quotes);
-        Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+    const missing=hits.filter(s=>!liveQuotes[s]||
+      Date.now()-(liveQuoteAt[s]||0)>=TB_FRESH_MS);
+    if(missing.length)fetchLiveQuotes(missing)
+      .then(q=>{if(q&&q.quotes&&Object.keys(q.quotes).length){
         if(searchDrop.classList.contains("open"))paintSearchDrop(hits,v)}}).catch(()=>{});
   }
 }
@@ -17333,7 +17389,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday174</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday175</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
