@@ -12,6 +12,9 @@ import queue
 import threading
 import time
 import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +33,80 @@ import updater as updater_engine
 ROOT = Path(__file__).parent
 APP_ROOT = ROOT.parent
 TERMINAL = APP_ROOT / "index.html"
+
+
+# Round 176: News Monitor + Earnings Analyst (reel skills gap).
+# Source: Google News public RSS (no key). Har item par source + time +
+# link feed se hi aata hai; fetch fail ho toh khaali list + wajah —
+# nakli khabar kabhi nahi. Code server.py ke andar hai kyunki nayi
+# backend file auto-update allow-list mein nahi jaati.
+_NEWS_CACHE = {}
+_NEWS_TTL = 15 * 60
+_EARNINGS_WORDS = ("result", "quarterly", "profit", "revenue", "earnings",
+                   "q1", "q2", "q3", "q4", "board meeting", "dividend")
+
+def _fetch_news_rss(query, limit=12):
+    url = ("https://news.google.com/rss/search?q=" +
+           urllib.parse.quote(query) + "&hl=en-IN&gl=IN&ceid=IN:en")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        root = ET.fromstring(r.read())
+    items = []
+    for it in root.iter("item"):
+        title = (it.findtext("title") or "").strip()
+        link = (it.findtext("link") or "").strip()
+        src_el = it.find("source")
+        source = (src_el.text or "").strip() if src_el is not None else ""
+        if source and title.endswith(" - " + source):
+            title = title[:-(len(source) + 3)].strip()
+        when = ""
+        raw = (it.findtext("pubDate") or "").strip()
+        if raw:
+            try:
+                when = parsedate_to_datetime(raw).astimezone(IST).strftime(
+                    "%d %b %Y, %I:%M %p IST")
+            except Exception:
+                when = raw
+        if title and link:
+            items.append({"title": title, "link": link,
+                          "source": source or "Google News", "when": when})
+        if len(items) >= limit:
+            break
+    return items
+
+def news_for(symbol, name="", kind="news"):
+    symbol = (symbol or "").upper().strip()
+    label = (name or symbol).strip()
+    key = (symbol, kind)
+    hit = _NEWS_CACHE.get(key)
+    if hit and time.time() - hit[0] < _NEWS_TTL:
+        return hit[1]
+    if kind == "earnings":
+        query = f'"{label}" quarterly results profit'
+    else:
+        query = f'"{label}" share stock'
+    try:
+        items = _fetch_news_rss(query)
+        if kind == "earnings":
+            items = [i for i in items if any(
+                w in i["title"].lower() for w in _EARNINGS_WORDS)]
+        out = {"symbol": symbol, "kind": kind, "items": items,
+               "note": ("Headlines from Google News RSS, source shown on "
+                        "each item. " +
+                        ("No result headlines found right now — nothing "
+                         "invented. Upcoming result date is not known here."
+                         if kind == "earnings" and not items else
+                         "No headlines found right now — nothing invented."
+                         if not items else
+                         "Open the link to read the full story before "
+                         "acting on it."))}
+    except Exception as e:
+        out = {"symbol": symbol, "kind": kind, "items": [],
+               "note": "News could not be fetched right now (" +
+                       type(e).__name__ + "). Nothing invented — try "
+                       "again in a few minutes."}
+    _NEWS_CACHE[key] = (time.time(), out)
+    return out
 
 # Round 166: update ke baad laptop program khud restart ho — Vansh ko
 # kaali window band karke bat phir chalana na pade. main() ise set
@@ -1338,6 +1415,13 @@ def make_handler(backend: Backend):
                 if path == "/api/search":
                     q = (qs.get("q") or [""])[0]
                     return self._json(backend.search_shares(q))
+                if path in ("/api/news", "/api/earnings"):
+                    sym = (qs.get("symbol") or [""])[0].upper()
+                    if not sym:
+                        return self._json({"error": "name a share first"}, 400)
+                    return self._json(news_for(
+                        sym, (qs.get("name") or [""])[0],
+                        "earnings" if path == "/api/earnings" else "news"))
                 if path == "/api/holdings":
                     return self._json(backend.holdings())
                 if path == "/api/instruments/status":
