@@ -1,3 +1,29 @@
+## 2026.12.28-monday166 — auto-update har 15 minute, saaf banner, saaf version (28 Dec 2026)
+Vansh live din: "koi fark hi nhi rha wahi waisa ka waisa hai, auto
+update toh ho nahi rha hai". Jad mili: update check sirf bat start
+par aur har 6 ghante mein tha, isliye din mein publish hue fix
+laptop tak pahunchte hi nahi the; naya version aaye bhi toh notice
+sirf 4-second toast tha jo kho jaata tha; version number bottom
+right mein chhupa/hidden tha, confirm karna mushkil tha; backend
+badle toh "close and reopen" bolta tha. Ab: check har 15 minute,
+naya version khud aata hai aur backend badla ho toh laptop program
+khud restart hota hai (bat phir chalana nahi padta), screen par
+saaf banner "New version v... is ready — refresh this page to use
+it" Refresh now / Later ke saath tab tak rehta hai jab tak refresh
+na ho, aur version "TradeBrain · v2026.12.28-monday166" bottom
+right mein saaf dikhta hai (gate par bhi bada). Status mein check
+interval aur restart-needed sach bolta hai (restart ke baad purani
+state se jhooth nahi). Manifest har file size+SHA256 match jaancha.
+Audit166 14/14 (banner desktop+phone, version 11px bottom-right
+saaf, Later dismiss, overflow 0, console error 0), backend 208/208
+(7 naye round166 test: 900s interval, periodic restart callback,
+status restart sach, message version+refresh, self-restart spawn,
+banner/version strings, manifest 16/16 size+SHA256), node-check
+67+67, clean-copy GET 200 monday166, status check_interval 900,
+orders 404. Publish parent karega, auto-update se jayega — is
+baar 15 minute ke andar khud pahunchna chahiye, banner dikhe toh
+refresh karna hai.
+
 ## 2026.12.28-monday165 — har share scan, best ranked, 3-4 din rescan (28 Dec 2026)
 Vansh: proper price mil gaye hain toh har share ka kam se kam ek
 baari analysis ho taaki best share nikle, har 3-4 din ya hafte mein

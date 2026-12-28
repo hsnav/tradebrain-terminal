@@ -1603,7 +1603,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday165</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday166</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2747,20 +2747,47 @@ function toast(msg,kind=""){const box=$("#toasts");
   while(box.children.length>=2)box.firstChild.remove();
   const t=document.createElement("div");t.className="toast "+kind;t.textContent=msg;
   box.appendChild(t);setTimeout(()=>t.remove(),4200)}
-/* Round 155: the laptop program updates TradeBrain by itself.
-   Say so once, in plain words; never nag, never mention a zip. */
+/* Round 166: naya version aaye toh saaf banner, 4-second toast nahi —
+   Vansh ko fark dikha hi nahi tha. Banner tab tak rahe jab tak refresh
+   ya Later na dabaye; version number banner mein saaf likha hai. */
 function showUpdateNotice(st){
   try{
-    const u=st&&st.update;if(!u||!u.applied_version)return;
-    const key=u.applied_version+"|"+(u.restart_needed?"restart":"done");
-    if(store.get("updateSeen","")===key)return;
-    store.set("updateSeen",key);
-    if(u.restart_needed)
-      toast("A newer TradeBrain is ready. Close and reopen the laptop program once to finish updating — no zip needed.","warn");
-    else if(u.applied_version!==TB_VERSION)
-      toast("A newer TradeBrain is ready on this laptop — refresh this page to use it. No zip needed.");
-    else
-      toast(u.message||"TradeBrain updated itself to the newest version. No zip needed — your keys and saved data were not touched.");
+    const u=st&&st.update;if(!u)return;
+    const ready=u.applied_version||u.version||"";
+    let bar=document.getElementById("tbUpdateBanner");
+    if(ready&&ready!==TB_VERSION){
+      const key=ready+"|"+(u.restart_needed?"restart":"done");
+      if(store.get("updateBannerDismissed","")===key){if(bar)bar.remove();return}
+      if(!bar){
+        bar=document.createElement("div");bar.id="tbUpdateBanner";
+        bar.setAttribute("role","status");
+        document.body.appendChild(bar);
+      }
+      if(bar.dataset.key!==key){
+        bar.dataset.key=key;
+        const msg=document.createElement("span");
+        msg.textContent=u.restart_needed
+          ?"New version v"+ready+" is ready and the laptop program is restarting itself — refresh this page in a few seconds."
+          :"New version v"+ready+" is ready — refresh this page to use it.";
+        const go=document.createElement("button");
+        go.type="button";go.textContent="Refresh now";
+        go.onclick=()=>location.reload();
+        const later=document.createElement("button");
+        later.type="button";later.className="tbUpdateLater";
+        later.textContent="Later";
+        later.onclick=()=>{store.set("updateBannerDismissed",key);bar.remove()};
+        bar.replaceChildren(msg,go,later);
+      }
+      return;
+    }
+    if(bar)bar.remove();
+    if(u.applied_version&&u.applied_version===TB_VERSION){
+      const key=TB_VERSION+"|done";
+      if(store.get("updateSeen","")!==key){
+        store.set("updateSeen",key);
+        toast("TradeBrain is now on v"+TB_VERSION+".");
+      }
+    }
   }catch(e){}
 }
 let tbModalOpener=null;
@@ -12122,8 +12149,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday165";
-/* TB-BACKEND:2026.12.28-monday165 */
+const TB_VERSION="2026.12.28-monday166";
+/* TB-BACKEND:2026.12.28-monday166 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13262,18 +13289,19 @@ function loqChecklistHtml(){
        <button class="btn" data-loq="reset">Reset saved data…</button></div>`)}
    </div>
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
-   TradeBrain now updates
-   itself. When a newer
-   version is ready, the
-   laptop program brings it
-   in on its own when it
-   starts — no zip to
-   download, no folder to
-   change, and your keys
-   and saved data are never
-   touched. No internet?
-   The version you have
-   simply keeps working.
+    TradeBrain checks for a
+    newer version every
+    15 minutes and brings it
+    in by itself — the laptop
+    program restarts itself
+    too, and a banner on
+    screen tells you to
+    refresh. No zip to
+    download, and your keys
+    and saved data are never
+    touched. The version you
+    are on is written at the
+    bottom right.
    </p>
    <div class="btnRow"><button class="btn" data-loq="update">Check for update now</button></div>
   </div>`;
@@ -13306,7 +13334,7 @@ document.addEventListener("click",e=>{
     b.disabled=true;b.textContent="Checking…";
     backendFetch("/api/update/check",{method:"POST",timeout:30000})
       .then(r=>{toast(r&&r.message?r.message:"TradeBrain is already on the newest version.");
-        if(r&&r.updated&&!r.restart_needed)setTimeout(()=>location.reload(),1600)})
+        if(r&&r.updated)setTimeout(()=>location.reload(),r.restart_needed?4000:1600)})
       .catch(()=>toast("Could not check just now — start the laptop program first. This version keeps working.","warn"))
       .finally(()=>{b.disabled=false;b.textContent="Check for update now"});
   }
@@ -16978,7 +17006,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday166</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -22236,6 +22264,36 @@ body.dark header #livePill{background:#222735;border-color:#2a2f3d}
   #kiteNav button{padding:10px 8px;font-size:13px}
   header{gap:10px}
 }
+</style>
+
+<style>
+/* Round 166: version saaf dikhe taaki Vansh confirm kar sake, aur
+   naya version aaye toh banner saaf dikhe (toast mein kho nahi). */
+#tbVersionMark{display:block!important;opacity:.95!important;
+  font-size:11px!important;font-weight:600;letter-spacing:.02em;
+  bottom:8px!important;right:10px!important;padding:3px 9px!important;
+  border-radius:999px!important;background:rgba(20,24,34,.88)!important;
+  color:#e8edf5!important;backdrop-filter:blur(4px);z-index:450!important;
+  max-width:none!important;white-space:nowrap}
+body:has(#bottom.open) #tbVersionMark,
+body:has(#toasts .toast) #tbVersionMark,
+body:has(.kxTableWrap) #tbVersionMark,
+body:has(#planner.open) #tbVersionMark{display:block!important;opacity:.95!important}
+@media(max-width:900px){#tbVersionMark{bottom:70px!important;font-size:10px!important}}
+#gateVersion{font-size:12px!important;font-weight:600}
+#tbUpdateBanner{position:fixed;left:50%;transform:translateX(-50%);
+  top:64px;z-index:600;display:flex;align-items:center;gap:12px;
+  max-width:min(92vw,720px);padding:12px 16px;border-radius:14px;
+  background:#12261f;color:#eafff5;font-size:14px;font-weight:600;
+  line-height:1.4;box-shadow:0 14px 40px rgba(0,0,0,.38);
+  border:1px solid rgba(8,153,129,.55)}
+#tbUpdateBanner button{flex:none;border:0;border-radius:999px;
+  padding:8px 16px;font:inherit;font-size:13px;font-weight:700;
+  background:#089981;color:#fff;cursor:pointer;min-height:36px}
+#tbUpdateBanner button.tbUpdateLater{background:transparent;color:#bfe9d8;
+  border:1px solid rgba(191,233,216,.5)}
+@media(max-width:900px){#tbUpdateBanner{top:56px;font-size:13px;
+  flex-wrap:wrap;justify-content:center;text-align:center}}
 </style>
 </body>
 </html>
