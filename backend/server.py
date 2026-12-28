@@ -46,7 +46,9 @@ class Backend:
         self.instrument_tokens: dict[str, int] = {}
         self.instruments: list[dict] = []  # full NSE equity master (round 154)
         self.instruments_error = ""  # plain reason, shown on screen (156)
+        self.instruments_loading = False  # round 161: search shows this
         self._instruments_lock = threading.Lock()
+        self._instruments_thread = None
         self.kite: KiteClient | None = None
         self.ticker: KiteTicker | None = None
         self.mock_feed: MockFeed | None = None
@@ -122,6 +124,7 @@ class Backend:
             "market_open": in_session(time.time()),
             "instruments_resolved": len(self.instrument_tokens),
             "instruments_count": len(self.instruments),
+            "instruments_loading": self.instruments_loading,
             "instruments_error": self.instruments_error,
             "symbols": list(SYMBOLS),
             "orders": "off — no order can be placed from here",
@@ -138,6 +141,14 @@ class Backend:
         with self._instruments_lock:
             if self.instruments and not force:
                 return self.instruments
+            self.instruments_loading = True
+            try:
+                return self._load_instruments_locked(force, cache_file=None)
+            finally:
+                self.instruments_loading = False
+
+    def _load_instruments_locked(self, force=False, cache_file=None):
+        if True:
             cache_file = self.cfg.data_dir / "instruments.csv"
             rows, err = [], ""
             fresh = (cache_file.exists()
@@ -158,10 +169,11 @@ class Backend:
                 except Exception:
                     rows = []
             eq = [r for r in rows
-                  if r.get("exchange") == "NSE"
-                  and r.get("segment") == "NSE"
-                  and r.get("instrument_type") == "EQ"
-                  and r.get("tradingsymbol")]
+                  if (r.get("exchange") or "").upper() == "NSE"
+                  and (r.get("instrument_type") or "").upper() == "EQ"
+                  and "INDICES" not in (r.get("segment") or "").upper()
+                  and (r.get("tradingsymbol") or "").strip()
+                  and " " not in (r.get("tradingsymbol") or "").strip()]
             if eq:
                 self.instruments = eq
                 self.instruments_error = ""
@@ -179,6 +191,19 @@ class Backend:
             return self.instruments
 
     def _start_live(self):
+        # Round 161: never block login/startup on the share-list
+        # download (it can take a minute on a home connection and
+        # the page looked dead). Load + ticker start behind scenes;
+        # search answers with a plain loading note meanwhile.
+        th = getattr(self, "_live_thread", None)
+        if th is not None and th.is_alive():
+            return
+        th = threading.Thread(target=self._start_live_now,
+                              name="start-live", daemon=True)
+        self._live_thread = th
+        th.start()
+
+    def _start_live_now(self):
         self._load_instruments()
         if not self.instruments:
             self.ticker_note = self.instruments_error
@@ -189,6 +214,9 @@ class Backend:
         def on_tick(tick):
             sym = token_to_symbol.get(tick["token"])
             if not sym:
+                return
+            # 3:30 ke baad aakhri price freeze; agle din wahi se shuru
+            if not in_session(tick.get("exchange_time") or time.time()):
                 return
             self.last_tick_at = time.time()
             epoch = tick.get("exchange_time") or self.last_tick_at
@@ -230,12 +258,55 @@ class Backend:
     # -- data ----------------------------------------------------------
 
     # -- full-universe search (round 154) ------------------------------
-    def _instrument_rows(self):
+    def ensure_instruments_async(self, force=False):
+        """Round 161: download the full share list in the background
+        so search/login never hang on it."""
+        if (self.instruments and not force) or self.cfg.mock:
+            return
+        th = self._instruments_thread
+        if th is not None and th.is_alive():
+            return
+        th = threading.Thread(target=lambda: self._load_instruments(force=force),
+                              name="instruments", daemon=True)
+        self._instruments_thread = th
+        th.start()
+
+    def _instrument_rows(self, wait=0):
         """NSE equity master rows; from cache file if login has not
-        refreshed it yet this run."""
+        refreshed it yet this run. Round 161: kick the download off
+        in the background and only wait briefly — a search must
+        answer in seconds, with a plain reason if the list is
+        still loading or failed."""
         if self.instruments:
             return self.instruments
-        return self._load_instruments()
+        # fresh cache is instant; use it without a download
+        cache_file = self.cfg.data_dir / "instruments.csv"
+        if cache_file.exists():
+            rows = []
+            try:
+                rows = parse_instruments(cache_file.read_bytes())
+            except Exception:
+                rows = []
+            eq = [r for r in rows
+                  if (r.get("exchange") or "").upper() == "NSE"
+                  and (r.get("instrument_type") or "").upper() == "EQ"
+                  and "INDICES" not in (r.get("segment") or "").upper()
+                  and (r.get("tradingsymbol") or "").strip()
+                  and " " not in (r.get("tradingsymbol") or "").strip()]
+            if len(eq) >= 500:
+                with self._instruments_lock:
+                    if not self.instruments:
+                        self.instruments = eq
+                        self.instruments_error = ""
+                self.ensure_instruments_async(force=True)  # refresh
+                return self.instruments
+        self.ensure_instruments_async()
+        deadline = time.time() + max(0, wait)
+        while time.time() < deadline:
+            if self.instruments:
+                return self.instruments
+            time.sleep(0.1)
+        return self.instruments
 
     def search_shares(self, query, limit=20):
         """Search every NSE share by code or company name. Live mode
@@ -245,28 +316,42 @@ class Backend:
         if len(q) < 1:
             return {"mode": self.mode, "results": []}
         rows = []
+        partial, partial_error = False, ""
         if not self.cfg.mock:
-            master = self._instrument_rows()
+            master = self._instrument_rows(wait=6)
             if not master:
+                # Round 161: never leave search empty/hanging. Show
+                # the built-in shares plus the plain reason the full
+                # list is not here yet; the download keeps retrying
+                # in the background and the next search picks it up.
+                partial = True
                 if not self.connected:
-                    raise KiteError("Zerodha login needed first — after "
-                                    "login every NSE share can be searched",
-                                    status=401, error_type="login_needed")
-                raise KiteError(self.instruments_error or
-                                "the full share list is not loaded yet — "
-                                "tap Reconnect in Data & backup",
-                                status=502, error_type="instruments")
-            seen = set()
-            for r in master:
-                sym = r["tradingsymbol"].strip().upper()
-                if sym in seen:
-                    continue
-                seen.add(sym)
-                nm = universe_engine.NAMES.get(sym) or (
-                    (r.get("name") or sym).title()
-                    if (r.get("name") or "").isupper()
-                    else (r.get("name") or sym))
-                rows.append((sym, nm))
+                    partial_error = ("Zerodha login needed first — after "
+                                     "login every NSE share can be searched")
+                elif self.instruments_loading:
+                    partial_error = ("the full NSE share list is still "
+                                     "downloading from Zerodha — "
+                                     "search again in a few seconds")
+                else:
+                    partial_error = (self.instruments_error or
+                                     "the full share list is not loaded "
+                                     "yet — tap Reconnect in Data & backup")
+                self.ensure_instruments_async()
+                names = universe_engine.NAMES
+                rows = [(s, names.get(s, s)) for s in dict.fromkeys(
+                        list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
+            else:
+                seen = set()
+                for r in master:
+                    sym = r["tradingsymbol"].strip().upper()
+                    if sym in seen:
+                        continue
+                    seen.add(sym)
+                    nm = universe_engine.NAMES.get(sym) or (
+                        (r.get("name") or sym).title()
+                        if (r.get("name") or "").isupper()
+                        else (r.get("name") or sym))
+                    rows.append((sym, nm))
         else:
             names = universe_engine.NAMES
             rows = [(s, names.get(s, s)) for s in dict.fromkeys(
@@ -283,6 +368,8 @@ class Backend:
         hits = [x for x in rows if rank(x) < 9]
         hits.sort(key=lambda x: (rank(x), len(x[0]), x[0]))
         return {"mode": self.mode, "total": len(rows),
+                "partial": partial, "error": partial_error,
+                "loading": self.instruments_loading,
                 "results": [{"symbol": s, "name": n, "exchange": "NSE"}
                             for s, n in hits[:max(1, min(limit, 50))]]}
 

@@ -90,6 +90,11 @@ class KiteClient:
                 ctype = resp.headers.get_content_type()
         except urllib.error.HTTPError as e:
             payload = e.read()
+            if e.headers.get("Content-Encoding") == "gzip":
+                try:
+                    payload = gzip.decompress(payload)
+                except OSError:
+                    pass
             try:
                 err = json.loads(payload)
                 raise KiteError(err.get("message", "Zerodha sent an error"),
@@ -111,17 +116,20 @@ class KiteClient:
         # Round 156: the all-exchange dump is huge and timed out on a
         # home connection, silently leaving only the built-in shares.
         # NSE-only list is far smaller; give it time and one retry.
+        # Round 161: try the NSE dump, then the full dump as a
+        # fallback (filtered to NSE equities by the caller). One
+        # path failing must not leave search with built-in shares.
         last = None
-        for _ in range(2):
+        raw = None
+        for path in ("/instruments/NSE", "/instruments/NSE", "/instruments"):
             try:
-                raw = self._request("GET", "/instruments/NSE", auth=True,
-                                    timeout=90)
+                raw = self._request("GET", path, auth=True, timeout=90)
                 break
             except KiteError as e:
                 last = e
                 if e.status in (401, 403):
                     raise
-        else:
+        if raw is None:
             raise last
         rows = parse_instruments(raw)
         if len(rows) < 500:
