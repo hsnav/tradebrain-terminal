@@ -407,7 +407,7 @@ class Backend:
                                      "yet — tap Reconnect in Data & backup")
                 self.ensure_instruments_async()
                 names = universe_engine.NAMES
-                rows = [(s, names.get(s, s)) for s in dict.fromkeys(
+                rows = [(s, names.get(s, s), None) for s in dict.fromkeys(
                         list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
             else:
                 seen = set()
@@ -420,13 +420,17 @@ class Backend:
                         (r.get("name") or sym).title()
                         if (r.get("name") or "").isupper()
                         else (r.get("name") or sym))
-                    rows.append((sym, nm))
+                    try:
+                        tick = float(r.get("tick_size") or 0) or None
+                    except (TypeError, ValueError):
+                        tick = None
+                    rows.append((sym, nm, tick))
         else:
             names = universe_engine.NAMES
-            rows = [(s, names.get(s, s)) for s in dict.fromkeys(
+            rows = [(s, names.get(s, s), None) for s in dict.fromkeys(
                     list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
         def rank(item):
-            sym, name = item
+            sym, name = item[0], item[1]
             n = name.upper()
             if sym == q: return 0
             if sym.startswith(q): return 1
@@ -439,8 +443,9 @@ class Backend:
         return {"mode": self.mode, "total": len(rows),
                 "partial": partial, "error": partial_error,
                 "loading": self.instruments_loading,
-                "results": [{"symbol": s, "name": n, "exchange": "NSE"}
-                            for s, n in hits[:max(1, min(limit, 50))]]}
+                "results": [{"symbol": s, "name": n, "exchange": "NSE",
+                             **({"tick_size": tick} if tick else {})}
+                            for s, n, tick in hits[:max(1, min(limit, 50))]]}
 
     def ensure_symbol(self, symbol):
         """Make any NSE share from the master work in bars/quote,
@@ -596,9 +601,52 @@ class Backend:
                 return bars
         return self.bars(symbol, "1D")
 
+    def wide_scan(self):
+        """Round 168: poore 10k+ NSE share ek baari chhanto.
+
+        Live: instrument master ke har share ka quote (200/chunk,
+        quote limit 1 req/sec, kul ~1 minute), fir liquid top share
+        pool mein. Test prices mein sirf built-in share hain — wahi
+        chhante hain, ginati sach dikhti hai, 10k ka jhooth nahi.
+        """
+        if self.cfg.mock:
+            names = universe_engine.NAMES
+            syms = list(dict.fromkeys(
+                list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED)))
+            instruments = [{"tradingsymbol": s, "name": names.get(s, s)}
+                           for s in syms]
+            quotes = self.quote(syms)
+        else:
+            if not self.connected:
+                raise KiteError("login needed", status=401,
+                                error_type="login_needed")
+            instruments = self._instrument_rows(wait=30)
+            if not instruments:
+                raise KiteError(
+                    self.instruments_error or
+                    "the full share list is not loaded yet", status=502)
+            syms = [r["tradingsymbol"].strip().upper()
+                    for r in instruments]
+            quotes = self.kite.quote(syms)  # chunked + rate-limited
+        kept, summary = universe_engine.wide_filter(instruments, quotes)
+        self.universe, summary = universe_engine.apply_wide(
+            self.universe, kept, summary)
+        # chhante share bars/quote/chart mein turant chalein
+        tokens = {r["tradingsymbol"].strip().upper():
+                  r.get("instrument_token") for r in instruments}
+        for e in self.universe["wide_pool"]:
+            self.register_symbol(e["symbol"], e["ltp"] or 1000.0)
+            tok = tokens.get(e["symbol"])
+            if tok:
+                try:
+                    self.instrument_tokens[e["symbol"]] = int(tok)
+                except (TypeError, ValueError):
+                    pass
+        self.universe_store.save(self.universe)
+        return summary
+
     def rotate_universe(self, capital=10000):
-        pool = list(dict.fromkeys(universe_engine.CORE
-                                  + self.universe["discovery"]))
+        pool = universe_engine.pool_symbols(self.universe)
         daily = {}
         for s in pool + ["NIFTY"]:
             try:
@@ -616,6 +664,7 @@ class Backend:
         st = universe_engine.scan_status(self.universe)
         st["running"] = bool(self._scan_thread
                              and self._scan_thread.is_alive())
+        st["wide_running"] = st["running"] and st.get("wide_due", False)
         st["error"] = self._scan_error
         return st
 
@@ -623,9 +672,13 @@ class Backend:
         """Har 3-4 din backend khud saare tracked share scan kare.
         Live mein background thread (161 share, Kite limit 3/sec —
         analysis pack hang nahi hona chahiye); test prices mein turant."""
-        if not universe_engine.scan_status(self.universe)["due"]:
+        deep_due = universe_engine.scan_status(self.universe)["due"]
+        wide_due = universe_engine.wide_due(self.universe)
+        if not deep_due and not wide_due:
             return False
         if self.cfg.mock:
+            if wide_due:
+                self.wide_scan()
             self.rotate_universe(capital)
             return True
         if not self.connected:
@@ -635,6 +688,8 @@ class Backend:
                 return False
             def run():
                 try:
+                    if wide_due:
+                        self.wide_scan()  # pehle 10k chhantni, fir gehra
                     self.rotate_universe(capital)
                     self._scan_error = ""
                 except Exception as e:  # scan fail = purani list + wajah screen par

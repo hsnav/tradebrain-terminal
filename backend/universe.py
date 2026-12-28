@@ -335,6 +335,16 @@ MIN_STAY_DAYS = 3                # round 165: scan har 3-4 din, stay bhi utna hi
 REPLACE_GAP = 8                  # challenger must beat incumbent by this
 SCAN_INTERVAL_DAYS = 3           # Vansh 28 Dec: har 3-4 din dobara scan
 RANKED_KEEP = 40                 # ranked list ke upar ke itne share save hote hain
+# Round 168 (Vansh 28 Dec): ek baari poore 10k+ NSE share chhanto —
+# pehle quote/volume se liquid bade share, fir top walon ka gehra
+# analysis. Kite historical limit: 10k share ki history ghanto legi,
+# isliye chhantni quote se (200/chunk, 1 req/sec = ~1 minute).
+WIDE_KEEP = 300                  # chhantni ke baad pool mein itne naye share
+WIDE_INTERVAL_DAYS = 7           # wide chhantni hafte mein ek baari
+WIDE_MIN_TURNOVER = 5_000_000    # aaj ka turnover kam se kam ₹50 lakh
+WIDE_MIN_VOLUME = 25_000         # aaj kam se kam itne share bikey hon
+WIDE_MAX_DAY_RISE = 12.0         # aaj 12% se zyada utha = chase, bahar
+WIDE_MAX_SPREAD_PCT = 1.0        # bid-ask farak 1% se zyada = illiquid
 
 
 def sector_of(symbol, state=None):
@@ -349,7 +359,112 @@ def default_state():
     return {"core": CORE, "discovery": sorted(DISCOVERY_SEED),
             "custom": {}, "active_best": [], "bench": {}, "caution": {},
             "history": [], "last_rotation_at": None,
-            "last_scan": None, "last_ranked": []}
+            "last_scan": None, "last_ranked": [],
+            "wide_pool": [], "wide_scan": None}
+
+
+def pool_symbols(state):
+    """Gehra analysis jin share par hota hai: core + discovery + wide."""
+    wide = [e["symbol"] for e in state.get("wide_pool") or []]
+    return list(dict.fromkeys(CORE + state["discovery"] + wide))
+
+
+def name_of(state, symbol):
+    if symbol in NAMES:
+        return NAMES[symbol]
+    for e in state.get("wide_pool") or []:
+        if e["symbol"] == symbol and e.get("name"):
+            return e["name"]
+    return symbol
+
+
+def wide_due(state, now=None):
+    """Wide chhantni kabhi nahi hui ya hafte se purani = due."""
+    now = now or time.time()
+    at = (state.get("wide_scan") or {}).get("at")
+    return bool(at is None or now >= at + WIDE_INTERVAL_DAYS * 86400)
+
+
+def wide_filter(instruments, quotes, keep=WIDE_KEEP, now=None):
+    """Poore NSE master ko quote/volume se chhanto (round 168).
+
+    instruments: [{tradingsymbol, name, ...}], quotes: {symbol: {ltp,
+    volume, ohlc, depth}}. Kamzor/illiquid bahar, har wajah gini hui.
+    Returns (kept, summary) — kept top `keep` liquid share, score order.
+    Koi profit guarantee nahi; ye sirf pool chhantni hai, buy list nahi.
+    """
+    import math
+    now = now or time.time()
+    rejected = {"no_price": 0, "penny": 0, "illiquid": 0,
+                "wide_spread": 0, "risen_too_fast": 0}
+    rows, seen = [], set()
+    for r in instruments:
+        sym = str(r.get("tradingsymbol") or "").strip().upper()
+        if not sym or sym in seen or " " in sym:
+            continue
+        seen.add(sym)
+        q = quotes.get(sym) or {}
+        ltp = q.get("ltp") or 0
+        if not ltp:
+            rejected["no_price"] += 1
+            continue
+        if ltp < MIN_PRICE:
+            rejected["penny"] += 1
+            continue
+        volume = q.get("volume") or 0
+        turnover = ltp * volume
+        if volume < WIDE_MIN_VOLUME or turnover < WIDE_MIN_TURNOVER:
+            rejected["illiquid"] += 1
+            continue
+        depth = q.get("depth") or {}
+        buy = (depth.get("buy") or [{}])[0].get("price") or 0
+        sell = (depth.get("sell") or [{}])[0].get("price") or 0
+        if buy and sell and sell > buy and \
+                (sell - buy) / ltp * 100 > WIDE_MAX_SPREAD_PCT:
+            rejected["wide_spread"] += 1
+            continue
+        prev_close = (q.get("ohlc") or {}).get("close") or 0
+        day_pct = (ltp / prev_close - 1) * 100 if prev_close else 0.0
+        if day_pct > WIDE_MAX_DAY_RISE:
+            rejected["risen_too_fast"] += 1
+            continue
+        high = (q.get("ohlc") or {}).get("high") or ltp
+        near_high = max(0.0, 1 - (high - ltp) / high) if high else 0
+        # score: turnover sabse bada, fir volume, high ke paas, shaant chaal
+        score = (math.log10(max(turnover, 1)) * 10
+                 + math.log10(max(volume, 1)) * 4
+                 + near_high * 8
+                 - max(0.0, abs(day_pct) - 4))
+        name = NAMES.get(sym) or str(r.get("name") or sym).title()
+        rows.append({"symbol": sym, "name": name,
+                     "ltp": round(ltp, 2), "volume": int(volume),
+                     "turnover": round(turnover),
+                     "day_change_pct": round(day_pct, 2),
+                     "wide_score": round(score, 2),
+                     "why": (f"liquid: ₹{turnover / 1e7:.1f} crore traded "
+                             f"today, {int(volume):,} shares")})
+    rows.sort(key=lambda x: -x["wide_score"])
+    kept = rows[:keep]
+    summary = {"at": now, "total": len(seen),
+               "quoted": len(seen) - rejected["no_price"],
+               "passed": len(rows), "kept": len(kept),
+               "rejected": rejected,
+               "next_wide_at": now + WIDE_INTERVAL_DAYS * 86400,
+               "interval_days": WIDE_INTERVAL_DAYS,
+               "rule": "Wide check only shortlists liquid shares for the "
+                       "deep scan pool. It is not a buy list and no "
+                       "profit is guaranteed."}
+    return kept, summary
+
+
+def apply_wide(state, kept, summary):
+    """Chhante hue share pool mein daalo; bench wale wapas nahi aate."""
+    bench = state.get("bench") or {}
+    state["wide_pool"] = [e for e in kept if e["symbol"] not in bench]
+    summary = {**summary, "kept": len(state["wide_pool"]),
+               "pool_size": len(pool_symbols(state))}
+    state["wide_scan"] = summary
+    return state, summary
 
 
 def scan_status(state, now=None):
@@ -357,11 +472,14 @@ def scan_status(state, now=None):
     now = now or time.time()
     last = state.get("last_rotation_at")
     nxt = (last + SCAN_INTERVAL_DAYS * 86400) if last else None
+    wide = state.get("wide_scan")
     return {"last_scan_at": last, "next_scan_at": nxt,
             "interval_days": SCAN_INTERVAL_DAYS,
             "due": bool(last is None or now >= nxt),
             "scanned": (state.get("last_scan") or {}).get("scanned"),
-            "eligible": (state.get("last_scan") or {}).get("eligible")}
+            "eligible": (state.get("last_scan") or {}).get("eligible"),
+            "wide": wide, "wide_due": wide_due(state, now),
+            "pool_size": len(pool_symbols(state))}
 
 
 def _plan_view(symbol, bars, nifty, capital):
@@ -539,7 +657,7 @@ def rotate(state, bars_by_symbol, capital=10000, now=None, max_active=MAX_ACTIVE
     Returns (new_state, report). Core names compete too but are never deleted."""
     now = now or time.time()
     nifty = bars_by_symbol.get("NIFTY")
-    pool = list(dict.fromkeys(CORE + state["discovery"]))
+    pool = pool_symbols(state)
     scored = []
     for symbol in pool:
         bars = bars_by_symbol.get(symbol) or []
@@ -621,7 +739,7 @@ def rotate(state, bars_by_symbol, capital=10000, now=None, max_active=MAX_ACTIVE
     state["active_best"] = [
         {"symbol": c["symbol"], "score": c["score"], "parts": c["parts"],
          "sector": sector_of(c["symbol"], state),
-         "name": NAMES.get(c["symbol"], c["symbol"]),
+         "name": name_of(state, c["symbol"]),
          "last_close": c.get("last_close"),
          "net_rr": c.get("net_rr"), "plan_verdict": c.get("plan_verdict"),
          "engine": c.get("engine"), "entry": c.get("entry"),
@@ -635,7 +753,7 @@ def rotate(state, bars_by_symbol, capital=10000, now=None, max_active=MAX_ACTIVE
     for rank, s in enumerate(scored, 1):
         ranked_rows.append({
             "rank": rank, "symbol": s["symbol"],
-            "name": NAMES.get(s["symbol"], s["symbol"]),
+            "name": name_of(state, s["symbol"]),
             "sector": sector_of(s["symbol"], state),
             "score": s["score"], "parts": s.get("parts") or {},
             "rejects": s.get("rejects") or [], "flags": s.get("flags") or [],
@@ -677,9 +795,12 @@ def universe_summary(state, now=None):
             "caution": state["caution"], "custom": state["custom"],
             "last_rotation_at": state["last_rotation_at"],
             "scan": scan_status(state, now),
+            "wide_pool": state.get("wide_pool") or [],
+            "wide_scan": state.get("wide_scan"),
             "last_scan": state.get("last_scan"),
             "ranked": state.get("last_ranked") or [],
-            "tiers_note": "Core always tracked · every tracked share scanned "
+            "tiers_note": "Core always tracked · wide check shortlists liquid "
+                          "shares from the full NSE list · every pool share scanned "
                           "every 3-4 days · Active Best (max 20) eligible for "
                           "setups · Bench dropped with reason, can re-enter. "
                           "Best list != buy list. No profit is guaranteed."}
