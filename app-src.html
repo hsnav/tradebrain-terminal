@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday175";
+  var PAGE_VERSION = "2026.12.28-monday177";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1651,7 +1651,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday175</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday177</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -7123,7 +7123,7 @@ function openPlanner(side,prefill){
     </div>
     <div class="planOut" id="plOut"></div><div class="checkList" id="plCheck"></div>
     <div class="btnRow">
-      <button class="btn" id="plClose">Close</button>
+      <button class="btn" id="plClose">Cancel plan</button>
       <button class="btn" id="plPaper">Practice trade</button>
       <button class="btn" id="plCopy">Copy plan</button>
       <button class="btn primary" id="plDraw">Show on chart</button>
@@ -7198,7 +7198,9 @@ function openPlanner(side,prefill){
     $("#plStop").value=(entry-dir*k*a.atr).toFixed(2);
     $("#plTarget").value=(entry+dir*k*a.atr*1.8).toFixed(2);update();
     toast(`Exit distance set (${k===1?"tight":k===1.5?"normal":"wide"}) — target moved so reward vs risk stays 1:1.8.`)});update();
-  $("#plClose").onclick=()=>{el.classList.remove("open");setTool("cursor")};
+  $("#plClose").onclick=()=>{el.classList.remove("open");setTool("cursor");
+    if(planLines.length){planLines=[];renderDrawings()}
+    toast(state.symbol+" plan cancelled — nothing saved, no order placed.")};
   $("#plDraw").onclick=()=>{const{v}=update();
     planLines=[
       {price:v.entry,color:"#e9edea",lineWidth:1,lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:true,title:"Buy"},
@@ -8655,6 +8657,76 @@ function setupCard(s,src){
      <button class="rbtn" data-an-chart="${s.symbol}">See on chart</button>
    </div></div>`;
 }
+
+/* Round 177: Vansh chart khol ke Analyse dabata tha umeed mein ki usi
+   share ka analysis aayega, lekin screen seedha best-shares list se
+   shuru hoti thi. Ab khule share ka analysis sabse pehle, best list
+   uske baad alag heading ke saath. */
+function currentShareAnalysisHtml(){
+  const sym=state.symbol;
+  if(!sym||!META[sym])return"";
+  let a=null,g=null;
+  try{a=analyseSymbol(sym);g=unifiedGate(sym,a)}catch(e){}
+  if(!a||!g)return"";
+  const ready=g.pass&&g.netRR>=1.8-1e-9;
+  const almost=g.pass&&g.netRR<1.8-1e-9;
+  const verdict=ready?'<span class="verdict setup">Ready</span>'
+    :almost?'<span class="verdict almost">Almost ready — charges eat the gain</span>'
+    :'<span class="verdict no">No trade</span>';
+  const openPlan=lcPlans().find(p=>p.symbol===sym&&["IDEA","APPROVED","ACTIVE"].includes(p.state));
+  const openPaperTrade=state.paper.find(p=>p.symbol===sym&&p.status==="open");
+  return`<div class="card deskCard" id="curShareAnalysis" style="margin-bottom:14px">
+   <h3>Analysis of ${esc(sym)} — the share you opened ${verdict}
+     <span class="srcBadge">${esc(priceSourceLabel(DataAdapter.mode(sym)))}</span></h3>
+   <p>${esc(META[sym].name)} · ${esc(META[sym].sector)} · price now <b>₹${fmt(a.last.close)}</b>
+     · our score <b>${a.score}/100</b> (needs 65) · price direction ${a.parts.trend}/30
+     · speed meter (RSI) ${a.rsi.toFixed(0)}</p>
+   <div class="lv">
+     <div><span>Buy near</span><b>₹${fmt(a.entry)}</b></div>
+     <div><span>Exit if wrong</span><b class="down">₹${fmt(a.stop)}</b></div>
+     <div><span>Target</span><b class="up">₹${fmt(a.target)}</b></div>
+     <div><span>Gain vs risk after charges</span><b>${g.qty<1?"0 shares fit your money size":"1:"+g.netRR.toFixed(2)+" · "+g.qty+" share"+(g.qty===1?"":"s")}</b></div>
+   </div>
+   ${ready?`<p>Passes every check, charges included. You still approve and place any order yourself in Kite — no profit is promised.</p>`
+     :almost?`<p class="warn">Passes the checks before charges, but ${esc(netShortText(g.netRR))}. Treat it as not ready yet.</p>`
+     :`<p class="warn"><b>Why no trade:</b> ${esc(g.failed.join("; "))}.</p>`}
+   <div class="btnRow">
+     <button class="rbtn" id="curPlanBtn">Plan this share</button>
+     <button class="rbtn" id="curChartBtn">Back to chart</button>
+     ${openPlan?`<button class="rbtn" id="curCancelPlanBtn">Cancel ${esc(sym)} plan</button>`:""}
+     ${openPaperTrade?`<button class="rbtn" id="curCancelPaperBtn">Cancel ${esc(sym)} practice trade</button>`:""}
+   </div></div>
+   <h3 style="margin:4px 0 10px">Best shares today — other shares, ranked separately</h3>`;
+}
+function wireCurrentShareAnalysis(){
+  const sym=state.symbol;
+  const plan=$("#curPlanBtn");
+  if(plan)plan.onclick=()=>{let a=null;try{a=analyseSymbol(sym)}catch(e){}
+    if(window.innerWidth<=900)closeSheets();
+    openPlanner("long",a?{entry:a.entry,stop:a.stop,target:a.target}:undefined)};
+  const chart=$("#curChartBtn");
+  if(chart)chart.onclick=()=>{if(window.innerWidth<=900)closeSheets()};
+  const cp=$("#curCancelPlanBtn");
+  if(cp)cp.onclick=()=>{
+    const p=lcPlans().find(x=>x.symbol===sym&&["IDEA","APPROVED","ACTIVE"].includes(x.state));
+    if(!p)return;
+    if(p.state==="ACTIVE"){openTab("plans",true);
+      toast(sym+" plan is running — finish or cancel it from My plans so the result is recorded honestly.","warn");return}
+    if(!confirm("Cancel the "+sym+" plan? It will be dropped and no trade will start from it."))return;
+    lcTransition(p.id,"expire");toast(sym+" plan cancelled.");
+    if(activeTab==="analysis")renderAnalysis()};
+  const ct=$("#curCancelPaperBtn");
+  if(ct)ct.onclick=()=>{
+    const t=state.paper.find(x=>x.symbol===sym&&x.status==="open");
+    if(!t)return;
+    if(!confirm("Cancel the "+sym+" practice trade at the price shown now?"))return;
+    t.status="closed";t.exit=currentPrice(sym);t.note="cancelled by hand";
+    t.closedAt=new Date().toISOString();
+    store.set("paper",state.paper);updateBadges();
+    toast(sym+" practice trade cancelled at ₹"+fmt(t.exit)+".");
+    if(activeTab==="analysis")renderAnalysis()};
+}
+
 function paintAnalysis(p){
   analysisPack=p;
   const srcRaw=String(p.source||"").toUpperCase();
@@ -8662,7 +8734,7 @@ function paintAnalysis(p){
   const def=p.regime.label==="DEFENSIVE"||p.regime.label==="NO_TRADE_BIAS";
   const all=[...(p.setups_passing_gates||[]),...(p.watch_setups||[])];
   $("#bottomBody").innerHTML=`
-   <div class="deskHead"><div><h3>Analysis — best shares today</h3>
+   <div class="deskHead"><div><h3>Analysis</h3>
     <p>${esc(p.honesty)}</p></div>
     <div class="deskActions">
       <button class="rbtn" id="anFetch" title="Needs TradeBrain running on your laptop (start-tradebrain.bat)">Load laptop analysis</button>
@@ -8670,6 +8742,7 @@ function paintAnalysis(p){
       <button class="rbtn" id="anCopyMd">Copy morning brief</button>
       <button class="rbtn" id="anPrint">Print</button>
     </div></div>
+   ${currentShareAnalysisHtml()}
    <div class="regimeBanner ${def?"def":""}">
      <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
@@ -8712,6 +8785,7 @@ function paintAnalysis(p){
     </tbody></table></div>
     <p class="deskNote">Tap our score for its breakdown, tap a share card for the chart with buy/exit/target drawn.
     Outside research still needed before any call: ${(p.outside_research_still_needed||[]).map(esc).join("; ")}.</p></div>`;
+  wireCurrentShareAnalysis();
   const findSetup=sym=>all.find(s=>s.symbol===sym);
   const copy=async(text,msg)=>{try{await navigator.clipboard.writeText(text);toast(msg)}
     catch(e){download("tradebrain-analysis.txt",text,"text/plain");toast("Copy blocked here — downloaded instead.","warn")}};
@@ -9020,11 +9094,12 @@ function lcPlanCard(p){
    Result/meeting risk: ${esc(p.event_risk)}</p>
    <div class="btnRow">
      ${p.state==="IDEA"?`<button class="rbtn" data-lc="approve">Approve — my yes</button>
-       <button class="rbtn" data-lc="expire">Drop this idea</button>`:""}
+       <button class="rbtn" data-lc="expire">Cancel plan</button>`:""}
      ${p.state==="APPROVED"?`<button class="rbtn" data-lc="activate-paper">Start practice trade</button>
-       <button class="rbtn" data-lc="activate-real">Record my real buy</button>`:""}
+       <button class="rbtn" data-lc="activate-real">Record my real buy</button>
+       <button class="rbtn" data-lc="expire">Cancel plan</button>`:""}
      ${p.state==="ACTIVE"&&!p.partial_done?`<button class="rbtn" data-lc="partial">Sell half</button>`:""}
-     ${p.state==="ACTIVE"?`<button class="rbtn" data-lc="exit">Finish plan…</button>`:""}
+     ${p.state==="ACTIVE"?`<button class="rbtn" data-lc="exit">Cancel / finish trade…</button>`:""}
      <button class="rbtn" data-lc="card">Plan summary</button>
      <button class="rbtn" data-lc="chart">Chart</button>
      <button class="rbtn" data-lc="delete" title="Delete this plan card">Delete plan</button>
@@ -9047,8 +9122,8 @@ function openCallCard(p){
    <div class="btnRow">
      <button class="btn" id="ccCopy">Copy as text</button>
      <button class="btn" id="ccPng">Download picture</button>
-     ${lcPlans().find(x=>x.id===p.id)?"":`<button class="btn primary" id="ccSave">Save as an idea</button>`}
-     <button class="btn" onclick="closeModal()">Close</button>
+     ${lcPlans().find(x=>x.id===p.id)?`<button class="btn" id="ccCancel">Cancel this plan</button>`:`<button class="btn primary" id="ccSave">Save as an idea</button>`}
+     <button class="btn" onclick="closeModal()">${lcPlans().find(x=>x.id===p.id)?"Close":"Cancel — do not save"}</button>
    </div>`);
   const paintWi=()=>{
     const cap=+$("#wiCap").value,risk=+$("#wiRisk").value,shift=+$("#wiShift").value;
@@ -9068,6 +9143,17 @@ function openCallCard(p){
     toast("Plan summary copied — ready to paste anywhere.")}catch(e){
     download(p.symbol+"-plan-summary.txt",lcCallCardText(p),"text/plain")}};
   $("#ccPng").onclick=()=>lcCallCardPng(p);
+  const ccCancel=$("#ccCancel");
+  if(ccCancel)ccCancel.onclick=()=>{
+    const saved=lcPlans().find(x=>x.id===p.id);if(!saved)return;
+    if(saved.state==="ACTIVE"){closeModal();openTab("plans",true);
+      toast(p.symbol+" plan is running — finish or cancel it from My plans so the result is recorded honestly.","warn");return}
+    if(!["IDEA","APPROVED"].includes(saved.state)){
+      toast(p.symbol+" plan is already "+planStateLabel(saved.state).toLowerCase()+" — nothing to cancel.","warn");return}
+    if(!confirm("Cancel the "+p.symbol+" plan? It will be dropped and no trade will start from it."))return;
+    lcTransition(p.id,"expire");closeModal();toast(p.symbol+" plan cancelled.");
+    if(activeTab==="plans")renderPlans();
+    else if(activeTab==="analysis")renderAnalysis()};
   const save=$("#ccSave");
   if(save)save.onclick=()=>{const plans=lcPlans();plans.unshift(p);lcSavePlans(plans);
     lcSync("/api/lifecycle/plan",{setup:{symbol:p.symbol,engine:p.engine,
@@ -9213,8 +9299,10 @@ function renderPlans(){
           if(done)toast(`${p.symbol} plan finished: ${signedInr(done.realised_pnl)} after charges. The review is in My plans.`);
           renderPlans()};
         return}
+      if(act==="expire"&&!confirm("Cancel the "+p.symbol+" plan? It will be dropped and no trade will start from it."))return;
       const done=lcTransition(id,act);
-      if(done)toast(p.symbol+" plan is now "+planStateLabel(done.state).toLowerCase()+".");
+      if(done)toast(act==="expire"?p.symbol+" plan cancelled."
+        :p.symbol+" plan is now "+planStateLabel(done.state).toLowerCase()+".");
       renderPlans();
     }));
   });
@@ -10138,7 +10226,7 @@ function renderPaper(full){
              <option value="0" ${!p.trailMult?"selected":""}>Off</option>
              ${[1,1.5,2,3].map(m=>`<option value="${m}" ${p.trailMult===m?"selected":""}>${m}× daily movement</option>`).join("")}
            </select></label>${ti?`<br>Moving exit ₹${fmt(ti.trail)} · exit now ₹${fmt(ti.eff)} · profit locked ${signedInr(ti.locked)}${ti.hit?' · <span class="trailHit">EXIT REACHED</span>':""}`:""}</div>`})():""}</td>
-       <td>${p.status==="open"?`<button class="rbtn" data-close="${p.id}">${trailInfo(p,now)?.hit?"Close — exit reached":"Close"}</button>`:""}</td></tr>`}).join("")}
+       <td>${p.status==="open"?`<button class="rbtn" data-close="${p.id}">${trailInfo(p,now)?.hit?"Cancel / close — exit reached":"Cancel / close trade"}</button>`:""}</td></tr>`}).join("")}
      </tbody></table></div>`
    :`<div class="empty"><b>No practice trades yet</b>Use the buy/sell plan on the chart, or “Practice” in Find shares.</div>`}`;
   {let dirty=false;open.forEach(p=>{const now=currentPrice(p.symbol),dir=p.side==="long"?1:-1;
@@ -12523,8 +12611,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday175";
-/* TB-BACKEND:2026.12.28-monday175 */
+const TB_VERSION="2026.12.28-monday177";
+/* TB-BACKEND:2026.12.28-monday177 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15279,7 +15367,9 @@ function rowMenu(sym,anchor,opts){
   m.setAttribute("role","menu");m.dataset.forSym=sym;
   m.dataset.forAnchor=String(anchor.dataset.wlMenu||anchor.dataset.rowMenu||anchor.dataset.sdMenu||"");
   const items=[["chart","Chart"],["depth","Buy/sell prices"],["analyse","Analyse"],["plan","Plan"],
-    ["alert","Create alert"],["watch","Add to my list"],["watchPick","Choose a list…"],
+    ["alert","Create alert"],["entry","Alert at entry"],
+    ["news","News"],["results","Results"],
+    ["watch","Add to my list"],["watchPick","Choose a list…"],
     ["tech","Technicals"],["fund","Fundamentals"],["options","Option chain"]];
   if(opts.pinTab){const p=(store.get("pinnedSymbols",{})[opts.pinTab]||[]).includes(sym);
     items.splice(5,0,["pin",p?"Unpin from top":"Pin to top"])}
@@ -15319,6 +15409,9 @@ function rowMenu(sym,anchor,opts){
     else if(act==="options"){loadSymbol(sym);setTimeout(()=>chartTab("options"),80)}
     else if(act==="tech"){loadSymbol(sym);setTimeout(()=>chartTab("technicals"),80)}
     else if(act==="fund"){loadSymbol(sym);setTimeout(()=>chartTab("fundamentals"),80)}
+    else if(act==="news"&&window.tbNews)window.tbNews(sym,"news");
+    else if(act==="results"&&window.tbNews)window.tbNews(sym,"earnings");
+    else if(act==="entry"&&window.tbEntryTimer)window.tbEntryTimer(sym);
     else if(act==="watch")addToUserList(sym);
     else if(act==="watchPick"&&window.tbAddToWatchlistChooser)window.tbAddToWatchlistChooser(sym);
     else if(act==="alert"){loadSymbol(sym);setTimeout(()=>{openTab("alerts",true);
@@ -16377,6 +16470,52 @@ function tbAlertAtPrice(rawPrice){
   setTimeout(()=>{const i=q("#ctxAlertPrice");if(i){i.focus();i.select()}},60);
 }
 window.tbAlertAtPrice=tbAlertAtPrice;
+/* Round 176: News Monitor + Earnings Analyst + Entry Timer (reel
+   skills gap). News backend /api/news se aati hai source+time+link ke
+   saath; na mile toh khaali imaandaar, nakli khabar nahi. Entry Timer
+   plan ke buy-near par alert lagata hai, order kabhi nahi. */
+async function tbNews(sym,kind){
+  const name=(typeof META!=="undefined"&&META[sym]&&META[sym].name)||sym;
+  const title=kind==="earnings"?"Results · ":"News · ";
+  openModal(`<h2>${title}${esc(sym)}</h2><p class="muted">Loading headlines…</p>`);
+  let d=null;
+  try{const r=await fetch("/api/"+(kind==="earnings"?"earnings":"news")+
+    "?symbol="+encodeURIComponent(sym)+"&name="+encodeURIComponent(name));
+    d=await r.json()}catch(e){}
+  if(!d||!Array.isArray(d.items)){
+    openModal(`<h2>${title}${esc(sym)}</h2><p>News is only available when the laptop program is running. Nothing invented — open the terminal from your laptop to see headlines with their source.</p><div class="btnRow"><button class="btn" onclick="closeModal()">Close</button></div>`);
+    return}
+  const rows=d.items.map(i=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+    <a href="${esc(i.link)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;font-weight:600">${esc(i.title)}</a>
+    <div class="muted" style="font-size:12px;margin-top:3px">${esc(i.source)}${i.when?" · "+esc(i.when):""}</div></div>`).join("");
+  openModal(`<h2>${title}${esc(sym)}</h2>
+   ${rows||'<p>No headlines found right now — nothing invented.</p>'}
+   <p class="muted" style="font-size:12px;margin-top:10px">${esc(d.note||"")}</p>
+   <div class="btnRow"><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+window.tbNews=tbNews;
+function tbEntryTimer(sym){
+  loadSymbol(sym);
+  setTimeout(()=>{
+    let a=null;try{a=analyseSymbol(sym)}catch(e){}
+    if(!a||!a.setup||!(a.entry>0)){
+      toast("No entry plan for "+sym+" yet — "+((a&&a.reason)||"checks do not pass")+". No alert set.","warn");return}
+    const bars=visible(),last=bars[bars.length-1];
+    const price=+a.entry.toFixed(2);
+    const type=last&&price>=last.close?"priceAbove":"priceBelow";
+    if((state.alerts||[]).some(x=>x.symbol===sym&&x.type===type&&Math.abs(x.value-price)<0.001)){
+      toast("Entry alert already set for "+sym+" at ₹"+fmt(price)+".","warn");return}
+    state.alerts.unshift({id:Date.now(),symbol:sym,type,value:price,
+      repeat:false,lastFiredBar:null});
+    store.set("alerts",state.alerts);updateBadges();renderDrawings();
+    toast("Entry timer set: "+sym+" alert at buy-near ₹"+fmt(price)+
+      " (exit if wrong ₹"+fmt(a.stop)+", first target ₹"+fmt(a.target)+
+      "). Alert only — order you place yourself in Kite.");
+    checkAlerts();
+  },120);
+}
+window.tbEntryTimer=tbEntryTimer;
+
 /* context menu on chart: alert at clicked price / reset / refresh / copy price / remove indicator / settings */
 chartWrap.addEventListener("contextmenu",e=>{
   /* legend sits over the chart and expands on hover — right-click there
@@ -17389,7 +17528,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday175</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday177</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

@@ -1,3 +1,27 @@
+## 2026.12.28-monday177 — Analyse pehle khule share ka + cancel har jagah (28 Dec 2026)
+Vansh: chart khol ke Analyse dabao toh umeed usi share ke analysis ki,
+lekin baaki best shares ka aata tha; buy/sell scene mein trade cancel
+ka option nahi tha. Fix: Analyse ke sabse upar khule share ka apna
+analysis (score, Ready/Almost ready/No trade charges ke baad, buy/
+exit/target, fail wajah), uske baad "Best shares today — other
+shares" alag. Cancel har jagah: analysis par Cancel plan / Cancel
+practice trade, My plans mein idea+approved dono par Cancel plan
+(approved par pehle tha hi nahi), running par Cancel/finish trade,
+planner par Cancel plan (lines bhi saaf), practice book par Cancel/
+close trade, plan summary par Cancel this plan. Audit177 13/13.
+Publish parent karega, zip nahi badalni.
+
+## 2026.12.28-monday176 — reel skills gap: News, Results, Entry Timer (28 Dec 2026)
+Vansh ne reel bheja (11 AI skills), bola jo humare paas nahi woh daal.
+Pehle se tha: scanner, exit plan, backtest, risk, budget, alerts.
+Nahi joda: Order Executor (order Vansh khud Kite mein lagata hai),
+Pelosi Tracker (US, India ke liye bekaar). Daala: News Monitor
+(Google News RSS, har khabar par source+time+link, na mile toh
+khaali imaandaar), Earnings Analyst (result headlines alag, numbers
+invent nahi), Entry Timer (plan ke buy-near par alert, plan pass na
+ho toh alert nahi). ⋮ menu mein News / Results / Alert at entry.
+Publish parent karega, zip nahi badalni.
+
 ## 2026.12.28-monday175 — refresh/watchlist par purana chart/rates fix (28 Dec 2026)
 Vansh: refresh ke baad CUPID chart purana dikhta tha, watchlist se
 direct kholne par purane rates, sirf search se naye aate the. Jad:
