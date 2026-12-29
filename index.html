@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday195";
+  var PAGE_VERSION = "2026.12.28-monday197";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday195</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday197</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -7624,11 +7624,19 @@ document.addEventListener("fullscreenchange",()=>{
 
 /* position planner */
 let planLines=[], planSide="long";
-function buyCharges(entry,qty){
+function buyCharges(entry,qty,product){
   const buy=entry*qty;
+  if(product==="intraday")return Math.min(20,buy*0.0003)+buy*0.00003
+    +buy*0.0000297+buy*0.000001
+    +0.18*(Math.min(20,buy*0.0003)+buy*0.0000297+buy*0.000001);
   return buy*0.001+buy*0.00015+buy*0.0000297+buy*0.000001
     +0.18*(buy*0.0000297+buy*0.000001);
 }
+/* Round 197: charges category — explicit product wins, INTRADAY
+   category means same-day, old plans without product stay delivery. */
+function lcProduct(r){return r&&r.product==="intraday"?"intraday":
+  r&&r.product==="delivery"?"delivery":
+  r&&r.category==="INTRADAY"?"intraday":"delivery"}
 function trueLoss(entry,stop,qty){
   return qty<1?0:Math.abs(entry-stop)*qty+equityCharges(entry,stop,qty,"delivery").total;
 }
@@ -9506,10 +9514,11 @@ function lcEventRisk(sym){
 }
 function lcMakePlan(s,src,regime){
   const qty=Math.max(s.qty||0,0);
-  const maxLoss=qty*(s.entry-s.stop)+equityCharges(s.entry,s.stop,Math.max(qty,1),"delivery").total;
+  const product=lcProduct(s);
+  const maxLoss=qty*(s.entry-s.stop)+equityCharges(s.entry,s.stop,Math.max(qty,1),product).total;
   const ev=lcEventRisk(s.symbol);
   return{id:"plan-"+Date.now().toString(36)+"-"+s.symbol,symbol:s.symbol,
-    engine:s.engine,category:s.category||"SWING",state:"IDEA",
+    engine:s.engine,category:s.category||"SWING",product,state:"IDEA",
     entry:s.entry,entry_zone:s.entry_zone||[s.entry*0.998,s.entry*1.004],
     trigger:s.trigger||s.entry,stop:s.stop,target1:s.target,
     target2:s.target+(s.target-s.entry),qty,capital_needed:qty*s.entry,
@@ -9519,7 +9528,7 @@ function lcMakePlan(s,src,regime){
     created_at:new Date().toISOString(),history:[{state:"IDEA",at:new Date().toISOString()}],
     mode:null,fill_price:null,best_price:null,effective_stop:s.stop,
     partial_done:false,realised_pnl:0,exit_price:null,exit_reason:null,
-    mistake_tag:null,max_sessions:(s.category==="POSITIONAL"?30:10)};
+    mistake_tag:null,max_sessions:(s.category==="POSITIONAL"?30:s.category==="INTRADAY"?1:10)};
 }
 function lcMarkPrice(sym){
   if(META[sym]){const a=analyseSymbol(sym);return{price:a.last.close,atr:a.atr,
@@ -9608,14 +9617,32 @@ function lcTransition(id,action,kw={}){
     p.state="APPROVED";p.approved_at=now;
     p.approval_note="your yes recorded here — no order placed";}
   else if(action==="activate"){if(p.state!=="APPROVED")return bad();
-    p.state="ACTIVE";p.fill_price=kw.fill_price||p.entry;
-    p.qty=kw.qty||p.qty;p.mode=kw.mode||"paper";p.activated_at=now;
+    /* Round 196: quantity guard — true risk/capital at the actual fill
+       must fit the plan's own limits, same rule as the backend. */
+    const fill=Number(kw.fill_price||p.entry);
+    const qty=kw.qty==null||kw.qty===""?p.qty:Number(kw.qty);
+    if(!Number.isInteger(qty)||qty<1){toast("Shares must be a whole number, at least 1.","warn");return null}
+    if(!(fill>p.stop)){toast("Buy price is at or below the exit-if-wrong price — this plan is already wrong at that price.","warn");return null}
+    const product=lcProduct(p);p.product=product;
+    const chargesStop=equityCharges(fill,p.stop,qty,product).total;
+    const trueMaxLoss=(fill-p.stop)*qty+chargesStop;
+    const trueCapital=qty*fill+buyCharges(fill,qty,product);
+    const planCapital=(p.capital_needed||0)+buyCharges(p.entry,p.qty,product);
+    if(p.max_loss_inr&&trueMaxLoss>p.max_loss_inr+0.01){
+      toast(`${qty} shares would risk ₹${fmt(trueMaxLoss)} — this plan allows at most ₹${fmt(p.max_loss_inr)}. Record fewer shares or make a new plan.`,"warn");return null}
+    if(p.capital_needed&&trueCapital>planCapital+0.01){
+      toast(`${qty} shares need ₹${fmt(trueCapital)} including buy charges — this plan set aside ₹${fmt(planCapital)}. Record fewer shares or make a new plan.`,"warn");return null}
+    p.state="ACTIVE";p.fill_price=fill;
+    p.qty=qty;p.mode=kw.mode||"paper";p.activated_at=now;
+    p.max_loss_inr=Math.round(trueMaxLoss*100)/100;
+    p.charges_at_stop_inr=Math.round(chargesStop*100)/100;
+    p.capital_needed=Math.round(qty*fill*100)/100;
     p.best_price=p.fill_price;p.effective_stop=p.stop;}
   else if(action==="partial"){if(p.state!=="ACTIVE"||p.partial_done)return bad();
     const price=kw.price||lcMark(p).price||p.target1;
     const bookQty=Math.max(1,Math.floor(p.qty/2));
     p.realised_pnl=(p.realised_pnl||0)+(price-(p.fill_price||p.entry))*bookQty
-      -equityCharges(p.fill_price||p.entry,price,bookQty,"delivery").total;
+      -equityCharges(p.fill_price||p.entry,price,bookQty,lcProduct(p)).total;
     p.qty-=bookQty;p.partial_done=true;
     p.effective_stop=Math.max(p.effective_stop||p.stop,p.fill_price||p.entry);
     p.partial_at=now;p.partial_price=price;p.partial_qty=bookQty;}
@@ -9623,7 +9650,7 @@ function lcTransition(id,action,kw={}){
     const price=kw.price||lcMark(p).price||p.entry;
     const entry=p.fill_price||p.entry;
     const gross=(price-entry)*p.qty;
-    const charges=p.state==="ACTIVE"?equityCharges(entry,price,p.qty,"delivery").total:0;
+    const charges=p.state==="ACTIVE"?equityCharges(entry,price,p.qty,lcProduct(p)).total:0;
     p.realised_pnl=(p.realised_pnl||0)+gross-charges;
     p.exit_price=price;p.exit_reason=kw.reason||"manual";
     p.mistake_tag=kw.tag||"Clean";p.exited_at=now;p.state="EXITED";
@@ -9636,14 +9663,15 @@ function lcTransition(id,action,kw={}){
   lcSync("/api/lifecycle/transition",{id:p.id,action,...kw});
   return p;
 }
-function lcWhatIf(entry,stop,target,capital,riskPct,shiftPct){
+function lcWhatIf(entry,stop,target,capital,riskPct,shiftPct,product){
+  product=product==="intraday"?"intraday":"delivery";
   const e=entry*(1+shiftPct/100);
   const riskPerShare=Math.max(e-stop,1e-9);
   const qty=Math.max(0,Math.min(Math.floor(capital*riskPct/100/riskPerShare),
     Math.floor(capital/e)));
-  const chT=equityCharges(e,target,Math.max(qty,1),"delivery").total;
-  const chS=equityCharges(e,stop,Math.max(qty,1),"delivery").total;
-  return{entry:e,qty,capital_needed:qty*e,risk_per_share:riskPerShare,
+  const chT=equityCharges(e,target,Math.max(qty,1),product).total;
+  const chS=equityCharges(e,stop,Math.max(qty,1),product).total;
+  return{entry:e,product,qty,capital_needed:qty*e,risk_per_share:riskPerShare,
     max_loss:qty?qty*(e-stop)+chS:0,
     net_rr:qty?((target-e)*qty-chT)/Math.max((e-stop)*qty+chS,1e-9):0,
     breakeven_move_pct:qty?chT/(qty*e)*100:0};
@@ -13377,8 +13405,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday195";
-/* TB-BACKEND:2026.12.28-monday195 */
+const TB_VERSION="2026.12.28-monday197";
+/* TB-BACKEND:2026.12.28-monday197 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18468,7 +18496,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday195</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday197</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

@@ -1,3 +1,26 @@
+## 2026.12.28-monday197 — Lifecycle charges sahi product category se (29 Dec 2026)
+External audit defect 14: create_call_card/transition/mark_plan/what_if
+equity_charges() bina product bulate the — same-day (intraday) record
+par bhi delivery charges (STT dono side + DP ₹15.93), category
+INTRADAY chup-chaap SWING ban jati thi, product field tha hi nahi.
+Fix master prompt pehle (qa-round197-2026-12-29/MASTER-PROMPT-197.md):
+plan mein product record (explicit product jeete, INTRADAY category =
+same-day, baaki/purane plan = delivery), har charges hisaab sahi
+product se, mark mein charges-if-exit-now + net unrealised, what-if
+product parameter, frontend mirror lcProduct/buyCharges/lcWhatIf.
+Saboot: entry 100 stop 90 qty 10 charges_at_stop delivery ₹18.05,
+intraday ₹1.00; exit 110 par net ₹81.74 vs ₹98.88.
+
+## 2026.12.28-monday196 — Activate par quantity guard, plan risk/capital se zyada reject (29 Dec 2026)
+External audit defect 12: activate par qty unrestricted thi —
+10 share / ₹118.05 max-loss wala plan qty 1000 record kar leta tha,
+capital ₹1,00,000 par max_loss_inr purana ₹118.05 hi rehta tha.
+Fix master prompt pehle (qa-round196-2026-12-29/MASTER-PROMPT-196.md):
+asli max loss aur capital actual fill par dobara gin kar plan ki
+limit se zyada ho toh plain error ke saath reject (dono number
+likhe), accept ho toh max_loss/charges/capital recalc. Frontend
+mirror mein bhi wahi guard.
+
 ## 2026.12.28-monday195 — What-if quantity charges samet, max loss risk ke andar (29 Dec 2026)
 External audit defect 13: what_if() quantity gross price gap se
 nikaalta tha, charges baad mein judte the — ₹100 risk limit par
