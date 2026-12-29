@@ -1,3 +1,12 @@
+## 2026.12.28-monday195 — What-if quantity charges samet, max loss risk ke andar (29 Dec 2026)
+External audit defect 13: what_if() quantity gross price gap se
+nikaalta tha, charges baad mein judte the — ₹100 risk limit par
+max loss ₹109.75–₹120.27 dikh sakta tha. Fix master prompt pehle
+(qa-round195-2026-12-29/MASTER-PROMPT-195.md): quantity ab
+analysis.sized_qty se, true loss charges samet risk budget ke
+andar, capital cap mein buy charges bhi. Numbers: 100/90/130
+qty 10→8, max loss ₹118.05→₹97.63.
+
 ## 2026.12.28-monday194 — Update ke baad program khud chale, press-key band (29 Dec 2026)
 Vansh: update aate hi kaali window mein "Press any key to continue"
 aata tha, Enter dabao toh terminal band, program wapas chalana
