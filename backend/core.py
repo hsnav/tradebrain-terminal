@@ -45,8 +45,12 @@ SYMBOLS = {
     "NIFTY": ("NSE", 26100.0, 256265), "BANKNIFTY": ("NSE", 59800.0, 260105),
     "SENSEX": ("BSE", 81500.0, 265),
 }
-# Kite tradingsymbol for indices differs from our display symbol.
-KITE_SYMBOL = {"NIFTY": "NIFTY", "BANKNIFTY": "BANKNIFTY"}
+# Kite tradingsymbol differs from our display symbol for indices
+# and a few shares. Round 185: HPCL is listed on Zerodha/NSE as
+# HINDPETRO — without this alias its token never resolved and
+# every bars request failed "could not find HPCL".
+KITE_SYMBOL = {"NIFTY": "NIFTY", "BANKNIFTY": "BANKNIFTY",
+               "HPCL": "HINDPETRO"}
 
 
 def load_env_file(path: Path) -> dict:

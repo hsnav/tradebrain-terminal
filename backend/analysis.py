@@ -328,6 +328,52 @@ def data_quality(bars, tf="1D", now=None):
 
 
 # ------------------------------------------------------------ per-symbol analysis
+def horizon_scores(bars, a):
+    """Round 182: three separate /100 scores — intraday, swing,
+    long-term (price trend only, no fundamentals in this feed).
+    Context/ranking only; never the Ready gate."""
+    last, prev = bars[-1], bars[-2] if len(bars) > 1 else bars[-1]
+    chg = a.get("change_pct") or 0.0
+    rng = max(last["high"] - last["low"], 1e-9)
+    range_pos = clamp((last["close"] - last["low"]) / rng, 0, 1)
+    vol_ratio = a.get("vol_ratio") or 1.0
+    rsi = a.get("rsi14") if a.get("rsi14") is not None else 50.0
+    ext = a.get("extension_atr")
+    # intraday: move quality, range position, relative volume,
+    # close-vs-open hold, RSI zone, extension penalty
+    move = clamp(chg / 4.0, -1, 1) * 12.5 + 12.5
+    if chg > 6: move -= min(8.0, (chg - 6) * 1.5)  # chase fade risk
+    intra = (move + range_pos * 20
+             + clamp(vol_ratio / 2.0, 0, 1) * 20
+             + (10 if last["close"] >= last["open"] else 3)
+             + (5 if last["open"] >= prev["close"] else 0)
+             + (10 if 55 <= rsi <= 72 else 6 if 45 <= rsi < 55 else 3 if rsi > 72 else 2)
+             + (10 if ext is None or ext <= 3 else 6 if ext <= 5 else 2 if ext <= 7 else 0))
+    # swing: trend stack, RS20, RSI zone, volume, extension position
+    trend = a.get("trend_pts") or 0  # 0..25
+    rs20 = a.get("rs20")
+    swing = (trend / 25 * 30
+             + (clamp((rs20 + 10) / 20, 0, 1) * 20 if rs20 is not None else 8)
+             + (15 if 45 <= rsi <= 65 else 10 if 65 < rsi <= 72 else 7 if 35 <= rsi < 45 else 3)
+             + clamp(vol_ratio / 1.8, 0, 1) * 15
+             + (20 if ext is not None and -1 <= ext <= 2 else
+                14 if ext is not None and ext <= 4 else
+                7 if ext is not None and ext <= 7 else 2 if ext is not None else 8))
+    # long-term price trend: 200-day, stack, RS60, window high, sanity
+    rs60 = a.get("rs60")
+    from_high = a.get("from_window_high_pct") or -50.0
+    long_term = ((20 if a.get("above_sma200") else 0)
+                 + (15 if a.get("ema20") and a.get("ema50") and a["ema20"] > a["ema50"] else 0)
+                 + trend / 25 * 20
+                 + (clamp((rs60 + 20) / 40, 0, 1) * 20 if rs60 is not None else 8)
+                 + clamp((from_high + 40) / 40, 0, 1) * 15
+                 + _liquidity_pts(a.get("avg_value20") or 0) / 15 * 10)
+    r = lambda v: int(round(clamp(v, 0, 100)))
+    return {"intraday": r(intra), "swing": r(swing), "long_term": r(long_term),
+            "basis": "today's daily candle + daily trend; long-term is price trend only, no company fundamentals"}
+
+
+
 def analyse_symbol(symbol, bars, nifty_bars=None):
     closes = [b["close"] for b in bars]
     i = len(bars) - 1
@@ -356,7 +402,7 @@ def analyse_symbol(symbol, bars, nifty_bars=None):
         trend_pts += 7
     if e20[i] and i >= 5 and e20[i - 5] and e20[i] > e20[i - 5]:
         trend_pts += 5
-    return {
+    out = {
         "symbol": symbol, "sector": SECTORS.get(symbol, "Other"),
         "watch_only": symbol in WATCH_ONLY, "last_close": last["close"],
         "last_bar_time": last["time"],
@@ -383,6 +429,8 @@ def analyse_symbol(symbol, bars, nifty_bars=None):
         "_e20": e20, "_e50": e50, "_sma50": sma50, "_sma200": sma200,
         "_rsi": rsi, "_atr": atr,
     }
+    out["horizon_scores"] = horizon_scores(bars, out)
+    return out
 
 
 def _liquidity_pts(avg_value):
@@ -595,6 +643,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
             "risk_amount": true_loss(entry, stop, qty),
             "breakeven_win_rate": breakeven_win_rate(rr["net_rr"]),
             "extension_atr": a.get("extension_atr"),
+            "horizon_scores": a.get("horizon_scores"),
             "invalidation": f"a daily close below ₹{stop:,.2f} cancels this plan.",
             "reason": reason, "gates": gates, "failed_gates": failed,
             "event_risk": "not checked yet — result/news dates still to check before any call",
@@ -994,6 +1043,7 @@ def build_analysis(bars_by_symbol, bars_by_symbol_tf=None, source="mock",
             "ema20": a["ema20"], "ema50": a["ema50"], "sma200": a["sma200"],
             "rs20": a.get("rs20"), "rs60": a.get("rs60"),
             "extension_atr": a.get("extension_atr"),
+            "horizon_scores": a.get("horizon_scores"),
             "support1": a["support"][0] if a["support"] else None,
             "resistance1": a["resistance"][0] if a["resistance"] else None,
             "from_window_high_pct": a["from_window_high_pct"],

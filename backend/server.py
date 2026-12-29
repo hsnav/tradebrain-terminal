@@ -19,7 +19,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core import (IST, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS, BarBuilder,
+from core import (IST, KITE_SYMBOL, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
+                  BarBuilder,
                   BarCache, Config, MockFeed, TokenStore,
                   expected_last_bucket, in_session, mock_bars)
 from kite import KiteClient, KiteError, KiteTicker, parse_instruments, resolve_tokens
@@ -488,8 +489,11 @@ class Backend:
                         list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
             else:
                 seen = set()
+                alias_of = {v: k for k, v in KITE_SYMBOL.items()}
                 for r in master:
-                    sym = r["tradingsymbol"].strip().upper()
+                    sym = alias_of.get(
+                        r["tradingsymbol"].strip().upper(),
+                        r["tradingsymbol"].strip().upper())
                     if sym in seen:
                         continue
                     seen.add(sym)
@@ -530,8 +534,9 @@ class Backend:
         symbol = str(symbol or "").strip().upper()
         if symbol in SYMBOLS and symbol in self.instrument_tokens:
             return symbol
+        want = KITE_SYMBOL.get(symbol, symbol)
         for r in self._instrument_rows():
-            if r["tradingsymbol"].strip().upper() == symbol:
+            if r["tradingsymbol"].strip().upper() == want:
                 self.register_symbol(symbol)
                 try:
                     self.instrument_tokens[symbol] = int(r["instrument_token"])
@@ -584,6 +589,7 @@ class Backend:
             raise KiteError("login needed", status=401, error_type="login_needed")
         token = self.instrument_tokens.get(symbol)
         if not token:
+            self._instrument_rows(wait=6)
             self.ensure_symbol(symbol)
             token = self.instrument_tokens.get(symbol)
         if not token:
@@ -1311,9 +1317,31 @@ class Backend:
         threading.Thread(target=loop, daemon=True, name="mock-feed").start()
 
 
+# Browser band/refresh/cancel par connection tootna aam baat hai,
+# error nahi — kabhi traceback spam nahi (round 185).
+CLIENT_GONE = (BrokenPipeError, ConnectionResetError,
+               ConnectionAbortedError)
+
+
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import sys as _sys
+        if _sys.exc_info()[0] in CLIENT_GONE:
+            return
+        super().handle_error(request, client_address)
+
+
 def make_handler(backend: Backend):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def handle(self):
+            try:
+                super().handle()
+            except CLIENT_GONE:
+                self.close_connection = True
 
         def log_message(self, fmt, *args):  # never log query strings (tokens)
             path = self.path.split("?")[0]
@@ -1343,23 +1371,29 @@ def make_handler(backend: Backend):
 
         def _json(self, obj, status=200):
             body = json.dumps(obj).encode()
-            self.send_response(status)
-            self._cors()
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self._no_cache()
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(status)
+                self._cors()
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self._no_cache()
+                self.end_headers()
+                self.wfile.write(body)
+            except CLIENT_GONE:
+                self.close_connection = True
 
         def _text(self, text, content_type="text/plain; charset=utf-8"):
             body = text.encode()
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self._no_cache()
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self._no_cache()
+                self.end_headers()
+                self.wfile.write(body)
+            except CLIENT_GONE:
+                self.close_connection = True
 
         def _error(self, e: KiteError):
             self._json({"error": str(e), "error_type": e.error_type}, e.status)
@@ -1546,8 +1580,8 @@ def make_handler(backend: Backend):
                 return self._error(e)
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            except CLIENT_GONE:
+                self.close_connection = True
             except Exception:
                 return self._json({"error": "something went wrong on the laptop program"}, 500)
 
@@ -1704,8 +1738,8 @@ def make_handler(backend: Backend):
                 return self._error(e)
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            except CLIENT_GONE:
+                self.close_connection = True
             except Exception:
                 return self._json({"error": "something went wrong on the laptop program"}, 500)
 
@@ -1713,9 +1747,15 @@ def make_handler(backend: Backend):
             if not TERMINAL.exists():
                 return self._json({"error": "TradeBrain page was not found on the laptop"}, 404)
             body = TERMINAL.read_bytes()
+            try:
+                return self._send_page(body, "text/html; charset=utf-8")
+            except CLIENT_GONE:
+                self.close_connection = True
+
+        def _send_page(self, body, content_type):
             self.send_response(200)
             self._cors()
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self._no_cache()
             self.end_headers()
@@ -1802,7 +1842,8 @@ def main():
     backend = Backend(cfg)
     if cfg.mock:
         backend.start_mock()
-    server = ThreadingHTTPServer(("127.0.0.1", cfg.port), make_handler(backend))
+    server = QuietThreadingHTTPServer(("127.0.0.1", cfg.port),
+                                      make_handler(backend))
     prices = ("test prices (not real)" if backend.mode == "mock"
               else "live prices" if backend.connected else "waiting for login")
     print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
