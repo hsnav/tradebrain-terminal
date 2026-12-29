@@ -1,3 +1,21 @@
+## 2026.12.28-monday189 — Auto-update banner jad-fix (29 Dec 2026)
+Vansh ke laptop par monday181 hi dikh raha tha, banner nahi aaya,
+refresh bhi kar liya. Jad: update check sirf program start par aur
+har 15 minute mein hota tha — page khulna/refresh check trigger hi
+nahi karta tha, isliye monday188 publish (11:26) ke baad 11:29 par
+purani screen bina banner ke thi; check fail ho toh woh record bhi
+nahi hota tha, bilkul chup. Fix: (1) /api/status ab background
+update check chalata hai (60 second throttle) — page khulte/refresh
+par check, banner agle 30-second status poll par; (2) periodic
+check 15 se 5 minute; (3) badi file download ko 20 second + ek
+retry, ek slow download poora update nahi rokega; (4) fail hua
+check state mein record (last_error/last_attempt_at), status mein
+dikhta hai. Test: purani monday181 copy asal files se monday189
+tak khud update, banner state applied_version=monday189, .env
+safe. Publish parent kare — SAARE 16 manifest files publish karna,
+warna purana updater hash-mismatch par ruk sakta hai; zip nahi
+badalni.
+
 ## 2026.12.28-monday188 — Professional trader marking: target + green/red boxes (29 Dec 2026)
 Vansh: professional traders target mark karte hain, candle movement
 ko green/red boxes mein daalke understanding ke saath predict karte
