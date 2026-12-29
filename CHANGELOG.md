@@ -1,3 +1,23 @@
+## 2026.12.28-monday206 — update list par publisher signature (29 Dec 2026)
+External audit defect 2: update-manifest ke SHA-256 usi manifest
+mein the jise verify karna tha — jo manifest badal sakta tha woh
+hash bhi badal deta, publisher ki pehchan thi hi nahi. Index-only
+fallback bhi unsigned screen laga sakta tha.
+Fix master prompt pehle (qa-round206-2026-12-29/MASTER-PROMPT-206.md):
+har manifest par Ed25519 signature lazmi, public key updater mein
+embedded, verify pure-Python RFC 8032 (stdlib only, laptop par naya
+package nahi). Private key sirf publish machine par workspace ke
+bahar (~/.tradebrain-signing/, chmod 600) — repo, zip, pack kahin
+nahi; publish tool key na mile ya galat key ho toh manifest banata
+hi nahi. Unsigned/tampered/doosri-key manifest poora reject, kuch
+nahi badalta; index-only unsigned raasta band, saaf warning.
+Transition: monday205 ka purana updater signed monday206 ko aam
+tareeke se lagayega, uske baad har update signed lazmi.
+Saboot: test_round206 (RFC vector, signed apply, unsigned/tampered/
+wrong-key reject, index-only band, asal manifest embedded key se
+verify, private key repo/zip mein nahi), purane updater tests
+155/166/201 test key se signed manifest par taaza.
+
 ## 2026.12.28-monday205 — live par sample wording gayab (29 Dec 2026)
 External audit defect 4: sample wording conditional rendering par
 tha, runtime verify nahi hua tha. Fake LIVE backend par headless
