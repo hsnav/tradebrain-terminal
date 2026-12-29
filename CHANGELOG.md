@@ -1,3 +1,20 @@
+## 2026.12.28-monday209 — analysis ek panel mein (29 Dec 2026)
+Vansh 23:34 IST: analysis chart par bekaar bikhra, kahin BUY kahin
+SELL. Jad: aakhri 4 Alpha marker + DIV + Demand/Supply marker chart
+par chipke, asli levels/wajah default strip mein nahi (scroll hoti
+ek line, baaki Details ke peeche) — shor dikhta tha, faisla chhupa.
+Fix master prompt pehle (qa-round209-2026-12-29/MASTER-PROMPT-209.md):
+chart ke upar ek analysis panel — verdict chip (Ready / Almost ready
+amber / Not ready / No plan yet), grid cells Trend, Our score /100,
+Buy near, Exit if wrong, First target, Gain vs risk charges ke
+baad, neeche Why ki ek line aur Ceiling/Floor/Alpha meta line.
+Plan pass na ho toh levels "—", wajah saaf. Chart par sirf latest
+Alpha BUY/SELL marker; DIV, zone label, saare score label aur
+reading lines Details mein wapas. Phone par panel 3 column.
+Saboot: audit209 10/10 desktop+phone screenshot (panel cells,
+Almost ready 1:1.04 amber, wajah, Details reading wapas, overflow
+0), test_round209 wiring dono HTML.
+
 ## 2026.12.28-monday208 — Alpha Signals saaf dikhe (29 Dec 2026)
 Vansh 23:32 IST: GainzAlgo reference wala indicator dikh hi nahi
 raha, purane indicators hi dikh rahe; label par "BUY 50" score

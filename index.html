@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday208";
+  var PAGE_VERSION = "2026.12.28-monday209";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday208</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday209</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -5248,11 +5248,11 @@ function renderChartAnalysis(){
       if(!(t0<last.time))t0=bars[0].time;
       bs.setData([{time:t0,value:o.top},{time:last.time,value:o.top}]);
       trendSeries.push(bs);
-      bs.setMarkers([{time:last.time,
+      if(det)bs.setMarkers([{time:last.time,
         position:o.dir>0?"belowBar":"aboveBar",
         color:o.dir>0?"#3ecf8e":"#e0655f",
         shape:o.dir>0?"arrowUp":"arrowDown",
-        text:det?nm+(o.buyPct===null?"":" · Buy "+o.buyPct+"%"):(o.dir>0?"Demand":"Supply")}]);
+        text:nm+(o.buyPct===null?"":" · Buy "+o.buyPct+"%")}]);
     }catch(e){}
     priceLines.push(priceSeries.createPriceLine({price:o.top,color:col+"0.9)",
       lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
@@ -5375,7 +5375,7 @@ function renderChartAnalysis(){
   }
 
   /* Round 190: BUY/SELL signal labels + latest TP/SL lines. */
-  let gainzBit="",alphaBit="";
+  let gainzBit="",alphaBit="",alphaTxt="";
   if(showGz){
     const gz=tbGainzSignals(bars);
     /* Round 208: Alpha ki pehchan uski EMA 9/21/50 lines hain —
@@ -5395,12 +5395,12 @@ function renderChartAnalysis(){
         const ss=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
           priceLineVisible:false,lastValueVisible:false,
           crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-        ss.setData((det?gz.signals:gz.signals.slice(-4)).map(s=>({time:s.time,value:s.entry})));
-        ss.setMarkers((det?gz.signals:gz.signals.slice(-4)).map(s=>({time:s.time,size:2,
+        ss.setData((det?gz.signals:gz.signals.slice(-1)).map(s=>({time:s.time,value:s.entry})));
+        ss.setMarkers((det?gz.signals:gz.signals.slice(-1)).map(s=>({time:s.time,size:2,
           position:s.dir>0?"belowBar":"aboveBar",
           color:s.dir>0?"#3ecf8e":"#e0655f",
           shape:s.dir>0?"arrowUp":"arrowDown",
-          text:(s.dir>0?"BUY":"SELL")+" · score "+s.score})));
+          text:(s.dir>0?"BUY":"SELL")+(det?" · score "+s.score:"")})));
         trendSeries.push(ss);
       }catch(e){}
       const s=gz.latest;
@@ -5420,6 +5420,11 @@ function renderChartAnalysis(){
         " (ATR) · EMA trend filter + RSI "+s.rsi+
         " momentum."+(fresh?"":" That TP/SL is already behind price, so its lines are not drawn.")+" Not part of the Ready check, not a guarantee.</span>";
       const ago=bars.length-1-s.i;
+      alphaTxt="Alpha Signals (display only): <b>"+
+        (s.dir>0?"BUY":"SELL")+" · score "+s.score+"/100</b> · "+
+        (ago<=1?"latest closed candle":ago+" candles ago")+
+        " · TP ₹"+fmt(s.tp)+" · SL ₹"+fmt(s.sl)+
+        (fresh?"":" (old — TP/SL behind price)");
       alphaBit="<span style=\"background:"+(s.dir>0?"rgba(62,207,142,.20)":"rgba(224,101,95,.20)")+
         ";padding:1px 7px;border-radius:4px\"><b>Alpha Signals</b> (GainzAlgo-style) · <b>"+
         (s.dir>0?"BUY":"SELL")+" · score "+s.score+"/100</b> · "+
@@ -5431,6 +5436,10 @@ function renderChartAnalysis(){
         (gz.trendNow||"unclear")+", RSI "+(gz.rsiNow===null?"—":gz.rsiNow)+
         "; label only appears when a closed candle confirms. "+
         "Not part of the Ready check.</span>";
+      alphaTxt="Alpha Signals (display only): <b>"+gz.bias+"</b> · RSI "+
+        (gz.rsiNow===null?"—":gz.rsiNow)+" · "+
+        (gz.bars<52?"needs 52 candles for a label, this chart has "+gz.bars
+          :"no confirmed BUY/SELL label yet");
       alphaBit="<span style=\"background:rgba(127,127,127,.16);padding:1px 7px;border-radius:4px\">"+
         "<b>Alpha Signals</b> (GainzAlgo-style) · <b>"+gz.bias+"</b> · RSI "+
         (gz.rsiNow===null?"—":gz.rsiNow)+" · "+
@@ -5443,7 +5452,7 @@ function renderChartAnalysis(){
   let divBit="";
   if(showDiv){
     const radar=tbDivergenceRadar(bars);
-    if(radar.latest&&radar.latest.count>=2){
+    if(det&&radar.latest&&radar.latest.count>=2){
       try{
         const ds=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
           priceLineVisible:false,lastValueVisible:false,
@@ -5460,51 +5469,74 @@ function renderChartAnalysis(){
     divBit="<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
       tbDivergenceReading(radar)+"</span>";
   }
-  if(!det&&a){ /* round193: default strip ek chhoti line */
-    if(a.setup&&showLv){const m2=planMaths("long",a.entry,a.stop,a.target,state.capital,state.riskPct);
-      const net2=netRRFor(a.entry,a.stop,a.target,Math.max(m2.qty,1));
-      planBit="<span class=\""+(net2>=1.8-1e-9?"crUp":net2>0?"crAmber":"crDn")+"\"><b>"+
-        (net2>=1.8-1e-9?"Ready":net2>0?"Almost ready":"Not ready")+"</b></span> 1:"+net2.toFixed(2)}
-    else if(showLv)planBit="<span>No plan yet</span>"}
+  /* Round 209: analysis ek panel mein — trend, score, buy near,
+     exit, target, gain vs risk, wajah ek jagah. Bikhre label band:
+     chart par sirf latest Alpha marker, baaki Details mein. */
   if(strip){
     const _hs=tbTrendSlope(sw.highs,bars),_ls=tbTrendSlope(sw.lows,bars);
-    const trendTxt=_ls!==null&&_hs!==null?(_ls>0&&_hs>0?"Trend up":_ls<0&&_hs<0?"Trend down":"Trend sideways"):_ls!==null?(_ls>0?"Trend up":"Trend down"):"";
-    const bits=[];
-    if(alphaBit)bits.push(alphaBit); /* round208: Alpha sabse pehle, phone par bhi dikhe */
-    if(trendTxt)bits.push("<b>"+trendTxt+"</b>");
+    const trendTxt=_ls!==null&&_hs!==null?(_ls>0&&_hs>0?"Trend up":_ls<0&&_hs<0?"Trend down":"Trend sideways"):_ls!==null?(_ls>0?"Trend up":"Trend down"):a&&a.tags&&a.tags.includes("UPTREND")?"Trend up":a&&a.tags&&a.tags.includes("WEAK TREND")?"Trend down":a?"Trend sideways":"—";
+    const net=(a&&a.setup)?netRRFor(a.entry,a.stop,a.target,
+      Math.max(planMaths("long",a.entry,a.stop,a.target,
+        state.capital,state.riskPct).qty,1)):null;
+    const verdict=!a||!a.setup?["No plan yet",""]:
+      net>=1.8-1e-9?["Ready","crUp"]:
+      net>0?["Almost ready","crAmber"]:["Not ready","crDn"];
+    const cell=(label,val,cls)=>"<div class=\"crCell\"><span>"+label+
+      "</span><b"+(cls?" class=\""+cls+"\"":"")+">"+val+"</b></div>";
+    const lvl=v=>(a&&a.setup&&showLv)?"₹"+fmt(v):"—";
+    const wajah=!a?"Analysis not ready yet.":
+      !a.setup?esc(a.reason||"Checks do not pass")+
+        ". Levels appear only when a plan passes.":
+      net>=1.8-1e-9?"Score, trend and gain vs risk after charges all pass our checks.":
+      net>0?"Plan forms, but gain vs risk after charges is below our 1.8 rule — not ready yet.":
+      "Charges eat the whole gain — not ready.";
+    const meta=[];
     if(showLv){
-      bits.push(lv.resistance[0]?"Ceiling <b>₹"+
-        fmt(lv.resistance[0].price)+"</b> ("+
-        (pct(lv.resistance[0].price)>=0?"+":"")+
+      meta.push(lv.resistance[0]?"Ceiling <b>₹"+fmt(lv.resistance[0].price)+
+        "</b> ("+(pct(lv.resistance[0].price)>=0?"+":"")+
         pct(lv.resistance[0].price).toFixed(1)+"%)"
         :"Ceiling <b>none above</b> (price at its highs)");
-      bits.push(lv.support[0]?"Floor <b>₹"+
-        fmt(lv.support[0].price)+"</b> ("+
-        pct(lv.support[0].price).toFixed(1)+"%)"
+      meta.push(lv.support[0]?"Floor <b>₹"+fmt(lv.support[0].price)+
+        "</b> ("+pct(lv.support[0].price).toFixed(1)+"%)"
         :"Floor <b>none below</b> (price at its lows)");
     }
-    if(det)bits.push(...dayBits);
-    if(showOb&&det){
-      if(obs.length)obs.forEach(o=>bits.push(
-        "<span style=\"background:"+(o.dir>0?"rgba(62,207,142,.20)":"rgba(224,101,95,.20)")+
-        ";padding:1px 7px;border-radius:4px\">Order block · "+
-        (o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
-        "</b> ("+o.status+(o.buyPct===null?"":" · Buy <b>"+o.buyPct+
-        "%</b> · Sell <b>"+o.sellPct+"%</b>")+")</span>"));
-      else bits.push("<span>Order blocks: <b>no clean zone on this chart</b> — "+
-        "no strong impulse break yet, so nothing is drawn (display only)</span>");
+    if(alphaTxt)meta.push(alphaTxt);
+    if(det){
+      meta.push(...dayBits);
+      if(showOb){
+        if(obs.length)obs.forEach(o=>meta.push("Order block · "+
+          (o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+
+          fmt(o.top)+"</b> ("+o.status+
+          (o.buyPct===null?"":" · Buy <b>"+o.buyPct+"%</b> · Sell <b>"+
+            o.sellPct+"%</b>")+")"));
+        else meta.push("Order blocks: <b>no clean zone on this chart</b> — "+
+          "no strong impulse break yet, so nothing is drawn (display only)");
+      }
+      if(state.tf!=="1D"&&state.tf!=="1W"){const uv=tbUpVolumePct(bars);
+        if(uv!==null)meta.push("Up-volume today <b>"+uv+"%</b>")}
     }
-    if(det&&state.tf!=="1D"&&state.tf!=="1W"){const uv=tbUpVolumePct(bars);
-      if(uv!==null)bits.push("Up-volume today <b>"+uv+"%</b>")}
-    if(a)bits.push("Our score <b>"+a.score+"/100</b>");
     strip.classList.toggle("crDetails",det);
-    strip.innerHTML=bits.join("<span class=\"crDot\">·</span>")+
-      (planBit?"<span class=\"crDot\">·</span>"+planBit:"")+
-      (det?traderBit+gainzBit+divBit+
+    strip.innerHTML="<div class=\"crPanel\">"+
+      "<div class=\"crHead\"><span class=\"crTitle\">Analysis</span>"+
+      "<span class=\"crVerdict "+verdict[1]+"\">"+verdict[0]+"</span>"+
+      "<button type=\"button\" class=\"crMore\" id=\"crMoreBtn\" aria-pressed=\""+
+      det+"\">"+(det?"Hide details":"Details")+"</button></div>"+
+      "<div class=\"crGrid\">"+
+      cell("Trend",trendTxt)+
+      cell("Our score",a?a.score+"/100":"—")+
+      cell("Buy near",lvl(a?a.entry:0))+
+      cell("Exit if wrong",lvl(a?a.stop:0),"crDn")+
+      cell("First target",lvl(a?a.target:0),"crUp")+
+      cell("Gain vs risk",net===null?"—":"1:"+net.toFixed(2),
+        verdict[1])+
+      "</div>"+
+      "<div class=\"crWhy\"><b>Why:</b> "+wajah+"</div>"+
+      (meta.length?"<div class=\"crMeta\">"+
+        meta.join("<span class=\"crDot\"> · </span>")+"</div>":"")+
+      "</div>"+
+      (det?"<div class=\"crExtra\">"+traderBit+gainzBit+divBit+
         (showOb&&obs.length?"<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
-          esc(tbObReading(bars))+"</span>":""):"")+
-      "<button type=\"button\" class=\"crMore\" id=\"crMoreBtn\" aria-pressed=\""+det+"\">"+
-      (det?"Hide details":"Details")+"</button>";
+          esc(tbObReading(bars))+"</span>":"")+"</div>":"");
     const mb=document.getElementById("crMoreBtn");
     if(mb)mb.onclick=()=>{state.chartDetails=!state.chartDetails;
       store.set("chartDetails",state.chartDetails);
@@ -13610,8 +13642,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday208";
-/* TB-BACKEND:2026.12.28-monday208 */
+const TB_VERSION="2026.12.28-monday209";
+/* TB-BACKEND:2026.12.28-monday209 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18707,7 +18739,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday208</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday209</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24012,6 +24044,31 @@ body:has(#planner.open) #tbVersionMark{display:block!important;opacity:.95!impor
 .kxLegRow button{opacity:.4}
 #kxLegend:hover .kxLegRow button,#kxLegend:focus-within .kxLegRow button{opacity:1}
 @media(max-width:900px){#kxLegend{font-size:10px;max-width:122px}}
+</style>
+<style>
+/* Round 209: analysis ek panel mein chart ke upar — grid cells,
+   wajah ek line, koi horizontal scroll nahi. Bikhre label band. */
+#chartRead{display:block;overflow:visible;white-space:normal;
+  padding:7px 12px 8px}
+.crPanel{border-top:1px solid var(--line2,rgba(127,127,127,.3));
+  padding-top:7px}
+.crHead{display:flex;align-items:center;gap:10px}
+.crTitle{font-size:11px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.crVerdict{font-size:12px;font-weight:700}
+.crGrid{display:grid;grid-template-columns:repeat(6,1fr);
+  gap:6px 16px;margin-top:7px}
+.crCell span{display:block;font-size:10.5px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.03em}
+.crCell b{font-size:15px;font-variant-numeric:tabular-nums}
+.crWhy{margin-top:7px;font-size:12.5px;line-height:1.5;
+  color:var(--muted)}
+.crMeta{margin-top:2px;font-size:12px;line-height:1.55;
+  color:var(--muted)}
+.crExtra{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;
+  font-size:12px;line-height:1.55;color:var(--muted)}
+@media(max-width:900px){.crGrid{grid-template-columns:repeat(3,1fr)}
+  .crCell b{font-size:14px}}
 </style>
 </body>
 </html>
