@@ -140,6 +140,25 @@ def _history(plan, action, now, note=""):
          "note": note})
 
 
+PRODUCTS = ("delivery", "intraday")
+
+
+def plan_product(record):
+    """Round 197 (audit defect 14): charges category of a plan/setup.
+    Explicit product wins; category INTRADAY means same-day charges;
+    everything else (SWING/POSITIONAL/WATCH, and old saved plans with
+    no product field) is delivery — old numbers never change."""
+    raw = str((record or {}).get("product") or "").strip().lower()
+    if raw:
+        if raw not in PRODUCTS:
+            raise ValueError("charges type must be keep-for-days "
+                             "(delivery) or same-day (intraday)")
+        return raw
+    if str((record or {}).get("category") or "").upper() == "INTRADAY":
+        return "intraday"
+    return "delivery"
+
+
 # ------------------------------------------------------------ call card
 def create_call_card(setup, regime_label=None, source=None, now=None,
                      valid_sessions=3):
@@ -160,11 +179,12 @@ def create_call_card(setup, regime_label=None, source=None, now=None,
         raise ValueError("at least 1 share is needed — decide the size first")
     created = _now_dt(now)
     category = str(setup.get("category") or "SWING").upper()
-    if category not in ("SWING", "POSITIONAL", "WATCH"):
+    if category not in ("SWING", "POSITIONAL", "WATCH", "INTRADAY"):
         category = "SWING"
+    product = plan_product({**setup, "category": category})
     target2 = target1 + (target1 - entry)  # 2x the planned move, stretch only
-    charges_stop = A.equity_charges(entry, stop, qty)["total"]
-    rr = A.net_rr(entry, stop, target1, qty)
+    charges_stop = A.equity_charges(entry, stop, qty, product)["total"]
+    rr = A.net_rr(entry, stop, target1, qty, product)
     src = source if isinstance(source, str) else (
         (source or {}).get("source") if isinstance(source, dict) else None) \
         or setup.get("source") or "unknown"
@@ -177,10 +197,12 @@ def create_call_card(setup, regime_label=None, source=None, now=None,
                        created.isoformat()], sort_keys=True)
     plan_id = (f"{symbol}-{created.strftime('%Y%m%d')}-"
                + hashlib.sha1(seed.encode()).hexdigest()[:8])
-    max_sessions = 30 if category == "POSITIONAL" else 10
+    max_sessions = 30 if category == "POSITIONAL" else \
+        1 if category == "INTRADAY" else 10
     plan = {
         "id": plan_id, "symbol": symbol,
         "engine": setup.get("engine") or "manual", "category": category,
+        "product": product,
         "state": "IDEA", "status": "IDEA",
         "entry": entry, "planned_entry": entry,
         "entry_zone": setup.get("entry_zone") or [entry * 0.998, entry * 1.004],
@@ -195,8 +217,10 @@ def create_call_card(setup, regime_label=None, source=None, now=None,
         "charges_at_stop_inr": round(charges_stop, 2),
         "risk_per_share": entry - stop,
         "initial_risk_per_share": entry - stop,
+        # a setup net_rr computed for delivery must not ride onto a
+        # same-day plan — recompute whenever product is intraday
         "net_rr": setup.get("net_rr") if setup.get("net_rr") is not None
-                  else rr["net_rr"],
+                  and product == "delivery" else rr["net_rr"],
         "gross_rr": setup.get("gross_rr", rr["gross_rr"]),
         "score": setup.get("score"), "regime": regime_label or setup.get("regime"),
         "source": src, "freshness": freshness,
@@ -236,7 +260,8 @@ def call_card_text(plan) -> str:
         "BREAKOUT": "moving above its recent high",
     }.get(plan.get("engine"), plan.get("engine") or "plan")
     category = {"SWING": "few-days plan", "POSITIONAL": "longer plan",
-                "WATCH": "watch only"}.get(plan.get("category"), "plan")
+                "WATCH": "watch only",
+                "INTRADAY": "same-day plan"}.get(plan.get("category"), "plan")
     state = {"IDEA": "idea waiting for your yes",
              "APPROVED": "approved by you", "ACTIVE": "running",
              "EXITED": "finished", "EXPIRED": "expired"}.get(
@@ -289,7 +314,7 @@ def transition(plan, action, now=None, **kw):
             _state_plain = {"IDEA": "idea waiting for your yes",
                         "APPROVED": "approved by you",
                         "ACTIVE": "running", "EXITED": "finished",
-                        "EXPIRED": "expired"}
+                        "EXPIRED": "expired", "CANCELLED": "cancelled"}
             raise ValueError(
                 "this plan is " + _state_plain.get(state, "in another state")
                 + " — that step cannot be done now")
@@ -304,7 +329,19 @@ def transition(plan, action, now=None, **kw):
     elif action == "activate":
         require(("APPROVED",))
         fill = _f(kw.get("fill_price", p["entry"]), "fill_price")
-        qty = int(kw.get("qty") or p["qty"])
+        raw_qty = kw.get("qty")
+        if raw_qty is None or raw_qty == "":
+            qty = int(p["qty"])
+        elif isinstance(raw_qty, bool) or \
+                (isinstance(raw_qty, float) and not raw_qty.is_integer()):
+            raise ValueError("shares must be a whole number")
+        else:
+            try:
+                qty = int(raw_qty)
+            except (TypeError, ValueError):
+                raise ValueError("shares must be a whole number")
+            if isinstance(raw_qty, str) and raw_qty.strip() != str(qty):
+                raise ValueError("shares must be a whole number")
         mode = str(kw.get("mode") or "paper").lower()
         if mode not in ("paper", "real"):
             raise ValueError("choose practice trade or record my real buy")
@@ -313,6 +350,33 @@ def transition(plan, action, now=None, **kw):
                              "this plan is already wrong at that price")
         if qty < 1:
             raise ValueError("at least 1 share is needed")
+        # Round 196 (audit defect 12): qty was unrestricted — a plan sized
+        # for ₹118 max loss could record 1000 shares / ₹1,00,000 capital
+        # while max_loss_inr kept the planned number. Recalculate the true
+        # risk and capital at the actual fill and reject anything beyond
+        # the plan's own limits; never silently trim the quantity.
+        product = plan_product(p)
+        charges_stop = A.equity_charges(fill, p["stop"], qty, product)["total"]
+        true_max_loss = (fill - p["stop"]) * qty + charges_stop
+        true_capital = qty * fill + A.buy_charges(fill, qty, product)
+        plan_max_loss = float(p.get("max_loss_inr") or 0)
+        # capital_needed is entry*qty; the plan's true set-aside includes
+        # its own buy charges, so compare like with like.
+        plan_capital = float(p.get("capital_needed") or 0)
+        if plan_capital:
+            plan_capital += A.buy_charges(p["entry"], int(p["qty"]), product)
+        if plan_max_loss and true_max_loss > plan_max_loss + 0.01:
+            raise ValueError(
+                f"{qty} shares would risk ₹{true_max_loss:,.2f} if the "
+                f"exit-if-wrong price is hit — this plan allows at most "
+                f"₹{plan_max_loss:,.2f}. Record fewer shares or make a "
+                "new plan with a bigger risk limit.")
+        if plan_capital and true_capital > plan_capital + 0.01:
+            raise ValueError(
+                f"{qty} shares need ₹{true_capital:,.2f} including buy "
+                f"charges — this plan set aside ₹{plan_capital:,.2f}. "
+                "Record fewer shares or make a new plan.")
+        p["product"] = product
         p.update(state="ACTIVE", status="ACTIVE", mode=mode,
                  fill_price=fill, entry_actual=fill, actual_entry=fill,
                  qty=qty, initial_qty=qty, remaining_qty=qty,
@@ -321,6 +385,8 @@ def transition(plan, action, now=None, **kw):
                  partial_done=False, activated_at=_iso(when),
                  initial_risk_per_share=fill - p["stop"],
                  risk_per_share=fill - p["stop"],
+                 max_loss_inr=round(true_max_loss, 2),
+                 charges_at_stop_inr=round(charges_stop, 2),
                  capital_needed=round(qty * fill, 2))
         _history(p, "activate", when,
                  f"{'Practice trade' if mode == 'paper' else 'Real buy'} recorded "
@@ -340,7 +406,8 @@ def transition(plan, action, now=None, **kw):
             booked = remaining - 1
         entry = p.get("entry_actual") or p["entry"]
         gross = (price - entry) * booked
-        charges = A.equity_charges(entry, price, booked)["total"]
+        charges = A.equity_charges(entry, price, booked,
+                                   plan_product(p))["total"]
         net = gross - charges
         p["remaining_qty"] = remaining - booked
         p["partial_done"] = True
@@ -368,7 +435,8 @@ def transition(plan, action, now=None, **kw):
         price = _f(kw.get("price", p["stop"] if state == "ACTIVE" else entry),
                    "price")
         gross_leg = (price - entry) * remaining
-        charges = A.equity_charges(entry, price, remaining)["total"] \
+        charges = A.equity_charges(entry, price, remaining,
+                                   plan_product(p))["total"] \
             if remaining else 0.0
         gross_total = p.get("realised_pnl_gross", 0.0) + gross_leg
         net_total = p.get("realised_pnl_net", 0.0) + gross_leg - charges
@@ -388,6 +456,24 @@ def transition(plan, action, now=None, **kw):
                  f"Finished at ₹{price:,.2f}; about ₹{net_total:,.0f} after charges, "
                  f"gain was {p['realised_r']:.2f} times the planned risk.")
         p["review"] = review_card(p)
+    elif action == "cancel":
+        # Round 198 (audit defect 15): cancel was not a lifecycle action;
+        # the UI faked it with "expire", which the backend rejects before
+        # valid_till and lcSync swallowed — so the cancel never persisted
+        # on the laptop. Cancel is now a real persisted state. A running
+        # (ACTIVE) trade cannot be cancelled away: it must be finished so
+        # its result is recorded honestly.
+        if state == "ACTIVE":
+            raise ValueError(
+                "this plan is running — finish the trade instead of "
+                "cancelling it, so the result is recorded honestly")
+        require(("IDEA", "APPROVED"))
+        p["state"] = p["status"] = "CANCELLED"
+        p["cancelled_at"] = _iso(when)
+        p["remaining_qty"] = 0
+        _history(p, "cancel", when,
+                 kw.get("note") or "Plan cancelled by you — dropped, "
+                 "no trade will start from it. No order was placed.")
     elif action == "expire":
         require(("IDEA", "APPROVED"))
         valid_till = date.fromisoformat(str(p["valid_till"])[:10])
@@ -478,8 +564,15 @@ def mark_plan(plan, price, atr=None, sessions_held=None, regime_label=None,
                         "weak. Keep the exit-if-wrong price at "
                         f"₹{effective:,.2f} and consider finishing; take no "
                         "new risk while the market is like this."}
+    product = plan_product(p)
+    charges_exit_now = A.equity_charges(entry, price, remaining,
+                                         product)["total"] if remaining else 0.0
     return {
         "plan_id": p.get("id"), "symbol": p.get("symbol"),
+        "product": product,
+        "charges_if_exit_now_inr": round(charges_exit_now, 2),
+        "unrealised_pnl_net_inr": round(
+            (price - entry) * remaining - charges_exit_now, 2),
         "state": p.get("state"), "mark_price": price, "price": price,
         "entry_actual": entry, "remaining_qty": remaining,
         "unrealised_pnl_inr": round((price - entry) * remaining, 2),
@@ -662,25 +755,31 @@ def upcoming_events(events, now=None, days=14):
 
 
 # ------------------------------------------------------------ what-if
-def what_if(entry, stop, target, capital, risk_pct, entry_shift_pct=0.0):
+def what_if(entry, stop, target, capital, risk_pct, entry_shift_pct=0.0,
+            product="delivery"):
     entry, stop, target = _f(entry, "entry"), _f(stop, "stop"), _f(target, "target")
     capital, risk_pct = _f(capital, "capital"), _f(risk_pct, "risk_pct")
     shifted = entry * (1 + _f(entry_shift_pct or 0, "entry_shift_pct") / 100)
     if not (0 < stop < shifted < target):
         raise ValueError("prices are in the wrong order — exit-if-wrong must be "
                          "below the buy price, and the target above it")
-    qty = min(int(capital * risk_pct / 100 / (shifted - stop) + 1e-9),
-              int(capital / shifted + 1e-9))
+    # Round 195 (external audit defect 13): charge-inclusive sizing, same
+    # as analysis.sized_qty — qty from the gross price gap alone let the
+    # shown max loss exceed the risk budget once charges were added.
+    product = plan_product({"product": product})
+    qty = A.sized_qty(shifted, stop, capital, risk_pct, product)
     if qty < 1:
-        return {"entry": entry, "shifted_entry": round(shifted, 4), "stop": stop,
+        return {"entry": entry, "product": product,
+                "shifted_entry": round(shifted, 4), "stop": stop,
                 "target": target, "qty": 0, "capital_needed": 0.0,
                 "max_loss_inr": 0.0, "net_rr": 0.0, "breakeven_move_pct": None,
                 "note": "no share fits — even 1 share risks more than your limit "
                         "or costs more than the money you have"}
-    charges_stop = A.equity_charges(shifted, stop, qty)["total"]
-    charges_flat = A.equity_charges(shifted, shifted, qty)["total"]
-    rr = A.net_rr(shifted, stop, target, qty)
-    return {"entry": entry, "shifted_entry": round(shifted, 4),
+    charges_stop = A.equity_charges(shifted, stop, qty, product)["total"]
+    charges_flat = A.equity_charges(shifted, shifted, qty, product)["total"]
+    rr = A.net_rr(shifted, stop, target, qty, product)
+    return {"entry": entry, "product": product,
+            "shifted_entry": round(shifted, 4),
             "entry_shift_pct": entry_shift_pct, "stop": stop, "target": target,
             "qty": qty, "capital_needed": round(qty * shifted, 2),
             "risk_budget_inr": round(capital * risk_pct / 100, 2),

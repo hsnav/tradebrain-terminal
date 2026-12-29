@@ -37,7 +37,7 @@ VOLUME_CONFIRM_RATIO = 1.2
 ALERT_KINDS = ("setup_trigger", "stop_hit", "target_hit", "ipo_closing",
                "event_blackout", "data_stale", "regime_flip")
 ALERT_SEVERITIES = ("info", "warning", "critical")
-ALERT_STATES = ("unread", "ack", "snoozed")
+ALERT_STATES = ("unread", "ack", "snoozed", "cancelled")
 SECRET_KEYS = {"api_secret", "access_token", "api_key", "request_token",
                "password", "secret", "token", "kite_api_key",
                "kite_api_secret"}
@@ -994,8 +994,11 @@ class AlertInboxStore:
                     "ORDER BY ts DESC, id DESC LIMIT ?",
                     (state, int(limit))).fetchall()
             else:
+                # Round 198: cancelled alerts stay saved (state query
+                # finds them) but leave the default inbox list.
                 rows = self.db.execute(
                     f"SELECT {self._COLS} FROM alerts "
+                    "WHERE state!='cancelled' "
                     "ORDER BY ts DESC, id DESC LIMIT ?",
                     (int(limit),)).fetchall()
         return [self._row(r) for r in rows]
@@ -1004,6 +1007,16 @@ class AlertInboxStore:
         if alert_id is None:
             raise ValueError("alert id is required")
         with self._lock:
+            # Round 198: ack/snooze must never resurrect a cancelled alert.
+            cur_state = self.db.execute(
+                "SELECT state FROM alerts WHERE id=?",
+                (int(alert_id),)).fetchone()
+            if cur_state and cur_state[0] == "cancelled" \
+                    and state != "cancelled":
+                row = self.db.execute(
+                    f"SELECT {self._COLS} FROM alerts WHERE id=?",
+                    (int(alert_id),)).fetchone()
+                return self._row(row)
             cur = self.db.execute(
                 "UPDATE alerts SET state=?, snooze_until=? WHERE id=?",
                 (state, snooze_until, int(alert_id)))
@@ -1014,6 +1027,12 @@ class AlertInboxStore:
                 f"SELECT {self._COLS} FROM alerts WHERE id=?",
                 (int(alert_id),)).fetchone()
         return self._row(row)
+
+    def cancel(self, alert_id):
+        """Cancel an alert (round 198, audit defect 16): persisted
+        'cancelled' state — out of the inbox and unread count, still
+        saved. Returns the alert, or None if the id is unknown."""
+        return self._update(alert_id, "cancelled", None)
 
     def ack(self, alert_id):
         """Mark acked. Returns the alert, or None if the id is unknown."""

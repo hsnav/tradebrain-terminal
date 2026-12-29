@@ -1091,6 +1091,12 @@ class Backend:
             raise KiteError("that alert was not found", status=404)
         return {"alert": alert, "unread": self.alert_inbox.unread_count()}
 
+    def alert_cancel(self, body):
+        alert = self.alert_inbox.cancel(body.get("id"))
+        if alert is None:
+            raise KiteError("that alert was not found", status=404)
+        return {"alert": alert, "unread": self.alert_inbox.unread_count()}
+
     def alert_snooze(self, body):
         alert = self.alert_inbox.snooze(body.get("id"),
                                         body.get("minutes") or 30)
@@ -1680,7 +1686,8 @@ def make_handler(backend: Backend):
                         body.get("entry"), body.get("stop"), body.get("target"),
                         body.get("capital") or settings["capital"],
                         body.get("risk_pct") or settings["risk_pct"],
-                        body.get("entry_shift_pct") or 0))
+                        body.get("entry_shift_pct") or 0,
+                        body.get("product") or "delivery"))
                 if path == "/api/ipo":
                     return self._json(backend.ipo_save(body))
                 if path == "/api/ipo/delete":
@@ -1715,6 +1722,8 @@ def make_handler(backend: Backend):
                     return self._json({"markdown": backend.brief_markdown(body)})
                 if path == "/api/alerts/ack":
                     return self._json(backend.alert_ack(body))
+                if path == "/api/alerts/cancel":
+                    return self._json(backend.alert_cancel(body))
                 if path == "/api/alerts/snooze":
                     return self._json(backend.alert_snooze(body))
                 if path == "/api/backup/import":
