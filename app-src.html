@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday206";
+  var PAGE_VERSION = "2026.12.28-monday207";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday206</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday207</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1950,6 +1950,7 @@ const tbLiveOn=()=>state.dataSource==="live"&&typeof liveStatus!=="undefined"
   &&liveStatus.mode!=="mock";
 const priceSourceLabel=v=>({SAMPLE:"No live price yet",IMPORTED:"Imported prices",
   LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices",
+  NODATA:"Live candles not loaded yet",
   DELAYED:"Delayed prices"}[String(v||"").toUpperCase()]||v||"No live price yet");
 const pctClass=(n,d=2)=>{const r=Number(Number(n).toFixed(d));
   return r>0?"up":r<0?"down":""};
@@ -2126,7 +2127,8 @@ const DataAdapter={
   mode(symbol,tf){
     tf=tf||state.tf;
     if(state.dataSource==="live"&&liveStatus&&liveStatus.connected)
-      return liveStatus.mode==="mock"?"MOCK":"LIVE";
+      return liveCache[symbol+"|"+tf]
+        ?(liveStatus.mode==="mock"?"MOCK":"LIVE"):"NODATA";
     if(state.dataSource==="live"&&(liveCache[symbol+"|"+tf]||
         Object.keys(liveCache).some(k=>k.startsWith(symbol+"|"))))
       return !liveStatus?"STALE":liveStatus.mode==="mock"?"MOCK":"LIVE";
@@ -2136,6 +2138,15 @@ const DataAdapter={
   getBars(symbol,tf){
     if(state.dataSource==="live"&&liveCache[symbol+"|"+tf])
       return liveCache[symbol+"|"+tf];
+    /* Round 207 (Vansh 23:28: price search mein sahi, chart sample
+       wala): laptop program jawab de raha hai (connected ya login
+       needed) par is share/candle-size ke asal bars abhi nahi aaye
+       ya fetch fail hua — toh khaali chart + saaf message. Sample
+       graph chupke kabhi nahi, warna badge Live bolta hai aur
+       graph starting wala nakli dikhta hai. Sample sirf tab jab
+       laptop program band hai, label ke saath. */
+    if(state.dataSource==="live"&&typeof liveStatus!=="undefined"&&liveStatus)
+      return [];
     if(imported[symbol]&&(tf==="1D"||tf==="1W")){
       const daily=imported[symbol].bars;
       return tf==="1D"?daily:aggregateWeekly(daily);
@@ -2749,6 +2760,12 @@ const toLine=(bars,vals)=>bars.map((b,i)=>vals[i]===null?null:{time:b.time,value
    Score /100 = Trend 30 + Momentum(RSI) 25 + MACD 15 + Volume 15 + Structure 15.
    Every component is computed from bars; no random numbers anywhere. */
 function analyse(bars){
+  if(!bars||bars.length<2)return{score:0,
+    parts:{trend:0,momentum:0,macd:0,volume:0,structure:0},
+    tags:["NO DATA"],rsi:50,atr:0,entry:0,stop:0,target:0,rr:0,
+    setup:false,reason:"Live candles not loaded yet — no trade from this",
+    last:{time:0,open:0,high:0,low:0,close:0,volume:0},
+    extension:null,changePct:0};
   const closes=bars.map(b=>b.close),i=bars.length-1,last=bars[i];
   const e20=emaVals(closes,20),e50=emaVals(closes,50),sma50v=smaVals(closes,50),rsi=rsiVals(closes),
         macd=macdVals(closes),atr=atrVals(bars);
@@ -3368,6 +3385,26 @@ function initCompare(){
 }
 function renderChart(fit=true){
   const bars=visible(); state.visibleBars=bars;
+  /* Round 207: khaali bars = saaf message chart par, nakli graph nahi */
+  {let m=document.getElementById("chartMsg");
+   if(!bars.length){
+     if(!m){m=document.createElement("div");m.id="chartMsg";
+       m.setAttribute("role","alert");
+       m.style.cssText="position:absolute;inset:0;display:flex;"+
+         "align-items:center;justify-content:center;text-align:center;"+
+         "padding:24px;z-index:5;font-size:15px;line-height:1.5;"+
+         "color:var(--text,#e8e8e8);pointer-events:none";
+       const w=document.getElementById("chartWrap");if(w)w.appendChild(m)}
+     const err=(typeof liveBarsError!=="undefined"&&
+       liveBarsError[state.symbol+"|"+state.tf])||"";
+     m.textContent=liveStatus&&liveStatus.login_needed
+       ?"Zerodha login needed — tap Login needed above. No chart until live candles load."
+       :err?("Live candles could not be loaded for "+state.symbol+
+         " ("+err+"). Sample chart is not shown. Check the laptop "+
+         "program / internet, then tap the share again.")
+       :"Loading live candles for "+state.symbol+"…";
+     m.style.display="flex";
+   }else if(m)m.style.display="none";}
   if(priceSeries){chart.removeSeries(priceSeries);priceSeries=null}
   if(volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null}
   overlaySeries=clearSeries(overlaySeries); trendSeries=clearSeries(trendSeries); priceLines=[];
@@ -8285,11 +8322,12 @@ function updateDataBadge(){
     $("#watchHint").textContent="Login needed: sample prices shown until you log in to Zerodha on the laptop.";
   }else{
     const mktClosed=liveStatus&&liveStatus.market_open===false;
-    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?(mktClosed?"Last prices · market closed":"Live prices"):mode==="MOCK"?"Test prices":"No live price yet";
+    badge.textContent=mode==="IMPORTED"?"Mixed prices":mode==="LIVE"?(mktClosed?"Last prices · market closed":"Live prices"):mode==="MOCK"?"Test prices":mode==="NODATA"?"Candles not loaded":"No live price yet";
     $("#statusData").textContent=
       mode==="LIVE"?(mktClosed?"Market closed · last prices frozen at the close · analysis stays open":"Live prices · Kite Connect via laptop · "+freshnessText()):
       mode==="MOCK"?"Test prices · made-up prices from the laptop — not real prices":
       mode==="IMPORTED"?`Mixed prices · ${state.symbol} from your price file (${imported[state.symbol].range}) · indices and other shares still sample`:
+      mode==="NODATA"?"Live connection is on, but candles for "+state.symbol+" are not loaded yet — sample chart is not shown":
       "No live price yet";
     $("#watchHint").textContent=
       mode==="LIVE"?"Live prices via Kite Connect on your laptop.":
@@ -12030,7 +12068,7 @@ async function backendFetch(path,opts={}){
 /* Round 175: taazgi ki ghadi. Cache hai iska matlab taaza hai
    nahi — har fetch ka samay yaad rakho, 60s se purana dobara lao,
    chart khulne par bina shart taaza lao. */
-const liveBarsAt={},liveQuoteAt={},liveBarsInFlight={};
+const liveBarsAt={},liveQuoteAt={},liveBarsInFlight={},liveBarsError={};
 const TB_FRESH_MS=60000;
 function tbClearAnalysis(sym){
   Object.keys(analysisCache).forEach(k=>{
@@ -12043,8 +12081,12 @@ async function fetchLiveBars(sym,tf){
       const data=await backendFetch(`/api/bars?symbol=${sym}&tf=${tf}`);
       if(Array.isArray(data.bars)&&data.bars.length){
         liveCache[key]=data.bars.slice(-6000); /* bar cache cap: 6,000/symbol/tf */
-        liveBarsAt[key]=Date.now();tbClearAnalysis(sym);}
+        liveBarsAt[key]=Date.now();delete liveBarsError[key];
+        tbClearAnalysis(sym);}
+      else liveBarsError[key]="the laptop program sent no candles";
       return liveCache[key]||null;
+    }catch(e){liveBarsError[key]=e&&e.message?e.message:String(e);
+      throw e;
     }finally{delete liveBarsInFlight[key]}
   })();
   return liveBarsInFlight[key];
@@ -12074,6 +12116,13 @@ async function refreshSymbolFresh(sym,tf){
     fetchLiveBars(sym,tf).catch(()=>null)];
   if(tf!=="1D")jobs.push(fetchLiveBars(sym,"1D").catch(()=>null));
   await Promise.all(jobs);
+  if(state.symbol===sym&&!liveCache[sym+"|"+state.tf]&&
+     liveBarsError[sym+"|"+state.tf]){
+    const k=sym+"|"+state.tf,now=Date.now();
+    if(now-(window.tbBarsErrAt&&window.tbBarsErrAt[k]||0)>60000){
+      window.tbBarsErrAt=window.tbBarsErrAt||{};window.tbBarsErrAt[k]=now;
+      toast("Live candles could not be loaded for "+sym+" — "+
+        liveBarsError[k]+". Sample chart is not shown.","err")}}
   if(state.symbol===sym&&!state.replay.on){
     state.bars=DataAdapter.getBars(sym,state.tf);
     renderChart(true);renderSymPrice();renderConfluence();updateDataBadge();
@@ -13512,8 +13561,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday206";
-/* TB-BACKEND:2026.12.28-monday206 */
+const TB_VERSION="2026.12.28-monday207";
+/* TB-BACKEND:2026.12.28-monday207 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18609,7 +18658,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday206</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday207</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

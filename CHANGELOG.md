@@ -1,3 +1,22 @@
+## 2026.12.28-monday207 — live chart par sample graph band (29 Dec 2026)
+Vansh 23:28 IST: price search mein sahi dikh raha tha, chart wohi
+sample wala jo starting mein banaya tha. Jad: DataAdapter.getBars
+live-connected hote hue bhi, us share/candle-size ke asal bars
+cache mein na hon ya fetch fail ho jaye toh chupke sampleBars de
+deta tha, aur mode() phir bhi LIVE bolta tha — badge Live, graph
+nakli. Fetch error bhi kahin dikhta nahi tha.
+Fix master prompt pehle (qa-round207-2026-12-29/MASTER-PROMPT-207.md):
+laptop program jawab de raha ho (connected ya login needed) aur
+asal bars na hon toh chart khaali + saaf message (loading / login /
+error wajah ke saath, "Sample chart is not shown"), mode NODATA,
+badge "Candles not loaded", fetch error record + toast. Sample
+sirf tab jab laptop program band hai, label ke saath. Analyse
+empty-bars guard (score 0, no trade).
+Saboot: audit207 fake-LIVE CUPID bars 777.77 chart par (sample
+410.14 nahi), bars fail par chart khaali + saaf error + NODATA,
+fail ke baad asal bars wapas, phone overflow 0 — 9/9.
+test_round207 wiring dono HTML.
+
 ## 2026.12.28-monday206 — update list par publisher signature (29 Dec 2026)
 External audit defect 2: update-manifest ke SHA-256 usi manifest
 mein the jise verify karna tha — jo manifest badal sakta tha woh
