@@ -1,3 +1,24 @@
+## 2026.12.28-monday203 — Charges tariff contract-note hisaab par (29 Dec 2026)
+External audit defect 5+10: charges ka tariff purana tha — exchange
+0.00297% (asal NSE rate 0.00307%, 1 Mar 2026 se) aur DP ₹15.93 (asal
+₹15.34, delivery sell par hi, buy/intraday par kabhi nahi). Zerodha
+ke official charges page se 29 Dec 2026 ko tariff padhkar milaya:
+brokerage delivery ₹0 / intraday 0.03% ya ₹20 per order har leg,
+STT delivery 0.1% dono taraf / intraday 0.025% sell, SEBI ₹10/crore,
+IPFT ₹0.01/crore, stamp buy par 0.015%/0.003%, GST 18% sirf
+brokerage+exchange+SEBI+IPFT par. STT aur stamp ab contract note
+jaise nearest rupee round hote hain (delivery buy/sell alag note,
+alag round), baaki line paisa tak. Frontend backtest ka apna alag
+charges formula (ek hi brokerage cap, GST mein SEBI gayab) hata —
+ab wahi intraday hisaab + slippage. Screen aur backend ek hisaab.
+Saboot: test_round203 7/7 — 5 haath ke hisaab line-by-line
+(delivery ₹17.41/₹17.41/₹248.20, intraday ₹0.82/₹82.72), DP buy par
+nahi, brokerage cap har leg. Purane test ke purane-tariff number
+naye sach par taaza. Imaandaar seema: NSE+Zerodha retail tariff hai,
+BSE/group rate scope bahar; DP per scrip per day hai, partial legs
+mein har leg par ginna zyada ginna hai (gain kam dikhega, zyada
+nahi); asal laptop par pakka auto-update + refresh ke baad hoga.
+
 ## 2026.12.28-monday202 — Swing confirmation imaandaari, look-ahead band (29 Dec 2026)
 External audit defect 1: swing_points 5-bar fractal hai — candle i ka
 swing i+1/i+2 candle dekhne ke baad hi pakka hota hai, par return mein

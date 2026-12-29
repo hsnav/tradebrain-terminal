@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday202";
+  var PAGE_VERSION = "2026.12.28-monday203";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday202</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday203</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -7654,12 +7654,15 @@ document.addEventListener("fullscreenchange",()=>{
 /* position planner */
 let planLines=[], planSide="long";
 function buyCharges(entry,qty,product){
-  const buy=entry*qty;
-  if(product==="intraday")return Math.min(20,buy*0.0003)+buy*0.00003
-    +buy*0.0000297+buy*0.000001
-    +0.18*(Math.min(20,buy*0.0003)+buy*0.0000297+buy*0.000001);
-  return buy*0.001+buy*0.00015+buy*0.0000297+buy*0.000001
-    +0.18*(buy*0.0000297+buy*0.000001);
+  /* Round 203: buy leg only — DP is delivery-sell only, never here.
+     Mirrors backend buy_charges. */
+  const buy=entry*qty, rupee=x=>Math.round(x), paisa=x=>Math.round(x*100)/100;
+  const brokerage=product==="intraday"?paisa(Math.min(20,buy*0.0003)):0;
+  const stt=product==="intraday"?0:rupee(buy*0.001);
+  const exch=paisa(buy*0.0000307), sebi=paisa(buy*0.000001), ipft=paisa(buy*0.000000001);
+  const stamp=rupee(buy*(product==="intraday"?0.00003:0.00015));
+  const gst=paisa(0.18*(brokerage+buy*0.0000307+buy*0.000001+buy*0.000000001));
+  return paisa(brokerage+stt+exch+sebi+ipft+stamp+gst);
 }
 /* Round 197: charges category — explicit product wins, INTRADAY
    category means same-day, old plans without product stay delivery. */
@@ -10354,12 +10357,10 @@ function renderScanner(){
 }
 /* ---- backtester ---- */
 function tradeCosts(entry,exit,qty,slipBps){
-  const buy=entry*qty,sell=exit*qty,turnover=buy+sell;
-  const brokerage=Math.min(20,turnover*0.0003);
-  const stt=sell*0.00025, exch=turnover*0.0000297, sebi=turnover*0.000001;
-  const stamp=buy*0.00003, gst=0.18*(brokerage+exch);
-  const slippage=turnover*slipBps/10000;
-  return brokerage+stt+exch+sebi+stamp+gst+slippage;
+  /* Round 203: same intraday charges as everywhere else (two orders,
+     each capped) plus the slippage allowance — no separate formula. */
+  const turnover=(entry+exit)*qty;
+  return equityCharges(entry,exit,qty,"intraday").total+turnover*slipBps/10000;
 }
 function runBacktest(bars,strategy,capital,slipBps,opts={}){
   const emaFastP=opts.emaFast||9,emaSlowP=opts.emaSlow||21;
@@ -11197,15 +11198,20 @@ function realJournalCard(){
 
 /* ---- charges & breakeven calculator (indicative Indian equity costs) ---- */
 function equityCharges(entry,exit,qty,product){
+  /* Round 203: Zerodha NSE tariff (29 Dec 2026) — exchange 0.00307%,
+     DP Rs15.34 delivery-sell only, IPFT Rs0.01/crore, STT+stamp
+     nearest rupee per contract note, rest to the paisa. Mirrors
+     backend equity_charges exactly. */
   const buy=entry*qty,sell=exit*qty,turnover=buy+sell;
-  const brokerage=product==="delivery"?0:Math.min(20,buy*0.0003)+Math.min(20,sell*0.0003);
-  const stt=product==="delivery"?(buy+sell)*0.001:sell*0.00025;
-  const exch=turnover*0.0000297, sebi=turnover*0.000001;
-  const stamp=buy*(product==="delivery"?0.00015:0.00003);
-  const gst=0.18*(brokerage+exch+sebi);
-  const dp=product==="delivery"?15.93:0;
-  const total=brokerage+stt+exch+sebi+stamp+gst+dp;
-  return{brokerage,stt,exch,sebi,stamp,gst,dp,total,turnover};
+  const rupee=x=>Math.round(x), paisa=x=>Math.round(x*100)/100;
+  const brokerage=product==="delivery"?0:paisa(Math.min(20,buy*0.0003)+Math.min(20,sell*0.0003));
+  const stt=product==="delivery"?rupee(buy*0.001)+rupee(sell*0.001):rupee(sell*0.00025);
+  const exch=paisa(turnover*0.0000307), sebi=paisa(turnover*0.000001), ipft=paisa(turnover*0.000000001);
+  const stamp=rupee(buy*(product==="delivery"?0.00015:0.00003));
+  const gst=paisa(0.18*(brokerage+turnover*0.0000307+turnover*0.000001+turnover*0.000000001));
+  const dp=product==="delivery"?15.34:0;
+  const total=paisa(brokerage+stt+exch+sebi+ipft+stamp+gst+dp);
+  return{brokerage,stt,exch,sebi,ipft,stamp,gst,dp,total,turnover};
 }
 function openChargesCalc(){
   const a=analyse(visible()),price=a.last.close;
@@ -13453,8 +13459,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday202";
-/* TB-BACKEND:2026.12.28-monday202 */
+const TB_VERSION="2026.12.28-monday203";
+/* TB-BACKEND:2026.12.28-monday203 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18549,7 +18555,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday202</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday203</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
