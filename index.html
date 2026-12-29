@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday204";
+  var PAGE_VERSION = "2026.12.28-monday205";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday204</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday205</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1950,6 +1950,11 @@ const engineLabel=e=>({"UPTREND":"price going up","WEAK TREND":"price direction 
   "TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high"}[e]||e||"plan");
 const planStateLabel=st=>({IDEA:"Idea — waiting for your yes",APPROVED:"Approved by you",
   ACTIVE:"Running",EXITED:"Finished",EXPIRED:"Expired",CANCELLED:"Cancelled"}[st]||st);
+/* Round 205: live connected hai toh sample/practice-prices
+   wording screen par kahin nahi — audit defect 4. */
+const tbLiveOn=()=>state.dataSource==="live"&&typeof liveStatus!=="undefined"
+  &&!!liveStatus&&!!liveStatus.connected&&!liveStatus.login_needed
+  &&liveStatus.mode!=="mock";
 const priceSourceLabel=v=>({SAMPLE:"No live price yet",IMPORTED:"Imported prices",
   LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices",
   DELAYED:"Delayed prices"}[String(v||"").toUpperCase()]||v||"No live price yet");
@@ -10194,8 +10199,8 @@ function paintUniverse(rep){
        <p class="muted" style="font-size:12px;line-height:1.6">${rep.discovery.map(esc).join(" · ")}</p>
        <p class="deskNote">Includes CUPID. A new listing joins this list first and must earn its
        place in the best 20 — listing excitement is not a reason to buy.
-       On practice prices this only shows how ranking works; real ranking
-       needs live prices or your imported file.</p>
+       ${tbLiveOn()?"Ranking here uses your live prices."
+       :"On practice prices this only shows how ranking works; real ranking\n       needs live prices or your imported file."}</p>
        <div class="frow" style="margin-top:10px">
          <div class="field"><label>Add a share (its NSE name, like RELIANCE)</label>
            <input id="uniAddSym" placeholder="e.g. CARLSBERG" maxlength="20"></div>
@@ -10618,7 +10623,7 @@ function mcHtml(pnls,capital,label){
      ?"<b class=\"down\">Losing half is a real risk at this size.</b> The same trades in a worse order can halve your money — risk less on each trade before trusting this."
      :mc.negPct>=50
      ?"<b class=\"down\">More than half the shuffles lose money.</b> The headline result was luck of order, not a working rule yet."
-     :"Most shuffles survive — but on sample prices this is still practice, not proof."}</p>`;
+     :(tbLiveOn()?"Most shuffles survive — but past prices are still not proof of future profit.":"Most shuffles survive — but on sample prices this is still practice, not proof.")}</p>`;
 }
 function renderBacktest(){
   const bt=store.get("btSettings",{symbol:state.symbol,strategy:"ema",emaFast:9,emaSlow:21,
@@ -10627,7 +10632,7 @@ function renderBacktest(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
     <div class="card"><h3>Test old days · daily prices</h3>
-      <p>The rule decides at the day’s close and buys at the next day’s open, with Indian charges counted. On sample prices this only proves the test works — it does not prove profit.</p>
+      <p>The rule decides at the day’s close and buys at the next day’s open, with Indian charges counted. ${tbLiveOn()?"Even on live past prices this only proves the test works — it does not prove profit.":"On sample prices this only proves the test works — it does not prove profit."}</p>
       <div class="frow">
         <div class="field"><label>Test what</label><select id="btMode">
           <option value="single" ${bt.mode!=="portfolio"?"selected":""}>One share</option>
@@ -10979,7 +10984,7 @@ function renderPaper(full){
          <div class="stat"><div class="k">Total profit/loss booked</div><div class="v ${closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)>0?"up":closed.reduce((s,p)=>s+paperPnl(p,p.exit),0)<0?"down":""}">${signedInr(closed.reduce((s,p)=>s+paperPnl(p,p.exit),0))}</div></div>
        </div>
        <div class="btnRow"><button class="btn" id="journalCsv" ${closed.length?"":"disabled"}>Download record file</button></div>
-       <p style="margin-top:8px">Practice record only — sample/imported prices, no real trades or charges.</p>
+       <p style="margin-top:8px">Practice record only — ${tbLiveOn()?"live prices, no real trades":"sample/imported prices, no real trades or charges"}.</p>
      </div>
      <div class="card"><h3>Risk in open trades</h3>
        ${open.length?(()=>{
@@ -11005,7 +11010,7 @@ function renderPaper(full){
        const progress=targetAmt>0?clamp((equity-state.capital)/targetAmt*100,-100,100):0;
        return `<div class="card"><h3>Money goal · practice money</h3>
        <div class="muted" style="font-size:12px">Started with ₹${fmt(state.capital,0)} → practice money now <b style="color:var(--text)">₹${fmt(equity,0)}</b>
-         (${equity>state.capital?"+₹":equity<state.capital?"−₹":"₹"}${fmt(Math.abs(equity-state.capital),0)} booked + still open, sample prices)</div>
+         (${equity>state.capital?"+₹":equity<state.capital?"−₹":"₹"}${fmt(Math.abs(equity-state.capital),0)} booked + still open, ${tbLiveOn()?"live":"sample"} prices)</div>
        <div class="goalBar"><i class="${progress<0?"neg":""}" style="width:${Math.abs(progress)}%"></i></div>
        <div class="muted" style="font-size:12px">${progress<0?"Behind this month's target by "+Math.abs(Math.round(progress))+"%":Math.round(progress)+"% of this month's target reached"} (target +₹${fmt(targetAmt,0)} at ${state.goal.monthlyPct}%).
          Highest so far ₹${fmt(peak,0)} · fall from highest <b class="${dd<=-5?"down":""}">${signedPct(dd)}</b>${dd<=-5?' · <b class="down">big fall — use half size until it recovers</b>':""}</div>
@@ -11866,7 +11871,7 @@ function renderOptions(){
   $("#bottomBody").innerHTML=`
    <div class="panelGrid" style="grid-template-columns:minmax(260px,360px) 1fr">
     <div class="card"><h3>NIFTY options <span class="tagchip watch">practice only</span></h3>
-      <p>Practice prices worked out by a formula from the NIFTY level below. Check shares in one set and prices in Kite before any real trade.</p>
+      <p>Worked-out prices from a formula on the NIFTY level below — not live option prices. Check shares in one set and prices in Kite before any real trade.</p>
       <div class="frow">
         <div class="field"><label>What to practise</label><select id="opSide">
           <option value="call">Buy a call (up)</option><option value="put">Buy a put (down)</option>
@@ -11946,7 +11951,7 @@ function renderOptions(){
     const ahead=clamp(Math.round(+($("#opAhead")?.value||2)),0,Math.max(days,0));
     const rr=maxProfit===Infinity?"no fixed limit":(maxLoss>0?"1 : "+(maxProfit/maxLoss).toFixed(2):"—");
     $("#opOut").innerHTML=`
-      <div class="muted" style="font-size:12px;margin-bottom:8px"><b style="color:var(--text)">${label}</b> · ${legs} · ${lots} set${lots===1?"":"s"} × ${lot} shares · practice prices</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px"><b style="color:var(--text)">${label}</b> · ${legs} · ${lots} set${lots===1?"":"s"} × ${lot} shares · worked-out prices, not live</div>
       <div class="statGrid">
         <div class="stat"><div class="k">Price per share</div><div class="v">₹${fmt(debit)}</div></div>
         <div class="stat"><div class="k">Total money needed</div><div class="v">₹${fmt(debit*qty,0)}</div></div>
@@ -12359,20 +12364,21 @@ function renderData(){
         <button class="btn" id="liveLoginBtn" title="Needs the TradeBrain program running on your laptop">Zerodha login (on your laptop)</button>
       </div>
       <div class="btnRow">
-        <button class="btn" id="liveSampleBtn">Back to practice prices</button>
+        <button class="btn" id="liveSampleBtn">${tbLiveOn()?"Use built-in offline prices instead":"Back to practice prices"}</button>
         <button class="btn" id="liveLogoutBtn">Disconnect Zerodha</button>
       </div>
       <p style="margin-top:10px">Your Kite keys stay only in a file on your laptop — never in this page, never in chat. The laptop program only reads prices; it cannot place orders. Setup steps are in the laptop setup guide in the laptop pack.</p>
     </div>
     <div class="card"><h3>Where prices come from — the honest picture</h3>
-      <p><b style="color:var(--amber)">Practice prices</b> — made-up prices near realistic levels, only when live prices are not connected. For learning and planning.</p>
+      ${tbLiveOn()?'<p><b style="color:var(--amber)">Built-in offline prices</b> — made-up prices near realistic levels, only when live prices are not connected. You are on live prices now.</p>'
+      :'<p><b style="color:var(--amber)">Practice prices</b> — made-up prices near realistic levels, only when live prices are not connected. For learning and planning.</p>'}
       <p><b style="color:var(--accent)">Imported prices</b> — real past prices from a CSV file (the spreadsheet-style file your broker gives) that you download yourself and bring here. This is the free route to real data.</p>
       <p><b style="color:var(--up)">Live prices</b> — real Kite Connect prices through your laptop program (₹500/month plan, your keys, daily login). <b style="color:var(--amber)">Test prices</b> — the same connection with made-up prices until your keys exist, always labelled. Nothing is taken from free delayed websites.</p>
     </div>
     <div class="card"><h3>Bring real daily prices from a file</h3>
       <p>Drop <b>one combined file</b> — first line <code>symbol,date,open,high,low,close,volume</code> (symbol = share name)
       or <b>one file per share</b> named after it (<code>RELIANCE.csv</code>).
-      Imported prices replace practice prices for that share everywhere — your lists,
+      Imported prices replace ${tbLiveOn()?"the built-in offline prices":"practice prices"} for that share everywhere — your lists,
       analysis and the morning check — and are labelled <b>imported</b> with their date.</p>
       <div class="dropZone" id="csvDrop"><b>Drop price files here</b><br>
         or choose them below · daily prices only · rows that cannot be read are reported, never silently dropped</div>
@@ -13084,7 +13090,7 @@ function renderReport(){
 $("#helpBtn").addEventListener("click",()=>{openModal(`
   <h2>TradeBrain Terminal</h2>
   <p><b>Version ${TB_VERSION}</b> — clean Kite-style screens, plain labels, no order is ever placed here.</p>
-  <p>Your free practice and planning screen for the shares you watch. The label at the top always says which prices you are looking at — live Kite prices through your laptop, test prices, or practice prices when the laptop program is off.</p>
+  <p>Your free practice and planning screen for the shares you watch. The label at the top always says which prices you are looking at — live Kite prices through your laptop, test prices, or ${tbLiveOn()?"built-in offline prices":"practice prices"} when the laptop program is off.</p>
   <h3>Start here</h3>
   <ul>
     <li><b>Dashboard</b> is home. Tap any share on the left (or My list on phone) to see its chart.</li>
@@ -13513,8 +13519,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday204";
-/* TB-BACKEND:2026.12.28-monday204 */
+const TB_VERSION="2026.12.28-monday205";
+/* TB-BACKEND:2026.12.28-monday205 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -13961,7 +13967,7 @@ function morningBackendNote(snapshot){
     return "Sample or imported prices — this list uses the prices on this screen; the laptop was not checked.";
   if(morningBackend.snapshot===snapshot&&morningBackend.data)
     return "Laptop morning scan "+snapshot+" · "+
-      priceSourceLabel(morningBackend.data.source||"sample").toLowerCase()+
+      priceSourceLabel(morningBackend.data.source||(tbLiveOn()?"live":"sample")).toLowerCase()+
       (morningBackend.data.paper_only===false?"":" · practice only")+
       " · checked "+plainTimeIST(morningBackend.at)+".";
   if(morningBackend.err)return "Laptop morning scan not available ("+morningBackend.err+").";
@@ -14164,7 +14170,8 @@ function renderIntraday(){
      </div>`).join("")}
    </div>
    <p class="muted" style="font-size:11.5px;line-height:1.6">Buy plans only, practice only, on ${esc(ctx.source.toLowerCase())}
-   prices. Sample/imported prices only test the method; they do not prove profit. Real same-day
+   prices.${tbLiveOn()?" Live prices still do not prove profit."
+   :" Sample/imported prices only test the method; they do not prove profit."} Real same-day
    trading needs your clear yes, live prices and your own order in Kite — none of that happens here.</p>`;
   $$("#bottomBody [data-intra-paper]").forEach(b=>
     b.addEventListener("click",()=>openIntradayPaper(b.dataset.intraPaper)));
@@ -15034,7 +15041,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
   const av=document.createElement('button');av.id='avatarBtn';av.textContent='VB';
   av.setAttribute('aria-label','Account menu');hdr.appendChild(av);
   const menu=document.createElement('div');menu.id='avatarMenu';
-  menu.innerHTML='<div class="amHead"><b>Vansh Babbar</b><span>TradeBrain · sample prices · no orders</span></div>';
+  menu.innerHTML='<div class="amHead"><b>Vansh Babbar</b><span>TradeBrain · no orders</span></div>';
   const mk=(label,fn)=>{const b=document.createElement('button');b.textContent=label;
     b.addEventListener('click',()=>{menu.classList.remove('open');fn()});menu.appendChild(b)};
   mk('Dark / Light theme',()=>{const t=document.querySelector('#themeBtn');if(t)t.click()});
@@ -17939,7 +17946,7 @@ function addChips(root){
     let chip=h.querySelector(".tbProvChip");
     const p=provText();
     if(!chip){chip=document.createElement("span");chip.className="tbProvChip";
-      chip.title="Which prices this panel is using — sample is never dressed as live";
+      chip.title="Which prices this panel is using";
       h.appendChild(chip)}
     const html="<i></i>"+p.text;
     if(chip.innerHTML!==html)chip.innerHTML=html;
@@ -18609,7 +18616,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday204</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday205</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

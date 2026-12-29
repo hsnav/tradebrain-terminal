@@ -1,3 +1,26 @@
+## 2026.12.28-monday205 — live par sample wording gayab (29 Dec 2026)
+External audit defect 4: sample wording conditional rendering par
+tha, runtime verify nahi hua tha. Fake LIVE backend par headless
+DOM scan har screen (dashboard, analysis, scanner, all shares,
+morning, same-day, plans, practice book, options, IPO, alerts,
+data, backtest, report, plan modal, help, avatar, bell, Ctrl+K,
+phone 390) pehle 7/23 — panel tooltip, universe/intraday/paper/
+options/data/backtest/help mein sample ya practice-prices wording
+live par bhi dikhta tha.
+Fix master prompt pehle (qa-round205-2026-12-29/MASTER-PROMPT-205.md):
+tbLiveOn helper (live + connected + login nahi chahiye + mock nahi)
+se wording live-conditional; options ke formula prices ka imaandaar
+naam "worked-out prices — not live option prices"; avatar menu ka
+static sample label hata; morning note ka default source live par
+live. Backend down/login-needed par sample label pehle jaisa —
+live ka jhooth kabhi nahi. Practice book/trade naam rahe: paper
+trade ko practice bolna data ka jhooth nahi.
+Saboot: audit205 DOM scan 26/26 desktop+phone, test_round205 6/6
+wiring + non-live imaandaari, backend suite 412/412, node-check
+68+68 bad 0, manifest+pack 16/16 byte-identical.
+Imaandaar seema: scan fake-live backend par hai; asal laptop par
+pakka auto-update + refresh ke baad hoga.
+
 ## 2026.12.28-monday204 — NSE holiday calendar 2026–2027 built in (29 Dec 2026)
 External audit defect 6: built-in calendar mein sirf 2 din the
 (2026-12-25 Christmas, 2027-01-26 Republic Day), baaki weekday
