@@ -1,3 +1,19 @@
+## 2026.12.28-monday193 — Chart saaf default, details toggle ke peeche (29 Dec 2026)
+Vansh screenshot monday192: strip mein 5 reading lines, right axis
+labels chipke, graph dikh hi nahi raha tha. Default ab saaf: strip
+mein ek chhoti line (Trend, Ceiling, Floor, Our score, plan status)
++ Details button; trader/signal/divergence/order-block readings,
+trader boxes, trend lines, volume profile aur zyada axis labels
+Details toggle ke peeche (strip ka button ya Indicators menu ka
+"Chart details" toggle). Axis par default sirf Ceiling/Floor,
+order-block band par chhota Demand/Supply marker, BUY/SELL label
+aakhri 2, legend compact. Purani saved bheed ek baari saaf
+(cleanDefault193 migration: details band, volume profile band).
+Features band nahi hue — toggle se sab wapas. Audit193 14/14
+fake-live (strip 26px ek line, chart 851px, Details click par
+readings wapas, Hide par phir saaf), screenshots desktop+phone
+READ, node-check 68+68 bad 0.
+
 ## 2026.12.28-monday192 — Divergence Radar, chaar oscillator confluence (29 Dec 2026)
 Vansh: Divergence Radar chahiye. Copy nahi, clean-room apna code:
 RSI(14), MACD histogram, Stochastic %K(14,3) aur CCI(20) — chaar
