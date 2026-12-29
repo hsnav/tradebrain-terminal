@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday181";
+  var PAGE_VERSION = "2026.12.28-monday188";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1658,7 +1658,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday181</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday188</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1756,7 +1756,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="vpToggle"> Where trading was busiest (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
+          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan, trader boxes + target mark)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="obToggle"> Order block zones (demand/supply shaded bands)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="vpToggle"> Where trading was busiest (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved chart setups — share, candle size, indicators, two charts">▦ Setups</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this share">✎ Note</button>
@@ -2093,7 +2093,8 @@ const DataAdapter={
     tf=tf||state.tf;
     if(state.dataSource==="live"&&liveStatus&&liveStatus.connected)
       return liveStatus.mode==="mock"?"MOCK":"LIVE";
-    if(state.dataSource==="live"&&liveCache[symbol+"|"+tf])
+    if(state.dataSource==="live"&&(liveCache[symbol+"|"+tf]||
+        Object.keys(liveCache).some(k=>k.startsWith(symbol+"|"))))
       return !liveStatus?"STALE":liveStatus.mode==="mock"?"MOCK":"LIVE";
     if(imported[symbol]&&(tf==="1D"||tf==="1W"))return "IMPORTED";
     return "SAMPLE";
@@ -2486,11 +2487,71 @@ function tbOrderBlocks(bars){
 }
 function tbObReading(bars){
   const obs=tbOrderBlocks(bars);
-  if(!obs.length)return"Order blocks: no clean demand/supply zone on this chart right now (display only)";
-  return obs.map(o=>(o.dir>0?"Demand zone":"Supply zone")+" ₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
+  if(!obs.length)return"Order blocks: no clean demand/supply zone on this chart — no strong impulse break yet, so nothing is drawn (display only)";
+  return obs.map(o=>"Order block · "+(o.dir>0?"Demand zone":"Supply zone")+" ₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
     " ("+o.status+", quality "+o.quality+"/100)").join("; ")+
     " — display only, not part of the Ready check, not a reason to buy";
 }
+
+/* Round 188: professional-trader style chart marking (Vansh: target
+   mark karo, candle movement ko green/red boxes mein daalo,
+   understanding ke saath predict karo). Teen cheezein, sab display
+   only: (1) pichhle swing legs par green box (buyers ne candles
+   upar dhakeli) / red box (sellers ne neeche), (2) TARGET mark +
+   green reward band aur red risk band ("wrong below"), plan pass ho
+   toh plan ke target/stop, warna ceiling/floor se structural mark
+   saaf label ke saath, (3) strip mein plain reading line — trend,
+   target, galat kab hoga. Ready gate mein NAHI, guarantee kabhi
+   nahi, order kabhi nahi. */
+function tbTraderMarks(bars,lv){
+  const n=bars.length,last=bars[n-1];
+  const atr=(lv&&lv.atr)||last.close*0.015;
+  const sw=swingPts(bars);
+  let pts=[...sw.highs.map(([i,p])=>[i,p,1]),...sw.lows.map(([i,p])=>[i,p,-1])]
+    .sort((a,b)=>a[0]-b[0]);
+  const alt=[];
+  for(const pt of pts){
+    const prev=alt[alt.length-1];
+    if(prev&&prev[2]===pt[2]){
+      if(pt[2]>0?pt[1]>prev[1]:pt[1]<prev[1])alt[alt.length-1]=pt;
+    }else alt.push(pt);
+  }
+  pts=alt;
+  const boxes=[];
+  for(let k=1;k<pts.length;k++){
+    const[i0,p0]=pts[k-1],[i1,p1]=pts[k];
+    if(i1-i0<3||i0<n-110)continue;
+    if(Math.abs(p1-p0)<1.1*atr)continue;
+    const top=Math.max(p0,p1),bot=Math.min(p0,p1); /* tight box: swing endpoints, wick extremes nahi */
+    boxes.push({dir:p1>p0?1:-1,i0,i1,top,bot,
+      movePct:(p1/p0-1)*100});
+  }
+  const ceil=lv&&lv.resistance[0]?lv.resistance[0].price:null;
+  const floor=lv&&lv.support[0]?lv.support[0].price:null;
+  return{boxes:boxes.slice(-2),atr,ceil,floor,
+    target:ceil||last.close+2*atr,targetKind:ceil?"ceiling":"measured",
+    risk:floor||last.close-1.5*atr,riskKind:floor?"floor":"measured"};
+}
+function tbTraderReading(bars,lv,trendTxt,marks,target,risk,planPass){
+  const last=bars[bars.length-1];
+  const up=/up/i.test(trendTxt||""),down=/down/i.test(trendTxt||"");
+  const trendBit=up?"Trend is up":down?"Trend is down":"Trend is sideways";
+  const boxBit=marks.boxes.length
+    ?"Green boxes show where buyers pushed the candles up, red boxes where sellers pushed them down. "
+    :"No clean up/down candle leg to box yet. ";
+  const tgtBit="Target mark ₹"+fmt(target)+" ("+
+    ((target/last.close-1)>=0?"+":"")+((target/last.close-1)*100).toFixed(1)+"%)"+
+    (planPass?" from the plan above. "
+      :marks.targetKind==="ceiling"?" — the ceiling price has stopped at before. "
+      :" — measured, because price is at its highs and there is no ceiling above. ");
+  const wrongBit="If price falls below ₹"+fmt(risk)+
+    ", this reading is wrong"+(planPass?" and the plan exit is hit. ":". ");
+  const holdBit=marks.ceil&&!planPass
+    ?"Crossing ₹"+fmt(marks.ceil)+" and holding above it keeps the target mark in play. ":"";
+  return"Trader reading: "+trendBit+". "+boxBit+tgtBit+holdBit+wrongBit+
+    "Display only — a reading, not a guarantee, not part of the Ready check.";
+}
+
 function tbUpVolumePct(bars){
   /* today's up-candle volume share — bar approximation, stated plainly */
   if(!bars.length)return null;
@@ -2661,7 +2722,7 @@ function analyse(bars){
 }
 const analysisCache={};
 function analyseSymbol(sym,tf="1D"){
-  const key=sym+"|"+tf+"|"+DataAdapter.mode(sym);
+  const key=sym+"|"+tf+"|"+DataAdapter.mode(sym,tf);
   if(!analysisCache[key]){
     if(Object.keys(analysisCache).length>500)
       Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
@@ -2684,6 +2745,77 @@ function analyseSymbol(sym,tf="1D"){
    sizeable: risk-sized qty, or minimum 1 share when its risk fits the
    day-risk limit and capital (named, never silent). ===== */
 function istToday(){return new Date(Date.now()+19800000).toISOString().slice(0,10)}
+
+/* Round 182: three separate /100 scores per tracked share —
+   intraday, swing, long-term (price trend only, no fundamentals
+   in this feed). Context/ranking only, never the Ready gate. */
+function tbHorizon(sym,a,rs){
+  try{
+    const bars=DataAdapter.getBars(sym,"1D");if(!bars||bars.length<30)return null;
+    const last=bars[bars.length-1],prev=bars[bars.length-2];
+    const chg=a?a.changePct:(last.close/prev.close-1)*100;
+    const rng=Math.max(last.high-last.low,1e-9);
+    const rangePos=clamp((last.close-last.low)/rng,0,1);
+    const volAvg=bars.slice(-21,-1).reduce((x,b)=>x+(b.volume||0),0)/20;
+    const volRatio=volAvg?last.volume/volAvg:1;
+    const rsi=a?a.rsi:50, ext=a?a.extension:null;
+    let move=clamp(chg/4,-1,1)*12.5+12.5;
+    if(chg>6)move-=Math.min(8,(chg-6)*1.5);
+    const intra=move+rangePos*20+clamp(volRatio/2,0,1)*20
+      +(last.close>=last.open?10:3)+(last.open>=prev.close?5:0)
+      +(rsi>=55&&rsi<=72?10:rsi>=45&&rsi<55?6:rsi>72?3:2)
+      +(ext===null||ext===undefined||ext<=3?10:ext<=5?6:ext<=7?2:0);
+    const trend=a?a.parts.trend:0; /* 0..30 local */
+    const rs20=rs?rs.rs20:null, rs60=rs?rs.rs60:null;
+    const swing=trend/30*30
+      +(rs20!==null&&rs20!==undefined?clamp((rs20+10)/20,0,1)*20:8)
+      +(rsi>=45&&rsi<=65?15:rsi>65&&rsi<=72?10:rsi>=35&&rsi<45?7:3)
+      +clamp(volRatio/1.8,0,1)*15
+      +(ext!==null&&ext!==undefined&&ext>=-1&&ext<=2?20:ext!==null&&ext!==undefined&&ext<=4?14:ext!==null&&ext!==undefined&&ext<=7?7:ext!==null&&ext!==undefined?2:8);
+    const closes=bars.map(b=>b.close);
+    const sma200=smaVals(closes,200)[closes.length-1];
+    const e20=emaVals(closes,20)[closes.length-1],e50=emaVals(closes,50)[closes.length-1];
+    const hi=Math.max(...bars.map(b=>b.high));
+    const fromHigh=(last.close/hi-1)*100;
+    const avgVal=bars.slice(-20).reduce((x,b)=>x+b.close*(b.volume||0),0)/20;
+    const liq=avgVal>=5e8?10:avgVal>=1e8?8:avgVal>=2e7?6:avgVal>=5e6?4:2;
+    const longTerm=(sma200&&last.close>sma200?20:0)
+      +(e20&&e50&&e20>e50?15:0)+trend/30*20
+      +(rs60!==null&&rs60!==undefined?clamp((rs60+20)/40,0,1)*20:8)
+      +clamp((fromHigh+40)/40,0,1)*15+liq;
+    const r=v=>Math.round(clamp(v,0,100));
+    return{intraday:r(intra),swing:r(swing),long_term:r(longTerm)};
+  }catch(e){return null}
+}
+function tbHorizonHtml(h){
+  if(!h)return"";
+  const cell=(label,v)=>`<div><span>${label} score</span><b class="${v>=65?"up":v>=45?"":"down"}">${v}/100</b></div>`;
+  return`<div class="lv">${cell("Intraday",h.intraday)}${cell("Swing",h.swing)}${cell("Long-term trend",h.long_term)}</div>
+   <p class="deskNote">Three separate scores out of 100. Long-term is price trend only — company earnings and value are not in this feed, so it is not a long-term investment verdict. Scores rank shares; Ready still needs every check plus gain vs risk after charges 1.8 or more.</p>`;
+}
+function tbTopMoversHtml(p,src){
+  const w=(p.watchlist||[]).filter(x=>x.last_close!==undefined&&x.horizon_scores);
+  if(!w.length)return"";
+  const gainers=w.slice().sort((x,y)=>(y.change_pct||0)-(x.change_pct||0)).slice(0,5);
+  const momentum=w.slice().sort((x,y)=>y.horizon_scores.intraday-x.horizon_scores.intraday).slice(0,5);
+  const row=x=>`<tr class="clickable" data-an-row="${x.symbol}"><td><b>${x.symbol}</b><div style="font-size:10px;color:var(--faint)">${esc(x.sector||"")}</div></td>
+    <td>₹${fmt(x.last_close)}</td><td class="${pctClass(x.change_pct)}">${signedPct(x.change_pct)}</td>
+    <td><b>${x.horizon_scores.intraday}</b></td><td>${x.horizon_scores.swing}</td><td>${x.horizon_scores.long_term}</td></tr>`;
+  const tbl=(title,rows)=>`<div class="card deskCard"><h3>${title} <span class="srcBadge">${esc(src)}</span></h3>
+    <div class="anTableWrap"><table><thead><tr><th>Share</th><th>Price</th><th>Change</th><th>Intraday /100</th><th>Swing /100</th><th>Long-term /100</th></tr></thead>
+    <tbody>${rows.map(row).join("")}</tbody></table></div></div>`;
+  const ready=(p.setups_passing_gates||[]).find(s=>s.net_rr>=1.8-1e-9);
+  const watch=(p.watch_setups||[]).find(s=>!(META[s.symbol]&&META[s.symbol].flag==="WATCH ONLY"))||(p.watch_setups||[])[0];
+  const pick=ready?`<div class="card deskCard"><h3>Konsa lena hai — ${esc(ready.symbol)} passes every check</h3>
+     <p>Buy near <b>₹${fmt(ready.entry)}</b> · exit if wrong <b class="down">₹${fmt(ready.stop)}</b> · target <b class="up">₹${fmt(ready.target)}</b>
+     · gain vs risk after charges <b>1:${ready.net_rr.toFixed(2)}</b> · ${ready.qty} share${ready.qty===1?"":"s"}.
+     You approve and place any order yourself in Kite — no profit is promised.</p></div>`
+    :`<div class="card deskCard"><h3>Konsa lena hai — aaj koi share har check pass nahi karta</h3>
+     <p>No buy is invented here. ${watch?`Best watch candidate is <b>${esc(watch.symbol)}</b>: buy only near <b>₹${fmt(watch.entry)}</b>, exit if wrong <b class="down">₹${fmt(watch.stop)}</b>, target <b class="up">₹${fmt(watch.target)}</b> — wait for that level and every check to pass.`:"Wait for a share to pass every check."}</p></div>`;
+  return pick+`<div class="anGrid">${tbl("Top gainers today — tracked shares",gainers)}${tbl("Top intraday momentum — tracked shares",momentum)}</div>
+   <p class="deskNote">All ${w.length} tracked shares scored below. Top gainers are price moves only; momentum score also counts range position and relative volume, so a thin-volume spike does not top it alone.</p>`;
+}
+
 function regimeInfo(){
   const rows=UNIVERSE.filter(([x])=>x!=="NIFTY"&&x!=="BANKNIFTY")
     .map(([sym])=>({sym,a:analyseSymbol(sym)}));
@@ -2857,10 +2989,10 @@ const state={
   indicators:store.get("indicators",{ema20:true,ema50:true,sma50:false,bollinger:false,vwap:false,volume:true}),
   osc:store.get("osc","rsi"), tool:"cursor",
   drawings:sanitizeDrawings(store.get("drawings",{})),           // {SYM:[{kind:'hline',price}|{kind:'trend',a:{time,price},b:{...}}]}
-  paper:store.get("paper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]), alertOutcomes:store.get("alertOutcomes",[]),
+  paper:store.get("paper",[]), musePaper:store.get("musePaper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]), alertOutcomes:store.get("alertOutcomes",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), showOrderBlocks:store.get("showOrderBlocks",true), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
   layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
@@ -4803,25 +4935,46 @@ function renderChartAnalysis(){
   const bars=state.visibleBars||[];
   if(!priceSeries||bars.length<=20){if(strip)strip.innerHTML="";return}
   const last=bars[bars.length-1];
-  if(!state.showLevels){if(strip)strip.innerHTML=
-    "<span>Chart analysis lines are off — turn them on in Indicators.</span>";
+  const showLv=state.showLevels,showOb=state.showOrderBlocks!==false;
+  if(!showLv&&!showOb){if(strip)strip.innerHTML=
+    "<span>Chart analysis lines and order blocks are off — turn them on in Indicators.</span>";
     return}
   const lv=swingLevels(bars);
   const pct=p=>(p/last.close-1)*100;
   const lvlTitle=(name,l)=>name+" "+(pct(l.price)>=0?"+":"")+
     pct(l.price).toFixed(1)+"%"+(l.touches>1?" · "+l.touches+" touches":"");
-  lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+  if(showLv)lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
     price:l.price,color:i?"rgba(224,101,95,.40)":"rgba(224,101,95,.85)",
     lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
     axisLabelVisible:true,title:lvlTitle(i?"Ceiling 2":"Ceiling",l)})));
-  lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+  if(showLv)lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
     price:l.price,color:i?"rgba(62,207,142,.40)":"rgba(62,207,142,.85)",
     lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
     axisLabelVisible:true,title:lvlTitle(i?"Floor 2":"Floor",l)})));
-  const obs=tbOrderBlocks(bars);
+  const obs=showOb?tbOrderBlocks(bars):[];
   obs.forEach(o=>{
     const col=o.dir>0?"rgba(62,207,142,":"rgba(224,101,95,";
-    const nm=o.dir>0?"Demand zone":"Supply zone";
+    const nm="Order block · "+(o.dir>0?"Demand":"Supply");
+    /* Shaded band zone ke top-bottom ke beech — patli line akeli
+       dikhti hi nahi thi (round 186 jad). Baseline series: data top
+       par, base bottom par, beech ka hissa ranga hua. */
+    try{
+      const bs=chart.addBaselineSeries({baseValue:{type:"price",price:o.bot},
+        topFillColor1:col+"0.32)",topFillColor2:col+"0.32)",
+        topLineColor:col+"0.95)",bottomFillColor1:col+"0.32)",
+        bottomFillColor2:col+"0.32)",bottomLineColor:col+"0.95)",
+        lineWidth:2,priceLineVisible:false,lastValueVisible:false,
+        crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+      let t0=bars[Math.max(0,Math.min(o.idx,bars.length-1))].time;
+      if(!(t0<last.time))t0=bars[0].time;
+      bs.setData([{time:t0,value:o.top},{time:last.time,value:o.top}]);
+      trendSeries.push(bs);
+      bs.setMarkers([{time:last.time,
+        position:o.dir>0?"belowBar":"aboveBar",
+        color:o.dir>0?"#3ecf8e":"#e0655f",
+        shape:o.dir>0?"arrowUp":"arrowDown",
+        text:nm}]);
+    }catch(e){}
     priceLines.push(priceSeries.createPriceLine({price:o.top,color:col+"0.9)",
       lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
       axisLabelVisible:true,title:nm+" top · "+o.status}));
@@ -4830,12 +4983,12 @@ function renderChartAnalysis(){
       axisLabelVisible:true,title:nm+" bottom"}));
   });
   const sw=swingPts(bars);
-  const hiLine=tbAutoTrendLine(sw.highs,bars,"rgba(224,101,95,.55)");
-  const loLine=tbAutoTrendLine(sw.lows,bars,"rgba(62,207,142,.55)");
+  const hiLine=showLv?tbAutoTrendLine(sw.highs,bars,"rgba(224,101,95,.55)"):null;
+  const loLine=showLv?tbAutoTrendLine(sw.lows,bars,"rgba(62,207,142,.55)"):null;
   /* Intraday: kal ka close + aaj ka high/low — professional chart ki
      pehli teen linein. Daily par ye S/R se doharati hain, isliye nahi. */
   let dayBits=[];
-  if(state.tf!=="1D"&&state.tf!=="1W"){
+  if(showLv&&state.tf!=="1D"&&state.tf!=="1W"){
     const q=(typeof liveQuotes!=="undefined")?liveQuotes[state.symbol]:null;
     const prevClose=q&&q.ohlc&&q.ohlc.close>0?q.ohlc.close:null;
     if(prevClose)priceLines.push(priceSeries.createPriceLine({
@@ -4866,7 +5019,7 @@ function renderChartAnalysis(){
      dikhengi, auto plan unke upar nahi chadhega. */
   let a=null,planBit="";
   try{a=analyseSymbol(state.symbol)}catch(e){}
-  if(a&&a.setup&&!planLines.length){
+  if(showLv&&a&&a.setup&&!planLines.length){
     const m=planMaths("long",a.entry,a.stop,a.target,
       state.capital,state.riskPct);
     const net=netRRFor(a.entry,a.stop,a.target,Math.max(m.qty,1));
@@ -4890,9 +5043,55 @@ function renderChartAnalysis(){
       "</b> · gain vs risk after charges <b>1:"+net.toFixed(2)+"</b>"+
       (ready?"":net>0?" (below our 1.8 rule — not ready yet)"
         :" (charges eat the whole gain — not ready)");
-  }else if(a){
+  }else if(showLv&&a){
     planBit="<span>No plan yet — "+esc(a.reason||"checks do not pass")+
       ". Lines appear only when a plan passes.</span>";
+  }
+
+  /* Round 188: trader boxes + target/risk bands + reading line. */
+  let traderBit="";
+  if(showLv){
+    const marks=tbTraderMarks(bars,lv);
+    const planPass=!!(a&&a.setup&&!planLines.length);
+    const tgt=planPass?a.target:marks.target;
+    const rsk=planPass?a.stop:marks.risk;
+    const band=(i0,i1,top,bot,col,fill,label,above)=>{
+      try{
+        const bs=chart.addBaselineSeries({baseValue:{type:"price",price:bot},
+          topFillColor1:col+fill+")",topFillColor2:col+fill+")",
+          topLineColor:col+"0.85)",bottomFillColor1:col+fill+")",
+          bottomFillColor2:col+fill+")",bottomLineColor:col+"0.85)",
+          lineWidth:1,priceLineVisible:false,lastValueVisible:false,
+          crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+        bs.setData([{time:bars[i0].time,value:top},{time:bars[i1].time,value:top}]);
+        trendSeries.push(bs);
+        if(label)bs.setMarkers([{time:bars[i1].time,
+          position:above?"aboveBar":"belowBar",
+          color:col+"1)",shape:above?"arrowDown":"arrowUp",text:label}]);
+      }catch(e){}
+    };
+    marks.boxes.forEach(b=>band(b.i0,b.i1,b.top,b.bot,
+      b.dir>0?"rgba(62,207,142,":"rgba(224,101,95,","0.10",
+      b.dir>0?"Up move":"Down move",b.dir<0));
+    const i0=Math.max(0,bars.length-14),i1=bars.length-1;
+    if(tgt>last.close)band(i0,i1,tgt,last.close,"rgba(62,207,142,","0.16","Target",true);
+    if(rsk<last.close)band(i0,i1,last.close,rsk,"rgba(224,101,95,","0.13","Wrong below",false);
+    if(!planPass){
+      priceLines.push(priceSeries.createPriceLine({price:tgt,color:"#3ecf8e",
+        lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
+        axisLabelVisible:true,
+        title:"TARGET mark ₹"+fmt(tgt)+" ("+((tgt/last.close-1)>=0?"+":"")+
+          ((tgt/last.close-1)*100).toFixed(1)+"%)"}));
+      priceLines.push(priceSeries.createPriceLine({price:rsk,color:"#e0655f",
+        lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible:true,title:"Wrong below ₹"+fmt(rsk)}));
+    }
+    const trendTxt2=loLine&&hiLine
+      ?(loLine.slope>0&&hiLine.slope>0?"Trend up"
+        :loLine.slope<0&&hiLine.slope<0?"Trend down":"Trend sideways")
+      :loLine?(loLine.slope>0?"Trend up":"Trend down"):"";
+    traderBit="<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
+      esc(tbTraderReading(bars,lv,trendTxt2,marks,tgt,rsk,planPass))+"</span>";
   }
   if(strip){
     const trendTxt=loLine&&hiLine
@@ -4901,22 +5100,32 @@ function renderChartAnalysis(){
       :loLine?(loLine.slope>0?"Trend up":"Trend down"):"";
     const bits=[];
     if(trendTxt)bits.push("<b>"+trendTxt+"</b>");
-    bits.push(lv.resistance[0]?"Ceiling <b>₹"+
-      fmt(lv.resistance[0].price)+"</b> ("+
-      (pct(lv.resistance[0].price)>=0?"+":"")+
-      pct(lv.resistance[0].price).toFixed(1)+"%)"
-      :"Ceiling <b>none above</b> (price at its highs)");
-    bits.push(lv.support[0]?"Floor <b>₹"+
-      fmt(lv.support[0].price)+"</b> ("+
-      pct(lv.support[0].price).toFixed(1)+"%)"
-      :"Floor <b>none below</b> (price at its lows)");
+    if(showLv){
+      bits.push(lv.resistance[0]?"Ceiling <b>₹"+
+        fmt(lv.resistance[0].price)+"</b> ("+
+        (pct(lv.resistance[0].price)>=0?"+":"")+
+        pct(lv.resistance[0].price).toFixed(1)+"%)"
+        :"Ceiling <b>none above</b> (price at its highs)");
+      bits.push(lv.support[0]?"Floor <b>₹"+
+        fmt(lv.support[0].price)+"</b> ("+
+        pct(lv.support[0].price).toFixed(1)+"%)"
+        :"Floor <b>none below</b> (price at its lows)");
+    }
     bits.push(...dayBits);
-    obs.forEach(o=>bits.push((o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+fmt(o.top)+"</b> ("+o.status+")"));
+    if(showOb){
+      if(obs.length)obs.forEach(o=>bits.push(
+        "<span style=\"background:"+(o.dir>0?"rgba(62,207,142,.20)":"rgba(224,101,95,.20)")+
+        ";padding:1px 7px;border-radius:4px\">Order block · "+
+        (o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
+        "</b> ("+o.status+")</span>"));
+      else bits.push("<span>Order blocks: <b>no clean zone on this chart</b> — "+
+        "no strong impulse break yet, so nothing is drawn (display only)</span>");
+    }
     if(state.tf!=="1D"&&state.tf!=="1W"){const uv=tbUpVolumePct(bars);
       if(uv!==null)bits.push("Up-volume today <b>"+uv+"%</b>")}
     if(a)bits.push("Our score <b>"+a.score+"/100</b>");
     strip.innerHTML=bits.join("<span class=\"crDot\">·</span>")+
-      (planBit?"<span class=\"crDot\">·</span>"+planBit:"");
+      (planBit?"<span class=\"crDot\">·</span>"+planBit:"")+traderBit;
   }
 }
 
@@ -8117,6 +8326,10 @@ $("#levelToggle").checked=state.showLevels;
 $("#levelToggle").addEventListener("change",e=>{state.showLevels=e.target.checked;
   store.set("showLevels",state.showLevels);renderDrawings();
   toast(state.showLevels?"Ceiling/floor levels shown.":"Ceiling/floor levels hidden.")});
+$("#obToggle").checked=state.showOrderBlocks!==false;
+$("#obToggle").addEventListener("change",e=>{state.showOrderBlocks=e.target.checked;
+  store.set("showOrderBlocks",state.showOrderBlocks);renderDrawings();
+  toast(state.showOrderBlocks?"Order block zones shown on chart.":"Order block zones hidden.")});
 $("#oscTabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   state.osc=b.dataset.osc;store.set("osc",state.osc);
   $$("#oscTabs button").forEach(x=>x.classList.toggle("active",x===b));
@@ -8421,7 +8634,7 @@ function renderDesk(){
   const laggards=rows.slice().sort((x,y)=>(x.rs.rs20??999)-(y.rs.rs20??999)).slice(0,4);
   const bars=DataAdapter.getBars(state.symbol,"1D"),a=analyseSymbol(state.symbol);
   const lv=swingLevels(bars),ws=windowStats(bars),pats=candlePatterns(bars);
-  const mode=DataAdapter.mode(state.symbol);
+  const mode=DataAdapter.mode(state.symbol,"1D");
   const open=state.paper.filter(p=>p.status==="open");
   const closed=state.paper.filter(p=>p.status==="closed");
   const todayClosed=closed.filter(p=>p.closedAt&&new Date(p.closedAt).toDateString()===new Date().toDateString());
@@ -8533,7 +8746,7 @@ function localAnalysisPack(){
       entry_zone:[a.entry*0.998,a.entry*1.004],stop:a.stop,target:a.target,
       gross_rr:a.rr,net_rr:netRR,qty,capital_needed:qty*a.entry,
       risk_amount:qty*(a.entry-a.stop),
-      reason:`Why: ${a.tags.map(t=>({"UPTREND":"price going up","WEAK TREND":"price direction weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[t]||t.toLowerCase())).join(", ")}; speed meter (RSI) ${a.rsi.toFixed(0)} (${DataAdapter.mode(sym).toLowerCase()} prices). Laptop analysis checks five more kinds of plan.`,
+      reason:`Why: ${a.tags.map(t=>({"UPTREND":"price going up","WEAK TREND":"price direction weak","SIDEWAYS":"price moving sideways","BREAKOUT WATCH":"near its recent high","EMA PULLBACK":"near its average price","OVERBOUGHT":"risen very fast","OVERSOLD":"fallen very fast"}[t]||t.toLowerCase())).join(", ")}; speed meter (RSI) ${a.rsi.toFixed(0)} (${DataAdapter.mode(sym,"1D").toLowerCase()} prices). Laptop analysis checks five more kinds of plan.`,
       invalidation:`a daily close below ₹${fmt(a.stop)} cancels this plan.`,
       event_risk:lcEventRisk(sym).detail,
       failed_gates:failed,verdict:failed.length?"WATCH":"SETUP",
@@ -8543,11 +8756,20 @@ function localAnalysisPack(){
   const passing=setups.filter(s=>s.verdict==="SETUP");
   const failCounts={};
   setups.forEach(s=>s.failed_gates.forEach(g=>failCounts[g]=(failCounts[g]||0)+1));
-  const mode=DataAdapter.mode(state.symbol).toLowerCase();
+  const symModes=rows.map(({sym})=>DataAdapter.mode(sym,"1D"));
+  const liveCount=symModes.filter(m=>m==="LIVE").length;
+  const mode=(state.dataSource==="live"&&liveStatus&&liveStatus.connected)
+    ?(liveStatus.mode==="mock"?"mock":"live")
+    :symModes.every(m=>m==="IMPORTED")?"imported"
+    :liveCount?"live":"sample";
   return{generated_at_ist:new Date(Date.now()+19800000).toISOString().replace("Z","+05:30"),source:mode,
-    honesty:`Levels use ${mode} prices in this tab. `+
-      (mode==="sample"?"No live price yet only test the maths — do not trade from this screen.":
-       "Verify live price in Kite before any order; Muse places no orders."),
+    honesty:mode==="live"
+      ?(liveCount>=rows.length
+        ?"Levels use live prices in this tab. Verify live price in Kite before any order; Muse places no orders."
+        :`Levels use live prices for ${liveCount} of ${rows.length} shares in this tab; any share without live candles is labelled in the table — do not trade that one from this screen. Muse places no orders.`)
+      :mode==="mock"?"Levels use test prices in this tab — only test the maths, do not trade from this screen."
+      :mode==="imported"?"Levels use your imported prices in this tab. Verify live price in Kite before any order; Muse places no orders."
+      :"Levels use sample prices in this tab. No live price yet — only test the maths, do not trade from this screen.",
     capital:state.capital,risk_pct:state.riskPct,
     regime:{label,permits,breadth_above_ema50:above+" of 13",advancers:adv+" of 13",
       index_points:idxPts+" of 2",volatility:"see daily movement % for each share"},
@@ -8559,10 +8781,10 @@ function localAnalysisPack(){
     watchlist:rows.map(({sym,a,rs})=>({symbol:sym,sector:META[sym].sector,
       watch_only:META[sym].flag==="WATCH ONLY",last_close:a.last.close,
       change_pct:a.changePct,rsi14:a.rsi,atr_pct:a.atr/a.last.close*100,
-      rs20:rs.rs20,rs60:rs.rs60,score:a.score,score_parts:a.parts,
+      rs20:rs.rs20,rs60:rs.rs60,score:a.score,score_parts:a.parts,horizon_scores:tbHorizon(sym,a,rs),
       best_engine:a.tags[0],net_rr:setups.find(s=>s.symbol===sym)?.net_rr,verdict:setups.find(s=>s.symbol===sym)?.verdict||"NO TRADE",
-      quality:{grade:mode==="sample"?"SAMPLE":"B",issues:[]},
-      source:mode,last_bar_time:a.last.time})),
+      quality:{grade:DataAdapter.mode(sym,"1D"),issues:[]},
+      source:DataAdapter.mode(sym,"1D").toLowerCase(),last_bar_time:a.last.time})),
     risk_state:{open_positions:state.paper.filter(p=>p.status==="open").length,
       slots_left:Math.max(0,2-state.paper.filter(p=>p.status==="open").length)},
     pack_version:2,
@@ -8781,7 +9003,7 @@ function setupCard(s,src){
    uske baad alag heading ke saath. */
 function currentShareAnalysisHtml(){
   const sym=state.symbol;
-  if(!sym||!META[sym])return"";
+  if(!sym)return"";
   let a=null,g=null;
   try{a=analyseSymbol(sym);g=unifiedGate(sym,a)}catch(e){}
   if(!a||!g)return"";
@@ -8794,10 +9016,11 @@ function currentShareAnalysisHtml(){
   const openPaperTrade=state.paper.find(p=>p.symbol===sym&&p.status==="open");
   return`<div class="card deskCard" id="curShareAnalysis" style="margin-bottom:14px">
    <h3>Analysis of ${esc(sym)} — the share you opened ${verdict}
-     <span class="srcBadge">${esc(priceSourceLabel(DataAdapter.mode(sym)))}</span></h3>
-   <p>${esc(META[sym].name)} · ${esc(META[sym].sector)} · price now <b>₹${fmt(a.last.close)}</b>
+     <span class="srcBadge">${esc(priceSourceLabel(DataAdapter.mode(sym,"1D")))}</span></h3>
+   <p>${esc(META[sym]?.name||(typeof POOL_NAMES!=="undefined"&&POOL_NAMES[sym])||sym)} · ${esc(META[sym]?.sector||SECTORS[sym]||"Tracked share")} · price now <b>₹${fmt(a.last.close)}</b>
      · our score <b>${a.score}/100</b> (needs 65) · price direction ${a.parts.trend}/30
      · speed meter (RSI) ${a.rsi.toFixed(0)}</p>
+   ${tbHorizonHtml(tbHorizon(sym,a,relStrength(sym)))}
    <div class="lv">
      <div><span>Buy near</span><b>₹${fmt(a.entry)}</b></div>
      <div><span>Exit if wrong</span><b class="down">₹${fmt(a.stop)}</b></div>
@@ -8860,6 +9083,7 @@ function paintAnalysis(p){
       <button class="rbtn" id="anPrint">Print</button>
     </div></div>
    ${currentShareAnalysisHtml()}
+   ${tbTopMoversHtml(p,src)}
    <div class="regimeBanner ${def?"def":""}">
      <div><div class="rl">${esc({"NEUTRAL":"Mixed market","DEFENSIVE":"Careful market","NO TRADE BIAS":"No-trade market","RISK ON":"Market supporting buys","RISK OFF":"Market against buys"}[p.regime.label.replaceAll("_"," ")]||p.regime.label.replaceAll("_"," "))}</div>
      <p>${esc(p.regime.permits)}</p></div>
@@ -8888,17 +9112,18 @@ function paintAnalysis(p){
    ${attributionHtml(p.attribution||localAttribution(),src)}
    <div class="card deskCard"><h3>All tracked shares, ranked <span class="srcBadge">${esc(src)}</span></h3>
     <div class="anTableWrap"><table><thead><tr><th>Share</th><th>Price now (₹)</th><th>Change %</th>
-     <th>Speed meter (RSI)</th><th>Vs NIFTY %</th><th>Do candle sizes agree?</th><th>${(all[0]?.score_parts&&("setup" in all[0].score_parts||"rr" in all[0].score_parts))||(p.watchlist[0]?.score_parts&&("setup" in p.watchlist[0].score_parts||"rr" in p.watchlist[0].score_parts))?"Setup score":"Our score"}</th><th>Our view</th><th>Price source</th></tr></thead>
+     <th>Intraday /100</th><th>Swing /100</th><th>Long-term /100</th><th>Speed meter (RSI)</th><th>Vs NIFTY %</th><th>Do candle sizes agree?</th><th>${(all[0]?.score_parts&&("setup" in all[0].score_parts||"rr" in all[0].score_parts))||(p.watchlist[0]?.score_parts&&("setup" in p.watchlist[0].score_parts||"rr" in p.watchlist[0].score_parts))?"Setup score":"Our score"}</th><th>Our view</th><th>Price source</th></tr></thead>
     <tbody>${p.watchlist.map(w=>w.last_close===undefined?
       `<tr><td><b>${w.symbol}</b></td><td colspan="7" class="muted">not enough price history</td><td>${w.quality?.grade||"C"}</td></tr>`:
       `<tr class="clickable" data-an-row="${w.symbol}"><td><b>${w.symbol}</b>${w.watch_only?' <span class="tagchip watch">Watch only</span>':""}
        <div style="font-size:10px;color:var(--faint)">${esc(w.sector||"")} · ${esc({"UPTREND":"price going up","WEAK TREND":"price direction weak","SIDEWAYS":"price moving sideways","DB-FRESH":"double bottom, middle line broken","DB-FORMING":"double bottom forming","BASE-BO":"rising from a flat base","EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed","TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high"}[w.best_engine]||w.best_engine||"no pattern yet")}</div></td>
        <td>${fmt(w.last_close)}</td><td class="${pctClass(w.change_pct)}">${signedPct(w.change_pct)}</td>
+       <td><b>${w.horizon_scores?w.horizon_scores.intraday:"—"}</b></td><td>${w.horizon_scores?w.horizon_scores.swing:"—"}</td><td>${w.horizon_scores?w.horizon_scores.long_term:"—"}</td>
        <td>${Math.round(w.rsi14||0)}</td><td class="${w.rs20===null||w.rs20===undefined?"":pctClass(w.rs20,1)}">${w.rs20===null||w.rs20===undefined?"—":signedPct(w.rs20,1)}</td>
        <td>${w.confluence?["15m","1h","1D"].map(tf=>w.confluence[tf]?.direction||"—").join(" / ")+(w.confluence.aligned?" ✓":""):"daily prices only"}</td>
        <td>${w.score===null||w.score===undefined?"—":`<button class="scoreBtn" data-an-score="${w.symbol}">${w.score}</button>`}</td>
        <td><span class="verdict ${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"almost":"setup"):"no"}">${w.verdict==="SETUP"?(((w.net_rr??all.find(s=>s.symbol===w.symbol)?.net_rr??9)<1.8-1e-9)?"Almost ready":"Ready"):w.verdict==="WATCH"?"Watch only":"No trade"}</span></td>
-       <td>${esc(({"SAMPLE":"practice prices","B":"good","C":"limited"})[w.quality?.grade]||w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">old prices</span>':""}</td></tr>`).join("")}
+       <td>${esc(({"SAMPLE":"practice prices","LIVE":"live prices","MOCK":"test prices","IMPORTED":"imported prices","STALE":"old prices","B":"good","C":"limited"})[w.quality?.grade]||w.quality?.grade||"")}${w.quality?.stale?' <span class="warn">old prices</span>':""}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="deskNote">Tap our score for its breakdown, tap a share card for the chart with buy/exit/target drawn.
     Outside research still needed before any call: ${(p.outside_research_still_needed||[]).map(esc).join("; ")}.</p></div>`;
@@ -8974,8 +9199,17 @@ async function renderAnalysis(){
   if(state.dataSource==="live"){
     $("#bottomBody").innerHTML=`<div class="empty"><b>Loading laptop analysis…</b>
       Market mood, plan types, checks and how fresh the prices are, from your laptop.</div>`;
-    try{const p=await fetchBackendPack();if(activeTab==="analysis")paintAnalysis(p);return}
-    catch(e){toast("Laptop analysis did not answer — showing analysis from this device, labelled.","warn")}
+    try{const p=await fetchBackendPack();
+      if(activeTab==="analysis")paintAnalysis(p);return}
+    catch(e){toast("Laptop analysis did not answer — loading live candles on this device instead.","warn")}
+    if(liveStatus&&liveStatus.connected&&!liveStatus.login_needed){
+      const syms=[...new Set([state.symbol,
+        ...UNIVERSE.map(([s])=>s)])].filter(Boolean);
+      await Promise.race([
+        Promise.all(syms.map(s=>fetchLiveBars(s,"1D").catch(()=>null))),
+        new Promise(r=>setTimeout(r,10000))]);
+      Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
+    }
   }
   paintAnalysis(localAnalysisPack());
 }
@@ -10253,8 +10487,107 @@ function openPaper(draft){
   return true;
 }
 function paperPnl(p,price){return (p.side==="long"?price-p.entry:p.entry-price)*p.qty}
+
+/* Round 183: Muse's own paper trades — subah ke analysis se khud
+   paper entry (paisa nahi, order kabhi nahi), SL/target pehle se,
+   intraday/swing/long-term alag, P&L charges ke baad imaandaar. */
+function musePaperNet(p,price){
+  const gross=(price-p.entry)*p.qty;
+  const ch=equityCharges(p.entry,price,p.qty,p.mode==="intraday"?"intraday":"delivery").total;
+  return{gross,charges:ch,net:gross-ch};
+}
+function musePaperPick(mode,used){
+  const key=mode==="longterm"?"long_term":mode;
+  const rows=UNIVERSE.map(u=>u[0]).filter(s=>s!=="NIFTY"&&s!=="BANKNIFTY"&&!used.has(s)
+    &&!(META[s]&&META[s].flag==="WATCH ONLY"))
+    .map(sym=>{const a=analyseSymbol(sym);const h=tbHorizon(sym,a,null);
+      return h?{sym,a,h,score:h[key]}:null}).filter(Boolean)
+    .sort((x,y)=>y.score-x.score);
+  const top=rows[0];
+  if(!top||top.score<55)return null;
+  const entry=currentPrice(top.sym),atr=top.a.atr||entry*0.015;
+  const mult=mode==="intraday"?[1,1.8]:mode==="swing"?[1.5,2.7]:[3,5.4];
+  const stop=+(entry-mult[0]*atr).toFixed(2),target=+(entry+mult[1]*atr).toFixed(2);
+  const riskAmt=state.capital*0.01;
+  let qty=Math.floor(riskAmt/Math.max(entry-stop,0.01));
+  qty=Math.min(qty,Math.floor((state.capital/3)/entry));
+  if(qty<1)qty=(entry<=state.capital/3&&(entry-stop)<=state.capital*0.02)?1:0;
+  if(!qty)return null;
+  return{id:Date.now()+Math.floor(Math.random()*1000),symbol:top.sym,mode,
+    entry:+entry.toFixed(2),stop,target,qty,scores:top.h,
+    status:"open",openedOn:istToday(),openedAt:new Date().toISOString(),
+    source:DataAdapter.mode(top.sym),exit:null,closedAt:null,note:""};
+}
+function musePaperTake(force){
+  const today=istToday();
+  if(!force&&state.musePaper.some(p=>p.openedOn===today))return[];
+  const used=new Set(state.musePaper.filter(p=>p.status==="open").map(p=>p.symbol));
+  const taken=[];
+  for(const mode of["intraday","swing","longterm"]){
+    const p=musePaperPick(mode,used);
+    if(p){used.add(p.symbol);taken.push(p)}
+  }
+  if(taken.length){
+    state.musePaper=[...taken,...state.musePaper].slice(0,60);
+    store.set("musePaper",state.musePaper);
+    toast("Muse's paper trades today: "+taken.map(p=>p.symbol+" ("+p.mode+", score "+
+      (p.mode==="longterm"?p.scores.long_term:p.scores[p.mode])+"/100)").join(", ")+
+      ". Paper only — no money, no order.");
+  }
+  return taken;
+}
+function musePaperCheck(){
+  let changed=false;
+  const ist=new Date(Date.now()+19800000);
+  const mins=ist.getUTCHours()*60+ist.getUTCMinutes();
+  for(const p of state.musePaper){
+    if(p.status!=="open")continue;
+    const now=currentPrice(p.symbol);
+    let why="";
+    if(now<=p.stop)why="stop-loss hit";
+    else if(now>=p.target)why="target hit";
+    else if(p.mode==="intraday"&&p.openedOn<istToday())why="intraday square-off (next day)";
+    else if(p.mode==="intraday"&&mins>=915&&p.openedOn===istToday())why="intraday square-off 3:15 PM";
+    if(why){p.status="closed";p.exit=+now.toFixed(2);p.note=why;
+      p.closedAt=new Date().toISOString();changed=true}
+  }
+  if(changed)store.set("musePaper",state.musePaper);
+}
+function musePaperHtml(){
+  musePaperCheck();
+  const rows=state.musePaper,today=istToday();
+  const todays=rows.filter(p=>p.openedOn===today);
+  const open=rows.filter(p=>p.status==="open"),closed=rows.filter(p=>p.status==="closed");
+  const booked=closed.reduce((s,p)=>s+musePaperNet(p,p.exit).net,0);
+  const openNet=open.reduce((s,p)=>s+musePaperNet(p,currentPrice(p.symbol)).net,0);
+  const wins=closed.filter(p=>musePaperNet(p,p.exit).net>0).length;
+  const modeName={intraday:"Intraday",swing:"Swing",longterm:"Long-term"};
+  const row=p=>{const now=p.status==="open"?currentPrice(p.symbol):p.exit;
+    const m=musePaperNet(p,now);
+    return`<tr><td><b>${p.symbol}</b><div style="font-size:10px;color:var(--faint)">${esc(META[p.symbol]?META[p.symbol].name:"")} · ${p.openedOn} · ${esc(String(p.source||"").toLowerCase())} price</div></td>
+    <td>${modeName[p.mode]}</td><td>${p.scores.intraday} / ${p.scores.swing} / ${p.scores.long_term}</td>
+    <td>${p.qty}</td><td>₹${fmt(p.entry)}</td><td class="down">₹${fmt(p.stop)}</td><td class="up">₹${fmt(p.target)}</td>
+    <td>₹${fmt(now)}</td><td class="${m.net>0?"up":m.net<0?"down":""}">${signedInr(m.net,2)}<div style="font-size:10px;color:var(--faint)">after ₹${fmt(m.charges,2)} charges</div></td>
+    <td>${p.status==="open"?"Open":esc(p.note||"Finished")}</td>
+    <td>${p.status==="open"?`<button class="rbtn" data-muse-close="${p.id}">Close paper trade</button>`:""}</td></tr>`};
+  return`<div class="card" style="margin-bottom:12px"><h3>Muse's paper trades — mene ye liye</h3>
+   <p class="muted" style="font-size:12px">Subah ke analysis se Muse khud paper entry leta hai — <b>paper only, no money, no order ever</b>. Har trade ka stop-loss aur target pehle se fixed, score out of 100 teeno mode (intraday / swing / long-term), profit/loss <b>charges ke baad</b>. Score 55 se neeche ho toh us mode mein koi trade nahi — nakli pick nahi banta. Long-term score price trend only hai, company fundamentals nahi.</p>
+   <div class="statGrid">
+     <div class="stat"><div class="k">Taken today</div><div class="v">${todays.length}</div></div>
+     <div class="stat"><div class="k">Open paper trades</div><div class="v">${open.length}</div></div>
+     <div class="stat"><div class="k">Booked P&amp;L after charges</div><div class="v ${booked>0?"up":booked<0?"down":""}">${signedInr(booked,2)}</div></div>
+     <div class="stat"><div class="k">Open P&amp;L if closed now</div><div class="v ${openNet>0?"up":openNet<0?"down":""}">${signedInr(openNet,2)}</div></div>
+     <div class="stat"><div class="k">Finished / won</div><div class="v">${closed.length} / ${wins}</div></div>
+   </div>
+   ${todays.length?"":`<div class="btnRow"><button class="btn primary" id="musePaperTake">Take today's paper trades from the analysis</button></div>`}
+   ${rows.length?`<div class="tableScroll"><table><thead><tr><th>Share</th><th>Mode</th><th>Score I / S / L</th><th>Shares</th><th>Bought at</th><th>Stop-loss</th><th>Target</th><th>Price now</th><th>P&amp;L after charges</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>`
+     :`<p>No paper trade taken yet today. Open this book in the morning and Muse takes the day's picks from the analysis, or press the button.</p>`}
+  </div>`;
+}
+
 function renderPaper(full){
   if(!full&&activeTab!=="paper")return;
+  musePaperTake(false);
   const rows=state.paper;
   const open=rows.filter(p=>p.status==="open"),closed=rows.filter(p=>p.status==="closed");
   const todayStr=new Date().toDateString();
@@ -10270,6 +10603,7 @@ function renderPaper(full){
      <h3 style="margin:0">Practice book</h3>
      <span class="muted" style="font-size:12px">At most 2 practice trades open · ULTRATECH is watch-only (too costly) · profit/loss follows the prices shown.</span>
    </div>
+   ${musePaperHtml()}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-bottom:12px">
      <div class="card"><h3>Today’s safety limit</h3>
        <div class="posDots" aria-label="${open.length} of 2 practice trades open"><i class="${open.length>=1?"on":""}"></i><i class="${open.length>=2?"on":""}"></i></div>
@@ -10350,6 +10684,15 @@ function renderPaper(full){
      const best=p.best??p.entry;
      if(dir>0?now>best:now<best){p.best=now;dirty=true}});
    if(dirty)store.set("paper",state.paper)}
+  {const tb=$("#musePaperTake");if(tb)tb.onclick=()=>{const t=musePaperTake(true);
+     if(!t.length)toast("No paper trade today — no share scored 55 or more with a size that fits. No pick is invented.");
+     renderPaper(true)}}
+  $$("#bottomBody [data-muse-close]").forEach(b=>b.addEventListener("click",()=>{
+    const p=state.musePaper.find(x=>x.id===+b.dataset.museClose);if(!p)return;
+    p.status="closed";p.exit=+currentPrice(p.symbol).toFixed(2);p.note="closed manually";
+    p.closedAt=new Date().toISOString();store.set("musePaper",state.musePaper);renderPaper(true);
+    const m=musePaperNet(p,p.exit);
+    toast(`Muse's paper trade closed: ${p.symbol} — ${m.net>=0?"profit":"loss"} ₹${fmt(Math.abs(m.net),2)} after charges. Paper only.`)}));
   $$("#bottomBody [data-trail]").forEach(sel=>sel.addEventListener("change",()=>{
     const p=state.paper.find(x=>x.id===+sel.dataset.trail);
     p.trailMult=+sel.value||0;
@@ -11517,10 +11860,10 @@ function paintLivePrices(onlySyms){
     if(ws){ws.classList.toggle("up",up);ws.classList.toggle("down",!up)}
   });
   /* header indices bhi jagah par — poora strip dobara nahi */
-  const idx=document.querySelectorAll("#idxStrip .kxIdx");
-  ["NIFTY","SENSEX"].forEach((sym,i)=>{
+  ["NIFTY","BANKNIFTY","SENSEX"].forEach(sym=>{
     if(onlySyms&&onlySyms.size&&!onlySyms.has(sym))return;
-    const el=idx[i];if(!el)return;const a=tbLivePx(sym);
+    const el=document.querySelector('#idxStrip .kxIdx[data-sym="'+sym+'"]');
+    if(!el)return;const a=tbLivePx(sym);
     if(!a||!a.close)return;
     const chg=a.close-a.close/(1+a.changePct/100);
     const b=el.querySelector("b"),c=el.querySelector(".kxChg");
@@ -12033,7 +12376,7 @@ function wireHolidays(){
    allowlisted, previewed, size/version checked, readback-verified,
    and rolled back to the exact prior saved data on any write fail.
    No Buy/Sell/order item added; SAMPLE labels stay honest. */
-const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","showLevels","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
+const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","showLevels","showOrderBlocks","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
 const TB_WORKSPACE_MAX_BYTES=25*1024*1024;
 window.tbRound76Stats={exports:0,restores:0,refused:0,cancelled:0,rolledBack:0,
   ignoredSections:0,skippedExportSections:0};
@@ -12779,8 +13122,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday181";
-/* TB-BACKEND:2026.12.28-monday181 */
+const TB_VERSION="2026.12.28-monday188";
+/* TB-BACKEND:2026.12.28-monday188 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14875,15 +15218,15 @@ const hdr=q("header");
 const idxStrip=q("#idxStrip");
 function renderIndices(){
   const mk=(label,sym)=>{const a=analyseSymbol(sym);const chg=chgOf(a);
-    return`<span class="kxIdx">${label} <b class="${cls(chg)}">${fmt(a.last.close)}</b>
+    return`<span class="kxIdx" data-sym="${sym}">${label} <b class="${cls(chg)}">${fmt(a.last.close)}</b>
       <span class="kxChg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))} (${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%)</span></span>`};
-  const idxMode=(DataAdapter.mode("NIFTY")==="SAMPLE"||DataAdapter.mode("SENSEX")==="SAMPLE")
+  const idxMode=(DataAdapter.mode("NIFTY")==="SAMPLE"||DataAdapter.mode("BANKNIFTY")==="SAMPLE"||DataAdapter.mode("SENSEX")==="SAMPLE")
     ?"sample":modeLabel();
-  idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("SENSEX","SENSEX")+
+  idxStrip.innerHTML=mk("NIFTY 50","NIFTY")+mk("BANKNIFTY","BANKNIFTY")+mk("SENSEX","SENSEX")+
     `<span class="kxSampleTag" title="Index values on ${idxMode} prices — not live quotes" hidden>${idxMode}</span>`;
-  idxStrip.querySelectorAll(".kxIdx").forEach((el,i)=>{el.style.cursor="pointer";
-    el.title=(i?"Sensex":"Nifty 50")+" · "+modeLabel()+" prices — click for chart";
-    el.addEventListener("click",()=>loadSymbol(i?"SENSEX":"NIFTY"))});
+  idxStrip.querySelectorAll(".kxIdx").forEach(el=>{el.style.cursor="pointer";
+    el.title=el.dataset.sym+" · "+modeLabel()+" prices — click for chart";
+    el.addEventListener("click",()=>loadSymbol(el.dataset.sym))});
 }
 const mark=document.createElement("button");mark.className="kxMark";mark.title="TradeBrain — Dashboard";
 mark.setAttribute("aria-label","TradeBrain dashboard");
@@ -17067,7 +17410,7 @@ body.panelOpen #collapseBtn{position:static}}
 @media(max-width:900px){
   #kxAddWatch,#kxTypeBtn,#kxLayoutBtn,#kxNoteBtn,#kxTrashBtn,
   #kxAlertsBtn,#kxFsBtn{display:none!important}
-  header .kxIdx:nth-child(2){display:none!important}
+  header .kxIdx:nth-child(3){display:none!important}
   table.kxTable{min-width:620px;font-size:13px}
   .kxTable td,.kxTable th{padding-left:10px;padding-right:10px}
 }
@@ -17870,7 +18213,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday181</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday188</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18433,8 +18776,8 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     const items=[];
     document.querySelectorAll(".wrow[data-sym] .kxWltp").forEach(el=>{
       const row=el.closest(".wrow");if(row)items.push([row.dataset.sym,el])});
-    document.querySelectorAll("#idxStrip .kxIdx b").forEach((el,i)=>{
-      items.push([i?"SENSEX":"NIFTY",el])});
+    document.querySelectorAll("#idxStrip .kxIdx b").forEach(el=>{
+      const w=el.closest(".kxIdx");items.push([w?w.dataset.sym:"NIFTY",el])});
     items.forEach(([sym,el])=>{
       const v=num(el.textContent);if(v===null)return;
       const old=prev.get(sym);prev.set(sym,v);
@@ -22484,7 +22827,7 @@ body:has(#gateBack.open) #tbVersionMark{opacity:.85!important}
    Medium screens now shed the second index, then Go to / Apps / Help,
    and shrink nav padding; the market label stays readable. */
 @media(max-width:1400px){
-  header .kxIdx:nth-child(2){display:none!important}
+  header .kxIdx:nth-child(3){display:none!important}
   #kiteNav button{padding:10px 8px;font-size:13px}
   header{gap:10px}
 }
@@ -23124,7 +23467,7 @@ body.dark header #livePill{background:#222735;border-color:#2a2f3d}
 #kiteNav button{white-space:nowrap}
 #livePill{white-space:nowrap;flex:none}
 @media(max-width:1540px){
-  header .kxIdx:nth-child(2){display:none!important}
+  header .kxIdx:nth-child(3){display:none!important}
   #kiteNav button{padding:10px 8px;font-size:13px}
   header{gap:10px}
 }

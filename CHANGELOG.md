@@ -1,3 +1,105 @@
+## 2026.12.28-monday188 — Professional trader marking: target + green/red boxes (29 Dec 2026)
+Vansh: professional traders target mark karte hain, candle movement
+ko green/red boxes mein daalke understanding ke saath predict karte
+hain. Chart par ab: (1) aakhri do swing legs par green box "Up move"
+(buyers ne candles upar dhakeli) / red box "Down move" (sellers ne
+neeche), tight box swing endpoints par; (2) TARGET mark + green
+reward band aur red "Wrong below" risk band — plan pass ho toh plan
+ke target/stop, warna ceiling/floor se structural mark, price highs
+par ho toh measured mark saaf label ke saath; (3) strip mein plain
+"Trader reading" line: trend, boxes ka matlab, target mark % ke
+saath, galat kab hoga (wrong-below). Toggle wahi chart-analysis
+wala, label mein "trader boxes + target mark" jud gaya. Display
+only — Ready gate mein nahi, guarantee kabhi nahi, order kabhi
+nahi; Almost ready amber 1.8 se neeche waisa hi. Audit188 18/18
+fake-live desktop+phone, screenshot READ — boxes, target band aur
+reading teeno dikhe. Publish parent karega, zip nahi badalni.
+
+## 2026.12.28-monday186 — Order block chart par saaf dikhe (29 Dec 2026)
+Vansh: order block wala kahin dikh hi nahi raha. Jad: zones sirf do
+patli price linein thi, shaded band nahi, chart par label nahi, aur
+ceiling/floor toggle band ho toh zones bhi gayab ho jaate the. Fix:
+demand/supply zone ke top-bottom ke beech shaded band + chart par
+"Order block · Demand/Supply" label, Indicators mein alag toggle
+"Order block zones (demand/supply shaded bands)" default ON
+(ceiling/floor se alag), strip mein rang wala chip, zone na ho toh
+wajah saaf: "no clean zone on this chart — no strong impulse break
+yet, so nothing is drawn". Display only, Ready gate waisa hi.
+Audit186 14/14 fake-live desktop+phone, screenshot READ — band aur
+chip dono dikhe. (Parallel round 185 ke saath version monday187 par
+bundle hua.) Publish parent karega, zip nahi badalni.
+
+## 2026.12.28-monday187 — Upar-left NIFTY 50 + BANKNIFTY (29 Dec 2026)
+Vansh: upar left mein sirf NIFTY50 kyun, BANKNIFTY bhi aana chahiye,
+Kite jaisa interface bola tha. Jad: header mein NIFTY 50 + SENSEX tha
+aur tang width (1540px se neeche) par doosra index CSS se chhupa
+diya gaya tha, isliye laptop par sirf NIFTY 50 dikhta tha. Fix:
+header ab NIFTY 50 + BANKNIFTY + SENSEX, tang width par SENSEX
+chhupega BANKNIFTY kabhi nahi, phone par bhi dono dikhenge. Dono
+live tick par jagah par badalte hain, click par usi index ka chart.
+Audit187 11/11 (1440 + phone, tick, click, overflow 0). Publish
+parent karega, zip nahi badalni.
+
+## 2026.12.28-monday185 — HPCL alias + connection-aborted chup (29 Dec 2026)
+Vansh ke laptop log: "could not find HPCL in the Zerodha share
+list" aur har bars request par ConnectionAbortedError ki lambi
+traceback spam. Jad do: (1) HPCL ka Zerodha/NSE tradingsymbol
+HINDPETRO hai — alias na hone se token kabhi resolve nahi hua;
+ab KITE_SYMBOL alias se token, quote (NSE:HINDPETRO) aur search
+("HPCL" par bhi milta hai) teeno chalte hain, bars token na mile
+toh share list load ka intezaar karke ek baar aur dekhta hai.
+(2) Browser band/refresh par Windows ConnectionAbortedError
+(WinError 10053) deta hai jo pakda hi nahi jaata tha — ab
+CLIENT_GONE har jagah chup-chaap handle, _json/_text likhte waqt
+browser gaya toh close, server handle_error bhi spam nahi karta.
+Test round185 9/9 (asal server abort samet). Publish parent
+karega, zip nahi badalni.
+
+## 2026.12.28-monday184 — Analysis live prices (29 Dec 2026)
+Vansh screenshot: Analyse dabane par "Levels use sample prices,
+No live price yet" jabki live chal raha tha, sample har jagah.
+Jad teen: (1) local analysis pack ka mode khule share ke chart
+timeframe ke cache se judge hota tha, 1D bars se nahi; (2) laptop
+pack fail hone par local pack sample bars par banta tha, upar live
+quote chipka hua; (3) khula share META ke bahar ho (CUPID) toh uska
+analysis card banta hi nahi tha. Fix: analysis mode hamesha 1D bars
+se, live fallback se pehle sab shares ke live 1D candles, honesty
+"Levels use live prices", ranked table mein "live prices" source,
+khule share ka analysis sabse pehle har share ke liye. Live screen
+par sample/practice/No-live-price shabd nahi (fake-live audit
+17/17, backend pack fail wala raasta samet). Charges honesty waisi
+hi: Almost ready amber 1.8 se neeche. Publish parent karega, zip
+nahi badalni.
+
+## 2026.12.28-monday183 — Muse ke paper trades (29 Dec 2026)
+Vansh: subah analysis karke khud plan se share le (paper, paisa
+nahi), proper stoploss target ke saath, intraday/swing/longterm
+alag, bataye mene ye liye. Practice book ke upar "Muse's paper
+trades — mene ye liye": subah ke best score (182 wale teen /100
+score) se har mode ka ek paper trade, entry/stop-loss/target
+pehle se fixed, qty risk hisaab se, P&L charges ke baad
+imaandaar (booked + open), score 55 se neeche toh us mode mein
+koi trade nahi. SL/target hit par khud band, intraday 3:15 PM
+square-off. Paper only — paisa nahi, order kabhi nahi.
+Publish parent karega, zip nahi badalni.
+
+## 2026.12.28-monday182 — Proper analysis: teen score har share ke (29 Dec 2026)
+Vansh: sab shares ka chart analysis, live data aa gaya hai.
+Har tracked share ke teen alag score out of 100: intraday
+(day move quality, range position, relative volume, close-vs-open,
+RSI zone, extension penalty), swing (trend stack, RS20, RSI zone,
+volume, pullback/extension), long-term (200-day trend, stack, RS60,
+window-high distance, liquidity — price trend only, company
+fundamentals feed mein nahi, screen par saaf). Analysis screen par:
+khule share ke teen score, Top gainers + Top intraday momentum
+(tracked shares), Konsa lena hai levels ke saath — sirf har check
+pass karne wala share, warna imaandaar no-trade + best watch
+candidate ka buy level. Ranked table mein teen score column.
+Backend pack ke har watchlist share mein horizon_scores (164 pool
+live). Score sirf ranking/context, Ready gate waisa hi (score>=65
++ trend + gain-vs-risk after charges >=1.8), profit guarantee nahi.
+Publish parent karega, zip nahi badalni.
+
 ## 2026.12.28-monday181 — Market mood / sector sentiment + delta hataya (28 Dec 2026)
 Reel (StockMojo Intraday Booster) pattern: market sentiment, sector
 performance, gainers/losers, advance-decline ratio. Dashboard par
