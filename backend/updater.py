@@ -28,6 +28,11 @@ failed apply rolls back with hash verification and a rollback failure
 is reported plainly, never swallowed; and the index.html-only
 fallback refuses to put a newer screen on an older laptop program
 (mixed versions) — it warns clearly instead of applying half.
+Round 206 (external audit defect 2): every manifest must carry an
+Ed25519 publisher signature verified against the public key embedded
+below; the private key lives only on the publishing machine, outside
+the repo and the zip. Unsigned or wrongly signed manifests are
+rejected whole, and the unsigned index-only fallback is closed.
 Stdlib only. No secrets are involved anywhere in this module.
 """
 from __future__ import annotations
@@ -45,7 +50,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday201"
+BACKEND_VERSION = "2026.12.28-monday206"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
 # Round 166: 6 ghante wala check matlab naye fix laptop tak
@@ -87,6 +92,167 @@ def version_key(version: str) -> tuple:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# --- Round 206 (audit defect 2): publisher signature -----------------
+# Manifest ke SHA-256 usi manifest mein the jise verify karna tha —
+# jo manifest badal sakta tha woh hash bhi badal deta. Ab har
+# manifest par Ed25519 signature lazmi hai. Public key yahan embedded
+# hai; private key sirf publish karne wali machine par, repo/zip ke
+# bahar rehti hai (tools_make_update_manifest.py wahi se sign karta
+# hai). Unsigned ya galat-signature manifest poora reject hota hai.
+# Stdlib only — laptop par koi naya package nahi (RFC 8032).
+UPDATE_PUBLIC_KEY_HEX = (
+    "a2d49bf56fc48e163b5b00f7f1b28a401454be86a62aea91646ae7cd6fdc31a1")
+SIGNATURE_ALG = "ed25519"
+
+_ED_Q = 2 ** 255 - 19
+_ED_L = 2 ** 252 + 27742317777372353535851937790883648493
+_ED_D = -121665 * pow(121666, _ED_Q - 2, _ED_Q) % _ED_Q
+_ED_I = pow(2, (_ED_Q - 1) // 4, _ED_Q)
+
+
+def _ed_xrecover(y):
+    xx = (y * y - 1) * pow(_ED_D * y * y + 1, _ED_Q - 2, _ED_Q) % _ED_Q
+    x = pow(xx, (_ED_Q + 3) // 8, _ED_Q)
+    if (x * x - xx) % _ED_Q != 0:
+        x = x * _ED_I % _ED_Q
+    if (x * x - xx) % _ED_Q != 0:
+        raise ValueError("point is not on the curve")
+    if x % 2 != 0:
+        x = _ED_Q - x
+    return x
+
+
+_ED_BY = 4 * pow(5, _ED_Q - 2, _ED_Q) % _ED_Q
+_ED_B = (_ed_xrecover(_ED_BY), _ED_BY)
+_ED_IDENTITY = (0, 1)
+
+
+def _ed_add(P, Q):
+    x1, y1 = P
+    x2, y2 = Q
+    t = _ED_D * x1 * x2 * y1 * y2 % _ED_Q
+    return ((x1 * y2 + x2 * y1) * pow(1 + t, _ED_Q - 2, _ED_Q) % _ED_Q,
+            (y1 * y2 + x1 * x2) * pow(1 - t, _ED_Q - 2, _ED_Q) % _ED_Q)
+
+
+def _ed_mul(P, e):
+    result = _ED_IDENTITY
+    addend = P
+    while e:
+        if e & 1:
+            result = _ed_add(result, addend)
+        addend = _ed_add(addend, addend)
+        e >>= 1
+    return result
+
+
+def _ed_encode_point(P):
+    x, y = P
+    bits = [(y >> i) & 1 for i in range(255)] + [x & 1]
+    return bytes(sum(bits[i * 8 + j] << j for j in range(8))
+                 for i in range(32))
+
+
+def _ed_decode_point(data):
+    if len(data) != 32:
+        raise ValueError("bad point length")
+    y = int.from_bytes(data, "little") & (2 ** 255 - 1)
+    sign = data[31] >> 7
+    if y >= _ED_Q:
+        raise ValueError("point y out of range")
+    x = _ed_xrecover(y)
+    if x & 1 != sign:
+        x = _ED_Q - x
+    if x == 0 and sign:
+        raise ValueError("invalid point encoding")
+    return (x, y)
+
+
+def _ed_secret_scalar(seed):
+    h = hashlib.sha512(seed).digest()
+    a = int.from_bytes(h[:32], "little")
+    a &= (1 << 254) - 8
+    a |= 1 << 254
+    return a, h[32:]
+
+
+def ed25519_public_key(seed: bytes) -> bytes:
+    """32-byte seed se public key (publish tool + tests ke liye)."""
+    a, _prefix = _ed_secret_scalar(seed)
+    return _ed_encode_point(_ed_mul(_ED_B, a))
+
+
+def ed25519_sign(seed: bytes, message: bytes) -> bytes:
+    """RFC 8032 signing. Seed kabhi is file/repo mein nahi rehta —
+    publish tool use bahar ki surakshit jagah se padhta hai."""
+    a, prefix = _ed_secret_scalar(seed)
+    public = _ed_encode_point(_ed_mul(_ED_B, a))
+    r = int.from_bytes(
+        hashlib.sha512(prefix + message).digest(), "little") % _ED_L
+    encoded_r = _ed_encode_point(_ed_mul(_ED_B, r))
+    k = int.from_bytes(hashlib.sha512(
+        encoded_r + public + message).digest(), "little") % _ED_L
+    s = (r + k * a) % _ED_L
+    return encoded_r + s.to_bytes(32, "little")
+
+
+def ed25519_verify(public_key: bytes, message: bytes,
+                   signature: bytes) -> bool:
+    try:
+        if len(public_key) != 32 or len(signature) != 64:
+            return False
+        point_a = _ed_decode_point(public_key)
+        point_r = _ed_decode_point(signature[:32])
+        s = int.from_bytes(signature[32:], "little")
+        if s >= _ED_L:
+            return False
+        k = int.from_bytes(hashlib.sha512(
+            signature[:32] + public_key + message).digest(),
+            "little") % _ED_L
+        return _ed_mul(_ED_B, s) == _ed_add(
+            point_r, _ed_mul(point_a, k))
+    except Exception:
+        return False
+
+
+def manifest_signing_bytes(manifest: dict) -> bytes:
+    """Canonical bytes jinpar signature banta hai: signature field
+    hata kar sorted-keys compact JSON. Order badalne se signature
+    nahi tootta; koi bhi value badalne se tootta hai."""
+    payload = {k: v for k, v in manifest.items() if k != "signature"}
+    return json.dumps(payload, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def sign_manifest(manifest: dict, seed: bytes) -> dict:
+    signed = dict(manifest)
+    signed["signature_alg"] = SIGNATURE_ALG
+    signed["signature"] = ed25519_sign(
+        seed, manifest_signing_bytes(signed)).hex()
+    return signed
+
+
+def verify_manifest_signature(manifest) -> None:
+    """Signature sahi na ho toh ValueError — update wahi ruk jayega."""
+    if not isinstance(manifest, dict):
+        raise ValueError("update list is not readable — nothing was changed")
+    if manifest.get("signature_alg") != SIGNATURE_ALG:
+        raise ValueError(
+            "update list is not signed by TradeBrain "
+            "(no publisher signature) — nothing was changed")
+    try:
+        signature = bytes.fromhex(str(manifest.get("signature", "")))
+        public = bytes.fromhex(UPDATE_PUBLIC_KEY_HEX)
+    except ValueError:
+        raise ValueError(
+            "update list signature is unreadable — nothing was changed")
+    if not ed25519_verify(public, manifest_signing_bytes(manifest),
+                          signature):
+        raise ValueError(
+            "update list signature does not match TradeBrain's "
+            "publisher key — nothing was changed")
 
 
 def parse_index(data: bytes) -> dict:
@@ -350,6 +516,10 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
         manifest = json.loads(raw.decode("utf-8"))
         if manifest.get("app") != "TradeBrain Terminal":
             raise ValueError("update list is not for TradeBrain")
+        # Round 206 (defect 2): pehle publisher signature, fir bharosa.
+        # Version/files tab tak sach nahi maane jayenge jab tak
+        # signature embedded public key se verify na ho jaye.
+        verify_manifest_signature(manifest)
         version = str(manifest.get("version", ""))
         if not version or version_key(version) < version_key(local_version):
             result.update(checked=True,
@@ -442,12 +612,11 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
 def _index_only(root, base, timeout, local, log, result) -> dict:
     """Fallback when no manifest is published.
 
-    Round 201 (audit defect 8): pehle sirf index.html lag jata tha
-    aur backend purana reh jata tha — mixed version, halki si note
-    ke saath. Ab nayi screen purane laptop program par lagti hi
-    nahi: update roka jaata hai aur saaf warning result/state/
-    status/banner mein jaati hai. Screen tabhi lagegi jab uska
-    backend marker chal rahe backend se aage na ho."""
+    Round 201 (audit defect 8): nayi screen purane laptop program
+    par nahi lagti thi. Round 206 (defect 2): ye raasta unsigned
+    tha, isliye ab screen kabhi nahi lagti yahan se — manifest
+    na mile toh update roka jaata hai aur saaf warning result/
+    state/status/banner mein jaati hai."""
     try:
         data = _fetch(base + "index.html?t=" + str(int(time.time())),
                       timeout, _MAX_FILE)
@@ -464,29 +633,23 @@ def _index_only(root, base, timeout, local, log, result) -> dict:
         if not local["gate_hash"] or info["gate_hash"] != local["gate_hash"]:
             raise ValueError("password gate does not match this laptop")
         marker = info["backend_version"]
-        if not marker or version_key(marker) > version_key(BACKEND_VERSION):
+        # Round 206 (defect 2): bina signed manifest ke screen bhi
+        # nahi lagegi — index-only raasta unsigned tha, band hai.
+        if True:
             result["mixed_version"] = True
             result["warning"] = (
                 f"Update held back: the new screen is v{info['version']} "
                 f"but the laptop program is still v{BACKEND_VERSION}, "
-                "and only the screen could be downloaded. Putting the "
-                "new screen on the old program could break it, so "
-                "nothing was changed. The full update list is needed "
+                "and no signed update list could be downloaded. "
+                "Unsigned updates are never installed, so nothing "
+                "was changed. The signed update list is needed "
                 "— tell muse.")
             result["message"] = result["warning"]
             result["error"] = "mixed version held back (index-only)"
             log(result["warning"])
             _remember(root, result)
             return result
-        _apply(root, {"index.html": data}, info["version"])
-        result.update(updated=True, version=info["version"])
-        result["message"] = (
-            f"New version v{info['version']} is ready — refresh "
-            "this page to use it. No zip needed; your keys and "
-            "saved data were not touched.")
-        log(f"TradeBrain updated itself to {info['version']}. No zip needed.")
-        _remember(root, result)
-        return result
+        return result  # unreachable: unsigned fallback band hai
     except RollbackError as e:
         result["checked"] = True
         result["rollback_failed"] = True

@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import analysis as A
+from core import KNOWN_HOLIDAYS
 
 IST = timezone(timedelta(hours=5, minutes=30))
 STATES = ("IDEA", "APPROVED", "ACTIVE", "EXITED", "EXPIRED")
@@ -66,7 +67,7 @@ def _iso(now=None) -> str:
 
 
 def _holiday_dates(holidays):
-    out=set()
+    out={date.fromisoformat(d) for d in KNOWN_HOLIDAYS}
     for h in holidays or []:
         raw=h.get("date") if isinstance(h,dict) else h
         try: out.add(date.fromisoformat(str(raw)[:10]))
@@ -86,7 +87,7 @@ def next_session(d: date, holidays=None) -> date:
 
 def add_sessions(start: date, n: int, holidays=None) -> date:
     """Date n trading sessions after start, skipping weekends and the
-    manual holiday calendar (empty by default — never invented)."""
+    built-in NSE 2026-2027 calendar plus any manual holidays."""
     d, left = start, int(n)
     while left > 0:
         d += timedelta(days=1)

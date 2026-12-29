@@ -21,11 +21,66 @@ IST = timezone(timedelta(hours=5, minutes=30))
 UTC = timezone.utc
 SESSION_OPEN_MIN = 9 * 60 + 15          # 09:15 IST
 SESSION_CLOSE_MIN = 15 * 60 + 30        # 15:30 IST
-# Exchange holidays verified from the NSE calendar check on
-# 27 Dec 2026 (Christmas 2026, Republic Day 2027). Other holidays
-# stay manual (Data & backup) — never invented. Round 162: these
-# must close the market everywhere, not only in the header chip.
-KNOWN_HOLIDAYS = {"2026-12-25": "Christmas", "2027-01-26": "Republic Day"}
+# NSE Capital Market weekday trading holidays, read 29 Dec 2026
+# from official circulars NSE/CMTR/71775 (2026) and
+# NSE/CMTR/78111 (2027). Weekend festivals need no entry because
+# weekends are already closed. Manual holidays (Data & backup)
+# add to this calendar; unknown years are never invented.
+# 29 Oct 2027 has a separate Muhurat special session whose timing
+# NSE notifies later — the normal 9:15-15:30 session stays closed.
+KNOWN_HOLIDAYS = {
+    "2026-01-26": "Republic Day",
+    "2026-03-03": "Holi",
+    "2026-03-26": "Shri Ram Navami",
+    "2026-03-31": "Shri Mahavir Jayanti",
+    "2026-04-03": "Good Friday",
+    "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2026-05-01": "Maharashtra Day",
+    "2026-05-28": "Bakri Id",
+    "2026-06-26": "Muharram",
+    "2026-09-14": "Ganesh Chaturthi",
+    "2026-10-02": "Mahatma Gandhi Jayanti",
+    "2026-10-20": "Dussehra",
+    "2026-11-10": "Diwali-Balipratipada",
+    "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
+    "2026-12-25": "Christmas",
+    "2027-01-26": "Republic Day",
+    "2027-03-10": "Id-Ul-Fitr (Ramadan Eid)",
+    "2027-03-22": "Holi",
+    "2027-03-26": "Good Friday",
+    "2027-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2027-04-15": "Shri Ram Navami",
+    "2027-04-19": "Shri Mahavir Jayanti",
+    "2027-05-17": "Bakri Id",
+    "2027-06-16": "Muharram",
+    "2027-10-29": "Diwali Laxmi Pujan",
+}
+HOLIDAY_CALENDAR_YEARS = (2026, 2027)
+HOLIDAY_CALENDAR_SOURCES = (
+    "NSE/CMTR/71775 (12 Dec 2025)",
+    "NSE/CMTR/78111 (22 Dec 2026)",
+)
+
+
+def holiday_calendar_coverage(year: int | None = None) -> dict:
+    """Whether this build carries the official NSE calendar for a
+    year. Outside 2026-2027 session maths is weekend-only, and
+    callers must say so instead of treating holidays as known."""
+    y = datetime.now(IST).year if year is None else int(year)
+    known = y in HOLIDAY_CALENDAR_YEARS
+    return {
+        "years": list(HOLIDAY_CALENDAR_YEARS),
+        "sources": list(HOLIDAY_CALENDAR_SOURCES),
+        "year": y,
+        "known": known,
+        "warning": "" if known else (
+            f"NSE holiday calendar for {y} is not included in this "
+            "version — only weekends are skipped for that year. "
+            "Check the exchange calendar before trusting market-open "
+            "or day counting there."),
+    }
+
+
 TF_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1D": 86400, "1W": 604800}
 TF_KITE_INTERVAL = {"1m": "minute", "5m": "5minute", "15m": "15minute", "1h": "60minute",
                     "1D": "day", "1W": "day"}

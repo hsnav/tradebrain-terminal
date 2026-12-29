@@ -104,19 +104,23 @@ def score_line(bars, window=60):
 
 
 def rsi_divergence(bars, lookback=60):
-    """Labelled observations only. Returns [{index,kind}] bullish/bearish."""
+    """Labelled observations only. index = confirmed bar (swing+2)."""
     rsi = rsi_vals([b["close"] for b in bars])
     highs, lows = swing_points(bars)
     out = []
-    lows = [(i, p) for i, p in lows if rsi[i] is not None]
-    highs = [(i, p) for i, p in highs if rsi[i] is not None]
-    for (i1, p1), (i2, p2) in zip(lows, lows[1:]):
+    # Round 202: index is the CONFIRMED bar (swing + 2), never the
+    # swing candle — the divergence is knowable only then.
+    lows = [(i, p, ci) for i, p, ci in lows if rsi[i] is not None]
+    highs = [(i, p, ci) for i, p, ci in highs if rsi[i] is not None]
+    for (i1, p1, _), (i2, p2, ci2) in zip(lows, lows[1:]):
         if i2-i1 <= lookback and p2 < p1 and rsi[i2] > rsi[i1] + 2:
-            out.append({"index": i2, "kind": "bullish",
+            out.append({"index": ci2, "swing_index": i2,
+                        "confirmed_index": ci2, "kind": "bullish",
                         "label": "Price lower low, RSI higher low — selling pressure easing (observation, not a prediction)"})
-    for (i1, p1), (i2, p2) in zip(highs, highs[1:]):
+    for (i1, p1, _), (i2, p2, ci2) in zip(highs, highs[1:]):
         if i2-i1 <= lookback and p2 > p1 and rsi[i2] < rsi[i1] - 2:
-            out.append({"index": i2, "kind": "bearish",
+            out.append({"index": ci2, "swing_index": i2,
+                        "confirmed_index": ci2, "kind": "bearish",
                         "label": "Price higher high, RSI lower high — buying pressure cooling (observation, not a prediction)"})
     return sorted(out, key=lambda d: d["index"])
 

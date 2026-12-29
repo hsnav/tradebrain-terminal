@@ -22,7 +22,8 @@ from pathlib import Path
 from core import (IST, KITE_SYMBOL, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
                   BarBuilder,
                   BarCache, Config, MockFeed, TokenStore,
-                  expected_last_bucket, in_session, mock_bars)
+                  expected_last_bucket, holiday_calendar_coverage,
+                  in_session, mock_bars)
 from kite import KiteClient, KiteError, KiteTicker, parse_instruments, resolve_tokens
 import analysis as analysis_engine
 import lifecycle as lifecycle_engine
@@ -237,6 +238,27 @@ class Backend:
     def holiday_dates(self) -> set:
         return set(KNOWN_HOLIDAYS) | self.import_store.holiday_dates()
 
+    def holiday_view(self, year: int | None = None) -> dict:
+        """Built-in NSE calendar + manual extras, kept visibly
+        separate. Unknown years carry a plain warning instead of
+        pretending weekend-only maths knows the holidays."""
+        coverage = holiday_calendar_coverage(year)
+        holidays = [
+            {"date": d, "name": n, "note": "NSE trading holiday",
+             "source": "NSE built-in calendar"}
+            for d, n in sorted(KNOWN_HOLIDAYS.items())]
+        holidays += [
+            {**h, "source": "added by you"}
+            for h in self.import_store.holidays()
+            if h["date"] not in KNOWN_HOLIDAYS]
+        holidays.sort(key=lambda h: h["date"])
+        note = ("Built-in NSE Capital Market holidays for 2026-2027 "
+                "plus any holidays added by you.")
+        if coverage["warning"]:
+            note += " " + coverage["warning"]
+        return {"holidays": holidays, "holiday_calendar": coverage,
+                "note": note}
+
     def status(self, now: float | None = None) -> dict:
         now = time.time() if now is None else now
         # Round 189: page khulna/refresh hi update check chala de
@@ -271,10 +293,7 @@ class Backend:
             "orders": "off — no order can be placed from here",
             "update": updater_engine.status_info(APP_ROOT),
             "imported": self.import_store.status(),
-            "holidays": ([{"date": d, "name": n, "note": "exchange holiday"}
-                          for d, n in sorted(KNOWN_HOLIDAYS.items())]
-                         + [h for h in self.import_store.holidays()
-                            if h["date"] not in KNOWN_HOLIDAYS]),
+            **self.holiday_view(datetime.fromtimestamp(now, IST).year),
         }
 
     # -- live wiring ---------------------------------------------------
@@ -1572,9 +1591,13 @@ def make_handler(backend: Backend):
                     return self._text(backend.brief_markdown(),
                                       "text/markdown; charset=utf-8")
                 if path == "/api/holidays":
-                    return self._json({"holidays": backend.import_store.holidays(),
-                                       "note": "Manual/research-fed only; empty means "
-                                               "weekends only, holidays unknown."})
+                    raw_year = (qs.get("year") or [None])[0]
+                    try:
+                        year = int(raw_year) if raw_year else None
+                    except ValueError:
+                        return self._json(
+                            {"error": "year must be a whole year, like 2028"}, 400)
+                    return self._json(backend.holiday_view(year))
                 if path == "/api/attribution":
                     pack = backend.analysis_pack()
                     return self._json({"mode": backend.mode,
@@ -1783,15 +1806,15 @@ def make_handler(backend: Backend):
                     backend._analysis_cache = {}
                     return self._json({"status": status})
                 if path == "/api/holidays":
-                    holidays = backend.import_store.save_holiday(
+                    backend.import_store.save_holiday(
                         body.get("holiday") or body)
                     backend._analysis_cache = {}
-                    return self._json({"holidays": holidays})
+                    return self._json(backend.holiday_view())
                 if path == "/api/holidays/delete":
-                    holidays = backend.import_store.delete_holiday(
+                    backend.import_store.delete_holiday(
                         body.get("date") or "")
                     backend._analysis_cache = {}
-                    return self._json({"holidays": holidays})
+                    return self._json(backend.holiday_view())
                 if path == "/api/brief":
                     return self._json({"markdown": backend.brief_markdown(body)})
                 if path == "/api/alerts/ack":

@@ -1,8 +1,8 @@
 """Real-data-without-API layer: bulk CSV import, holiday calendar,
 morning brief v2, and performance attribution.
 
-Everything here is manual/research-fed or user-imported. Nothing is
-scraped, no holiday/news/GMP is invented, and imported bars keep their
+Imported data is user-fed. The built-in NSE 2026-2027 holiday
+calendar comes from official circulars; no holiday/news/GMP is invented, and imported bars keep their
 IMPORTED label plus data-date everywhere they are used.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))
+from core import KNOWN_HOLIDAYS
 SYMBOL_RE = re.compile(r"^[A-Z0-9&.\-]{1,20}$")
 ALIASES = {
     "symbol": "symbol", "ticker": "symbol", "scrip": "symbol",
@@ -318,7 +319,7 @@ class ImportStore:
 
 # ------------------------------------------------------------ session maths
 def _holiday_set(holidays):
-    out = set()
+    out = {date.fromisoformat(d) for d in KNOWN_HOLIDAYS}
     for h in holidays or []:
         d = h.get("date") if isinstance(h, dict) else h
         parsed = _parse_date(d)

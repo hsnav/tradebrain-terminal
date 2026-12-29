@@ -149,16 +149,26 @@ def vwap_vals(bars):
     return out
 
 
+SWING_CONFIRM_BARS = 2  # a 5-bar fractal at i is knowable only at i+2
+
+
 def swing_points(bars):
-    highs, lows = [], []  # (index, price) 5-bar fractals, as frontend
+    """5-bar fractals as (index, price, confirmed_index).
+
+    Round 202 (audit defect 1): a swing at candle i needs candles
+    i+1 and i+2, so it is confirmed at i+2 — never at i. Every
+    caller must timestamp signals/marks from confirmed_index, or
+    the backtest/chart quietly uses future candles (look-ahead).
+    """
+    highs, lows = [], []
     for i in range(2, len(bars) - 2):
         b = bars[i]
         if (b["high"] > bars[i - 1]["high"] and b["high"] > bars[i - 2]["high"]
                 and b["high"] >= bars[i + 1]["high"] and b["high"] >= bars[i + 2]["high"]):
-            highs.append((i, b["high"]))
+            highs.append((i, b["high"], i + SWING_CONFIRM_BARS))
         if (b["low"] < bars[i - 1]["low"] and b["low"] < bars[i - 2]["low"]
                 and b["low"] <= bars[i + 1]["low"] and b["low"] <= bars[i + 2]["low"]):
-            lows.append((i, b["low"]))
+            lows.append((i, b["low"], i + SWING_CONFIRM_BARS))
     return highs, lows
 
 
@@ -168,19 +178,26 @@ def swing_levels(bars):
     highs, lows = swing_points(bars)
 
     def cluster(vals):
+        # vals: (price, confirmed_time) — level keeps the latest
+        # confirmation time so nobody dates the level to the swing
+        # candle itself (round 202).
         out = []
-        for v in sorted(vals):
+        for v, confirmed_time in sorted(vals):
             hit = next((o for o in out if abs(o["price"] - v) <= atr * 0.45), None)
             if hit:
                 hit["price"] = (hit["price"] * hit["touches"] + v) / (hit["touches"] + 1)
                 hit["touches"] += 1
+                hit["confirmed_time"] = max(hit["confirmed_time"], confirmed_time)
             else:
-                out.append({"price": v, "touches": 1})
+                out.append({"price": v, "touches": 1,
+                            "confirmed_time": confirmed_time})
         return out
 
-    res = sorted(cluster([p for _, p in highs if p > last["close"] * 1.001]),
+    res = sorted(cluster([(p, bars[ci]["time"]) for _, p, ci in highs
+                           if p > last["close"] * 1.001]),
                  key=lambda o: o["price"])
-    sup = sorted(cluster([p for _, p in lows if p < last["close"] * 0.999]),
+    sup = sorted(cluster([(p, bars[ci]["time"]) for _, p, ci in lows
+                           if p < last["close"] * 0.999]),
                  key=lambda o: -o["price"])
     return {"resistance": res[:2], "support": sup[:2], "atr": atr}
 
@@ -209,33 +226,55 @@ def correlation(bars_a, bars_b, n=60):
 
 
 # ------------------------------------------------------------ charges
+# Round 203 (audit defect 5+10): Zerodha NSE retail tariff as read on
+# zerodha.com/charges 29 Dec 2026. Exchange 0.00307% (was stale
+# 0.00297%), DP Rs15.34 delivery-sell only (was stale Rs15.93),
+# IPFT Rs0.01/crore, STT + stamp rounded to the nearest rupee like a
+# contract note (delivery buy/sell are separate notes, rounded per
+# leg), every other line to the paisa. GST 18% on brokerage +
+# transaction + SEBI + IPFT only; DP carries its own GST inside.
+def _rupee(x):
+    return float(int(x + 0.5))
+
+
+def _paisa(x):
+    return int(x * 100 + 0.5) / 100.0
+
+
 def equity_charges(entry, exit_, qty, product="delivery"):
-    """Indicative Indian equity costs — mirrors frontend equityCharges."""
+    """Zerodha NSE equity costs — mirrors frontend equityCharges."""
     buy, sell = entry * qty, exit_ * qty
     turnover = buy + sell
-    brokerage = 0.0 if product == "delivery" else \
-        min(20, buy * 0.0003) + min(20, sell * 0.0003)
-    stt = turnover * 0.001 if product == "delivery" else sell * 0.00025
-    exch = turnover * 0.0000297
-    sebi = turnover * 0.000001
-    stamp = buy * (0.00015 if product == "delivery" else 0.00003)
-    gst = 0.18 * (brokerage + exch + sebi)
-    dp = 15.93 if product == "delivery" else 0.0
-    total = brokerage + stt + exch + sebi + stamp + gst + dp
-    return {"brokerage": brokerage, "stt": stt, "exchange": exch, "sebi": sebi,
-            "stamp": stamp, "gst": gst, "dp": dp, "total": total}
+    brokerage = 0.0 if product == "delivery" else _paisa(
+        min(20, buy * 0.0003) + min(20, sell * 0.0003))
+    stt = (_rupee(buy * 0.001) + _rupee(sell * 0.001)
+           if product == "delivery" else _rupee(sell * 0.00025))
+    exch = _paisa(turnover * 0.0000307)
+    sebi = _paisa(turnover * 0.000001)
+    ipft = _paisa(turnover * 0.000000001)
+    stamp = _rupee(buy * (0.00015 if product == "delivery" else 0.00003))
+    gst = _paisa(0.18 * (brokerage + turnover * 0.0000307
+                         + turnover * 0.000001 + turnover * 0.000000001))
+    dp = 15.34 if product == "delivery" else 0.0
+    total = _paisa(brokerage + stt + exch + sebi + ipft + stamp + gst + dp)
+    return {"brokerage": brokerage, "stt": stt, "exchange": exch,
+            "sebi": sebi, "ipft": ipft, "stamp": stamp, "gst": gst,
+            "dp": dp, "total": total}
 
 
 def buy_charges(entry, qty, product="delivery"):
-    """Charges paid on the buy leg alone (for money-needed honesty)."""
+    """Charges paid on the buy leg alone (for money-needed honesty).
+    DP is a delivery-SELL charge, so it never appears here."""
     buy = entry * qty
-    brokerage = 0.0 if product == "delivery" else min(20, buy * 0.0003)
-    stt = buy * 0.001 if product == "delivery" else 0.0
-    exch = buy * 0.0000297
-    sebi = buy * 0.000001
-    stamp = buy * (0.00015 if product == "delivery" else 0.00003)
-    gst = 0.18 * (brokerage + exch + sebi)
-    return brokerage + stt + exch + sebi + stamp + gst
+    brokerage = 0.0 if product == "delivery" else _paisa(min(20, buy * 0.0003))
+    stt = _rupee(buy * 0.001) if product == "delivery" else 0.0
+    exch = _paisa(buy * 0.0000307)
+    sebi = _paisa(buy * 0.000001)
+    ipft = _paisa(buy * 0.000000001)
+    stamp = _rupee(buy * (0.00015 if product == "delivery" else 0.00003))
+    gst = _paisa(0.18 * (brokerage + buy * 0.0000307
+                         + buy * 0.000001 + buy * 0.000000001))
+    return _paisa(brokerage + stt + exch + sebi + ipft + stamp + gst)
 
 
 def true_loss(entry, stop, qty, product="delivery"):
@@ -454,10 +493,12 @@ def _double_bottom(bars):
     _, lows = swing_points(bars)
     n = len(bars)
     best = None
-    lows = [(i, p) for i, p in lows if n - 110 <= i <= n - 3]
+    # i2 <= n-3 keeps the second bottom confirmed (i2+2 <= n-1)
+    # before any signal is dated from it (round 202).
+    lows = [(i, p, ci) for i, p, ci in lows if n - 110 <= i <= n - 3]
     for a in range(len(lows)):
         for b in range(a + 1, len(lows)):
-            (i1, p1), (i2, p2) = lows[a], lows[b]
+            (i1, p1, _), (i2, p2, ci2) = lows[a], lows[b]
             if i2 - i1 < 10:
                 continue
             if abs(p1 - p2) / max(p1, p2) > 0.035:
@@ -475,6 +516,8 @@ def _double_bottom(bars):
             if i2 < n - 50:
                 continue
             cand = {"i1": i1, "i2": i2, "bottom": bottom, "neckline": neckline,
+                    "i2_confirmed": ci2,
+                    "confirmed_time": bars[ci2]["time"],
                     "similarity": 1 - abs(p1 - p2) / max(p1, p2)}
             if best is None or i2 > best["i2"]:
                 best = cand
@@ -489,7 +532,8 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
     i = len(bars) - 1
     last = bars[i]
     atr = a["atr14"] or last["close"] * 0.015
-    raw = []
+    raw = []  # (engine, category, entry, stop, target, trigger,
+    #         reason, quality_pts, structure_confirmed_time)
 
     db = _double_bottom(bars)
     if db:
@@ -502,7 +546,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                         neck + (neck - bottom), neck,
                         f"Price made two bottoms near ₹{bottom:,.0f} and rose above "
                         f"the middle high ₹{neck:,.0f} in the last 3 market days.",
-                        18 + 7 * db["similarity"]))
+                        18 + 7 * db["similarity"], db["confirmed_time"]))
         elif neck * 0.955 <= last["close"] <= neck:
             raw.append(("DB-FORMING", "WATCH", neck,
                         min(neck * 0.99, neck - 1.0 * atr),
@@ -510,7 +554,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                         f"Second bottom near ₹{bottom:,.0f}; price is still below the "
                         f"middle high ₹{neck:,.0f}. Buy only if it closes above "
                         "that — not early.",
-                        14 + 7 * db["similarity"]))
+                        14 + 7 * db["similarity"], db["confirmed_time"]))
 
     if i >= 21:
         base = bars[i - 20:i]
@@ -525,7 +569,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                         f"Price closed above its tight 20-day range "
                         f"({(base_hi / base_lo - 1) * 100:.1f}% wide) with "
                         f"{last['volume'] / base_vol:.1f} times the usual trading.",
-                        16 + min(9, (last["volume"] / base_vol - 1.3) * 6)))
+                        16 + min(9, (last["volume"] / base_vol - 1.3) * 6), None))
 
     e20, sma200, rsi = a["_e20"][i], a["_sma200"][i], a["_rsi"][i]
     if (e20 and sma200 and last["close"] > sma200 and rsi is not None
@@ -536,7 +580,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                     last["close"] + 2.7 * atr, e20,
                     f"Price going up, resting near its 20-day average (₹{e20:,.0f}), "
                     f"above the 200-day average; speed meter {rsi:.0f}.",
-                    19.0))
+                    19.0, None))
     elif (e20 and a["_e50"][i] and e20 > a["_e50"][i]
             and last["close"] > a["_e50"][i] and rsi is not None and 42 <= rsi <= 65
             and e20 * 0.99 <= last["close"] <= e20 * 1.015
@@ -545,7 +589,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                     last["close"] - 1.5 * atr, last["close"] + 2.7 * atr, e20,
                     f"Price dipped to its rising 20-day average (₹{e20:,.0f}); "
                     f"speed meter {rsi:.0f}. The 200-day average does not "
-                    "confirm yet, so this scores lower.", 15.0))
+                    "confirm yet, so this scores lower.", 15.0, None))
 
     sma50 = a["_sma50"][i]
     if sma200 and sma50 and last["close"] > sma50:
@@ -560,7 +604,7 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                         f"Price rose back above its 200-day average (₹{sma200:,.0f}) "
                         f"in the last 5 market days and holds above the "
                         f"50-day average (₹{sma50:,.0f}).",
-                        18.0))
+                        18.0, None))
 
     if a["resistance"] and a["trend_pts"] >= 13:
         r1 = a["resistance"][0]["price"]
@@ -571,10 +615,12 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
                         f"Price is pressing the level where it stopped rising before, "
                         f"₹{r1:,.0f} (price turned back there "
                         f"{a['resistance'][0]['touches']} times). "
-                        f"Buy only above ₹{trig:,.0f}.", 14.0))
+                        f"Buy only above ₹{trig:,.0f}.", 14.0,
+                        a["resistance"][0].get("confirmed_time")))
 
     setups = []
-    for engine, category, entry, stop, target, trigger, reason, quality_pts in raw:
+    for (engine, category, entry, stop, target, trigger, reason,
+         quality_pts, structure_confirmed_time) in raw:
         if not (stop < entry < target):
             continue
         qty = sized_qty(entry, stop, capital, risk_pct)
@@ -648,6 +694,18 @@ def detect_setups(symbol, bars, a, capital=10000, risk_pct=1.0,
             "reason": reason, "gates": gates, "failed_gates": failed,
             "event_risk": "not checked yet — result/news dates still to check before any call",
             "last_bar_time": last["time"],
+            # Round 202: when this signal became knowable. A swing
+            # structure is confirmed 2 bars after its swing candle;
+            # the setup itself exists only after the signal bar, so
+            # confirmed_bar_time is never before
+            # structure_confirmed_time and a backtest must enter
+            # after it, not at the swing candle.
+            "signal_bar_time": last["time"],
+            "structure_confirmed_time": structure_confirmed_time,
+            "confirmed_bar_time": max(
+                last["time"], structure_confirmed_time or last["time"]),
+            "confirmation_delay_bars": (SWING_CONFIRM_BARS
+                                        if structure_confirmed_time else 0),
         })
     return sorted(setups, key=lambda s: -s["score"])
 
@@ -735,21 +793,34 @@ def backtest_engines(bars_by_symbol, capital=10000, risk_pct=1.0, window=280):
         if len(bars) < 220 or symbol in WATCH_ONLY:
             continue
         cooldown = {}
+        nifty_all = bars_by_symbol.get("NIFTY") or []
         for idx in range(210, len(bars) - 1):
             hist = bars[max(0, idx + 1 - window):idx + 1]
-            a = analyse_symbol(symbol, hist, bars_by_symbol.get("NIFTY"))
+            # Round 202: NIFTY only up to the signal bar — full-series
+            # NIFTY leaked future closes into RS20/RS60.
+            nifty_hist = [b for b in nifty_all if b["time"] <= bars[idx]["time"]]
+            a = analyse_symbol(symbol, hist, nifty_hist or None)
             for s in detect_setups(symbol, hist, a, capital, risk_pct):
                 if s["category"] == "WATCH":
+                    continue
+                # Signal counts only once confirmed: structure must
+                # be knowable by the signal bar (swing + 2 bars).
+                if s.get("confirmed_bar_time", 0) > bars[idx]["time"]:
                     continue
                 if cooldown.get(s["engine"], -99) > idx - 10:
                     continue
                 cooldown[s["engine"]] = idx
                 signals.append((bars[idx]["time"], symbol, s, bars, idx))
     for _, symbol, s, bars, idx in sorted(signals, key=lambda x: x[0]):
+        # Entry is the open after the confirmed signal bar (_simulate
+        # fills at idx+1), never at the swing candle itself.
         t = _simulate(bars, idx, s["entry"], s["stop"], s["target"],
                       capital, risk_pct)
         if t:
-            t.update({"symbol": symbol, "engine": s["engine"], "score": s["score"]})
+            t.update({"symbol": symbol, "engine": s["engine"], "score": s["score"],
+                      "signal_time": bars[idx]["time"],
+                      "confirmed_time": s.get("confirmed_bar_time",
+                                              bars[idx]["time"])})
             trades_by_engine.setdefault(s["engine"], []).append(t)
 
     def stats(trades):
@@ -771,6 +842,15 @@ def backtest_engines(bars_by_symbol, capital=10000, risk_pct=1.0, window=280):
     for engine, trades in sorted(trades_by_engine.items()):
         half = len(trades) // 2
         out[engine] = {**stats(trades),
+                       # Round 202: per-trade signal/confirmed/entry
+                       # times, so anyone can verify no trade was
+                       # dated to an unconfirmed swing candle.
+                       "trades_detail": [
+                           {k: t[k] for k in ("symbol", "signal_time",
+                                              "confirmed_time",
+                                              "entry_time", "exit_time",
+                                              "pnl", "why")}
+                           for t in trades],
                        "walk_forward": {"first_half": stats(trades[:half]),
                                         "second_half": stats(trades[half:])}}
     # portfolio: shared capital, max 2 concurrent, chronological signals
@@ -786,13 +866,21 @@ def backtest_engines(bars_by_symbol, capital=10000, risk_pct=1.0, window=280):
         clash = False
         for u_sym, u_exit in [(p["symbol"], p["exit_time"]) for p in port_trades
                               if p["exit_time"] > t["entry_time"]]:
-            c = correlation(bars[:idx + 1], (bars_by_symbol.get(u_sym) or [])[:idx + 1])
+            # Round 202: slice by time, not index — another symbol's
+            # calendar may differ, index slicing can pull future bars.
+            cutoff = bars[idx]["time"]
+            c = correlation([b for b in bars if b["time"] <= cutoff],
+                            [b for b in (bars_by_symbol.get(u_sym) or [])
+                             if b["time"] <= cutoff])
             if c is not None and c >= CORR_GATE:
                 clash = True
         if clash:
             continue
         open_until.append(t["exit_time"])
-        port_trades.append({**t, "symbol": symbol, "engine": s["engine"]})
+        port_trades.append({**t, "symbol": symbol, "engine": s["engine"],
+                            "signal_time": bars[idx]["time"],
+                            "confirmed_time": s.get(
+                                "confirmed_bar_time", bars[idx]["time"])})
     return {"engines": out, "portfolio": stats(port_trades),
             "portfolio_trades": len(port_trades),
             "note": "Sample or test candles prove the working, not an edge. "
