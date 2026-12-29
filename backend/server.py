@@ -242,6 +242,16 @@ class Backend:
 
     def status(self, now: float | None = None) -> dict:
         now = time.time() if now is None else now
+        # Round 189: page khulna/refresh hi update check chala de
+        # (background, 60s throttle) — banner agle poll par dikhega.
+        # Pehle check sirf start + 15-minute par tha, isliye publish
+        # ke baad bhi purani version bina banner ke chalti rehti thi.
+        try:
+            updater_engine.trigger_check_async(
+                APP_ROOT, log=lambda m: print(m, flush=True),
+                on_backend_updated=_self_restart)
+        except Exception:
+            pass
         saved = self.tokens_store.load() if not self.cfg.mock else None
         stale = (self.last_tick_at is not None
                  and now - self.last_tick_at > 20
@@ -1849,8 +1859,8 @@ def main():
     print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
     print(f"Prices: {prices}.")
     print("Open the address above in your browser. No orders can be placed from here.")
-    print("Updates: TradeBrain checks for a newer version every "
-          "15 minutes by itself — no zip to download, ever.")
+    print("Updates: TradeBrain checks for a newer version by itself "
+          "when the page opens and every 5 minutes — no zip, ever.")
     global _self_restart
     _self_restart = _make_self_restart(server)
     updater_engine.start_periodic(

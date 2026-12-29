@@ -42,12 +42,12 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday188"
+BACKEND_VERSION = "2026.12.28-monday189"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
 # Round 166: 6 ghante wala check matlab naye fix laptop tak
 # der se pahunchte the aur Vansh ko fark dikhta hi nahi tha.
-UPDATE_CHECK_INTERVAL_SECONDS = 15 * 60
+UPDATE_CHECK_INTERVAL_SECONDS = 5 * 60  # round 189: 15 min matlab banner der se
 
 # The ONLY files an update may ever replace, relative to the app root.
 ALLOWED_FILES = (
@@ -118,14 +118,24 @@ def resolve_base(env=None) -> str | None:
 
 
 def _fetch(url: str, timeout: float, cap: int) -> bytes:
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "TradeBrain-Updater/1",
-                      "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = resp.read(cap + 1)
-    if len(data) > cap:
-        raise ValueError("download too big")
-    return data
+    # Round 189: ek slow/failed download poora update rok deta tha aur
+    # agla try 15 minute baad hota tha. Badi file (index ~1.7 MB) ko
+    # zyada samay do, aur ek baar phir try karo.
+    last = None
+    for _attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "TradeBrain-Updater/1",
+                              "Cache-Control": "no-cache"})
+            with urllib.request.urlopen(
+                    req, timeout=max(timeout, 20.0)) as resp:
+                data = resp.read(cap + 1)
+            if len(data) > cap:
+                raise ValueError("download too big")
+            return data
+        except Exception as e:  # noqa: BLE001 - retry once, then raise
+            last = e
+    raise last
 
 
 def _state_path(root: Path) -> Path:
@@ -320,6 +330,7 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
         result["message"] = ("Could not check for a newer version — "
                              "the version on this laptop keeps working.")
         log("Update check did not finish; this version keeps working.")
+        _remember(root, result)  # round 189: fail bhi record ho, chup nahi
         return result
 
 
@@ -368,6 +379,8 @@ def _index_only(root, base, timeout, local, log, result) -> dict:
 def _remember(root: Path, result: dict) -> None:
     state = read_state(root)
     state["last_check_at"] = datetime.now(timezone.utc).isoformat()
+    state["last_attempt_at"] = time.time()
+    state["last_error"] = result.get("error", "")
     state["last_message"] = result.get("message", "")
     if result.get("updated"):
         state["applied_version"] = result["version"]
@@ -395,8 +408,55 @@ def status_info(root) -> dict:
         "message": state.get("applied_message", ""),
         "restart_needed": restart_needed,
         "last_check_at": state.get("last_check_at", ""),
+        "last_error": state.get("last_error", ""),
+        "checking": _check_running(),
         "check_interval_seconds": UPDATE_CHECK_INTERVAL_SECONDS,
     }
+
+
+_check_lock = threading.Lock()
+_check_thread = None
+
+
+def _check_running() -> bool:
+    return _check_thread is not None and _check_thread.is_alive()
+
+
+def trigger_check_async(root, min_interval_seconds=60, log=None,
+                        on_backend_updated=None) -> bool:
+    """Round 189 jad-fix: page khulna/refresh update check trigger hi
+    nahi karta tha — check sirf program start par aur har 15 minute
+    mein hota tha, isliye naya version publish hone ke baad bhi purani
+    screen par banner nahi aata tha. Ab /api/status isse bulata hai:
+    pichhla try 60 second se purana ho toh background mein turant
+    check; banner agle status poll (30s) par dikh jata hai."""
+    global _check_thread
+    root = Path(root)
+    with _check_lock:
+        if _check_running():
+            return False
+        state = read_state(root)
+        last = float(state.get("last_attempt_at") or 0)
+        if time.time() - last < min_interval_seconds:
+            return False
+        # Attempt pehle hi note kar do taaki status poll ki bheed
+        # ek saath kai check na chala de.
+        state["last_attempt_at"] = time.time()
+        _write_state(root, state)
+
+        def run():
+            result = check_and_apply(root, log=log)
+            if result.get("updated") and result.get("backend_changed") \
+                    and on_backend_updated:
+                try:
+                    on_backend_updated()
+                except Exception:
+                    pass
+
+        _check_thread = threading.Thread(
+            target=run, daemon=True, name="tb-updater-now")
+        _check_thread.start()
+        return True
 
 
 def start_periodic(root, interval_seconds=UPDATE_CHECK_INTERVAL_SECONDS,
