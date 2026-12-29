@@ -1,3 +1,26 @@
+## 2026.12.28-monday201 — Updater imaandaari: poora manifest, verify rollback, mixed warning (29 Dec 2026)
+External audit defect 3+8+9: incomplete manifest accept ho jata tha
+(1/16 file par bhi update lag gaya — reproduce kiya), rollback
+best-effort tha aur uski galti chup-chaap nigal li jaati thi, aur
+index-only fallback nayi screen purane backend par laga kar mixed
+version chhod deta tha bina banner ke.
+Fix master prompt pehle (qa-round201-2026-12-29/MASTER-PROMPT-201.md):
+manifest ka poora 16-file set lazmi — missing/duplicate/unknown ya
+backend_version mismatch par poora update reject, kuch nahi badla;
+build_manifest bhi missing file par fail. Rollback har chhui file
+atomic restore + hash verify; rollback fail ho toh saaf error naam
++ backup folder ke saath, rollback_failed + warning result/state/
+status/banner mein persist. Index-only fallback mixed version roke
+— nayi screen purane laptop program par nahi lagegi, saaf warning;
+status_info mixed haalat khud pehchane.
+Saboot: test_round201 9/9 — incomplete 1/15 reject, duplicate/mixed
+reject, poora manifest apply, forced apply-fail rollback verified,
+forced rollback-fail loud warning, index-only held back, status
+mixed, build_manifest missing fail. Purane test155/166 naye sakht
+niyam par taaza.
+Imaandaar seema: publisher signature ab bhi nahi hai (defect 2 alag
+round); asal Windows laptop par pakka auto-update ke baad hoga.
+
 ## 2026.12.28-monday200 — POST par CSRF rok, bahar ki site reject (29 Dec 2026)
 External audit defect 7: mutating POST endpoints par koi request
 authentication/Origin check nahi tha. Server 127.0.0.1 bind hai,

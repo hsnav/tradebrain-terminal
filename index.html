@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday200";
+  var PAGE_VERSION = "2026.12.28-monday201";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday200</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday201</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -3147,6 +3147,25 @@ function toast(msg,kind=""){const box=$("#toasts");
 function showUpdateNotice(st){
   try{
     const u=st&&st.update;if(!u)return;
+    /* Round 201: rollback fail / mixed version ki warning chup nahi
+       rahegi — banner mein saaf dikhegi jab tak Later na dabaye. */
+    if(u.warning&&(u.mixed_version||u.rollback_failed)){
+      let wbar=document.getElementById("tbUpdateBanner");
+      const wkey="warn|"+u.warning;
+      if(store.get("updateBannerDismissed","")===wkey){if(wbar)wbar.remove();return}
+      if(!wbar){wbar=document.createElement("div");wbar.id="tbUpdateBanner";
+        wbar.setAttribute("role","alert");document.body.appendChild(wbar)}
+      if(wbar.dataset.key!==wkey){
+        wbar.dataset.key=wkey;
+        const wmsg=document.createElement("span");wmsg.textContent=u.warning;
+        const wlater=document.createElement("button");
+        wlater.type="button";wlater.className="tbUpdateLater";
+        wlater.textContent="Later";
+        wlater.onclick=()=>{store.set("updateBannerDismissed",wkey);wbar.remove()};
+        wbar.replaceChildren(wmsg,wlater);
+      }
+      return;
+    }
     const ready=u.applied_version||u.version||"";
     let bar=document.getElementById("tbUpdateBanner");
     if(ready&&ready!==TB_VERSION){
@@ -13421,8 +13440,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday200";
-/* TB-BACKEND:2026.12.28-monday200 */
+const TB_VERSION="2026.12.28-monday201";
+/* TB-BACKEND:2026.12.28-monday201 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18517,7 +18536,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday200</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday201</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
