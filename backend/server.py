@@ -114,6 +114,10 @@ def news_for(symbol, name="", kind="news"):
 # karta hai; manual "Check for update now" bhi yahi use karta hai.
 _self_restart = None
 
+# Round 194: child is code se band ho toh supervisor naya child
+# chalata hai (update restart). Baaki har exit asal band hai.
+RESTART_EXIT_CODE = 42
+
 
 def _make_self_restart(server):
     """Ek baar wala restart: jawab screen tak pahunchne do, port
@@ -126,31 +130,24 @@ def _make_self_restart(server):
         started.set()
 
         def run():
+            # Round 194 jad-fix: pehle purana program naya program
+            # alag process mein chalakar khud band ho jata tha. Bat
+            # ko program band dikha, "Press any key to continue"
+            # aaya, aur Enter par window band hone se naya program
+            # bhi mar gaya. Ab child sirf khaas code 42 se band
+            # hota hai; bat se chala supervisor (jo kabhi band
+            # nahi hota) turant naya child chalata hai. Bat ko
+            # band hona dikhega hi nahi, pause aayega hi nahi.
             import os
-            import subprocess
-            import sys
             time.sleep(1.0)
             try:
                 server.shutdown()
                 server.server_close()
             except Exception:
                 pass
-            env = dict(os.environ, TB_UPDATE_RESTARTED="1")
-            kwargs = {}
-            if os.name == "nt":  # Windows: purana band ho toh naya na mare
-                kwargs["creationflags"] = getattr(
-                    subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            try:
-                subprocess.Popen(
-                    [sys.executable, str(Path(__file__).resolve())],
-                    env=env, cwd=str(APP_ROOT), close_fds=True, **kwargs)
-            except Exception:
-                print("Update restart could not start — close and "
-                      "reopen start-tradebrain.bat once.", flush=True)
-                return
-            print("TradeBrain updated itself and restarted — refresh "
-                  "the page to use the new version.", flush=True)
-            os._exit(0)
+            print("TradeBrain updated itself — restarting by itself, "
+                  "refresh the page in a few seconds.", flush=True)
+            os._exit(RESTART_EXIT_CODE)
 
         threading.Thread(target=run, daemon=True,
                          name="tb-self-restart").start()
@@ -1832,7 +1829,77 @@ def make_handler(backend: Backend):
     return Handler
 
 
+def _supervise() -> int:
+    """Bat se chala program: asal server child mein chalao.
+
+    Round 194: ye supervisor update par kabhi band nahi hota, isliye
+    bat ka "Press any key to continue" update par aata hi nahi.
+    Child code 42 se band ho (update restart) toh naya child turant;
+    baaki exit par supervisor bhi wahi code lekar band.
+    """
+    import os
+    import signal
+    import subprocess
+    import sys
+    child_ref = {}
+
+    def _stop_child(_sig, _frame):
+        child = child_ref.get("child")
+        if child is not None and child.poll() is None:
+            child.terminate()
+    try:
+        signal.signal(signal.SIGTERM, _stop_child)
+    except Exception:
+        pass
+    while True:
+        env = dict(os.environ, TB_SUPERVISED="1")
+        env.pop("TB_UPDATE_RESTARTED", None)
+        child = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve())],
+            env=env, cwd=str(APP_ROOT))
+        child_ref["child"] = child
+        try:
+            code = child.wait()
+        except KeyboardInterrupt:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except Exception:
+                child.kill()
+            return 0
+        if code != RESTART_EXIT_CODE:
+            return code
+        print("TradeBrain is restarting itself with the new "
+              "version...", flush=True)
+
+
 def main():
+    import os as _os
+    if _os.environ.get("TB_SUPERVISED") != "1":
+        # Round 194 transition: monday193 ka purana restart naya
+        # program usi kaali window mein chalakar khud band hota hai,
+        # fir bat pause dikhata hai. Windows par apni alag window
+        # mein supervisor chalao aur purani window chhod do — purani
+        # Enter se band ho toh bhi naya program zinda rahega.
+        if (_os.name == "nt"
+                and _os.environ.get("TB_UPDATE_RESTARTED") == "1"
+                and _os.environ.get("TB_OWN_CONSOLE") != "1"):
+            import subprocess
+            import sys as _sys
+            env = dict(_os.environ, TB_OWN_CONSOLE="1")
+            subprocess.Popen(
+                [_sys.executable, str(Path(__file__).resolve())],
+                env=env, cwd=str(APP_ROOT),
+                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+            print("TradeBrain updated itself — it is now running in "
+                  "its own window. This old window can be closed.",
+                  flush=True)
+            return
+        raise SystemExit(_supervise())
+    _serve()
+
+
+def _serve():
     # Round 155: bring in a newer TradeBrain by itself, before serving,
     # so Vansh never downloads a zip or changes folders again. Any
     # failure (no internet, site down) just keeps this version running.
@@ -1841,13 +1908,10 @@ def main():
         result = updater_engine.check_and_apply(
             APP_ROOT, log=lambda m: print(m, flush=True))
         if result.get("updated") and result.get("backend_changed"):
+            # Round 194: supervisor naya child chalaye, bat pause na aaye.
             print("Finishing the update — restarting the laptop program "
                   "once, by itself...", flush=True)
-            import subprocess
-            import sys as _sys
-            env = dict(_os.environ, TB_UPDATE_RESTARTED="1")
-            raise SystemExit(subprocess.call(
-                [_sys.executable, str(Path(__file__).resolve())], env=env))
+            raise SystemExit(RESTART_EXIT_CODE)
     cfg = Config.load()
     backend = Backend(cfg)
     if cfg.mock:

@@ -9,5 +9,7 @@ if errorlevel 1 (
 )
 echo Starting TradeBrain backend on http://127.0.0.1:8765
 echo Keep this window open during market hours. Ctrl+C stops it.
+:loop
 python server.py
-pause
+if %errorlevel%==42 goto loop
+if %errorlevel% neq 0 pause
