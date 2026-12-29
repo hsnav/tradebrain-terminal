@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday203";
+  var PAGE_VERSION = "2026.12.28-monday204";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday203</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday204</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2058,7 +2058,40 @@ function sanitizeImported(raw){
 let imported=sanitizeImported(store.get("imported",{}));   // {SYM:{bars:[...],range:"...",at:ts}}
 /* Live backend (local Python server, Kite Connect behind it). Bars arrive
    over REST + SSE; secrets never reach this page. MOCK is labelled MOCK. */
-const TB_KNOWN_HOLIDAYS={"2026-12-25":"Christmas","2027-01-26":"Republic Day"};
+/* NSE Capital Market weekday trading holidays — official circulars
+   NSE/CMTR/71775 (2026) and NSE/CMTR/78111 (2027), read 29 Dec 2026.
+   Weekend festivals need no entry. 29 Oct 2027 has a separate Muhurat
+   special session (timing notified later); normal session is closed. */
+const TB_KNOWN_HOLIDAYS={"2026-01-26":"Republic Day",
+"2026-03-03":"Holi",
+"2026-03-26":"Shri Ram Navami",
+"2026-03-31":"Shri Mahavir Jayanti",
+"2026-04-03":"Good Friday",
+"2026-04-14":"Dr. Baba Saheb Ambedkar Jayanti",
+"2026-05-01":"Maharashtra Day",
+"2026-05-28":"Bakri Id",
+"2026-06-26":"Muharram",
+"2026-09-14":"Ganesh Chaturthi",
+"2026-10-02":"Mahatma Gandhi Jayanti",
+"2026-10-20":"Dussehra",
+"2026-11-10":"Diwali-Balipratipada",
+"2026-11-24":"Prakash Gurpurb Sri Guru Nanak Dev",
+"2026-12-25":"Christmas",
+"2027-01-26":"Republic Day",
+"2027-03-10":"Id-Ul-Fitr (Ramadan Eid)",
+"2027-03-22":"Holi",
+"2027-03-26":"Good Friday",
+"2027-04-14":"Dr. Baba Saheb Ambedkar Jayanti",
+"2027-04-15":"Shri Ram Navami",
+"2027-04-19":"Shri Mahavir Jayanti",
+"2027-05-17":"Bakri Id",
+"2027-06-16":"Muharram",
+"2027-10-29":"Diwali Laxmi Pujan"};
+const TB_HOLIDAY_YEARS=[2026,2027];
+function tbHolidayCalendarWarning(year){
+  year=Number(year)||new Date().getFullYear();
+  return TB_HOLIDAY_YEARS.includes(year)?"":
+    "NSE holiday calendar for "+year+" is not included in this version — only weekends are skipped for that year. Check the exchange calendar before trusting market-open or day counting there."}
 /* Round 162: IST session ghadi — 9:15-3:30 trading din par hi
    tick price hilayega; shaam/weekend/chhutti par aakhri price
    freeze, analysis khula. Backend bhi yahi niyam rakhta hai. */
@@ -12659,18 +12692,39 @@ function plainDateTimeIST(d){d=new Date(d);if(isNaN(d))return "—";
 function holidaysHtml(){
   const list=store.get("holidays",[]);
   const today=istToday();
-  return`<div class="card"><h3>Market holidays — add them yourself</h3>
-   <p>Nothing added yet: only weekends are skipped, and holidays are treated
-   as <b>not known yet</b>, never invented. Add market holidays from the exchange
-   calendar you check yourself; the market-open chip and day counting will
-   use them. Next market day from today: <b>${plainDay(nextSessionStr(today))}</b>.</p>
+  const builtIn=Object.entries(TB_KNOWN_HOLIDAYS)
+    .map(([date,name])=>({date,name}))
+    .filter(h=>h.date>=today).slice(0,8);
+  const year=Number(today.slice(0,4));
+  const warning=tbHolidayCalendarWarning(year);
+  return`<div class="card"><h3>Market holidays — NSE calendar built in</h3>
+   <p><b>NSE Capital Market holidays for 2026–2027 are built in</b>
+   (official circulars NSE/CMTR/71775 and NSE/CMTR/78111). The
+   market-open chip, session freeze and day counting skip them
+   automatically. Next market day from today:
+   <b>${plainDay(nextSessionStr(today))}</b>.</p>
+   ${warning?`<p><b>Warning:</b> ${esc(warning)}</p>`
+     :`<p>For 2028 onwards the NSE calendar is not included yet — when
+       that year comes, only weekends will be skipped until the
+       calendar is updated. Holidays are never invented here.</p>`}
+   <p>29 Oct 2027 is Diwali Laxmi Pujan: the normal market is closed.
+   NSE will hold a separate Muhurat special session; its timing is
+   notified separately and is not shown as a normal open here.</p>
+   <h4>Coming NSE holidays</h4>
+   ${builtIn.length?`<div class="tableScroll"><table><thead><tr><th>Date</th><th>Holiday</th><th>Source</th></tr></thead>
+     <tbody>${builtIn.map(h=>`<tr><td>${esc(plainDay(h.date))}</td><td>${esc(h.name)}</td>
+       <td>NSE built-in calendar</td></tr>`).join("")}</tbody></table></div>`
+     :`<div class="empty"><b>No built-in holidays left in 2026–2027</b>Check the exchange calendar for the next year.</div>`}
+   <h4>Holidays added by you</h4>
+   <p>Add an extra closure only if the exchange announces one that is
+   not already in the built-in calendar.</p>
    ${list.length?`<div class="tableScroll"><table><thead><tr><th>Date</th><th>Name</th><th></th></tr></thead>
      <tbody>${list.map(h=>`<tr><td>${esc(plainDay(h.date))}</td><td>${esc(h.name)}</td>
        <td><button class="rbtn" data-hol-del="${esc(h.date)}">Remove</button></td></tr>`).join("")}</tbody></table></div>`
-     :`<div class="empty"><b>No holidays added yet</b>Only weekends are skipped until you add market holidays yourself.</div>`}
-   <div class="field"><label>Holiday date</label><input id="holDate" type="date"></div>
-   <div class="field"><label>Name</label><input id="holName" placeholder="e.g. Diwali — Laxmi Pujan"></div>
-   <div class="btnRow"><button class="btn primary" id="holAdd">Add holiday</button></div>
+     :`<div class="empty"><b>No extra holidays added by you</b>The built-in NSE 2026–2027 calendar above is already active.</div>`}
+   <div class="field"><label>Extra holiday date</label><input id="holDate" type="date"></div>
+   <div class="field"><label>Name</label><input id="holName" placeholder="e.g. Exchange-announced closure"></div>
+   <div class="btnRow"><button class="btn primary" id="holAdd">Add extra holiday</button></div>
   </div>`;
 }
 function wireHolidays(){
@@ -13452,8 +13506,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday203";
-/* TB-BACKEND:2026.12.28-monday203 */
+const TB_VERSION="2026.12.28-monday204";
+/* TB-BACKEND:2026.12.28-monday204 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18548,7 +18602,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday203</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday204</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -18961,9 +19015,9 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
    Pattern: TradingView market open/closed dot + countdown (public-web
    text read 25 Dec, session-status indicators); Kite top bar has no
    status, so adapted better for NSE: Pre-open / Open / Closed /
-   Holiday with next-session time, IST clock in tooltip. Holidays are
-   only the ones recorded in Data > holiday calendar (manual, never
-   invented); weekends always closed. Own code. */
+   Holiday with next-session time, IST clock in tooltip. Built-in
+   NSE 2026-2027 holidays plus manual extras; unknown years warn.
+   Weekends always closed. Own code. */
 (function(){
   "use strict";
   const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -18985,9 +19039,10 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     ist=ist||istNow();
     const mins=ist.getHours()*60+ist.getMinutes(),iso=isoOf(ist),hol=holidayName(iso);
     const clock=plainTimeIST(Date.now());
-    const note="Holidays count only when you add them in Data & backup (added by hand, never made up).";
+    const warn=tbHolidayCalendarWarning(Number(iso.slice(0,4)));
+    const note=warn||"Built-in NSE 2026–2027 holidays plus any extra added by you in Data & backup.";
     if(hol)return{state:"holiday",label:"Holiday",col:"#888",
-      tip:clock+" · "+hol+" — market closed today. "+note};
+      tip:clock+" · "+hol+" — normal market closed today."+(iso==="2027-10-29"?" Separate Muhurat special session timing is notified by NSE separately.":"")+" "+note};
     if(trading(iso)&&mins>=540&&mins<555)
       return{state:"preopen",label:"Pre-open",col:"#e0a100",
         tip:clock+" · Market opens 9:15 AM IST. Watch first — wait for your price, do not rush."};
@@ -19032,8 +19087,8 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
    read 25 Dec: countdown to current candle close, amber in final
    minute, pauses on closed markets). Adapted for NSE session
    9:15-15:30 IST, intraday bars anchored at 9:15, daily close
-   15:30, weekly Friday 15:30. Holidays only as recorded in the
-   manual calendar. Own code, no signal claim. */
+   15:30, weekly Friday 15:30. Built-in NSE 2026-2027 holidays
+   plus manual extras. Own code, no signal claim. */
 (function(){
   "use strict";
   const TFMIN={"1m":1,"5m":5,"15m":15,"1h":60};
@@ -19050,7 +19105,7 @@ body.dark #tbGoTo input[type=date]{color-scheme:dark}
     ist=ist||istNow();tf=tf||(typeof state!=="undefined"&&state.tf)||"1D";
     const mins=ist.getHours()*60+ist.getMinutes()+ist.getSeconds()/60;
     const iso=isoOf(ist);
-    let hol="";try{const h=(store.get("holidays",[])||[]).find(x=>x.date===iso);hol=h?(h.name||"Exchange holiday"):""}catch(e){}
+    let hol="";try{hol=tbHolidayName(iso)}catch(e){}
     if(hol||!trading(iso)||mins<555||mins>=930){
       const mkt=window.tbMarketState?window.tbMarketState(ist):null;
       return{tf,open:false,label:tf+" candle · market closed",

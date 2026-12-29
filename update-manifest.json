@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday203",
-  "backend_version": "2026.12.28-monday203",
+  "version": "2026.12.28-monday204",
+  "backend_version": "2026.12.28-monday204",
   "files": [
     {
       "path": "index.html",
-      "size": 1788443,
-      "sha256": "fc030fd77abb971dc728d713c1e67676c79f3ee7107c764fda33c0dc7b6e82c9"
+      "size": 1791206,
+      "sha256": "7ae5890ec3d00417ec73121b4f54ea02b1ea86eb57e33b97ed90f9ecbf9b97dd"
     },
     {
       "path": "app-src.html",
-      "size": 1624925,
-      "sha256": "ca96ed044838f11f46471d9645327fa5caaf2313998ca762b68d31f62a8e4b4b"
+      "size": 1627688,
+      "sha256": "5df3d0c916e59730b3f808f2e696148338a8a4f64ad06130f684e1dc7e71c184"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,13 +25,13 @@
     },
     {
       "path": "backend/server.py",
-      "size": 98489,
-      "sha256": "5bed124894501b70bcf560943c7b349b8cf093cb699ad8e4d2871c11b6407ed1"
+      "size": 99433,
+      "sha256": "9c4452fd8bffa51bd15f0575bff980c7270eada7bdb1f13b004de6a45caffb56"
     },
     {
       "path": "backend/core.py",
-      "size": 17721,
-      "sha256": "46ddf31b857591276050db8aa83e499fbf489728178df25af34d5e1c726962f2"
+      "size": 19731,
+      "sha256": "07665a1c935069cc48c123a241b055d55a79fa70e983db7f6ea2ebebe447ffce"
     },
     {
       "path": "backend/kite.py",
@@ -50,13 +50,13 @@
     },
     {
       "path": "backend/lifecycle.py",
-      "size": 74400,
-      "sha256": "d1b5b5c8b531d1cd2e7b74eef5e079b31c99701407ec529befaefee6f39a6207"
+      "size": 74469,
+      "sha256": "ee87719f5af5a1411ffc03aafa001590ef6091bd1155cb914c7560e3e459b3f6"
     },
     {
       "path": "backend/realdata.py",
-      "size": 26923,
-      "sha256": "f2efa796b3eb38477b78c6e4728dbfbfd000cac2e92c8097daf760fe07810583"
+      "size": 27022,
+      "sha256": "c54b4766a5006ec563700755e25d2a486ae45628df1c53b1bd987133fb436472"
     },
     {
       "path": "backend/intraday.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 27811,
-      "sha256": "35e5b46a7ac16bcea0bf731f16fd29aea1abb6291df9c925e9a211048e1800ee"
+      "sha256": "e3a55e7360317f71ad59d2eeb6ba743685a3f5c55a8152a8e61526b01089d7cf"
     },
     {
       "path": "backend/start.bat",

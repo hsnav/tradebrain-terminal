@@ -1,3 +1,30 @@
+## 2026.12.28-monday204 — NSE holiday calendar 2026–2027 built in (29 Dec 2026)
+External audit defect 6: built-in calendar mein sirf 2 din the
+(2026-12-25 Christmas, 2027-01-26 Republic Day), baaki weekday
+holiday par market open dikh sakta tha; lifecycle/realdata day
+counting manual list ke bina sirf weekend skip karta tha.
+Fix master prompt pehle (qa-round204-2026-12-29/MASTER-PROMPT-204.md):
+NSE Capital Market official circulars NSE/CMTR/71775 (2026) aur
+NSE/CMTR/78111 (2027) se poore 25 weekday trading holidays
+(2026 mein 15, 2027 mein 10) backend central calendar aur dono
+HTML mein ek jaise. Core/lifecycle/realdata teeno session helpers
+bina manual list ke bhi built-in din skip karte hain; manual extra
+holiday upar judta hai. Screen Data par "Market holidays — NSE
+calendar built in", aane wale din aur source saaf; chip holiday
+naam bolta hai. 2028+ ka calendar is version mein known nahi —
+status/API/screen imaandaar warning dete hain, holiday invent
+nahi hota. 29 Oct 2027 Diwali Laxmi Pujan par normal market band,
+Muhurat special session ka timing NSE notice se alag — normal
+open nahi dikhaya jata.
+Saboot: test_round204 8/8 — exact 25 din, teeno helpers mein band,
+aas-paas ke din open, next/add/count skip, manual extra, unknown
+year warning, status/API aur dono HTML wiring. Purane lifecycle/
+realdata test jo Christmas ko manual-only maante the naye sach par
+taaza. Imaandaar seema: ye NSE Capital Market equity holidays hain,
+settlement/debt/currency/commodity extra din scope bahar; exchange
+circular badle toh update chahiye; asal laptop par pakka
+auto-update + refresh ke baad hoga.
+
 ## 2026.12.28-monday203 — Charges tariff contract-note hisaab par (29 Dec 2026)
 External audit defect 5+10: charges ka tariff purana tha — exchange
 0.00297% (asal NSE rate 0.00307%, 1 Mar 2026 se) aur DP ₹15.93 (asal
