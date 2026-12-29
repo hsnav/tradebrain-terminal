@@ -1,3 +1,23 @@
+## 2026.12.28-monday208 — Alpha Signals saaf dikhe (29 Dec 2026)
+Vansh 23:32 IST: GainzAlgo reference wala indicator dikh hi nahi
+raha, purane indicators hi dikh rahe; label par "BUY 50" score
+samajh nahi aata tha. Jad: indicator ka naam kahin nahi tha
+("Signal labels"), strip reading sirf Details mein thi, uski
+EMA 9/21/50 lines banti hi nahi thi — sirf aakhri 2 chhote marker.
+Fix master prompt pehle (qa-round208-2026-12-29/MASTER-PROMPT-208.md):
+naam har jagah "Alpha Signals (GainzAlgo-style)", EMA 9 cyan /
+21 violet / 50 orange dashed lines chart par, default strip mein
+sabse pehle Alpha line (latest BUY/SELL score/100, kitni candle
+pehle, TP/SL; label na bane toh bias + RSI + wajah), label
+"BUY · score 65" bada marker aakhri 4, migration ek baari Alpha
+ON + purani Average 20/50 lines band (toggle se wapas). Display
+only sach waisa hi: Ready gate nahi, guarantee nahi, closed
+candle confirm.
+Saboot: audit208 10/10 desktop+phone screenshot (EMA lines, BUY
+score label, strip pehle), migration purane saved state par,
+toggle band par gayab, kam-candle wajah. test_round208 wiring
+dono HTML.
+
 ## 2026.12.28-monday207 — live chart par sample graph band (29 Dec 2026)
 Vansh 23:28 IST: price search mein sahi dikh raha tha, chart wohi
 sample wala jo starting mein banaya tha. Jad: DataAdapter.getBars
