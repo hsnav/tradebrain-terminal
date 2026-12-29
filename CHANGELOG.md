@@ -1,3 +1,19 @@
+## 2026.12.28-monday192 — Divergence Radar, chaar oscillator confluence (29 Dec 2026)
+Vansh: Divergence Radar chahiye. Copy nahi, clean-room apna code:
+RSI(14), MACD histogram, Stochastic %K(14,3) aur CCI(20) — chaar
+oscillator price ke swing high/low se compare hote hain. Price
+lower low + oscillator higher low = bullish divergence (sellers
+thak rahe hain), price higher high + oscillator lower high =
+bearish divergence (buyers thak rahe hain). Confluence count /4
+chart par DIV label ke saath (2/4 ya zyada par), strip mein plain
+reading naam ke saath; 1/4 sirf strip mein, divergence na ho toh
+0/4 wajah ke saath. Sirf closed candles, swing confirm hone ke
+baad — repaint nahi. Toggle Indicators menu mein default ON.
+Display only — Ready gate mein nahi, guarantee nahi, order nahi.
+Audit192 13/13 fake-live engineered bars (bullish 3/4 — RSI
+7.9->21.3, MACD -1.1->-0.3, CCI -197.6->-138.3), screenshots
+desktop+phone READ, node-check 68+68 bad 0.
+
 ## 2026.12.28-monday191 — Flux-style order block volume split + profile + retest (29 Dec 2026)
 Vansh: Flux Charts reel jaisa chahiye. Copy nahi, clean-room:
 order block zone par volume % split label (Buy/Sell %, zone se
