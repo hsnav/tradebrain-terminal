@@ -898,8 +898,12 @@ class Backend:
             self.lifecycle_store.load_ipos())
         rows = [lifecycle_engine.ipo_summary(i)
                 for i in self.lifecycle_store.load_ipos()]
+        # Round 199: fictional samples never sit in the ordinary
+        # list — separate labelled dabba only.
         return {"mode": self.mode, "mainboard_only": True,
-                "ipos": rows,
+                "ipos": [r for r in rows if not r["sample"]],
+                "sample_examples": [r for r in rows if r["sample"]],
+                "sample_count": section["sample_count"],
                 "closing_today": section["closing_today"],
                 "open": section["open"], "upcoming": section["upcoming"],
                 "applied": section["applied"],
@@ -1346,6 +1350,41 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+# Round 200: mutating POST par CSRF rok (external audit defect 7).
+# Server 127.0.0.1 bind hai, par browser mein khuli koi bhi site
+# localhost par simple POST bhej sakti thi — preflight lagta hi
+# nahi, state badal jata tha. Ab har POST par apni page ka custom
+# header lazmi hai (simple request laga hi nahi sakti; lagaye toh
+# preflight aayega aur CORS ijazat sirf allowlist origin ko hai)
+# aur Origin/Referer allowlist se jaancha jata hai. "null" origin
+# par bharosa nahi — sandboxed iframe se nakli site wahi bana
+# sakti hai. Ye browser-CSRF ki rok hai; laptop ka koi aur program
+# header nakal kar sakta hai, woh per-install secret ka kaam hai.
+TB_REQUEST_HEADER = "X-TradeBrain-Request"
+TB_REQUEST_VALUE = "tradebrain-page"
+_TB_ALLOWED_ORIGINS = ("https://hsnav.github.io",)
+
+
+def _origin_allowed(origin):
+    if not origin:
+        return False
+    origin = origin.strip()
+    if origin in _TB_ALLOWED_ORIGINS:
+        return True
+    parsed = urllib.parse.urlparse(origin)
+    return (parsed.scheme in ("http", "https")
+            and parsed.hostname in ("127.0.0.1", "localhost"))
+
+
+def _referer_allowed(referer):
+    if not referer:
+        return False
+    parsed = urllib.parse.urlparse(referer.strip())
+    if not parsed.scheme or not parsed.netloc:
+        return False
+    return _origin_allowed(f"{parsed.scheme}://{parsed.netloc}")
+
+
 def make_handler(backend: Backend):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -1362,12 +1401,40 @@ def make_handler(backend: Backend):
 
         # helpers
         def _cors(self):
+            # Round 200: CORS ijazat sirf apni page ke origin ko.
+            # "null" (file se khuli page) ko sirf GET padhne ki
+            # ijazat hai — POST ki kabhi nahi, warna sandboxed
+            # iframe wali nakli site bhi wahi ijazat le legi.
             origin = self.headers.get("Origin", "")
-            host = urllib.parse.urlparse(origin).hostname if origin else None
-            if host in ("127.0.0.1", "localhost") or origin in ("null", "file://"):
-                self.send_header("Access-Control-Allow-Origin", origin or "null")
-                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Vary", "Origin")
+            grant = _origin_allowed(origin)
+            if not grant and origin in ("null", "file://"):
+                asked = self.headers.get(
+                    "Access-Control-Request-Method", "")
+                grant = (self.command in ("GET", "HEAD")
+                         or (self.command == "OPTIONS"
+                             and asked in ("GET", "HEAD")))
+            if grant:
+                self.send_header("Access-Control-Allow-Origin",
+                                 origin or "null")
+                self.send_header("Access-Control-Allow-Methods",
+                                 "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers",
+                                 "Content-Type, " + TB_REQUEST_HEADER)
+
+        def _post_guard_ok(self):
+            # Round 200: custom header + Origin/Referer allowlist.
+            # Browser POST par Origin hamesha bhejta hai; dono
+            # ghayab hon toh ye apni page ki request hai hi nahi.
+            if self.headers.get(TB_REQUEST_HEADER) != TB_REQUEST_VALUE:
+                return False
+            origin = self.headers.get("Origin")
+            referer = self.headers.get("Referer")
+            if origin is not None and not _origin_allowed(origin):
+                return False
+            if referer is not None and not _referer_allowed(referer):
+                return False
+            return origin is not None or referer is not None
 
         def _no_cache(self):
             # Round 167: refresh par purana page wapas aata tha.
@@ -1600,6 +1667,13 @@ def make_handler(backend: Backend):
 
         def do_POST(self):
             path = urllib.parse.urlparse(self.path).path
+            if not self._post_guard_ok():
+                # Body padha hi nahi — connection band, taaki bachi
+                # hui body agli request ko kharab na kare.
+                self.close_connection = True
+                return self._json(
+                    {"error": "this change can only come from the "
+                              "TradeBrain page itself"}, 403)
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:

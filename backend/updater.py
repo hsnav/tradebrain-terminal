@@ -22,9 +22,12 @@ is really there, brings it in by itself:
   on the laptop simply keeps running. Nothing breaks, no nagging.
 * Older versions are never installed (no downgrade).
 
-If the manifest is not published yet (older publishing style), it falls
-back to checking index.html alone with the same gate/version checks,
-and plainly reports if the laptop-program part is also newer.
+Round 201 (external audit defects 3+8+9): the manifest must list the
+complete allow-listed file set or the whole update is rejected; a
+failed apply rolls back with hash verification and a rollback failure
+is reported plainly, never swallowed; and the index.html-only
+fallback refuses to put a newer screen on an older laptop program
+(mixed versions) — it warns clearly instead of applying half.
 Stdlib only. No secrets are involved anywhere in this module.
 """
 from __future__ import annotations
@@ -42,7 +45,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday198"
+BACKEND_VERSION = "2026.12.28-monday201"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
 # Round 166: 6 ghante wala check matlab naye fix laptop tak
@@ -156,7 +159,13 @@ def _write_state(root: Path, state: dict) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
-        os.replace(tmp, path)
+        try:
+            os.replace(tmp, path)
+        except Exception:
+            # Round 201: rollback-fail warning persist hona lazmi hai,
+            # atomic replace fail ho toh seedha likh do.
+            path.write_text(json.dumps(state, indent=2),
+                            encoding="utf-8")
     except Exception:
         pass  # state is a courtesy note; never break the program for it
 
@@ -170,14 +179,20 @@ def local_index_info(root: Path) -> dict:
 
 
 def build_manifest(root: Path, version: str) -> dict:
-    """Manifest for publishing; hashes of the allow-listed files present."""
+    """Manifest for publishing: the COMPLETE allow-listed file set.
+
+    Round 201 (audit defect 9): a manifest naming only some files
+    could install an incompatible screen/backend mix, so building
+    one with a missing file fails here, before publishing."""
+    missing = [rel for rel in ALLOWED_FILES if not (root / rel).exists()]
+    if missing:
+        raise ValueError(
+            f"cannot build update list, files missing: {missing}")
     files = []
     for rel in ALLOWED_FILES:
-        path = root / rel
-        if path.exists():
-            data = path.read_bytes()
-            files.append({"path": rel, "size": len(data),
-                          "sha256": sha256_hex(data)})
+        data = (root / rel).read_bytes()
+        files.append({"path": rel, "size": len(data),
+                      "sha256": sha256_hex(data)})
     return {"app": "TradeBrain Terminal", "version": version,
             "backend_version": version, "files": files}
 
@@ -209,32 +224,88 @@ def _verify_download(rel: str, data: bytes, entry: dict,
         compile(data.decode("utf-8"), rel, "exec")  # syntax must be valid
 
 
+class RollbackError(RuntimeError):
+    """Update fail hua aur purani files bhi poori wapas nahi aayi.
+
+    Round 201 (audit defect 3): pehle rollback best-effort tha aur
+    uski galti chup-chaap nigal li jaati thi. Ab rollback verify
+    hota hai aur fail ho toh ye error naam + backup folder ke saath
+    upar jaata hai taaki screen par saaf warning dikhe."""
+
+    def __init__(self, failed, backup_dir, cause):
+        self.failed = list(failed)
+        self.backup_dir = str(backup_dir)
+        super().__init__(
+            "update failed and the old files could not all be put "
+            f"back: {', '.join(self.failed)}. Backup is kept at "
+            f"{backup_dir}. Tell muse before trading from this copy. "
+            f"(first error: {cause})")
+
+
+def _restore_one(root: Path, rel: str, saved, old_hash) -> None:
+    """Ek file purani haalat mein wapas + hash se verify."""
+    target = _safe_target(root, rel)
+    if saved is None:  # pehle thi hi nahi — hatana hi rollback hai
+        if target.exists():
+            target.unlink()
+        if target.exists():
+            raise OSError(f"{rel}: new file could not be removed")
+        return
+    data = saved.read_bytes()
+    if sha256_hex(data) != old_hash:
+        raise OSError(f"{rel}: backup copy itself does not match")
+    tmp = target.with_name(target.name + ".tbnew")
+    tmp.write_bytes(data)
+    os.replace(tmp, target)
+    if sha256_hex(target.read_bytes()) != old_hash:
+        raise OSError(f"{rel}: restored file does not match the old one")
+
+
 def _apply(root: Path, downloads: dict, version: str) -> list:
-    """Back up, then atomically swap each file. Roll back on any failure."""
+    """Back up (verified), swap atomically, verified rollback on failure."""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     backup_dir = (root / "backend" / "data" / "update-backup"
                   / f"{stamp}-{version}")
+    touched = []  # (rel, saved_path_or_None, old_hash_or_None)
     applied = []
     try:
         for rel, data in downloads.items():
             target = _safe_target(root, rel)
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.exists():
+                old_hash = sha256_hex(target.read_bytes())
                 saved = backup_dir / rel
                 saved.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(target, saved)
+                if sha256_hex(saved.read_bytes()) != old_hash:
+                    raise OSError(
+                        f"{rel}: backup copy does not match the old file")
+                touched.append((rel, saved, old_hash))
+            else:
+                touched.append((rel, None, None))
             tmp = target.with_name(target.name + ".tbnew")
             tmp.write_bytes(data)
             os.replace(tmp, target)
             applied.append(rel)
-    except Exception:
-        for rel in applied:  # put the old copies back, best effort
-            saved = backup_dir / rel
-            if saved.exists():
+    except Exception as cause:
+        # Har chhui hui file wapas — beech mein fail hui bhi, aur
+        # har restore hash se verify. Chup-chaap pass nahi (defect 3).
+        failed = []
+        for rel, saved, old_hash in reversed(touched):
+            try:
+                _restore_one(root, rel, saved, old_hash)
+            except Exception:
+                failed.append(rel)
+            finally:
                 try:
-                    shutil.copy2(saved, _safe_target(root, rel))
+                    tmp = _safe_target(root, rel).with_name(
+                        Path(rel).name + ".tbnew")
+                    if tmp.exists():
+                        tmp.unlink()
                 except Exception:
                     pass
+        if failed:
+            raise RollbackError(failed, backup_dir, cause) from cause
         raise
     _prune_backups(root)
     return applied
@@ -257,7 +328,8 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
     log = log or (lambda _msg: None)
     result = {"checked": False, "updated": False, "version": "",
               "backend_changed": False, "restart_needed": False,
-              "message": "", "error": ""}
+              "message": "", "error": "", "warning": "",
+              "mixed_version": False, "rollback_failed": False}
     if base is None:
         base = resolve_base()
     if not base:
@@ -284,13 +356,35 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
                           message="TradeBrain is already on the newest version.")
             _remember(root, result)
             return result
-        entries = {str(e.get("path", "")): e
-                   for e in manifest.get("files", []) if isinstance(e, dict)}
+        # Round 201 (audit defect 9): poora file set lazmi. Adhoora
+        # manifest screen/backend ka incompatible mix bana sakta hai,
+        # isliye ek bhi file kam/duplicate/unknown ho toh poora
+        # update reject — ek bhi file nahi badlegi.
+        raw_files = manifest.get("files", [])
+        paths = [str(e.get("path", "")) for e in raw_files
+                 if isinstance(e, dict)]
+        if len(paths) != len(raw_files):
+            raise ValueError("update list has entries that are not files")
+        duplicates = sorted({p for p in paths if paths.count(p) > 1})
+        if duplicates:
+            raise ValueError(
+                f"update list names files twice: {duplicates}")
+        entries = {str(e.get("path", "")): e for e in raw_files}
         unknown = [p for p in entries if p not in ALLOWED_FILES]
         if unknown:
             raise ValueError(f"update list names files it may not touch: {unknown}")
-        if "index.html" not in entries:
-            raise ValueError("update list has no index.html")
+        missing = [p for p in ALLOWED_FILES if p not in entries]
+        if missing:
+            raise ValueError(
+                "update list is incomplete, missing files: "
+                + ", ".join(missing)
+                + " — nothing was changed")
+        backend_version = str(manifest.get("backend_version", ""))
+        if backend_version != version:
+            raise ValueError(
+                f"update list mixes versions (screen {version}, "
+                f"laptop program {backend_version or 'not named'}) "
+                "— nothing was changed")
         # Download + verify everything BEFORE touching a single file.
         downloads = {}
         for rel, entry in entries.items():
@@ -325,6 +419,17 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
             f"({len(applied)} file(s)). No zip needed.")
         _remember(root, result)
         return result
+    except RollbackError as e:
+        # Defect 3: rollback fail chup nahi rahega — saaf warning
+        # result, state aur screen banner teeno mein.
+        result["checked"] = True
+        result["rollback_failed"] = True
+        result["error"] = f"RollbackError: {e}"
+        result["warning"] = str(e)
+        result["message"] = str(e)
+        log(str(e))
+        _remember(root, result)
+        return result
     except Exception as e:  # offline, site down, bad download: keep old
         result["error"] = f"{type(e).__name__}: {e}"
         result["message"] = ("Could not check for a newer version — "
@@ -335,7 +440,14 @@ def check_and_apply(root, base=None, timeout=6.0, log=None) -> dict:
 
 
 def _index_only(root, base, timeout, local, log, result) -> dict:
-    """Fallback when no manifest is published: index.html alone, same checks."""
+    """Fallback when no manifest is published.
+
+    Round 201 (audit defect 8): pehle sirf index.html lag jata tha
+    aur backend purana reh jata tha — mixed version, halki si note
+    ke saath. Ab nayi screen purane laptop program par lagti hi
+    nahi: update roka jaata hai aur saaf warning result/state/
+    status/banner mein jaati hai. Screen tabhi lagegi jab uska
+    backend marker chal rahe backend se aage na ho."""
     try:
         data = _fetch(base + "index.html?t=" + str(int(time.time())),
                       timeout, _MAX_FILE)
@@ -351,21 +463,37 @@ def _index_only(root, base, timeout, local, log, result) -> dict:
             raise ValueError("downloaded page does not look like TradeBrain")
         if not local["gate_hash"] or info["gate_hash"] != local["gate_hash"]:
             raise ValueError("password gate does not match this laptop")
+        marker = info["backend_version"]
+        if not marker or version_key(marker) > version_key(BACKEND_VERSION):
+            result["mixed_version"] = True
+            result["warning"] = (
+                f"Update held back: the new screen is v{info['version']} "
+                f"but the laptop program is still v{BACKEND_VERSION}, "
+                "and only the screen could be downloaded. Putting the "
+                "new screen on the old program could break it, so "
+                "nothing was changed. The full update list is needed "
+                "— tell muse.")
+            result["message"] = result["warning"]
+            result["error"] = "mixed version held back (index-only)"
+            log(result["warning"])
+            _remember(root, result)
+            return result
         _apply(root, {"index.html": data}, info["version"])
         result.update(updated=True, version=info["version"])
-        if (info["backend_version"]
-                and version_key(info["backend_version"])
-                > version_key(BACKEND_VERSION)):
-            result["message"] = (
-                "TradeBrain screen updated itself. The laptop-program part "
-                "also has a newer version that could not be brought in "
-                "automatically yet — tell muse; your keys and data are safe.")
-        else:
-            result["message"] = (
-                f"New version v{info['version']} is ready — refresh "
-                "this page to use it. No zip needed; your keys and "
-                "saved data were not touched.")
+        result["message"] = (
+            f"New version v{info['version']} is ready — refresh "
+            "this page to use it. No zip needed; your keys and "
+            "saved data were not touched.")
         log(f"TradeBrain updated itself to {info['version']}. No zip needed.")
+        _remember(root, result)
+        return result
+    except RollbackError as e:
+        result["checked"] = True
+        result["rollback_failed"] = True
+        result["error"] = f"RollbackError: {e}"
+        result["warning"] = str(e)
+        result["message"] = str(e)
+        log(str(e))
         _remember(root, result)
         return result
     except Exception as e:
@@ -373,6 +501,7 @@ def _index_only(root, base, timeout, local, log, result) -> dict:
         result["message"] = ("Could not check for a newer version — "
                              "the version on this laptop keeps working.")
         log("Update check did not finish; this version keeps working.")
+        _remember(root, result)
         return result
 
 
@@ -382,6 +511,16 @@ def _remember(root: Path, result: dict) -> None:
     state["last_attempt_at"] = time.time()
     state["last_error"] = result.get("error", "")
     state["last_message"] = result.get("message", "")
+    if result.get("warning"):
+        # Rollback fail / mixed version ki warning tab tak rahegi
+        # jab tak koi poora update safal na ho jaye.
+        state["warning"] = result["warning"]
+        state["rollback_failed"] = bool(result.get("rollback_failed"))
+        state["mixed_version"] = bool(result.get("mixed_version"))
+    elif result.get("updated"):
+        state["warning"] = ""
+        state["rollback_failed"] = False
+        state["mixed_version"] = False
     if result.get("updated"):
         state["applied_version"] = result["version"]
         state["applied_at"] = state["last_check_at"]
@@ -400,9 +539,25 @@ def status_info(root) -> dict:
     # tab "restart needed" purani state file se jhooth nahi bolega.
     restart_needed = bool(state.get("restart_needed")) and \
         version_key(applied) > version_key(BACKEND_VERSION)
+    screen_version = local_index_info(root)["version"] or BACKEND_VERSION
+    # Defect 8: screen aur laptop program alag version par hon toh
+    # status khud bole — chup-chaap mixed nahi chalega. Restart
+    # baaki ho (applied naya, backend purana) woh aam haalat hai,
+    # mixed nahi.
+    mixed = (screen_version != BACKEND_VERSION
+             and not restart_needed)
+    warning = state.get("warning", "")
+    if mixed and not warning:
+        warning = (f"Screen is v{screen_version} but the laptop "
+                   f"program is v{BACKEND_VERSION} — versions are "
+                   "mixed. A full update is needed; tell muse.")
     return {
-        "version": local_index_info(root)["version"] or BACKEND_VERSION,
+        "version": screen_version,
         "backend_version": BACKEND_VERSION,
+        "mixed_version": bool(mixed or state.get("mixed_version")),
+        "rollback_failed": bool(state.get("rollback_failed")),
+        "warning": warning,
+        "last_message": state.get("last_message", ""),
         "applied_version": applied,
         "applied_at": state.get("applied_at", ""),
         "message": state.get("applied_message", ""),

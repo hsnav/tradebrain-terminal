@@ -974,6 +974,10 @@ def _derive_ipo_status(open_d, close_d, listing_d, lots_applied, today):
     return "upcoming"  # no dates on record yet — never invented
 
 
+SAMPLE_IPO_SOURCE = "SAMPLE — fictional, mechanics demo only, not a real IPO"
+SAMPLE_IPO_LABEL = "Fictional example — not a real IPO, do not apply"
+
+
 def validate_ipo(ipo, today=None):
     """Normalise a manual/research-fed IPO dict. SME raises ValueError.
     Dates accept open_date/close_date/allotment_date/listing_date
@@ -985,6 +989,11 @@ def validate_ipo(ipo, today=None):
     name = str(ipo.get("name") or "").strip()
     if not name:
         raise ValueError("company name is needed for the IPO")
+    # Round 199: fictional sample label can never fall off — forced
+    # here so every save/render path carries it.
+    is_sample = bool(ipo.get("sample"))
+    if is_sample and not name.upper().startswith("SAMPLE"):
+        name = "SAMPLE — " + name
     segment = str(ipo.get("segment") or "mainboard").strip().lower()
     if segment == "sme":
         raise ValueError("small-company IPOs are not included — big companies only")
@@ -1070,8 +1079,10 @@ def validate_ipo(ipo, today=None):
         "verdict_override": override,
         "verdict_override_reason": override_reason or None,
         "status": status, "status_manual": manual,
-        "sample": bool(ipo.get("sample")),
-        "source": str(ipo.get("source") or "manual/research").strip(),
+        "sample": is_sample,
+        "fictional": is_sample,
+        "source": (SAMPLE_IPO_SOURCE if is_sample else
+                   str(ipo.get("source") or "manual/research").strip()),
         "notes": str(ipo.get("notes") or "").strip(),
     }
 
@@ -1080,6 +1091,8 @@ def ipo_capital_blocked(ipo):
     """UPI-mandate money blocked: lots applied while the issue is open,
     closing today, or applied awaiting allotment. Allotted money is
     debited (a holding, not blocked); not-allotted is released."""
+    if ipo.get("sample"):
+        return 0.0  # fictional money is never blocked money (round 199)
     if ipo.get("status") in ("open", "closing_today", "applied") \
             and ipo.get("one_lot_amount") and ipo.get("lots_applied"):
         return round(ipo["one_lot_amount"] * ipo["lots_applied"], 2)
@@ -1196,7 +1209,13 @@ def ipo_verdict(ipo, today=None):
             reasons.append(f"IPO score {score}/10 — middle ground; watch "
                            "until subscription/research improves")
     verdict = computed
-    if v["verdict_override"]:
+    if v["sample"]:
+        # Round 199: a fictional IPO must never read APPLY anywhere.
+        verdict = "DON'T APPLY"
+        reasons.insert(0, SAMPLE_IPO_LABEL +
+                       " — its subscription and grey-market numbers are "
+                       "made up for the demo")
+    elif v["verdict_override"]:
         verdict = v["verdict_override"]
         reasons.append(
             f"Changed by hand to: {verdict} — "
@@ -1208,6 +1227,8 @@ def ipo_verdict(ipo, today=None):
             "override": v["verdict_override"], "score": score,
             "max_score": 10, "reasons": reasons, "gates": gates,
             "status": v["status"], "sample": v["sample"],
+            "fictional": v["sample"],
+            "label": SAMPLE_IPO_LABEL if v["sample"] else None,
             "capital_blocked": ipo_capital_blocked(v)}
 
 
@@ -1228,13 +1249,17 @@ def closing_day_card(ipo, today=None):
         return None
     detail = ipo_verdict(v, today=today_d)
     return {"id": v["id"], "name": v["name"], "sample": v["sample"],
+            "fictional": v["sample"],
+            "label": SAMPLE_IPO_LABEL if v["sample"] else None,
             "status": "closing_today", "close_date": v["close_date"],
             "verdict": detail["verdict"],
             "computed_verdict": detail["computed_verdict"],
             "score": detail["score"], "reasons": detail["reasons"],
             "gates": detail["gates"],
             "mandate_deadline": "5:00 PM IST",
-            "action": _CLOSING_ACTIONS[detail["verdict"]],
+            "action": ("do not apply — this is a fictional example, "
+                       "not a real IPO" if v["sample"]
+                       else _CLOSING_ACTIONS[detail["verdict"]]),
             "one_lot_amount": v["one_lot_amount"],
             "lots_applied": v["lots_applied"],
             "capital_blocked": ipo_capital_blocked(v),
@@ -1252,7 +1277,7 @@ def sample_ipos(today=None):
     def d(offset):
         return (today_d + timedelta(days=offset)).isoformat()
 
-    src = "SAMPLE — fictional, mechanics demo only, not a real IPO"
+    src = SAMPLE_IPO_SOURCE
     return [
         {"name": "SAMPLE — Closing Today Industries Ltd",
          "segment": "mainboard", "open_date": d(-2), "close_date": d(0),
@@ -1301,7 +1326,7 @@ def ipo_summary(ipo, today=None):
     """One pack/list row: the IPO plus its verdict (and closing card)."""
     v = validate_ipo(ipo, today=today)
     detail = ipo_verdict(v, today=today)
-    return {**v, "verdict": detail["verdict"],
+    return {**v, "label": detail["label"], "verdict": detail["verdict"],
             "computed_verdict": detail["computed_verdict"],
             "score": detail["score"], "reasons": detail["reasons"],
             "gates": detail["gates"],
@@ -1310,20 +1335,32 @@ def ipo_summary(ipo, today=None):
 
 
 def ipo_pack_section(ipos, today=None):
-    """pack['ipo']: closing-today cards, open, upcoming, blocked capital."""
+    """pack['ipo']: closing-today cards, open, upcoming, blocked capital.
+
+    Round 199: fictional SAMPLE rows live only in ``sample_examples``
+    (labelled fictional) — never in the ordinary lists, never in
+    closing-today cards, never in blocked capital."""
     rows = [ipo_summary(i, today=today) for i in (ipos or [])]
+    real = [r for r in rows if not r["sample"]]
+    samples = [r for r in rows if r["sample"]]
     return {
-        "closing_today": [r["closing_card"] for r in rows
+        "closing_today": [r["closing_card"] for r in real
                           if r["closing_card"]],
-        "open": [r for r in rows
+        "open": [r for r in real
                  if r["status"] in ("open", "closing_today")],
-        "upcoming": [r for r in rows if r["status"] == "upcoming"],
-        "applied": [r for r in rows if r["status"] == "applied"],
-        "capital_blocked": round(sum(r["capital_blocked"] for r in rows), 2),
+        "upcoming": [r for r in real if r["status"] == "upcoming"],
+        "applied": [r for r in real if r["status"] == "applied"],
+        "capital_blocked": round(
+            sum(r["capital_blocked"] for r in real), 2),
+        "sample_examples": samples,
+        "sample_count": len(samples),
         "mainboard_only": True,
         "note": "Big-company IPOs only. Filled in by hand or from research, "
                 "never scraped or invented; the unofficial premium is only a hint. "
-                "No orders are placed by this system.",
+                "No orders are placed by this system."
+                + (" Fictional examples are listed separately under "
+                   "sample_examples — not real IPOs, do not apply."
+                   if samples else ""),
     }
 
 
