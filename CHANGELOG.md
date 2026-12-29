@@ -1,3 +1,35 @@
+## 2026.12.28-monday191 — Flux-style order block volume split + profile + retest (29 Dec 2026)
+Vansh: Flux Charts reel jaisa chahiye. Copy nahi, clean-room:
+order block zone par volume % split label (Buy/Sell %, zone se
+takrane wali closed candles ki volume overlap-wazan se, up-candle
+buy-side / down-candle sell-side — candle approximation saaf
+likha, asal order-flow nahi), chart right side volume profile
+bars har price row mein green buy / red sell split ke saath
+(order blocks on hon toh profile bhi dikhta hai, apna toggle bhi
+hai), aur retest reading plain shabdon mein — price zone par
+wapas aakar tika toh stop zone ke paar buffer ke saath, 2RR
+target. Display only — Ready gate mein nahi, trade call nahi,
+guarantee nahi, order nahi. Audit191 17/17 fake-live engineered
+bars (Demand Buy 42/Sell 58, Supply Buy 68/Sell 32, retest SL/TP
+2RR hisaab prove), screenshots desktop+phone READ.
+
+## 2026.12.28-monday190 — BUY/SELL signal labels, GainzAlgo style clean-room (29 Dec 2026)
+Vansh: GainzAlgo V2 Alpha indicator chahiye. Copy nahi, apna
+clean-room code: EMA9/21 + EMA50 trend-aligned state ya RSI
+momentum/pullback-resume trigger, EMA50 trend filter, RSI zone,
+score /100 (trend 25 + stack 20 + RSI 25 + candle body 15 + EMA50
+slope 15), ATR se TP (1.5x) / SL (1x) label aur strip mein.
+Signal sirf closed candle par confirm (aakhri banti candle par
+label kabhi nahi, repaint nahi), cooldown 6 candle, aakhri 8
+label chart par BUY/SELL score ke saath. Latest signal fresh
+(20 candle ke andar, TP/SL hit na hua ho) toh TP/SL lines chart
+par; purana/resolved ho toh lines nahi, strip mein wajah saaf.
+Signal na ho toh trend + RSI ke saath wajah likhi aati hai.
+Toggle Indicators menu mein default ON. Display only — Ready
+gate mein nahi, guarantee nahi, order nahi. Audit190 16/16
+fake-live engineered bars (BUY 65, SELL 58, BUY 65), screenshots
+desktop+phone READ, node-check 68+68 bad 0.
+
 ## 2026.12.28-monday189 — Auto-update banner jad-fix (29 Dec 2026)
 Vansh ke laptop par monday181 hi dikh raha tha, banner nahi aaya,
 refresh bhi kar liya. Jad: update check sirf program start par aur
