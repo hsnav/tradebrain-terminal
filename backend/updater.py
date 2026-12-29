@@ -42,7 +42,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday189"
+BACKEND_VERSION = "2026.12.28-monday191"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
 # Round 166: 6 ghante wala check matlab naye fix laptop tak
