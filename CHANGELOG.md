@@ -1,3 +1,21 @@
+## 2026.12.28-monday198 — Cancel asal persisted state, plan + alert (29 Dec 2026)
+External audit defect 15+16: lifecycle transition mein cancel action
+tha hi nahi; UI "Cancel plan" chup-chaap expire bulata tha jo backend
+valid-till se pehle reject karta tha aur sync error nigal leta tha —
+cancel laptop par persist hi nahi hota tha, refresh par plan phir
+active. Alert states mein cancelled nahi tha, ack sirf unread band
+karta tha.
+Fix master prompt pehle (qa-round198-2026-12-29/MASTER-PROMPT-198.md):
+backend cancel IDEA/APPROVED → CANCELLED persisted (cancelled_at +
+history), running trade cancel reject — finish se band ho taaki result
+imaandaar record ho; frontend mirror wahi, saare Cancel button asal
+cancel bulate hain, label Cancelled. Alert: cancelled state + store
+cancel() + POST /api/alerts/cancel, cancelled default inbox/unread se
+bahar par saved, ack/snooze use wapas zinda nahi karte, inbox mein
+Cancel button, history mein cancelled, restore wapas la sakta hai.
+Saboot: test_round198 10/10 — store reload (refresh) par plan CANCELLED
+active list khaali, alert cancelled default list/unread se bahar.
+
 ## 2026.12.28-monday197 — Lifecycle charges sahi product category se (29 Dec 2026)
 External audit defect 14: create_call_card/transition/mark_plan/what_if
 equity_charges() bina product bulate the — same-day (intraday) record

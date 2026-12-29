@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday197",
-  "backend_version": "2026.12.28-monday197",
+  "version": "2026.12.28-monday198",
+  "backend_version": "2026.12.28-monday198",
   "files": [
     {
       "path": "index.html",
-      "size": 1783259,
-      "sha256": "7df8e9b3d37cbc5b63f35f3bce0441458759e42ba103fa86feed1f3ab32e3445"
+      "size": 1784229,
+      "sha256": "f348131e2628adc733880fd726062da9f51033c85286a242d1a89cc684398eab"
     },
     {
       "path": "app-src.html",
-      "size": 1619741,
-      "sha256": "656eb2b394b7a6865fda85010b41eedc728338a09e26c395285f9053be06995c"
+      "size": 1620711,
+      "sha256": "bd801200394d993f5b6b9d70b2c0afe710ff48b2907959802c667d659d122563"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 94755,
-      "sha256": "951198b068fd99f800ea62c191c44d8a9aec93f4427d6771e4ab932dd3e48cc0"
+      "size": 95130,
+      "sha256": "782bdae0f5c56b1962ad7cd772f466d44c3f66a3bffeb01388045f5a7dc18ecd"
     },
     {
       "path": "backend/core.py",
@@ -50,8 +50,8 @@
     },
     {
       "path": "backend/lifecycle.py",
-      "size": 71650,
-      "sha256": "647b8424bd2936b78dcad2e0a5173592681acc7532390513bdabbfdf7c52cce3"
+      "size": 72654,
+      "sha256": "3f4af4c4154e8f46011163f9b50c8775f99231b91cd880cbd3d87bc97f5c9c04"
     },
     {
       "path": "backend/realdata.py",
@@ -60,8 +60,8 @@
     },
     {
       "path": "backend/intraday.py",
-      "size": 54207,
-      "sha256": "16a0ab1aa565d2ca4a57ba128a63db5321c27fd46b0413c99584265e730a1874"
+      "size": 55212,
+      "sha256": "3f902378b1f14971d9c121d82289f5707baeb80665cd1d7cfd8b19c7b702e078"
     },
     {
       "path": "backend/indicators.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 20671,
-      "sha256": "0f026d24eb4c6b6fda6a4d0be35ef92213a0268486a591e50b6ce41e6a8318fe"
+      "sha256": "43490153e5eb38991ade180798035284a253ae66d5d888dec832c9b966ae4df3"
     },
     {
       "path": "backend/start.bat",

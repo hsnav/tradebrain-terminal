@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday197";
+  var PAGE_VERSION = "2026.12.28-monday198";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday197</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday198</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1942,7 +1942,7 @@ const engineLabel=e=>({"UPTREND":"price going up","WEAK TREND":"price direction 
   "EMA-PB":"dip to its average price","LT-RECLAIM":"long-term level reclaimed",
   "TREND-PB":"dip in a rising price","BREAKOUT":"moving above its recent high"}[e]||e||"plan");
 const planStateLabel=st=>({IDEA:"Idea — waiting for your yes",APPROVED:"Approved by you",
-  ACTIVE:"Running",EXITED:"Finished",EXPIRED:"Expired"}[st]||st);
+  ACTIVE:"Running",EXITED:"Finished",EXPIRED:"Expired",CANCELLED:"Cancelled"}[st]||st);
 const priceSourceLabel=v=>({SAMPLE:"No live price yet",IMPORTED:"Imported prices",
   LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices",
   DELAYED:"Delayed prices"}[String(v||"").toUpperCase()]||v||"No live price yet");
@@ -9309,7 +9309,7 @@ function wireCurrentShareAnalysis(){
     if(p.state==="ACTIVE"){openTab("plans",true);
       toast(sym+" plan is running — finish or cancel it from My plans so the result is recorded honestly.","warn");return}
     if(!confirm("Cancel the "+sym+" plan? It will be dropped and no trade will start from it."))return;
-    lcTransition(p.id,"expire");toast(sym+" plan cancelled.");
+    lcTransition(p.id,"cancel");toast(sym+" plan cancelled.");
     if(activeTab==="analysis")renderAnalysis()};
   const ct=$("#curCancelPaperBtn");
   if(ct)ct.onclick=()=>{
@@ -9476,7 +9476,7 @@ async function renderAnalysis(){
    Local-first (localStorage tb2.plans/events); best-effort sync to backend
    lifecycle endpoints when Live backend is selected. Approval records
    the owner's manual yes only — no order is ever placed from here. */
-const LC_STATES=["IDEA","APPROVED","ACTIVE","EXITED","EXPIRED"];
+const LC_STATES=["IDEA","APPROVED","ACTIVE","EXITED","EXPIRED","CANCELLED"];
 function lcPlans(){return store.get("plans",[])}
 function lcSavePlans(p){store.set("plans",p)}
 function lcEvents(){return store.get("events",[])}
@@ -9648,6 +9648,11 @@ function lcTransition(id,action,kw={}){
     p.exit_price=price;p.exit_reason=kw.reason||"manual";
     p.mistake_tag=kw.tag||"Clean";p.exited_at=now;p.state="EXITED";
     p.r_result=p.max_loss_inr?p.realised_pnl/Math.max(p.max_loss_inr,1):0;}
+  else if(action==="cancel"){/* Round 198: real persisted cancel —
+       expire was a fake that the backend rejected before valid_till. */
+    if(p.state==="ACTIVE"){toast("This plan is running — finish the trade instead of cancelling it, so the result is recorded honestly.","warn");return null}
+    if(!["IDEA","APPROVED"].includes(p.state))return bad();
+    p.state="CANCELLED";p.status="CANCELLED";p.cancelled_at=now;p.remaining_qty=0;}
   else if(action==="expire"){if(!["IDEA","APPROVED"].includes(p.state))return bad();
     p.state="EXPIRED";}
   else return bad();
@@ -9697,7 +9702,7 @@ function lcRiskStripHtml(rd,src){
 }
 function lcPlanCard(p){
   const m=lcMark(p);
-  const stateCls={IDEA:"watch",APPROVED:"hot",ACTIVE:"setup",EXITED:"no",EXPIRED:"no"}[p.state];
+  const stateCls={IDEA:"watch",APPROVED:"hot",ACTIVE:"setup",EXITED:"no",EXPIRED:"no",CANCELLED:"no"}[p.state];
   return`<div class="card deskCard planCard" data-plan="${p.id}">
    <h3>${p.symbol} <span class="tagchip">${esc(engineLabel(p.engine))}</span>
      <span class="verdict ${stateCls}">${planStateLabel(p.state)}</span>
@@ -9721,10 +9726,10 @@ function lcPlanCard(p){
    Result/meeting risk: ${esc(p.event_risk)}</p>
    <div class="btnRow">
      ${p.state==="IDEA"?`<button class="rbtn" data-lc="approve">Approve — my yes</button>
-       <button class="rbtn" data-lc="expire">Cancel plan</button>`:""}
+       <button class="rbtn" data-lc="cancel">Cancel plan</button>`:""}
      ${p.state==="APPROVED"?`<button class="rbtn" data-lc="activate-paper">Start practice trade</button>
        <button class="rbtn" data-lc="activate-real">Record my real buy</button>
-       <button class="rbtn" data-lc="expire">Cancel plan</button>`:""}
+       <button class="rbtn" data-lc="cancel">Cancel plan</button>`:""}
      ${p.state==="ACTIVE"&&!p.partial_done?`<button class="rbtn" data-lc="partial">Sell half</button>`:""}
      ${p.state==="ACTIVE"?`<button class="rbtn" data-lc="exit">Cancel / finish trade…</button>`:""}
      <button class="rbtn" data-lc="card">Plan summary</button>
@@ -9778,7 +9783,7 @@ function openCallCard(p){
     if(!["IDEA","APPROVED"].includes(saved.state)){
       toast(p.symbol+" plan is already "+planStateLabel(saved.state).toLowerCase()+" — nothing to cancel.","warn");return}
     if(!confirm("Cancel the "+p.symbol+" plan? It will be dropped and no trade will start from it."))return;
-    lcTransition(p.id,"expire");closeModal();toast(p.symbol+" plan cancelled.");
+    lcTransition(p.id,"cancel");closeModal();toast(p.symbol+" plan cancelled.");
     if(activeTab==="plans")renderPlans();
     else if(activeTab==="analysis")renderAnalysis()};
   const save=$("#ccSave");
@@ -9817,7 +9822,7 @@ function renderPlans(){
   const src=({SAMPLE:"No live price yet",IMPORTED:"Imported prices",LIVE:"Live prices",MOCK:"Test prices",STALE:"Old prices"})[DataAdapter.mode(state.symbol)]||"No live price yet";
   const groups=[["ACTIVE","Running plans"],
     ["APPROVED","Approved by you — not started yet"],["IDEA","Ideas — waiting for your yes"],
-    ["EXITED","Finished — review"],["EXPIRED","Expired ideas"]];
+    ["EXITED","Finished — review"],["EXPIRED","Expired ideas"],["CANCELLED","Cancelled plans"]];
   const events=lcEvents().sort((a,b)=>a.date<b.date?-1:1);
   const gapLoss=g=>plans.filter(p=>p.state==="ACTIVE").reduce((s,p)=>{
     const m=lcMark(p);if(m.price===null)return s;
@@ -9926,9 +9931,9 @@ function renderPlans(){
           if(done)toast(`${p.symbol} plan finished: ${signedInr(done.realised_pnl)} after charges. The review is in My plans.`);
           renderPlans()};
         return}
-      if(act==="expire"&&!confirm("Cancel the "+p.symbol+" plan? It will be dropped and no trade will start from it."))return;
+      if(act==="cancel"&&!confirm("Cancel the "+p.symbol+" plan? It will be dropped and no trade will start from it."))return;
       const done=lcTransition(id,act);
-      if(done)toast(act==="expire"?p.symbol+" plan cancelled."
+      if(done)toast(act==="cancel"?p.symbol+" plan cancelled."
         :p.symbol+" plan is now "+planStateLabel(done.state).toLowerCase()+".");
       renderPlans();
     }));
@@ -13398,8 +13403,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday197";
-/* TB-BACKEND:2026.12.28-monday197 */
+const TB_VERSION="2026.12.28-monday198";
+/* TB-BACKEND:2026.12.28-monday198 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14085,7 +14090,7 @@ const INBOX_KINDS={setup:"Almost-ready share",trigger:"Price alert",stoploss:"Ex
 function inboxItems(){const v=store.get("alertInbox",[]);return Array.isArray(v)?v:[]}
 function saveInbox(items){store.set("alertInbox",items.slice(0,200))}
 function inboxActive(it,now=Date.now()){
-  return !it.acked&&!(it.snoozeUntil&&it.snoozeUntil>now);
+  return !it.cancelled&&!it.acked&&!(it.snoozeUntil&&it.snoozeUntil>now);
 }
 function inboxUnread(){return inboxItems().filter(it=>inboxActive(it)&&!it.read).length}
 function inboxPush(item){
@@ -14288,14 +14293,16 @@ function renderAlerts(){
            <div class="id">${esc(it.body||"")}</div>
            <div class="im">${esc(INBOX_KINDS[it.kind]||it.kind||"Alert")}${it.symbol?" · "+esc(it.symbol):""}
              · ${new Date(it.at).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})} IST · ${esc(({SAMPLE:"sample prices",IMPORTED:"imported prices",LIVE:"live prices",MOCK:"test prices",STALE:"old prices"})[String(it.source||"").toUpperCase()]||"labelled prices")}
-             ${it.acked?" · marked done":it.snoozeUntil&&it.snoozeUntil>Date.now()
+             ${it.cancelled?" · cancelled":it.acked?" · marked done":it.snoozeUntil&&it.snoozeUntil>Date.now()
                ?" · remind at "+plainTimeIST(it.snoozeUntil)
                :it.read?" · read":" · unread"}</div></div>
          <div class="inboxBtns">
            ${inboxActive(it)?`<button class="rbtn" data-inbox-ack="${esc(it.id)}"
               aria-label="Mark done: ${esc(it.title)}">Mark done</button>
              <button class="rbtn" data-inbox-snooze="${esc(it.id)}"
-              aria-label="Remind me in 30 minutes: ${esc(it.title)}">Remind in 30 min</button>`
+              aria-label="Remind me in 30 minutes: ${esc(it.title)}">Remind in 30 min</button>
+             <button class="rbtn" data-inbox-cancel="${esc(it.id)}"
+              aria-label="Cancel alert: ${esc(it.title)}">Cancel</button>`
             :`<button class="rbtn" data-inbox-restore="${esc(it.id)}"
               aria-label="Restore to inbox: ${esc(it.title)}">Restore</button>`}
          </div>
@@ -14441,8 +14448,11 @@ function renderAlerts(){
     mutate(b.dataset.inboxAck,it=>{it.acked=true;it.read=true})));
   $$("#bottomBody [data-inbox-snooze]").forEach(b=>b.addEventListener("click",()=>
     mutate(b.dataset.inboxSnooze,it=>{it.snoozeUntil=Date.now()+30*60000;it.read=true})));
+  $$("#bottomBody [data-inbox-cancel]").forEach(b=>b.addEventListener("click",()=>{
+    mutate(b.dataset.inboxCancel,it=>{it.cancelled=true;it.read=true});
+    toast("Alert cancelled — it stays in History, out of the active list.")}));
   $$("#bottomBody [data-inbox-restore]").forEach(b=>b.addEventListener("click",()=>
-    mutate(b.dataset.inboxRestore,it=>{it.acked=false;it.snoozeUntil=0;it.read=false})));
+    mutate(b.dataset.inboxRestore,it=>{it.acked=false;it.cancelled=false;it.snoozeUntil=0;it.read=false})));
   syncInboxSoon();
 }
 
@@ -18489,7 +18499,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday197</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday198</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
