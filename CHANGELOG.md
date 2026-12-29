@@ -1,3 +1,29 @@
+## 2026.12.28-monday202 — Swing confirmation imaandaari, look-ahead band (29 Dec 2026)
+External audit defect 1: swing_points 5-bar fractal hai — candle i ka
+swing i+1/i+2 candle dekhne ke baad hi pakka hota hai, par return mein
+confirmed index/time tha hi nahi. Signal/mark swing candle par dated
+ho sakta tha jabki woh 2 candle baad pata chala (look-ahead).
+Reproduce kiya: swing point bina confirmed time; backtest mein NIFTY
+ke poore bars jaate the, future close badalne se purani analysis ka
+RS20 badal gaya.
+Fix master prompt pehle (qa-round202-2026-12-29/MASTER-PROMPT-202.md):
+backend swing_points (index, price, confirmed_index=i+2), swing_levels
+par confirmed_time, double-bottom par confirmed_time, har setup par
+signal_bar_time/structure_confirmed_time/confirmed_bar_time/
+confirmation_delay_bars. Backtest signal tabhi ginna jab confirmed bar
+aa chuka ho, entry confirmed signal bar ke agle open par, NIFTY aur
+correlation dono time-slice (index nahi), trades_detail mein
+signal/confirmed/entry time saboot ke liye. RSI divergence index =
+confirmed bar, swing_index alag. Chart par H/L marks confirmation
+candle par "confirmed 2 later" label ke saath, Divergence Radar ka
+time confirmed time + reading mein delay saaf, trader boxes ki
+reading mein ek line ki box turn confirm hone ke 2 candle baad banta
+hai. Dono HTML ek jaise.
+Saboot: test_round202 9/9 — confirmed index/time, edge swing gayab,
+setup fields, backtest entry confirmed ke baad, frontend wiring.
+Imaandaar seema: Ready gate/score/charges nahi badle, sirf timestamp
+sach hua; asal laptop par pakka auto-update + refresh ke baad hoga.
+
 ## 2026.12.28-monday201 — Updater imaandaari: poora manifest, verify rollback, mixed warning (29 Dec 2026)
 External audit defect 3+8+9: incomplete manifest accept ho jata tha
 (1/16 file par bhi update lag gaya — reproduce kiya), rollback

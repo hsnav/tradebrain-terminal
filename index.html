@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday201";
+  var PAGE_VERSION = "2026.12.28-monday202";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday201</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday202</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2555,7 +2555,7 @@ function tbTraderMarks(bars,lv){
     if(i1-i0<3||i0<n-110)continue;
     if(Math.abs(p1-p0)<1.1*atr)continue;
     const top=Math.max(p0,p1),bot=Math.min(p0,p1); /* tight box: swing endpoints, wick extremes nahi */
-    boxes.push({dir:p1>p0?1:-1,i0,i1,top,bot,
+    boxes.push({dir:p1>p0?1:-1,i0,i1,confirmedI1:i1+2,top,bot,
       movePct:(p1/p0-1)*100});
   }
   const ceil=lv&&lv.resistance[0]?lv.resistance[0].price:null;
@@ -2569,7 +2569,8 @@ function tbTraderReading(bars,lv,trendTxt,marks,target,risk,planPass){
   const up=/up/i.test(trendTxt||""),down=/down/i.test(trendTxt||"");
   const trendBit=up?"Trend is up":down?"Trend is down":"Trend is sideways";
   const boxBit=marks.boxes.length
-    ?"Green boxes show where buyers pushed the candles up, red boxes where sellers pushed them down. "
+    ?"Green boxes show where buyers pushed the candles up, red boxes where sellers pushed them down. "+
+     "A box is drawn only after its turn is confirmed 2 candles later — it never predicts the turn candle itself. "
     :"No clean up/down candle leg to box yet. ";
   const tgtBit="Target mark ₹"+fmt(target)+" ("+
     ((target/last.close-1)>=0?"+":"")+((target/last.close-1)*100).toFixed(1)+"%)"+
@@ -2671,17 +2672,23 @@ function volatilityVals(bars){const atr=atrVals(bars);
 function scoreLineVals(bars){const ts=trendStrengthVals(bars),mo=momentumVals(bars),vp=volumePressureVals(bars);
   return bars.map((b,i)=>(ts[i]===null||mo[i]===null||vp[i]===null)?null:
     Math.round(Math.max(0,Math.min(100,50+ts[i]*0.25+mo[i]*0.2+vp[i]*0.1))*10)/10)}
+/* Round 202 (audit defect 1): swing candle i tabhi pakki hoti hai
+   jab i+1, i+2 candle bhi aa jayein — isliye har point
+   [index, price, confirmedIndex=i+2]. Marks/labels confirmed
+   candle par lagte hain, swing candle par nahi — warna chart
+   aisa lagta hai jaise turn usi candle par pehchana gaya tha
+   (look-ahead). */
 function swingPts(bars){const highs=[],lows=[];
   for(let i=2;i<bars.length-2;i++){const b=bars[i];
-    if(b.high>bars[i-1].high&&b.high>bars[i-2].high&&b.high>=bars[i+1].high&&b.high>=bars[i+2].high)highs.push([i,b.high]);
-    if(b.low<bars[i-1].low&&b.low<bars[i-2].low&&b.low<=bars[i+1].low&&b.low<=bars[i+2].low)lows.push([i,b.low])}
+    if(b.high>bars[i-1].high&&b.high>bars[i-2].high&&b.high>=bars[i+1].high&&b.high>=bars[i+2].high)highs.push([i,b.high,i+2]);
+    if(b.low<bars[i-1].low&&b.low<bars[i-2].low&&b.low<=bars[i+1].low&&b.low<=bars[i+2].low)lows.push([i,b.low,i+2])}
   return{highs,lows}}
 function rsiDivergence(bars){const rsi=rsiVals(bars.map(b=>b.close)),{highs,lows}=swingPts(bars),out=[];
   const L=lows.filter(([i])=>rsi[i]!==null),H=highs.filter(([i])=>rsi[i]!==null);
   for(let k=1;k<L.length;k++){const[i1,p1]=L[k-1],[i2,p2]=L[k];
-    if(i2-i1<=60&&p2<p1&&rsi[i2]>rsi[i1]+2)out.push({index:i2,kind:"bullish"})}
+    if(i2-i1<=60&&p2<p1&&rsi[i2]>rsi[i1]+2)out.push({index:i2+2,swingIndex:i2,kind:"bullish"})}
   for(let k=1;k<H.length;k++){const[i1,p1]=H[k-1],[i2,p2]=H[k];
-    if(i2-i1<=60&&p2>p1&&rsi[i2]<rsi[i1]-2)out.push({index:i2,kind:"bearish"})}
+    if(i2-i1<=60&&p2>p1&&rsi[i2]<rsi[i1]-2)out.push({index:i2+2,swingIndex:i2,kind:"bearish"})}
   return out.sort((a,b)=>a.index-b.index)}
 
 
@@ -3404,10 +3411,12 @@ function renderChart(fit=true){
   if(priceSeries&&(state.indicators.swingMarks||state.indicators.divergence||state.indicators.tbpulse)){
     const marks=[];
     if(state.indicators.swingMarks){const{highs,lows}=swingPts(bars);
-      highs.slice(-8).forEach(([i])=>marks.push({time:bars[i].time,position:"aboveBar",
-        color:"#7aa7d9",shape:"arrowDown",text:"H"}));
-      lows.slice(-8).forEach(([i])=>marks.push({time:bars[i].time,position:"belowBar",
-        color:"#7aa7d9",shape:"arrowUp",text:"L"}))}
+      /* Round 202: mark confirmation candle (swing+2) par,
+         label mein delay — turn candle par nahi. */
+      highs.slice(-8).forEach(([i,p,ci])=>marks.push({time:bars[ci].time,position:"aboveBar",
+        color:"#7aa7d9",shape:"arrowDown",text:"H · confirmed 2 later"}));
+      lows.slice(-8).forEach(([i,p,ci])=>marks.push({time:bars[ci].time,position:"belowBar",
+        color:"#7aa7d9",shape:"arrowUp",text:"L · confirmed 2 later"}))}
     if(state.indicators.divergence){rsiDivergence(bars).slice(-6).forEach(d=>{
       marks.push({time:bars[d.index].time,
         position:d.kind==="bullish"?"belowBar":"aboveBar",
@@ -5066,14 +5075,14 @@ function tbDivergenceRadar(bars){
     const L=recent(lows).filter(([i])=>o.vals[i]!==null);
     const H=recent(highs).filter(([i])=>o.vals[i]!==null);
     if(L.length>=2){checked++;
-      const[i1,p1]=L[L.length-2],[i2,p2]=L[L.length-1];
+      const[i1,p1]=L[L.length-2],[i2,p2,ci2]=L[L.length-1];
       if(i2-i1>=5&&i2-i1<=60&&p2<p1&&o.vals[i2]>o.vals[i1]+o.eps)
-        bull.push({name:o.name,i:i2,time:closed[i2].time,price:p2,
+        bull.push({name:o.name,i:ci2,swingI:i2,time:closed[ci2].time,price:p2,
           from:+o.vals[i1].toFixed(1),to:+o.vals[i2].toFixed(1)});}
     if(H.length>=2){
-      const[i1,p1]=H[H.length-2],[i2,p2]=H[H.length-1];
+      const[i1,p1]=H[H.length-2],[i2,p2,ci2]=H[H.length-1];
       if(i2-i1>=5&&i2-i1<=60&&p2>p1&&o.vals[i2]<o.vals[i1]-o.eps)
-        bear.push({name:o.name,i:i2,time:closed[i2].time,price:p2,
+        bear.push({name:o.name,i:ci2,swingI:i2,time:closed[ci2].time,price:p2,
           from:+o.vals[i1].toFixed(1),to:+o.vals[i2].toFixed(1)});}
   }
   let latest=null;
@@ -5098,6 +5107,7 @@ function tbDivergenceReading(r){
     " near ₹"+fmt(L.price)+" but the oscillator"+(L.count>1?"s":"")+
     " made a "+(up?"higher low":"lower high")+", so "+
     (up?"sellers look tired":"buyers look tired")+
+    ". Confirmed 2 candles after the swing candle, not on it"+
     ". Confluence "+L.count+" of 4 oscillators"+
     (r.bullCount&&r.bearCount?"; the other side also shows "+
       (up?r.bearCount:r.bullCount)+"/4, so it is mixed":"")+
@@ -8804,23 +8814,26 @@ function download(name,text,type="text/csv"){
 /* ---- decision helpers: levels, patterns, relative strength (labelled bars) ---- */
 function swingLevels(bars){
   const last=bars[bars.length-1],atr=atrVals(bars)[bars.length-1]||last.close*.015;
+  /* Round 202: level ke saath confirmedTime (swing+2 candle ka
+     time) — level swing candle par pata nahi chala tha. */
   const highs=[],lows=[];
   for(let i=2;i<bars.length-2;i++){
     const b=bars[i];
-    if(b.high>bars[i-1].high&&b.high>bars[i-2].high&&b.high>=bars[i+1].high&&b.high>=bars[i+2].high)highs.push(b.high);
-    if(b.low<bars[i-1].low&&b.low<bars[i-2].low&&b.low<=bars[i+1].low&&b.low<=bars[i+2].low)lows.push(b.low);
+    if(b.high>bars[i-1].high&&b.high>bars[i-2].high&&b.high>=bars[i+1].high&&b.high>=bars[i+2].high)highs.push([b.high,bars[i+2].time]);
+    if(b.low<bars[i-1].low&&b.low<bars[i-2].low&&b.low<=bars[i+1].low&&b.low<=bars[i+2].low)lows.push([b.low,bars[i+2].time]);
   }
   const cluster=vals=>{
     const out=[];
-    vals.slice().sort((a,b)=>a-b).forEach(v=>{
+    vals.slice().sort((a,b)=>a[0]-b[0]).forEach(([v,ct])=>{
       const hit=out.find(o=>Math.abs(o.price-v)<=atr*.45);
-      if(hit){hit.price=(hit.price*hit.touches+v)/(hit.touches+1);hit.touches++}
-      else out.push({price:v,touches:1});
+      if(hit){hit.price=(hit.price*hit.touches+v)/(hit.touches+1);hit.touches++;
+        hit.confirmedTime=Math.max(hit.confirmedTime,ct)}
+      else out.push({price:v,touches:1,confirmedTime:ct});
     });
     return out;
   };
-  const res=cluster(highs.filter(v=>v>last.close*1.001)).sort((a,b)=>a.price-b.price);
-  const sup=cluster(lows.filter(v=>v<last.close*.999)).sort((a,b)=>b.price-a.price);
+  const res=cluster(highs.filter(([v])=>v>last.close*1.001)).sort((a,b)=>a.price-b.price);
+  const sup=cluster(lows.filter(([v])=>v<last.close*.999)).sort((a,b)=>b.price-a.price);
   return{resistance:res.slice(0,2),support:sup.slice(0,2),atr};
 }
 function candlePatterns(bars){
@@ -13440,8 +13453,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday201";
-/* TB-BACKEND:2026.12.28-monday201 */
+const TB_VERSION="2026.12.28-monday202";
+/* TB-BACKEND:2026.12.28-monday202 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18536,7 +18549,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday201</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday202</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
