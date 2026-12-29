@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday199";
+  var PAGE_VERSION = "2026.12.28-monday200";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday199</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday200</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -9196,7 +9196,7 @@ async function fetchBackendPack(){
         engine:p.engine||"manual",exit_time:p.closedAt||0})),
       ...(state.realJournal||[])];
     const r=await fetch(state.backendUrl+"/api/analysis",{method:"POST",
-      headers:{"Content-Type":"application/json"},signal:ctrl.signal,
+      headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},signal:ctrl.signal,
       body:JSON.stringify({capital:state.capital,risk_pct:state.riskPct,
         day_risk_pct:state.dayRiskPct,
         open_positions:state.paper.filter(p=>p.status==="open"),
@@ -9610,7 +9610,7 @@ function lcCallCardText(p){
 }
 function lcSync(path,body){
   if(state.dataSource!=="live")return;
-  fetch(state.backendUrl+path,{method:"POST",headers:{"Content-Type":"application/json"},
+  fetch(state.backendUrl+path,{method:"POST",headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
     body:JSON.stringify(body)}).catch(()=>{});
 }
 function lcTransition(id,action,kw={}){
@@ -10151,7 +10151,7 @@ function paintUniverse(rep){
   $("#uniRotate").onclick=()=>{paintUniverse(localRotation(true));toast("All tracked shares scanned again on the prices shown here.")};
   $("#uniBackend").onclick=async()=>{toast("Ranking shares on the laptop…");
     try{const r=await fetch(state.backendUrl+"/api/universe/rotate",{method:"POST",
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({capital:state.capital})});
+        headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},body:JSON.stringify({capital:state.capital})});
       if(!r.ok)throw new Error(r.status);const rep2=await r.json();
       const u=await (await fetch(state.backendUrl+"/api/universe")).json();
       paintUniverse({ranked:rep2.ranked,active:u.active_best,promoted:rep2.promoted,
@@ -10167,7 +10167,7 @@ function paintUniverse(rep){
     if(!st2.custom.includes(sym)&&!POOL_SEED.find(p=>p[0]===sym))st2.custom.push(sym);
     delete st2.bench[sym];store.set("universe",st2);
     try{await fetch(state.backendUrl+"/api/universe/add",{method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
       body:JSON.stringify({symbol:sym,sector:$("#uniAddSector").value||"Other"})})}catch(e){}
     paintUniverse(localRotation());toast(sym+" added to the watch list — it must earn a place in the best 20.")};
   $$("#bottomBody [data-uni-score]").forEach(b=>b.addEventListener("click",()=>{
@@ -11947,6 +11947,10 @@ function openKiteLogin(){
   if(!w){location.href=url}
 }
 async function backendFetch(path,opts={}){
+  /* Round 200: har POST par apni page ka pehchan header — laptop
+     program bahar ki site ka POST reject karta hai (CSRF rok). */
+  if((opts.method||"GET")==="POST")opts={...opts,headers:{...(opts.headers||{}),
+    "X-TradeBrain-Request":"tradebrain-page"}};
   const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),opts.timeout||8000);
   try{const r=await fetch(backendBase()+path,{...opts,signal:ctrl.signal});
     const data=await r.json().catch(()=>({}));
@@ -12520,7 +12524,7 @@ async function importCsvFiles(fileList){
     // sync to the laptop program only when live prices are connected;
     // otherwise the local import stands and no dead localhost call is made
     if(state.dataSource==="live")
-      backendFetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},
+      backendFetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
         body:JSON.stringify({files:[{name:file.name,text}]}),timeout:15000}).catch(()=>null);
   }
   store.set("imported",imported);
@@ -12645,13 +12649,13 @@ function wireHolidays(){
     const list=store.get("holidays",[]).filter(h=>h.date!==date);
     list.push({date,name:name||"Exchange holiday"});
     list.sort((a,b)=>a.date<b.date?-1:1);store.set("holidays",list);
-    backendFetch("/api/holidays",{method:"POST",headers:{"Content-Type":"application/json"},
+    backendFetch("/api/holidays",{method:"POST",headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
       body:JSON.stringify({date,name})}).catch(()=>null);
     toast("Holiday saved — market days updated.");renderData()};
   $$("#bottomBody [data-hol-del]").forEach(b=>b.addEventListener("click",()=>{
     store.set("holidays",store.get("holidays",[]).filter(h=>h.date!==b.dataset.holDel));
     backendFetch("/api/holidays/delete",{method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
       body:JSON.stringify({date:b.dataset.holDel})}).catch(()=>null);
     renderData()}));
 }
@@ -13417,8 +13421,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday199";
-/* TB-BACKEND:2026.12.28-monday199 */
+const TB_VERSION="2026.12.28-monday200";
+/* TB-BACKEND:2026.12.28-monday200 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14248,7 +14252,7 @@ async function syncInbox(){
     });
     local.sort((a,b)=>(b.at||0)-(a.at||0));saveInbox(local);
     await backendFetch("/api/alerts/inbox",{method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
       body:JSON.stringify({items:local.slice(0,100)}),timeout:5000});
     inboxSyncNote="Alerts copied to the laptop at "+plainTimeIST(new Date())+
       " · the copy in this browser is kept either way.";
@@ -18513,7 +18517,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday199</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday200</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

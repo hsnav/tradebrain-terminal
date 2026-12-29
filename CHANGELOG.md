@@ -1,3 +1,24 @@
+## 2026.12.28-monday200 — POST par CSRF rok, bahar ki site reject (29 Dec 2026)
+External audit defect 7: mutating POST endpoints par koi request
+authentication/Origin check nahi tha. Server 127.0.0.1 bind hai,
+par browser mein khuli koi bhi site localhost par simple POST
+bhej kar plans/watchlist/alerts/backup badal sakti thi (CSRF) —
+reproduce kiya: evil Origin, bina header, POST /api/plans 200 aur
+state badal gaya.
+Fix master prompt pehle (qa-round200-2026-12-29/MASTER-PROMPT-200.md):
+har POST par custom header X-TradeBrain-Request lazmi (simple
+request laga hi nahi sakti, lagaye toh preflight), Origin/Referer
+allowlist sirf 127.0.0.1/localhost aur apni GitHub page, "null"
+origin reject (sandboxed iframe nakal), CORS ijazat sirf allowlist
+ko, null ko sirf GET padhna. Frontend dono HTML har POST par
+header bhejta hai (backendFetch central + direct fetch).
+Saboot: test_round200 21/21 — bina/galat header 403 state waisa hi,
+bahar/null origin 403, apni localhost+GitHub page 200, preflight
+bahar ko ijazat nahi, GET waisa hi, orders 404.
+Imaandaar seema: ye browser-CSRF rok hai; laptop ka koi aur
+program header nakal kar sakta hai. file:// page ke POST ab
+reject honge — live kaam 127.0.0.1 wali page se.
+
 ## 2026.12.28-monday199 — Fictional IPO sample ordinary list se bahar (29 Dec 2026)
 External audit defect 11 (Critical): seed kiye fictional IPO sample
 usi dataset mein the — pack closing_today/open/upcoming/applied mein
