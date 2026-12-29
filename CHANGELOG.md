@@ -1,3 +1,16 @@
+## 2026.12.28-monday194 — Update ke baad program khud chale, press-key band (29 Dec 2026)
+Vansh: update aate hi kaali window mein "Press any key to continue"
+aata tha, Enter dabao toh terminal band, program wapas chalana
+padta tha, website par banner bhi nahi. Jad: bat ka pause + purana
+program band hokar naya usi window mein chalna. Fix master prompt
+pehle (qa-round194-2026-12-29/MASTER-PROMPT-194.md): bat se chala
+program supervisor hai, asal server child mein; update par child
+code 42 se band, supervisor turant naya child chalata hai — bat ko
+band hona dikhta hi nahi, pause aata hi nahi. monday193 se pehli
+baar aane par Windows par apni alag window (purani Enter se band
+ho toh bhi program zinda). Bat mein pause sirf asal error par.
+Program zinda rahega toh status jawab dega aur banner dikhega.
+
 ## 2026.12.28-monday193 — Chart saaf default, details toggle ke peeche (29 Dec 2026)
 Vansh screenshot monday192: strip mein 5 reading lines, right axis
 labels chipke, graph dikh hi nahi raha tha. Default ab saaf: strip

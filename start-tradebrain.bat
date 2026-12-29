@@ -12,5 +12,7 @@ echo Starting TradeBrain Terminal backend on http://127.0.0.1:8765
 echo Opening the terminal in your browser in 2 seconds...
 start "" /min cmd /c "timeout /t 2 >nul && start http://127.0.0.1:8765"
 cd backend
+:loop
 python server.py
-pause
+if %errorlevel%==42 goto loop
+if %errorlevel% neq 0 pause
