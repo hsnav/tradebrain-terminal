@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday198";
+  var PAGE_VERSION = "2026.12.28-monday199";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday198</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday199</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -9051,12 +9051,16 @@ function localAnalysisPack(){
         .map(pl=>lcMark(pl).instruction).filter(Boolean),
       upcoming_events:lcEvents(),weekly_review:lcWeeklyReview()},
     ipo:{mainboard_only:true,
-      closing_today:state.ipos.filter(i=>i.close===istToday())
+      /* Round 199: fictional sample ordinary list/blocked se bahar */
+      closing_today:state.ipos.filter(i=>!i.sample&&i.close===istToday())
         .map(i=>({name:i.name,verdict:ipoVerdict(i).verdict,
-          reasons:ipoVerdict(i).reasons,mandate_deadline:"5:00 PM IST",sample:!!i.sample})),
-      tracked:state.ipos.map(i=>({name:i.name,close:i.close,
-        status:ipoStatusDerived(i),verdict:ipoVerdict(i).verdict,sample:!!i.sample})),
-      capital_blocked:state.ipos.filter(i=>ipoStatusDerived(i)==="Applied")
+          reasons:ipoVerdict(i).reasons,mandate_deadline:"5:00 PM IST",sample:false})),
+      tracked:state.ipos.filter(i=>!i.sample).map(i=>({name:i.name,close:i.close,
+        status:ipoStatusDerived(i),verdict:ipoVerdict(i).verdict,sample:false})),
+      sample_examples:state.ipos.filter(i=>i.sample).map(i=>({name:i.name,close:i.close,
+        status:ipoStatusDerived(i),verdict:"DON'T APPLY",sample:true,fictional:true,
+        label:"Fictional example — not a real IPO, do not apply"})),
+      capital_blocked:state.ipos.filter(i=>!i.sample&&ipoStatusDerived(i)==="Applied")
         .reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0)},
     attribution:localAttribution(),
     imported:{symbols:Object.fromEntries(Object.entries(imported).map(([s2,v])=>[s2,
@@ -11260,6 +11264,9 @@ function ipoVerdict(ipo){
   else if(score<=2||i.financials==="weak"||(closingOrClosed&&qib<1))verdict="DON'T APPLY";
   else verdict="WATCH";
   if(i.verdictOverride)reasons.push("Our view set by research: "+(i.note||"no reason recorded"));
+  if(i.sample){/* Round 199: fictional IPO kabhi APPLY nahi */
+    reasons.unshift("Fictional example — not a real IPO, do not apply. Its subscription and grey-market numbers are made up for the demo");
+    return{verdict:"DON'T APPLY",computedVerdict:verdict,score,reasons,fictional:true}}
   return{verdict,score,reasons};
 }
 function ipoStatusDerived(i){
@@ -11331,7 +11338,7 @@ function renderIpo(){
   ensureIpos();
   const list=[...state.ipos].sort((x,y)=>(x.close||"9999").localeCompare(y.close||"9999"));
   const applied=list.filter(i=>ipoStatusDerived(i)==="Applied");
-  const blocked=applied.reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
+  const blocked=applied.filter(i=>!i.sample).reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
   const today=istToday();
   const closingToday=list.filter(i=>i.close===today&&
     !["Listed","Skipped","Applied"].includes(ipoStatusDerived(i)));
@@ -12940,7 +12947,7 @@ Your note on this share: ${noteOf(state.symbol).tag?("["+noteOf(state.symbol).ta
 Alerts active: ${state.alerts.length}. Alerts that fired recently: ${state.alertLog.length}.
 Shares that move together (last 60 days, prices as labelled): most alike ${cm.hi.a} and ${cm.hi.b} — avoid holding both together; least alike ${cm.lo.a} and ${cm.lo.b}.
 Practice money goal: started with ₹${fmt(state.capital,0)} · monthly goal ${state.goal.monthlyPct}% (+₹${fmt(state.capital*state.goal.monthlyPct/100,0)}). A goal is only a measuring scale, not a promise.
-IPOs you added yourself: ${state.ipos.length?state.ipos.map(i=>`${i.name} — ${i.status}${i.close?", closes "+plainDay(i.close):""}${i.gmp?", grey-market note "+i.gmp:""}`).join("; "):"none tracked."} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
+IPOs you added yourself: ${state.ipos.filter(i=>!i.sample).length?state.ipos.filter(i=>!i.sample).map(i=>`${i.name} — ${i.status}${i.close?", closes "+plainDay(i.close):""}${i.gmp?", grey-market note "+i.gmp:""}`).join("; "):"none tracked."}${state.ipos.some(i=>i.sample)?" Fictional IPO examples saved: "+state.ipos.filter(i=>i.sample).length+" — not real IPOs, do not apply, their numbers are made up.":""} Money blocked in IPOs you applied for: ₹${fmt(state.ipos.filter(i=>!i.sample&&i.status==="Applied").reduce((sum,i)=>sum+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0),0)}.
 Your real trades file (before charges, stays on this device): ${state.realJournal.length?state.realJournal.length+" finished · before charges "+signedInr(state.realJournal.reduce((sum,t)=>sum+t.pnl,0))+" · trades that won "+Math.round(state.realJournal.filter(t=>t.pnl>0).length/state.realJournal.length*100)+"%":"none imported."}
 Mistakes to learn from: ${(()=>{const ms=mistakeStats();return ms.rows.length?ms.by.map(([k,v])=>k+" "+v.n+" ("+signedInr(v.pnl)+")").join(" · "):"no closed trades tagged yet."})()}
 Decision practice (old days, practice only): ${tr.log.length} decisions · ${tr.trades.length} trades · trades that won ${tr.trades.length?Math.round(tr.wins/tr.trades.length*100):0}% · good skips ${tr.goodSkips} of ${tr.skips.length}.
@@ -13403,8 +13410,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday198";
-/* TB-BACKEND:2026.12.28-monday198 */
+const TB_VERSION="2026.12.28-monday199";
+/* TB-BACKEND:2026.12.28-monday199 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -16364,7 +16371,7 @@ function renderPositions(){
 function renderFunds(){
   const hold=holdingsData();
   const heat=hold.reduce((t,r)=>t+Math.abs(r.avg-(r.p.stop||r.avg*0.94))*r.qty,0);
-  const blocked=(state.ipos||[]).filter(i=>ipoStatusDerived(i)==="Applied")
+  const blocked=(state.ipos||[]).filter(i=>!i.sample&&ipoStatusDerived(i)==="Applied")
     .reduce((s,i)=>s+(+i.lot||0)*(+i.price||0)*(+i.lots||1),0);
   dash.innerHTML=`<div class="kxPage">
    <h2 class="kxHi" style="margin-bottom:30px">Funds</h2>
@@ -18499,7 +18506,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday198</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday199</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

@@ -1,3 +1,18 @@
+## 2026.12.28-monday199 — Fictional IPO sample ordinary list se bahar (29 Dec 2026)
+External audit defect 11 (Critical): seed kiye fictional IPO sample
+usi dataset mein the — pack closing_today/open/upcoming/applied mein
+asal ke saath, sample closing card verdict APPLY + UPI action, nakli
+₹14,800 capital_blocked. Label girne par nakli subscription/GMP
+asal lag sakta tha.
+Fix master prompt pehle (qa-round199-2026-12-29/MASTER-PROMPT-199.md):
+sample sirf alag sample_examples dabbe mein fictional label ke saath,
+ordinary lists/closing cards/blocked capital se bahar; sample verdict
+hamesha DON'T APPLY, closing action fictional do-not-apply, label
+validate par zabardasti (SAMPLE prefix + source), markdown/brief mein
+nakli call nahi, frontend local pack/report/funds mirror.
+Saboot: test_round199 7/7 — sample-only pack ordinary khaali,
+capital_blocked 0, mix mein sirf asal closing/blocked.
+
 ## 2026.12.28-monday198 — Cancel asal persisted state, plan + alert (29 Dec 2026)
 External audit defect 15+16: lifecycle transition mein cancel action
 tha hi nahi; UI "Cancel plan" chup-chaap expire bulata tha jo backend
