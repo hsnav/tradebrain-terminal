@@ -18,6 +18,14 @@ import analysis as A
 from core import SYMBOL_ALIASES, JUNK_SYMBOLS, canonical_symbol
 
 CORE = list(A.UNIVERSE13)
+# Round 215 audit (30 Dec 2026, Vansh: sirf wohi share jo market
+# mein exist karte hain): poori tracked list ke 167 symbol asal
+# Zerodha list (10,408 instruments, tailnet /api/search exact-match)
+# se milaye. 164 equity exact mile; NIFTY/BANKNIFTY/SENSEX index
+# hain, equity list mein nahi aate, token se chalte hain (bars live
+# pakke). HPCL display naam hai, Zerodha tradingsymbol HINDPETRO
+# (core.KITE_SYMBOL). Koi purana naam bacha nahi, kuch hatana nahi
+# pada — 213/214 ke replace ke baad list saaf hai.
 # symbol -> (sector, sample base price). Sample prices are labelled SAMPLE.
 DISCOVERY_SEED = {
     "CUPID": ("Consumer", 410), "BHARTIARTL": ("Telecom", 1650),
