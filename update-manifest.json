@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday211",
-  "backend_version": "2026.12.28-monday211",
+  "version": "2026.12.28-monday212",
+  "backend_version": "2026.12.28-monday212",
   "files": [
     {
       "path": "index.html",
       "size": 1805252,
-      "sha256": "530aa1a4fec3cdbb0b22001d2fc3c1b8d33aeafe01e0fda396007f77a2c5338f"
+      "sha256": "a4ce0726821345f663f93275e219c450ca6a468a29aa6fc9347857e18c7733cb"
     },
     {
       "path": "app-src.html",
       "size": 1641734,
-      "sha256": "ddc7ab481d52bff0294d488a7c423598d8e2650025db27b4f711919c94e36cc8"
+      "sha256": "69650ac4d20afd6a990e8a2e09a0871e9c5647d78176135acc2ac3fdb9bdc0db"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 102251,
-      "sha256": "2b164779014eb7712f372a1768be0becab0ad3cc8f913a75e1603e85e867323a"
+      "size": 110595,
+      "sha256": "e47a22c27b2f030aefdc4067798a0c1f4897fe46450d76a059a3f07bca555377"
     },
     {
       "path": "backend/core.py",
@@ -60,8 +60,8 @@
     },
     {
       "path": "backend/intraday.py",
-      "size": 55212,
-      "sha256": "3f902378b1f14971d9c121d82289f5707baeb80665cd1d7cfd8b19c7b702e078"
+      "size": 78821,
+      "sha256": "3bcab441dd75c77731e0e38d5512e78bc69ec3336e7affda2cc226aa17dd190a"
     },
     {
       "path": "backend/indicators.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33575,
-      "sha256": "3e12a6b7941e0e6881f7bc8603a9058058bad0079ec02ee5210058fbdaedcf04"
+      "sha256": "8018ea81bc7f91daf3ad3a9efac8df7f229d52ab9a493ede58e4a75d5a0584e6"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "fbdbe63c3dc1ee9e1fdf1f54ccf56c09053db55016f7f31d60959a42d2edea38c8e6e2a4c8ab2e8ba1f7b84519c591fb0cf6bad7e6070a316973232c5d977004"
+  "signature": "0df217b564eab866e81e3fa7b4b887aa0169ad2b1b8a6b4398eb144518260f940501b4992950ce25269c97badbf1938293a1a43a90e6c2d8053f49bc4f29ab03"
 }

@@ -1,3 +1,24 @@
+## 2026.12.28-monday212 — har-minute scanner + trigger alerts (30 Dec 2026)
+Master prompt pehle (qa-round212-2026-12-30/MASTER-PROMPT-212.md).
+Backend khud har minute tracked universe scan karta hai (market
+khula ho tab): top gainers, unusual volume (20-day average,
+session-time adjusted), breakout (20-day high), VWAP hold (15m,
+top candidates), dip-zone (uptrend share support/20-day average
+par). Coverage sach har scan mein — tracked kitne, scan kitne,
+skip kyun; poora 10,414 ka jhooth nahi. Gate pass (score 60+,
+net RR 1.8 charges ke baad, capital ₹10,000 risk ₹100) ya
+trigger price se 0.3% ke andar ho toh alert: symbol, price,
+trigger, entry, SL, T1, scores (setup + intraday/swing/long-term),
+probability + basis (base-rate prior, measured nahi — saaf likha).
+Alert GET /api/muse-alerts, /api/muse-live summary aur
+data/muse-alerts.json mein; dedupe ek din ek symbol+engine.
+Gate-pass par paper trade auto-log preset entry/SL/target, har
+scan mein target/SL/expired check, scoreboard charges ke baad
+P&L + R ke saath. Automatic BUY/SELL chart label nahi, order
+kabhi nahi. Saboot: aaj close replay 181 share gate-pass zero
+(max net RR 1.77), synthetic gate-pass + paper lifecycle,
+test_round212 8/8.
+
 ## 2026.12.28-monday211 — muse live link, har second live price (30 Dec 2026)
 Vansh: muse chat mein live price nahi dekh sakti toh terminal ka
 faida nahi; har ek second refresh live prices muse ke paas aayein.
