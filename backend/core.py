@@ -113,8 +113,14 @@ KITE_SYMBOL = {"NIFTY": "NIFTY", "BANKNIFTY": "BANKNIFTY",
 # 502 "could not find ... in the Zerodha share list" deti thi.
 # Purana naam kahin saved ho (list/state/bookmark) toh asal naam
 # par le jao, junk kabhi wapas na aaye.
+# Round 214: ICICIPRULI / LTIM / BALKRISHNA bhi purane naam the —
+# asal ICICILIFE, LTM (LTIMindtree Feb 2026 se LTM Limited),
+# BALKRISIND. BALKRISHNA-BE alag share hai, alias exact naam par hi.
 SYMBOL_ALIASES = {"BAJAJFINANCE": "BAJFINANCE",
-                  "ULTRATECH": "ULTRACEMCO"}
+                  "ULTRATECH": "ULTRACEMCO",
+                  "ICICIPRULI": "ICICILIFE",
+                  "LTIM": "LTM",
+                  "BALKRISHNA": "BALKRISIND"}
 JUNK_SYMBOLS = {"M"}  # M&M bina encode hue "M" ban gaya tha
 
 

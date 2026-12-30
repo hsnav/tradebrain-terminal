@@ -155,8 +155,9 @@ class KiteClient:
                     "GET", f"/instruments/historical/{token}/{interval}?{q}",
                     limiter=self.limiter)
             except KiteError as e:
-                # Round 213: ek baari ki 502 (HEROMOTOCO/ICICIPRULI/
-                # LTIM/BALKRISHNA analysis mein) poora share gira
+                # Round 213: ek baari ki 502 poora share gira
+                # (round 214: ICICIPRULI/LTIM/BALKRISHNA purane naam
+                # the, asal ICICILIFE/LTM/BALKRISIND — alias core mein)
                 # deti thi — ek retry, fir imaandaar error.
                 if e.status != 502:
                     raise
