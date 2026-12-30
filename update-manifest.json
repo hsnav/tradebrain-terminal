@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday212",
-  "backend_version": "2026.12.28-monday212",
+  "version": "2026.12.28-monday213",
+  "backend_version": "2026.12.28-monday213",
   "files": [
     {
       "path": "index.html",
-      "size": 1805252,
-      "sha256": "a4ce0726821345f663f93275e219c450ca6a468a29aa6fc9347857e18c7733cb"
+      "size": 1805631,
+      "sha256": "6a43f3755711762f3a89ad47dfb9c6b9452029a11f76e7ac35c788e68b7b80d0"
     },
     {
       "path": "app-src.html",
-      "size": 1641734,
-      "sha256": "69650ac4d20afd6a990e8a2e09a0871e9c5647d78176135acc2ac3fdb9bdc0db"
+      "size": 1642113,
+      "sha256": "5a921174c18a8ef2a3d6d00eef7d42fc37fbc363a49325b568571751efe967f7"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,28 +25,28 @@
     },
     {
       "path": "backend/server.py",
-      "size": 110595,
-      "sha256": "e47a22c27b2f030aefdc4067798a0c1f4897fe46450d76a059a3f07bca555377"
+      "size": 110734,
+      "sha256": "8a576f92d8e941650324715594b80b0d6f4c5aaaa80a3e1f32e9607d737db6fa"
     },
     {
       "path": "backend/core.py",
-      "size": 20369,
-      "sha256": "37cc7bddda83a0ce9ce97d7854b02c41d674c10be5736413b5caad38096ceb2b"
+      "size": 21077,
+      "sha256": "0639dfb1634ad5f56d6c64e672a4e1eeae4bf57bdc75b4a022f78f57dd03215f"
     },
     {
       "path": "backend/kite.py",
-      "size": 16454,
-      "sha256": "41d1398049f5b111ba1bc18e6fa9e4ae11519ca8ffe3f1a1bac2934334724bdc"
+      "size": 16935,
+      "sha256": "961e3a494b51bab419740bded191debd6544bdadbad483c2b5101ffcfde8c0ab"
     },
     {
       "path": "backend/analysis.py",
-      "size": 67015,
-      "sha256": "de39d12c5c5aca473d79fd76daff6d6fceff74a05175372f5aa327968968611f"
+      "size": 67014,
+      "sha256": "b3173683067fb5c7031ef50365b1f88868c88cc43041b7f9e1b3116af2a2d899"
     },
     {
       "path": "backend/universe.py",
-      "size": 34502,
-      "sha256": "bcbf1c7a35031d228b13b0f258bf4085f5d8009f25c2f42147875c09a15bbb7d"
+      "size": 36413,
+      "sha256": "b79b48e974520a0b2a5efaafd8140c74497145ec9ec6d1a7ff7bb6144ee8a680"
     },
     {
       "path": "backend/lifecycle.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33575,
-      "sha256": "8018ea81bc7f91daf3ad3a9efac8df7f229d52ab9a493ede58e4a75d5a0584e6"
+      "sha256": "19abcf2878199ac42199a112a8c5b4201146405e7ea27336ecf1550a95fbbe9a"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "0df217b564eab866e81e3fa7b4b887aa0169ad2b1b8a6b4398eb144518260f940501b4992950ce25269c97badbf1938293a1a43a90e6c2d8053f49bc4f29ab03"
+  "signature": "5e53195a046433c9f321faa034efd7c707aa3c31629dbb6dc48aeb7f25ee73ed267564143349032c2d8e3c1f54844e8563a6999b9b7cccb3a39cc90cd7e2df06"
 }

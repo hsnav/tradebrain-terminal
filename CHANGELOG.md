@@ -1,3 +1,21 @@
+## 2026.12.28-monday213 — share universe saaf, asal symbol (30 Dec 2026)
+Master prompt pehle (qa-round213-2026-12-30/MASTER-PROMPT-213.md).
+Vansh sahi tha: BAJAJFINANCE / ULTRATECH naam ke share Zerodha
+mein the hi nahi — asal NSE tradingsymbol BAJFINANCE (Bajaj
+Finance) aur ULTRACEMCO (UltraTech Cement) hain, isliye token
+kabhi resolve nahi hua aur /api/analysis + bars 502 "could not
+find ... in the Zerodha share list" dete the. Core 13, sector,
+naam, mock price, frontend sab asal symbol par. Purana naam
+kahin saved ho (backend state discovery/custom/bench/active/
+wide/ranked, browser localStorage list) toh khud asal naam ban
+jata hai; junk "M" (M&M bina encode hue bana tha) hat jata hai,
+dobara add bhi nahi hota. Frontend bars request ab symbol
+encode karti hai taaki M&M sahi jaye. Historical data par ek
+baari 502 aaye toh ek retry (HEROMOTOCO/ICICIPRULI/LTIM/
+BALKRISHNA analysis mein ek-ek baari gire the; ye chaaron asal
+symbol hain). Saboot: test_round213 6/6. Asal LOQ par pakka
+auto-update ke baad hoga.
+
 ## 2026.12.28-monday212 — har-minute scanner + trigger alerts (30 Dec 2026)
 Master prompt pehle (qa-round212-2026-12-30/MASTER-PROMPT-212.md).
 Backend khud har minute tracked universe scan karta hai (market

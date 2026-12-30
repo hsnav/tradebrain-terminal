@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday212";
+  var PAGE_VERSION = "2026.12.28-monday213";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday212</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday213</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1927,11 +1927,11 @@ const UNIVERSE=[
  ["RELIANCE","Reliance Industries",2980],["HDFCBANK","HDFC Bank",1745],
  ["ICICIBANK","ICICI Bank",1335],["SBIN","State Bank of India",812],
  ["HCLTECH","HCL Technologies",1690],["INFY","Infosys",1875],
- ["NETWEB","Netweb Technologies",3120],["ULTRATECH","UltraTech Cement",11870,"WATCH ONLY"],
- ["BAJAJFINANCE","Bajaj Finance",7250],["TCS","Tata Consultancy Services",4120],
+ ["NETWEB","Netweb Technologies",3120],["ULTRACEMCO","UltraTech Cement",11870,"WATCH ONLY"],
+ ["BAJFINANCE","Bajaj Finance",7250],["TCS","Tata Consultancy Services",4120],
  ["LT","Larsen & Toubro",3610],["ITC","ITC",512],["TITAN","Titan Company",3425],
  ["NIFTY","Nifty 50 Index",26100,"INDEX"],["BANKNIFTY","Nifty Bank Index",59800,"INDEX"]];
-const SECTORS={RELIANCE:"Energy",HDFCBANK:"Banking",ICICIBANK:"Banking",SBIN:"Banking",HCLTECH:"IT",INFY:"IT",NETWEB:"IT",ULTRATECH:"Cement",BAJAJFINANCE:"Finance",TCS:"IT",LT:"Infrastructure",ITC:"FMCG",TITAN:"Consumer",NIFTY:"Index",BANKNIFTY:"Index"};
+const SECTORS={RELIANCE:"Energy",HDFCBANK:"Banking",ICICIBANK:"Banking",SBIN:"Banking",HCLTECH:"IT",INFY:"IT",NETWEB:"IT",ULTRACEMCO:"Cement",BAJFINANCE:"Finance",TCS:"IT",LT:"Infrastructure",ITC:"FMCG",TITAN:"Consumer",NIFTY:"Index",BANKNIFTY:"Index"};
 const META=Object.fromEntries(UNIVERSE.map(u=>[u[0],{name:u[1],base:u[2],flag:u[3]||"",sector:SECTORS[u[0]]||"Other"}]));
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const fmt=(n,d=2)=>Number(n).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -2027,7 +2027,13 @@ function sampleBars(symbol,tf){
 /* Imported bars (CSV) persist per symbol; adapter interface stays getBars/subscribeBars. */
 window.__tbCorrupt=[];
 const store={
-  get(k,d){try{const v=localStorage.getItem("tb2."+k);return v?JSON.parse(v):d}
+  get(k,d){try{let v=localStorage.getItem("tb2."+k);
+    /* Round 213: BAJAJFINANCE/ULTRATECH Zerodha mein the hi nahi;
+       saved list mein pade hon toh asal BAJFINANCE/ULTRACEMCO banein. */
+    if(v&&(v.includes("BAJAJFINANCE")||v.includes("ULTRATECH"))){
+      v=v.split("BAJAJFINANCE").join("BAJFINANCE").split("ULTRATECH").join("ULTRACEMCO");
+      try{localStorage.setItem("tb2."+k,v)}catch(e){}}
+    return v?JSON.parse(v):d}
     catch(e){try{const raw=localStorage.getItem("tb2."+k);
       if(raw!==null){localStorage.setItem("tb2.__quarantine."+k+"."+Date.now(),raw);
         localStorage.removeItem("tb2."+k)}
@@ -10632,7 +10638,7 @@ function btStat(label,value,cls=""){return`<div class="stat"><div class="k">${la
    risk-based: riskPct of current equity over a 1.5xATR stop, capped by cash.
    A new signal is skipped when both slots are full, or when its trailing
    60-bar correlation with an open position is >= 0.70 (one bet twice).
-   ULTRATECH stays watch-only and never trades. Correlation uses only bars up
+   ULTRACEMCO stays watch-only and never trades. Correlation uses only bars up
    to the signal bar — no lookahead. */
 function runPortfolioBacktest(strategy,capital,slipBps,opts={},riskPct=1){
   const syms=UNIVERSE.filter(([s,f])=>s!=="NIFTY"&&s!=="BANKNIFTY"&&META[s].flag!=="WATCH ONLY").map(([s])=>s);
@@ -10810,7 +10816,7 @@ function renderBacktest(){
       </div>
       <button class="btn primary" id="btRun" style="width:100%">Run the test on old days</button>
       <p style="margin-top:10px">Charges counted like real trading: broker fee 0.03% (max ₹20), government tax 0.025% when selling, exchange and regulator charges, stamp duty (a small government charge), tax on the broker fee (GST 18%), plus your allowance for the price slipping. Exit-if-wrong and target are checked against each day’s high–low after buying; if the price jumps past your level overnight, the exit happens at that day’s open — never at a made-up price.</p>
-      <p style="margin-top:8px"><b>Best shares together</b> tests all tracked shares on one shared pot of money: at most 2 trades open, share count set by your risk setting, and a new trade is skipped if that share usually moves together with one already open — the same bet twice is refused. ULTRATECH stays watch-only. Every run ends with a luck check (same trades, shuffled order) so you can see how much was just luck.</p>
+      <p style="margin-top:8px"><b>Best shares together</b> tests all tracked shares on one shared pot of money: at most 2 trades open, share count set by your risk setting, and a new trade is skipped if that share usually moves together with one already open — the same bet twice is refused. ULTRACEMCO stays watch-only. Every run ends with a luck check (same trades, shuffled order) so you can see how much was just luck.</p>
     </div>
     <div class="card"><h3>Result</h3><div id="btOut"><div class="empty"><b>No run yet</b>Pick a share and a rule, then run. The days are also split in half, so a lucky first half cannot hide a bad second half.</div></div></div>
    </div>`;
@@ -10842,7 +10848,7 @@ function renderBacktest(){
       const contribRows=Object.entries(r.contrib).sort((a,b)=>b[1].pnl-a[1].pnl);
       const maxAbs=Math.max(1,...contribRows.map(([,c])=>Math.abs(c.pnl)));
       $("#btOut").innerHTML=`
-      <div class="muted" style="font-size:12px;margin-bottom:8px">Best shares together · ${r.syms.length} shares tested (ULTRATECH watch-only, left out) · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · shared money ₹${fmt(capital,0)} · risk ${riskPct}% on one trade · max 2 trades open · shares moving together skipped${opts.stopPct?` · exit-if-wrong ${opts.stopPct}% below`:""}${opts.targetPct?` · target ${opts.targetPct}% above`:""}</div>
+      <div class="muted" style="font-size:12px;margin-bottom:8px">Best shares together · ${r.syms.length} shares tested (ULTRACEMCO watch-only, left out) · ${strategy==="ema"?`average ${opts.emaFast} / ${opts.emaSlow} days`:`speed meter ${opts.rsiPeriod} days (buy ${opts.rsiLow} / sell ${opts.rsiHigh})`} · shared money ₹${fmt(capital,0)} · risk ${riskPct}% on one trade · max 2 trades open · shares moving together skipped${opts.stopPct?` · exit-if-wrong ${opts.stopPct}% below`:""}${opts.targetPct?` · target ${opts.targetPct}% above`:""}</div>
       <div class="statGrid">
         ${btStat("Money at the end","₹"+fmt(r.final,0))}
         ${btStat("Gain or loss",signedPct(r.ret,1),Math.round(r.ret*10)===0?"":r.ret>0?"up":"down")}
@@ -10879,7 +10885,7 @@ function renderBacktest(){
       const pcard=[
         "TradeBrain many-shares test report card",
         "========================================",
-        `Shares tested: ${r.syms.length} shares we track (ULTRATECH watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
+        `Shares tested: ${r.syms.length} shares we track (ULTRACEMCO watch-only left out), at most 2 trades at a time, shares that move together too much are skipped`,
         `Rule tested: ${strategy==="ema"?`average lines ${opts.emaFast}/${opts.emaSlow} cross`:`speed meter (RSI ${opts.rsiPeriod}) buy ${opts.rsiLow} / sell ${opts.rsiHigh}`}`,
         `Money tested with: ₹${fmt(capital,0)} shared · risk ${riskPct}% per trade, exit distance from daily movement · allowance for the price slipping ${slip} (0.01% each)`,
         `Money at the end: ₹${fmt(r.final,0)} (${signedPct(r.ret,1)}) · trades ${r.trades.length} · trades that won ${r.winRate.toFixed(0)}% · gain vs loss ${r.pf===Infinity?"no losing trade":r.pf.toFixed(2)} · biggest fall ${signedPct(r.maxDD,1)}`,
@@ -11114,7 +11120,7 @@ function renderPaper(full){
   $("#bottomBody").innerHTML=`
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
      <h3 style="margin:0">Practice book</h3>
-     <span class="muted" style="font-size:12px">At most 2 practice trades open · ULTRATECH is watch-only (too costly) · profit/loss follows the prices shown.</span>
+     <span class="muted" style="font-size:12px">At most 2 practice trades open · ULTRACEMCO is watch-only (too costly) · profit/loss follows the prices shown.</span>
    </div>
    ${musePaperHtml()}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-bottom:12px">
@@ -12197,7 +12203,7 @@ async function fetchLiveBars(sym,tf){
   if(liveBarsInFlight[key])return liveBarsInFlight[key];
   liveBarsInFlight[key]=(async()=>{
     try{
-      const data=await backendFetch(`/api/bars?symbol=${sym}&tf=${tf}`);
+      const data=await backendFetch(`/api/bars?symbol=${encodeURIComponent(sym)}&tf=${tf}`);
       if(Array.isArray(data.bars)&&data.bars.length){
         liveCache[key]=data.bars.slice(-6000); /* bar cache cap: 6,000/symbol/tf */
         liveBarsAt[key]=Date.now();delete liveBarsError[key];
@@ -13275,7 +13281,7 @@ $("#helpBtn").addEventListener("click",()=>{openModal(`
   </ul>
   <h3>Rules built in</h3>
   <ul>
-    <li>Gain after charges below 1.8× the risk = no trade. At most 2 practice trades at once. ULTRATECH is watch-only.</li>
+    <li>Gain after charges below 1.8× the risk = no trade. At most 2 practice trades at once. ULTRACEMCO is watch-only.</li>
     <li>No orders from here. You approve and place orders yourself in Kite.</li>
     <li>Options are practice only until you clearly approve real options.</li>
     <li>Same-day trading is <b>practice only</b>: time-of-day plan, first-15-minutes range + average price today, at most 2 practice trades/day, closes by itself at 3:15 PM IST. Real same-day trading needs your clear yes — never assumed.</li>
@@ -13680,8 +13686,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday212";
-/* TB-BACKEND:2026.12.28-monday212 */
+const TB_VERSION="2026.12.28-monday213";
+/* TB-BACKEND:2026.12.28-monday213 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18793,7 +18799,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday212</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday213</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
