@@ -1,3 +1,25 @@
+## 2026.12.28-monday216 — chart bada, analysis ek line (30 Dec 2026)
+Master prompt pehle (qa-round216-2026-12-30/MASTER-PROMPT-216.md).
+Vansh 23:16 IST: graph chhota, upar analysis panel phir aa gaya.
+Jad round 209 panel hamesha poora khula chart height khata tha.
+Ab default ek line strip (verdict/trend/score/buy/exit/target/
+gain-vs-risk + Details), poora panel Details ke peeche, chart
+min-height bada, purana saved details ek baari band. Headless
+desktop strip 25px chart 752px, phone strip 24px chart 527px,
+Details par 6-cell panel wapas, 12/12 pass.
+
+## 2026.12.28-monday215 — poori tracked list Zerodha se milayi (30 Dec 2026)
+Master prompt pehle (qa-round215-2026-12-30/MASTER-PROMPT-215.md).
+Vansh: purane naam replace karo, jo exist nahi hatao, sirf wohi
+share jo market mein hain. Poori tracked list ke 167 symbol asal
+Zerodha list (10,408 instruments) se tailnet /api/search
+exact-match milaye: 164 equity exact mile, NIFTY/BANKNIFTY/SENSEX
+index hain (equity list mein nahi, token se chalte hain, bars live
+pakke), HPCL display naam hai jiska tradingsymbol HINDPETRO hai.
+Koi purana naam bacha nahi, kuch hatana nahi pada — round 213/214
+ke replace ke baad list saaf hai. Audit universe.py mein likha,
+test_round215 ginati/frontend-list lock karta hai.
+
 ## 2026.12.28-monday214 — teen purane naam asal symbol par (30 Dec 2026)
 Master prompt pehle (qa-round214-2026-12-30/MASTER-PROMPT-214.md).
 ICICIPRULI / LTIM / BALKRISHNA ke bars 502 "could not find ... in

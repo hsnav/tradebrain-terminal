@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday214";
+  var PAGE_VERSION = "2026.12.28-monday216";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday214</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday216</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -3110,6 +3110,11 @@ if(!store.get("cleanDefault193",false)){
   state.chartDetails=false;store.set("chartDetails",false);
   state.showVP=false;store.set("showVP",false);
   store.set("cleanDefault193",true)}
+/* Round 216: analysis panel default ek line — purana saved
+   details=true ek baari band, chart bada rahe. */
+if(!store.get("oneLine216",false)){
+  state.chartDetails=false;store.set("chartDetails",false);
+  store.set("oneLine216",true)}
 /* Round 208: Alpha Signals (GainzAlgo-style) saaf dikhe — purana
    saved showGainz=false ek baari ON, purani Average 20/50 lines
    ek baari band taaki Alpha ki EMA 9/21/50 lines bheed mein na
@@ -5553,6 +5558,24 @@ function renderChartAnalysis(){
         if(uv!==null)meta.push("Up-volume today <b>"+uv+"%</b>")}
     }
     strip.classList.toggle("crDetails",det);
+    /* Round 216: default EK line strip — poora panel chart ki
+       height khata tha (Vansh 30 Dec 23:16). Details par poora. */
+    if(!det){
+      strip.innerHTML="<div class=\"crOne\">"+
+        "<span class=\"crVerdict "+verdict[1]+"\">"+verdict[0]+"</span>"+
+        "<span>"+trendTxt+"</span>"+
+        "<span>Score <b>"+(a?a.score+"/100":"—")+"</b></span>"+
+        (a&&a.setup&&showLv?"<span>Buy <b>₹"+fmt(a.entry)+"</b></span>"+
+          "<span class=\"crDn\">Exit ₹"+fmt(a.stop)+"</span>"+
+          "<span class=\"crUp\">Target ₹"+fmt(a.target)+"</span>"+
+          "<span>Gain vs risk <b>"+(net===null?"—":"1:"+net.toFixed(2))+"</b></span>":"")+
+        "<button type=\"button\" class=\"crMore\" id=\"crMoreBtn\" aria-pressed=\"false\">Details</button></div>";
+      const mb1=document.getElementById("crMoreBtn");
+      if(mb1)mb1.onclick=()=>{state.chartDetails=true;
+        store.set("chartDetails",true);
+        const dt=document.getElementById("detailsToggle");
+        if(dt)dt.checked=true;renderDrawings()};
+    }else
     strip.innerHTML="<div class=\"crPanel\">"+
       "<div class=\"crHead\"><span class=\"crTitle\">Analysis</span>"+
       "<span class=\"crVerdict "+verdict[1]+"\">"+verdict[0]+"</span>"+
@@ -13683,8 +13706,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday214";
-/* TB-BACKEND:2026.12.28-monday214 */
+const TB_VERSION="2026.12.28-monday216";
+/* TB-BACKEND:2026.12.28-monday216 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18796,7 +18819,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday214</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday216</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24126,6 +24149,17 @@ body:has(#planner.open) #tbVersionMark{display:block!important;opacity:.95!impor
   font-size:12px;line-height:1.55;color:var(--muted)}
 @media(max-width:900px){.crGrid{grid-template-columns:repeat(3,1fr)}
   .crCell b{font-size:14px}}
+</style>
+<style>
+/* Round 216: ek line strip, chart bada default */
+#chartRead{padding:4px 12px}
+.crOne{display:flex;gap:14px;align-items:center;overflow-x:auto;
+  white-space:nowrap;font-size:12px;color:var(--muted);scrollbar-width:none}
+.crOne::-webkit-scrollbar{display:none}
+.crOne b{color:var(--text)}
+#chartWrap{min-height:340px}
+@media(max-width:900px){#chartWrap{min-height:300px}
+  .crOne{gap:10px;font-size:11.5px}}
 </style>
 </body>
 </html>
