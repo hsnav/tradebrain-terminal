@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday209";
+  var PAGE_VERSION = "2026.12.28-monday210";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday209</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday210</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1759,7 +1759,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="detailsToggle"> Chart details (all reading lines + axis labels)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan, trader boxes + target mark)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="obToggle"> Order block zones (demand/supply shaded bands)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="gainzToggle"> Alpha Signals — GainzAlgo-style BUY/SELL labels (EMA 9/21/50 + RSI, TP/SL, display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="divToggle"> Divergence Radar (RSI + MACD + Stochastic + CCI, display only)<span class="sw" style="background:#b48ce0"></span></label><label><input type="checkbox" id="vpToggle"> Volume profile bars, right side (buy/sell split, visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
+          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="detailsToggle"> Chart details (all reading lines + axis labels)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan, trader boxes + target mark)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="obToggle"> Flux Order Blocks — demand/supply zones + Buy/Sell % (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="gainzToggle"> Alpha Signals (GainzAlgo-style) — EMA 9/21/50 lines + bias (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="alphaLabelsToggle"> Automatic BUY/SELL labels on chart (off by default)<span class="sw" style="background:#e0655f"></span></label><label><input type="checkbox" id="divToggle"> Divergence Radar (RSI + MACD + Stochastic + CCI, display only)<span class="sw" style="background:#b48ce0"></span></label><label><input type="checkbox" id="vpToggle"> Flux Volume Profile — right-side buy/sell bars (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved chart setups — share, candle size, indicators, two charts">▦ Setups</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this share">✎ Note</button>
@@ -2555,8 +2555,8 @@ function tbOrderBlocks(bars){
 }
 function tbObReading(bars){
   const obs=tbOrderBlocks(bars);
-  if(!obs.length)return"Order blocks: no clean demand/supply zone on this chart — no strong impulse break yet, so nothing is drawn (display only)";
-  return obs.map(o=>"Order block · "+(o.dir>0?"Demand zone":"Supply zone")+" ₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
+  if(!obs.length)return"Flux Order Blocks: no clean demand/supply zone on this chart — no strong impulse break yet, so nothing is drawn (display only)";
+  return obs.map(o=>"Flux Order Block · "+(o.dir>0?"Demand zone":"Supply zone")+" ₹"+fmt(o.bot)+"–₹"+fmt(o.top)+
     " ("+o.status+", quality "+o.quality+"/100"+
     (o.buyPct===null?", volume split not known":
       ", volume in zone Buy "+o.buyPct+"% · Sell "+o.sellPct+"%")+")"+
@@ -3079,10 +3079,10 @@ const state={
   paper:store.get("paper",[]), musePaper:store.get("musePaper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]), alertOutcomes:store.get("alertOutcomes",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), showOrderBlocks:store.get("showOrderBlocks",true), showGainz:store.get("showGainz",true), showDivRadar:store.get("showDivRadar",true), chartDetails:store.get("chartDetails",false), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), showOrderBlocks:store.get("showOrderBlocks",true), showGainz:store.get("showGainz",true), showAlphaLabels:store.get("showAlphaLabels",false), showDivRadar:store.get("showDivRadar",true), chartDetails:store.get("chartDetails",false), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
-  layouts:store.get("layouts",[]), showVP:store.get("showVP",false), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
+  layouts:store.get("layouts",[]), showVP:store.get("showVP",true), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
   screens:store.get("screens",[]), ipos:store.get("ipos",[]), goal:store.get("goal",{monthlyPct:5,peak:0}), rpPauseSetup:store.get("rpPauseSetup",false),
   realJournal:store.get("realJournal",[]), watchView:store.get("watchView","list"),
   dataSource:"live", backendUrl:store.get("backendUrl","http://127.0.0.1:8765"),
@@ -3110,6 +3110,16 @@ if(!store.get("alphaDefault208",false)){
     state.indicators.ema20=false;state.indicators.ema50=false;
     store.set("indicators",state.indicators)}
   store.set("alphaDefault208",true)}
+/* Round 210: Vansh order — automatic BUY/SELL label band (default
+   OFF, toggle se hi aayega), Alpha Signals + Flux Order Blocks +
+   Flux Volume Profile default dikhein. Ek baari purana saved
+   state theek, uske baad toggle ki marzi chalegi. */
+if(!store.get("indicators210",false)){
+  state.showGainz=true;store.set("showGainz",true);
+  state.showOrderBlocks=true;store.set("showOrderBlocks",true);
+  state.showVP=true;store.set("showVP",true);
+  state.showAlphaLabels=false;store.set("showAlphaLabels",false);
+  store.set("indicators210",true)}
 /* Round 71: sanitize indicator settings — a corrupt/partial saved
    object (string, missing key, out of range) must never NaN a line. */
 (function(){
@@ -5206,10 +5216,10 @@ function renderChartAnalysis(){
   const bars=state.visibleBars||[];
   if(!priceSeries||bars.length<=20){if(strip)strip.innerHTML="";return}
   const last=bars[bars.length-1];
-  const showLv=state.showLevels,showOb=state.showOrderBlocks!==false,showGz=state.showGainz!==false,showDiv=state.showDivRadar!==false;
+  const showLv=state.showLevels,showOb=state.showOrderBlocks!==false,showGz=state.showGainz!==false,showDiv=state.showDivRadar!==false,showLbl=state.showAlphaLabels===true;
   const det=state.chartDetails===true; /* round193: default saaf */
   if(!showLv&&!showOb&&!showGz&&!showDiv){if(strip)strip.innerHTML=
-    "<span>Chart analysis lines, order blocks, signal labels and Divergence Radar are off — turn them on in Indicators.</span>";
+    "<span>Chart analysis lines, Alpha Signals, Flux Order Blocks and Divergence Radar are off — turn them on in Indicators.</span>";
     return}
   const lv=swingLevels(bars);
   const pct=p=>(p/last.close-1)*100;
@@ -5226,15 +5236,15 @@ function renderChartAnalysis(){
   const obs=showOb?tbOrderBlocks(bars):[];
   obs.forEach(o=>{
     const col=o.dir>0?"rgba(62,207,142,":"rgba(224,101,95,";
-    const nm="Order block · "+(o.dir>0?"Demand":"Supply");
+    const nm="Flux Order Block · "+(o.dir>0?"Demand":"Supply");
     /* Shaded band zone ke top-bottom ke beech — patli line akeli
        dikhti hi nahi thi (round 186 jad). Baseline series: data top
        par, base bottom par, beech ka hissa ranga hua. */
     try{
       const bs=chart.addBaselineSeries({baseValue:{type:"price",price:o.bot},
-        topFillColor1:col+"0.32)",topFillColor2:col+"0.32)",
-        topLineColor:col+"0.95)",bottomFillColor1:col+"0.32)",
-        bottomFillColor2:col+"0.32)",bottomLineColor:col+"0.95)",
+        topFillColor1:col+"0.38)",topFillColor2:col+"0.38)",
+        topLineColor:col+"0.95)",bottomFillColor1:col+"0.38)",
+        bottomFillColor2:col+"0.38)",bottomLineColor:col+"0.95)",
         lineWidth:2,priceLineVisible:false,lastValueVisible:false,
         crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
       let t0=bars[Math.max(0,Math.min(o.idx,bars.length-1))].time;
@@ -5249,8 +5259,9 @@ function renderChartAnalysis(){
     }catch(e){}
     priceLines.push(priceSeries.createPriceLine({price:o.top,color:col+"0.9)",
       lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
-      axisLabelVisible:det,title:nm+" top · "+o.status+
-        (o.buyPct===null?"":" · Buy "+o.buyPct+"% / Sell "+o.sellPct+"%")}));
+      axisLabelVisible:true,title:det?nm+" top · "+o.status+
+        (o.buyPct===null?"":" · Buy "+o.buyPct+"% / Sell "+o.sellPct+"%")
+        :"Flux "+(o.dir>0?"Demand":"Supply")}));
     priceLines.push(priceSeries.createPriceLine({price:o.bot,color:col+"0.55)",
       lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,
       axisLabelVisible:det,title:nm+" bottom"}));
@@ -5383,7 +5394,7 @@ function renderChartAnalysis(){
         priceLineVisible:false,lastValueVisible:false,
         crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
         es.setData(pts);trendSeries.push(es)}catch(e){}});
-    if(gz.signals.length){
+    if(showLbl&&gz.signals.length){
       try{
         const ss=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
           priceLineVisible:false,lastValueVisible:false,
@@ -5425,19 +5436,19 @@ function renderChartAnalysis(){
         " · TP ₹"+fmt(s.tp)+" · SL ₹"+fmt(s.sl)+"</span>";
     }else{
       gainzBit="<span style=\"flex-basis:100%;white-space:normal\">Alpha Signals (GainzAlgo-style, display only) — EMA 9 cyan · 21 violet · 50 orange: "+
-        "<b>no confirmed BUY/SELL yet</b> — EMA trend is "+
+        "<b>"+(showLbl?"no confirmed BUY/SELL yet":"automatic BUY/SELL labels off — bias only, no trade call")+"</b> — EMA trend is "+
         (gz.trendNow||"unclear")+", RSI "+(gz.rsiNow===null?"—":gz.rsiNow)+
         "; label only appears when a closed candle confirms. "+
         "Not part of the Ready check.</span>";
       alphaTxt="Alpha Signals (display only): <b>"+gz.bias+"</b> · RSI "+
         (gz.rsiNow===null?"—":gz.rsiNow)+" · "+
         (gz.bars<52?"needs 52 candles for a label, this chart has "+gz.bars
-          :"no confirmed BUY/SELL label yet");
+          :(showLbl?"no confirmed BUY/SELL label yet":"automatic BUY/SELL labels off — bias only, no trade call"));
       alphaBit="<span style=\"background:rgba(127,127,127,.16);padding:1px 7px;border-radius:4px\">"+
         "<b>Alpha Signals</b> (GainzAlgo-style) · <b>"+gz.bias+"</b> · RSI "+
         (gz.rsiNow===null?"—":gz.rsiNow)+" · "+
         (gz.bars<52?"needs 52 candles for a label, this chart has "+gz.bars
-          :"no confirmed BUY/SELL label yet")+"</span>";
+          :(showLbl?"no confirmed BUY/SELL label yet":"automatic BUY/SELL labels off — bias only, no trade call"))+"</span>";
     }
   }
   /* Round 192: Divergence Radar label (confluence >=2 par chart
@@ -5462,6 +5473,28 @@ function renderChartAnalysis(){
     divBit="<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
       tbDivergenceReading(radar)+"</span>";
   }
+  /* Round 210: BUY/SELL marker sirf muse ke asal call par —
+     khule share ka musePaper open trade ya APPROVED/ACTIVE plan
+     ho tabhi ek marker + panel mein wajah. Record na ho toh
+     koi marker nahi, automatic kuch nahi banta. */
+  let museCallBit="";
+  try{
+    const mp=(state.musePaper||[]).find(p=>p&&p.symbol===state.symbol&&p.status==="open");
+    const pl=!mp&&typeof lcPlans==="function"?lcPlans().find(p=>p&&p.symbol===state.symbol&&["APPROVED","ACTIVE"].includes(p.state)):null;
+    const call=mp?{entry:mp.entry,why:"Muse's paper trade, "+mp.mode+" mode · stop ₹"+fmt(mp.stop)+" · target ₹"+fmt(mp.target)+" (paper only, no order)"}
+      :pl?{entry:pl.entry,why:(pl.reason||"approved plan")+" · stop ₹"+fmt(pl.stop)+" · target ₹"+fmt(pl.target1)}:null;
+    if(call&&call.entry>0){
+      try{const ms=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
+        priceLineVisible:false,lastValueVisible:false,
+        crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+        ms.setData([{time:last.time,value:call.entry}]);
+        ms.setMarkers([{time:last.time,size:2,position:"belowBar",
+          color:"#e0b34c",shape:"arrowUp",
+          text:"Muse call · Buy near ₹"+fmt(call.entry)}]);
+        trendSeries.push(ms)}catch(e){}
+      museCallBit="Muse call: <b>Buy near ₹"+fmt(call.entry)+"</b> — "+esc(call.why);
+    }
+  }catch(e){}
   /* Round 209: analysis ek panel mein — trend, score, buy near,
      exit, target, gain vs risk, wajah ek jagah. Bikhre label band:
      chart par sirf latest Alpha marker, baaki Details mein. */
@@ -5493,18 +5526,19 @@ function renderChartAnalysis(){
         "</b> ("+pct(lv.support[0].price).toFixed(1)+"%)"
         :"Floor <b>none below</b> (price at its lows)");
     }
+    if(museCallBit)meta.push(museCallBit);
     if(alphaTxt)meta.push(alphaTxt);
+    if(showOb){
+      if(obs.length)obs.forEach(o=>meta.push("Flux Order Block · "+
+        (o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+
+        fmt(o.top)+"</b> ("+o.status+
+        (o.buyPct===null?"":" · Buy <b>"+o.buyPct+"%</b> · Sell <b>"+
+          o.sellPct+"%</b>")+")"));
+      else meta.push("Flux Order Blocks: <b>no clean zone on this chart</b> — "+
+        "no strong impulse break yet, so nothing is drawn (display only)");
+    }
     if(det){
       meta.push(...dayBits);
-      if(showOb){
-        if(obs.length)obs.forEach(o=>meta.push("Order block · "+
-          (o.dir>0?"Demand":"Supply")+" zone <b>₹"+fmt(o.bot)+"–₹"+
-          fmt(o.top)+"</b> ("+o.status+
-          (o.buyPct===null?"":" · Buy <b>"+o.buyPct+"%</b> · Sell <b>"+
-            o.sellPct+"%</b>")+")"));
-        else meta.push("Order blocks: <b>no clean zone on this chart</b> — "+
-          "no strong impulse break yet, so nothing is drawn (display only)");
-      }
       if(state.tf!=="1D"&&state.tf!=="1W"){const uv=tbUpVolumePct(bars);
         if(uv!==null)meta.push("Up-volume today <b>"+uv+"%</b>")}
     }
@@ -8239,7 +8273,7 @@ function renderVolProfile(bars){
   for(const[v,i]of order){va.add(i);acc+=v;if(acc>=total*0.7)break}
   const pocPrice=lo+(poc+0.5)/N*(hi-lo);
   el.className="open";
-  el.innerHTML=`<span class="vpLbl">VOLUME PROFILE · BUSIEST ₹${fmt(pocPrice,0)}</span>`+
+  el.innerHTML=`<span class="vpLbl">FLUX VOLUME PROFILE · BUSIEST ₹${fmt(pocPrice,0)}</span>`+
     bins.map((v,i)=>{const bp=v>0?Math.round(binsBuy[i]/v*100):50;
       return `<div class="vpRow ${i===poc?"poc":va.has(i)?"va":""}"><div class="vpBar" style="width:${Math.max(2,v/max*100).toFixed(0)}%"><div class="vpBuy" style="width:${bp}%"></div><div class="vpSell" style="width:${100-bp}%"></div></div></div>`}).reverse().join("");
 }
@@ -8759,11 +8793,15 @@ $("#levelToggle").addEventListener("change",e=>{state.showLevels=e.target.checke
 $("#obToggle").checked=state.showOrderBlocks!==false;
 $("#obToggle").addEventListener("change",e=>{state.showOrderBlocks=e.target.checked;
   store.set("showOrderBlocks",state.showOrderBlocks);renderDrawings();renderVolProfile(state.visibleBars||[]);
-  toast(state.showOrderBlocks?"Order block zones shown on chart.":"Order block zones hidden.")});
+  toast(state.showOrderBlocks?"Flux Order Blocks shown on chart.":"Flux Order Blocks hidden.")});
 $("#gainzToggle").checked=state.showGainz!==false;
 $("#gainzToggle").addEventListener("change",e=>{state.showGainz=e.target.checked;
   store.set("showGainz",state.showGainz);renderDrawings();
-  toast(state.showGainz?"Alpha Signals (GainzAlgo-style) shown on chart.":"Alpha Signals hidden.")});
+  toast(state.showGainz?"Alpha Signals (GainzAlgo-style) EMA lines shown on chart.":"Alpha Signals hidden.")});
+$("#alphaLabelsToggle").checked=state.showAlphaLabels===true;
+$("#alphaLabelsToggle").addEventListener("change",e=>{state.showAlphaLabels=e.target.checked;
+  store.set("showAlphaLabels",state.showAlphaLabels);renderDrawings();
+  toast(state.showAlphaLabels?"Automatic BUY/SELL labels on — display only, not a trade call.":"Automatic BUY/SELL labels off — chart clean.")});
 $("#divToggle").checked=state.showDivRadar!==false;
 $("#divToggle").addEventListener("change",e=>{state.showDivRadar=e.target.checked;
   store.set("showDivRadar",state.showDivRadar);renderDrawings();
@@ -12889,7 +12927,7 @@ function wireHolidays(){
    allowlisted, previewed, size/version checked, readback-verified,
    and rolled back to the exact prior saved data on any write fail.
    No Buy/Sell/order item added; SAMPLE labels stay honest. */
-const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","chartDetails","showLevels","showOrderBlocks","showVP","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
+const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","chartDetails","showLevels","showOrderBlocks","showVP","showGainz","showAlphaLabels","showDivRadar","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
 const TB_WORKSPACE_MAX_BYTES=25*1024*1024;
 window.tbRound76Stats={exports:0,restores:0,refused:0,cancelled:0,rolledBack:0,
   ignoredSections:0,skippedExportSections:0};
@@ -13635,8 +13673,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday209";
-/* TB-BACKEND:2026.12.28-monday209 */
+const TB_VERSION="2026.12.28-monday210";
+/* TB-BACKEND:2026.12.28-monday210 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -14880,7 +14918,7 @@ initSplit();
 {const vt=$("#vpToggle");if(vt){vt.checked=state.showVP;
   vt.addEventListener("change",()=>{state.showVP=vt.checked;store.set("showVP",state.showVP);
     renderVolProfile(visible());
-    toast(state.showVP?"Volume profile on — right-side bars split buy (green) and sell (red) volume by price, amber row is busiest." :"Volume profile off — chart saaf.")});}
+    toast(state.showVP?"Flux Volume Profile on — right-side bars split buy (green) and sell (red) volume by price, amber row is busiest." :"Flux Volume Profile off — chart saaf.")});}
  const lb=$("#layoutBtn");if(lb)lb.addEventListener("click",openLayouts);
  refreshMagnetBtn();
  const mb=$("#magnetBtn");if(mb)mb.addEventListener("click",()=>{
@@ -16919,7 +16957,10 @@ function renderLegend(bar){
      <span>${label}</span>
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
      <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
-  legend.innerHTML=indRows;
+  const extraRows=[state.showGainz!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#22d3ee"></span><span>Alpha Signals (GainzAlgo-style) EMA 9/21/50</span></div>`:"",
+   state.showOrderBlocks!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#3ecf8e"></span><span>Flux Order Blocks</span></div>`:"",
+   state.showVP?`<div class="kxLegRow"><span class="kxLegDot" style="background:#7aa7d9"></span><span>Flux Volume Profile</span></div>`:""].join("");
+  legend.innerHTML=indRows+extraRows;
   legend.querySelectorAll("[data-leg-eye]").forEach(b=>b.addEventListener("click",()=>{
     const k=b.dataset.legEye;
     kxHiddenInd.has(k)?kxHiddenInd.delete(k):kxHiddenInd.add(k);
@@ -18732,7 +18773,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday209</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday210</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

@@ -1,3 +1,23 @@
+## 2026.12.28-monday210 — automatic BUY/SELL label band, Alpha + Flux dikhe (30 Dec 2026)
+Vansh order: automatic BUY/SELL labels har chart se hatao, marker
+sirf muse ke asal trade call par panel wajah ke saath, toggle
+default OFF. GainzAlgo Alpha + Flux order-block/volume dikh nahi
+rahe the. Jad: label ka alag toggle tha hi nahi (Alpha on matlab
+automatic BUY/SELL marker on), Flux naam kahin nahi, volume profile
+default OFF, order-block reading Details ke peeche, legend mein
+Alpha/Flux naam nahi. Fix master prompt pehle
+(qa-round210-2026-12-30/MASTER-PROMPT-210.md): alag
+showAlphaLabels toggle default OFF + ek-baari migration, OFF par
+koi automatic marker/Signal TP-SL/panel BUY-score nahi, sirf Alpha
+bias + RSI + labels-off wajah. Alpha Signals (GainzAlgo-style) EMA
+9/21/50 lines, Flux Order Blocks band + axis label + panel zone
+Buy/Sell % line, Flux Volume Profile bars — teeno default visible,
+legend mein naam. Muse call marker sirf musePaper open trade ya
+APPROVED/ACTIVE plan record par, panel mein wajah. Display only,
+Ready gate/charges/score nahi badla.
+Saboot: audit210 13/13 desktop+phone screenshot (default clean,
+toggle on/off, muse call, overflow 0), test_round210 wiring.
+
 ## 2026.12.28-monday209 — analysis ek panel mein (29 Dec 2026)
 Vansh 23:34 IST: analysis chart par bekaar bikhra, kahin BUY kahin
 SELL. Jad: aakhri 4 Alpha marker + DIV + Demand/Supply marker chart
