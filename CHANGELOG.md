@@ -1,3 +1,16 @@
+## 2026.12.28-monday214 — teen purane naam asal symbol par (30 Dec 2026)
+Master prompt pehle (qa-round214-2026-12-30/MASTER-PROMPT-214.md).
+ICICIPRULI / LTIM / BALKRISHNA ke bars 502 "could not find ... in
+the Zerodha share list" dete the. Round 213 mein inhe asal symbol
+maan liya tha — galat tha; teeno purane naam hain. Asal:
+ICICILIFE (ICICI Prudential Life), LTM (LTIMindtree Feb 2026 se
+LTM Limited, NSE symbol 27 Feb 2026 se LTM), BALKRISIND
+(Balkrishna Industries). BALKRISHNA-BE alag share hai, alias exact
+naam par hi. Backend universe + frontend list/naam asal symbol
+par; purana naam saved state/list/bars request mein khud asal ban
+jata hai. Asal naam par bars laptop se live aa rahe hain (200);
+purane naam ka pakka auto-update ke baad hoga.
+
 ## 2026.12.28-monday213 — share universe saaf, asal symbol (30 Dec 2026)
 Master prompt pehle (qa-round213-2026-12-30/MASTER-PROMPT-213.md).
 Vansh sahi tha: BAJAJFINANCE / ULTRATECH naam ke share Zerodha
