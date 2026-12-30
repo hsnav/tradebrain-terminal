@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import analysis as A
+from core import SYMBOL_ALIASES, JUNK_SYMBOLS, canonical_symbol
 
 CORE = list(A.UNIVERSE13)
 # symbol -> (sector, sample base price). Sample prices are labelled SAMPLE.
@@ -154,7 +155,9 @@ DISCOVERY_SEED = {
 }
 
 # Full company names so a code is never shown alone (round 154:
-# BAJAJFINANCE must read as Bajaj Finance, not a mystery code).
+# BAJFINANCE must read as Bajaj Finance, not a mystery code).
+# Round 213: asal NSE symbol BAJFINANCE / ULTRACEMCO hain;
+# BAJAJFINANCE / ULTRATECH Zerodha mein the hi nahi.
 NAMES = {
     "RELIANCE": "Reliance Industries",
     "HDFCBANK": "HDFC Bank",
@@ -163,8 +166,8 @@ NAMES = {
     "HCLTECH": "HCL Technologies",
     "INFY": "Infosys",
     "NETWEB": "Netweb Technologies",
-    "ULTRATECH": "UltraTech Cement",
-    "BAJAJFINANCE": "Bajaj Finance",
+    "ULTRACEMCO": "UltraTech Cement",
+    "BAJFINANCE": "Bajaj Finance",
     "TCS": "Tata Consultancy Services",
     "LT": "Larsen & Toubro",
     "ITC": "ITC",
@@ -523,6 +526,34 @@ class UniverseStore:
                         return default_state()
                     state = {**default_state(), **raw}
                     state["core"] = CORE
+                    # Round 213: saved state mein pada purana junk
+                    # naam khud asal symbol ban jaye, "M" jaisa junk
+                    # hat jaye — Vansh ko haath se saaf na karna pade.
+                    def _fix_list(rows):
+                        out = []
+                        for x in rows or []:
+                            sym = canonical_symbol(x)
+                            if sym and sym not in JUNK_SYMBOLS \
+                                    and sym not in out:
+                                out.append(sym)
+                        return out
+                    state["discovery"] = _fix_list(state.get("discovery"))
+                    for key in ("custom", "bench", "caution"):
+                        state[key] = {canonical_symbol(k): v
+                                      for k, v in (state.get(key) or {}).items()
+                                      if canonical_symbol(k) not in JUNK_SYMBOLS}
+                    for key in ("active_best", "wide_pool", "last_ranked"):
+                        rows, seen = [], set()
+                        for e in state.get(key) or []:
+                            if not isinstance(e, dict):
+                                continue
+                            sym = canonical_symbol(e.get("symbol"))
+                            if not sym or sym in JUNK_SYMBOLS or sym in seen:
+                                continue
+                            seen.add(sym)
+                            rows.append({**e, "symbol": sym,
+                                         "name": NAMES.get(sym, e.get("name") or sym)})
+                        state[key] = rows
                     # Round 165 jad: purani state file mein discovery chhoti
                     # reh gayi thi (seed baad mein bada hua) — scan sirf
                     # utne hi share karta tha. Naye seed share khud juden,
@@ -546,7 +577,9 @@ class UniverseStore:
 
 
 def validate_symbol(symbol):
-    symbol = str(symbol or "").strip().upper()
+    symbol = canonical_symbol(symbol)
+    if symbol in JUNK_SYMBOLS:
+        raise ValueError(f"{symbol} is not a share in the Zerodha list")
     if not SYMBOL_RE.match(symbol):
         raise ValueError("share name must be 1 to 20 letters, numbers, &, . or -")
     return symbol

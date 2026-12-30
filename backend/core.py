@@ -93,8 +93,8 @@ SYMBOLS = {
     "RELIANCE": ("NSE", 2980.0, None), "HDFCBANK": ("NSE", 1745.0, None),
     "ICICIBANK": ("NSE", 1335.0, None), "SBIN": ("NSE", 812.0, None),
     "HCLTECH": ("NSE", 1690.0, None), "INFY": ("NSE", 1875.0, None),
-    "NETWEB": ("NSE", 3120.0, None), "ULTRATECH": ("NSE", 11870.0, None),
-    "BAJAJFINANCE": ("NSE", 7250.0, None), "TCS": ("NSE", 4120.0, None),
+    "NETWEB": ("NSE", 3120.0, None), "ULTRACEMCO": ("NSE", 11870.0, None),
+    "BAJFINANCE": ("NSE", 1085.0, None), "TCS": ("NSE", 4120.0, None),
     "LT": ("NSE", 3610.0, None), "ITC": ("NSE", 512.0, None),
     "TITAN": ("NSE", 3425.0, None),
     "NIFTY": ("NSE", 26100.0, 256265), "BANKNIFTY": ("NSE", 59800.0, 260105),
@@ -106,6 +106,21 @@ SYMBOLS = {
 # every bars request failed "could not find HPCL".
 KITE_SYMBOL = {"NIFTY": "NIFTY", "BANKNIFTY": "BANKNIFTY",
                "HPCL": "HINDPETRO"}
+# Round 213 (Vansh 30 Dec): BAJAJFINANCE / ULTRATECH naam ke share
+# Zerodha mein hain hi nahi — asal NSE tradingsymbol BAJFINANCE
+# (Bajaj Finance) aur ULTRACEMCO (UltraTech Cement) hain, isliye
+# unka token kabhi resolve nahi hua aur har bars/analysis request
+# 502 "could not find ... in the Zerodha share list" deti thi.
+# Purana naam kahin saved ho (list/state/bookmark) toh asal naam
+# par le jao, junk kabhi wapas na aaye.
+SYMBOL_ALIASES = {"BAJAJFINANCE": "BAJFINANCE",
+                  "ULTRATECH": "ULTRACEMCO"}
+JUNK_SYMBOLS = {"M"}  # M&M bina encode hue "M" ban gaya tha
+
+
+def canonical_symbol(symbol) -> str:
+    sym = str(symbol or "").strip().upper()
+    return SYMBOL_ALIASES.get(sym, sym)
 
 
 def load_env_file(path: Path) -> dict:

@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core import (valid_tailnet_bind, IST, KITE_SYMBOL, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
+from core import (valid_tailnet_bind, IST, KITE_SYMBOL, canonical_symbol, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
                   BarBuilder,
                   BarCache, Config, MockFeed, TokenStore,
                   expected_last_bucket, holiday_calendar_coverage,
@@ -223,7 +223,7 @@ class Backend:
         """Make any NSE symbol (discovery pool / user-added custom) work in
         bars, quote and the mock stream immediately, not only at startup.
         Live instrument resolution happens in _start_live / on add."""
-        symbol = str(symbol).strip().upper()
+        symbol = canonical_symbol(symbol)
         SYMBOLS.setdefault(symbol, ("NSE", float(base_price), None))
         if self.mock_feed is not None and symbol not in self.mock_feed.prices:
             last = mock_bars(symbol, "1D")[-1]
@@ -567,7 +567,7 @@ class Backend:
     def ensure_symbol(self, symbol):
         """Make any NSE share from the master work in bars/quote,
         even if it was never tracked before."""
-        symbol = str(symbol or "").strip().upper()
+        symbol = canonical_symbol(symbol)
         if symbol in SYMBOLS and symbol in self.instrument_tokens:
             return symbol
         want = KITE_SYMBOL.get(symbol, symbol)
@@ -594,6 +594,7 @@ class Backend:
         return None
 
     def bars(self, symbol: str, tf: str) -> list[dict]:
+        symbol = canonical_symbol(symbol)
         if tf not in TF_SECONDS:
             raise KiteError("that candle size is not known here", status=400)
         if symbol not in SYMBOLS:
@@ -840,7 +841,9 @@ class Backend:
         return True
 
     def quote(self, symbols: list[str]) -> dict:
-        symbols = [s for s in symbols if self.ensure_symbol(s)]
+        symbols = [canonical_symbol(s) for s in symbols]
+        symbols = [s for s in dict.fromkeys(symbols)
+                   if self.ensure_symbol(s)]
         if self.cfg.mock:
             out = {}
             for s in symbols:

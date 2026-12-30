@@ -150,9 +150,19 @@ class KiteClient:
                 "from": frm.strftime("%Y-%m-%d %H:%M:%S"),
                 "to": to.strftime("%Y-%m-%d %H:%M:%S"),
                 "continuous": 0, "oi": 0})
-            data = self._request(
-                "GET", f"/instruments/historical/{token}/{interval}?{q}",
-                limiter=self.limiter)
+            try:
+                data = self._request(
+                    "GET", f"/instruments/historical/{token}/{interval}?{q}",
+                    limiter=self.limiter)
+            except KiteError as e:
+                # Round 213: ek baari ki 502 (HEROMOTOCO/ICICIPRULI/
+                # LTIM/BALKRISHNA analysis mein) poora share gira
+                # deti thi — ek retry, fir imaandaar error.
+                if e.status != 502:
+                    raise
+                data = self._request(
+                    "GET", f"/instruments/historical/{token}/{interval}?{q}",
+                    limiter=self.limiter)
             for row in (data or {}).get("candles", []):
                 ts = int(datetime.fromisoformat(row[0]).timestamp())
                 if ts in seen:

@@ -21,12 +21,12 @@ from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))
 UNIVERSE13 = ["RELIANCE", "HDFCBANK", "ICICIBANK", "SBIN", "HCLTECH", "INFY",
-              "NETWEB", "ULTRATECH", "BAJAJFINANCE", "TCS", "LT", "ITC", "TITAN"]
+              "NETWEB", "ULTRACEMCO", "BAJFINANCE", "TCS", "LT", "ITC", "TITAN"]
 INDICES = ["NIFTY", "BANKNIFTY"]
-WATCH_ONLY = {"ULTRATECH"}
+WATCH_ONLY = {"ULTRACEMCO"}
 SECTORS = {"RELIANCE": "Energy", "HDFCBANK": "Banking", "ICICIBANK": "Banking",
            "SBIN": "Banking", "HCLTECH": "IT", "INFY": "IT", "NETWEB": "IT",
-           "ULTRATECH": "Cement", "BAJAJFINANCE": "Finance", "TCS": "IT",
+           "ULTRACEMCO": "Cement", "BAJFINANCE": "Finance", "TCS": "IT",
            "LT": "Infrastructure", "ITC": "FMCG", "TITAN": "Consumer",
            "NIFTY": "Index", "BANKNIFTY": "Index"}
 # Base-rate priors per engine until measured stats replace them (labelled).
