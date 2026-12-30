@@ -121,12 +121,26 @@ def load_env_file(path: Path) -> dict:
     return out
 
 
+def valid_tailnet_bind(ip: str) -> bool:
+    """Round 211: dusra listener SIRF Tailscale range 100.64.0.0/10
+    par khule. 0.0.0.0 / LAN / public IP kabhi nahi — laptop program
+    internet ya ghar ke network par khulna hi nahi chahiye."""
+    try:
+        parts = [int(x) for x in str(ip).strip().split(".")]
+    except ValueError:
+        return False
+    return (len(parts) == 4 and parts[0] == 100
+            and 64 <= parts[1] <= 127
+            and all(0 <= x <= 255 for x in parts))
+
+
 @dataclass
 class Config:
     api_key: str = ""
     api_secret: str = ""
     port: int = 8765
     mock_setting: str = "auto"          # auto | 1 | 0
+    tailnet_bind: str = ""              # round 211: TB_TAILNET_BIND
     data_dir: Path = field(default_factory=lambda: Path(__file__).parent / "data")
 
     @classmethod
@@ -139,6 +153,7 @@ class Config:
         return cls(api_key=get("KITE_API_KEY"), api_secret=get("KITE_API_SECRET"),
                    port=int(get("TB_PORT", "8765") or 8765),
                    mock_setting=str(get("TB_MOCK", "auto")).lower(),
+                   tailnet_bind=str(get("TB_TAILNET_BIND", "")).strip(),
                    data_dir=data_dir)
 
     @property

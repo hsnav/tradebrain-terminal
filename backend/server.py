@@ -19,7 +19,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core import (IST, KITE_SYMBOL, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
+from core import (valid_tailnet_bind, IST, KITE_SYMBOL, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
                   BarBuilder,
                   BarCache, Config, MockFeed, TokenStore,
                   expected_last_bucket, holiday_calendar_coverage,
@@ -166,6 +166,7 @@ class Backend:
         self.subscribers: list[queue.Queue] = []
         self.sub_lock = threading.Lock()
         self.last_tick_at: float | None = None
+        self.live_ticks: dict[str, dict] = {}  # round 211 muse-live
         self.ticker_connected = False
         self.ticker_note = ""
         self.instrument_tokens: dict[str, int] = {}
@@ -385,6 +386,7 @@ class Backend:
                 return
             self.last_tick_at = time.time()
             epoch = tick.get("exchange_time") or self.last_tick_at
+            self.live_ticks[sym] = {"ltp": tick["ltp"], "time": epoch}
             # Round 164: tick SABSE PEHLE, aur forming-bar event
             # bilkul nahi — pehle har tick par 6 timeframe ke bar
             # event + tick = 7 event jaate the (161 share tez market
@@ -642,6 +644,32 @@ class Backend:
             elif forming["time"] > bars[-1]["time"]:
                 bars.append(dict(forming))
         return bars
+
+    def muse_live(self, symbols=None, now=None) -> dict:
+        """Round 211: muse ke liye halka live snapshot — memory ke
+        aakhri tick se, Zerodha API call bilkul nahi, isliye 1-second
+        poll chal sakta hai. Secret/holdings kabhi nahi. Tick na ho
+        toh imaandaar khaali, nakli price nahi."""
+        now = time.time() if now is None else now
+        syms = [str(s).upper() for s in (symbols or []) if s] or list(SYMBOLS)
+        prices = {}
+        for s in syms:
+            t = self.live_ticks.get(s)
+            if t:
+                prices[s] = {"ltp": t["ltp"], "tick_time": t["time"],
+                             "age_seconds": round(max(0.0, now - t["time"]), 1)}
+            elif self.cfg.mock and self.mock_feed:
+                prices[s] = {"ltp": self.mock_feed.prices.get(s),
+                             "tick_time": now, "age_seconds": 0.0,
+                             "mock": True}
+        return {"mode": self.mode, "connected": self.connected,
+                "market_open": in_session(now, self.holiday_dates()),
+                "time_ist": datetime.fromtimestamp(now, IST).isoformat(),
+                "last_tick_at": self.last_tick_at,
+                "cadence": "poll every 1 second; prices are the last "
+                           "Kite tick held in memory",
+                "prices": prices,
+                "orders": "off — no order can be placed from here"}
 
     def quote(self, symbols: list[str]) -> dict:
         symbols = [s for s in symbols if self.ensure_symbol(s)]
@@ -1530,6 +1558,10 @@ def make_handler(backend: Backend):
                                        "time_ist": datetime.now(IST).isoformat()})
                 if path == "/api/status":
                     return self._json(backend.status())
+                if path == "/api/muse-live":
+                    syms = [x for x in (qs.get("symbols") or [""])[0]
+                            .upper().split(",") if x]
+                    return self._json(backend.muse_live(syms or None))
                 if path == "/api/bars":
                     sym = (qs.get("symbol") or [""])[0].upper()
                     tf = (qs.get("tf") or ["1D"])[0]
@@ -2027,6 +2059,24 @@ def _serve():
     prices = ("test prices (not real)" if backend.mode == "mock"
               else "live prices" if backend.connected else "waiting for login")
     print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
+    # Round 211: muse tailnet se live padh sake — dusra listener
+    # sirf Tailscale IP par, kabhi 0.0.0.0/LAN/public nahi.
+    if cfg.tailnet_bind:
+        if valid_tailnet_bind(cfg.tailnet_bind):
+            try:
+                extra = QuietThreadingHTTPServer(
+                    (cfg.tailnet_bind, cfg.port), make_handler(backend))
+                threading.Thread(target=extra.serve_forever, daemon=True,
+                                 name="tb-tailnet").start()
+                print("Muse live link: ON — muse can read live prices "
+                      f"at http://{cfg.tailnet_bind}:{cfg.port}/api/muse-live")
+            except OSError as exc:
+                print(f"Muse live link could not start ({exc}). "
+                      "Terminal keeps working on this laptop only.")
+        else:
+            print("Muse live link OFF: TB_TAILNET_BIND must be this "
+                  "laptop's Tailscale address (100.x.x.x). Nothing "
+                  "was opened on any other network.")
     print(f"Prices: {prices}.")
     print("Open the address above in your browser. No orders can be placed from here.")
     print("Updates: TradeBrain checks for a newer version by itself "
