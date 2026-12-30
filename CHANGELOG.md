@@ -1,3 +1,21 @@
+## 2026.12.28-monday211 — muse live link, har second live price (30 Dec 2026)
+Vansh: muse chat mein live price nahi dekh sakti toh terminal ka
+faida nahi; har ek second refresh live prices muse ke paas aayein.
+Jad: muse VM aur LOQ dono pehle se ek hi Tailscale tailnet par,
+par backend sirf 127.0.0.1 bind tha — tailnet se khaali jawab.
+Fix master prompt pehle (qa-round211-2026-12-30/MASTER-PROMPT-211.md):
+.env mein TB_TAILNET_BIND=<laptop ka 100.x Tailscale address> ho
+toh dusra listener sirf usi Tailscale IP par (100.64.0.0/10 ke
+bahar sab reject — 0.0.0.0/LAN/public kabhi nahi), localhost
+waisa hi. GET /api/muse-live memory ke aakhri Kite tick se
+snapshot deta hai (ltp, tick time, age_seconds) — Zerodha API
+call nahi, isliye muse har 1 second poll kar sakti hai. Secret/
+holdings endpoint mein nahi. Fallback: Data panel mein "Copy live
+snapshot for Muse" button. Setup SETUP-API.md mein.
+Sachhi seema: muse watch/poochhne par har second padhegi, chat
+har second message nahi bhejegi — level cross par bolegi.
+Saboot: test_round211 5/5, 1-second poll proof log.
+
 ## 2026.12.28-monday210 — automatic BUY/SELL label band, Alpha + Flux dikhe (30 Dec 2026)
 Vansh order: automatic BUY/SELL labels har chart se hatao, marker
 sirf muse ke asal trade call par panel wajah ke saath, toggle

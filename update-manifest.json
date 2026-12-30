@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday210",
-  "backend_version": "2026.12.28-monday210",
+  "version": "2026.12.28-monday211",
+  "backend_version": "2026.12.28-monday211",
   "files": [
     {
       "path": "index.html",
-      "size": 1804225,
-      "sha256": "87e2ba74e7b2eb2c07340c2e130ad0bdc9376ca2804896cebfc5019539ce331a"
+      "size": 1805252,
+      "sha256": "530aa1a4fec3cdbb0b22001d2fc3c1b8d33aeafe01e0fda396007f77a2c5338f"
     },
     {
       "path": "app-src.html",
-      "size": 1640707,
-      "sha256": "0e55f76afa0548e2cfc77f78818b44b7c3f89e627560d6fe0c3d8a2d4ad7e758"
+      "size": 1641734,
+      "sha256": "ddc7ab481d52bff0294d488a7c423598d8e2650025db27b4f711919c94e36cc8"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,13 +25,13 @@
     },
     {
       "path": "backend/server.py",
-      "size": 99433,
-      "sha256": "9c4452fd8bffa51bd15f0575bff980c7270eada7bdb1f13b004de6a45caffb56"
+      "size": 102251,
+      "sha256": "2b164779014eb7712f372a1768be0becab0ad3cc8f913a75e1603e85e867323a"
     },
     {
       "path": "backend/core.py",
-      "size": 19731,
-      "sha256": "07665a1c935069cc48c123a241b055d55a79fa70e983db7f6ea2ebebe447ffce"
+      "size": 20369,
+      "sha256": "37cc7bddda83a0ce9ce97d7854b02c41d674c10be5736413b5caad38096ceb2b"
     },
     {
       "path": "backend/kite.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33575,
-      "sha256": "d6755fcdae375f534b40c21dde8c7ef1868ffa4dca033c21dc527ad58ba716e2"
+      "sha256": "3e12a6b7941e0e6881f7bc8603a9058058bad0079ec02ee5210058fbdaedcf04"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "25685615bbd0df004b533eed4f7f1d2f592a39fbecdba87e980d9acefbb073a4bb164a9294d35cd6385552fb7d97b39d58c33d0de0b56d5cdd1f953d81d2d805"
+  "signature": "fbdbe63c3dc1ee9e1fdf1f54ccf56c09053db55016f7f31d60959a42d2edea38c8e6e2a4c8ab2e8ba1f7b84519c591fb0cf6bad7e6070a316973232c5d977004"
 }
