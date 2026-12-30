@@ -1168,3 +1168,496 @@ def import_state(payload, alert_store=None, lifecycle_store=None,
             "skipped": skipped,
             "note": "imported_meta is a summary only; re-import CSVs to "
                     "restore imported bars. No secrets were involved."}
+
+
+# ------------------------------------------------- round 212 scanner
+# Har minute market scanner + trigger alerts. Code isi file mein hai
+# kyunki nayi backend file auto-update allow-list mein nahi jaati.
+# Scanner existing engines chalata hai (analysis.detect_setups daily,
+# intraday_setups 15m) — naya signal engine nahi. Alert sirf muse ke
+# liye hai (endpoint/file); chart par automatic BUY/SELL label kabhi
+# nahi (round 210), order kabhi nahi.
+SCANNER_CAPITAL = 10000.0
+SCANNER_RISK_PCT = 1.0            # ₹100 risk on ₹10,000
+SCANNER_SCORE_GATE = 60
+SCANNER_RR_GATE = 1.8
+TRIGGER_NEAR_PCT = 0.3            # trigger price se itne % ke andar
+UNUSUAL_VOLUME_RATIO = 2.0
+GAINER_MIN_TURNOVER = 2_500_000   # ₹25 lakh — illiquid spike bahar
+# Intraday engines ke liye measured base rate maujood nahi; ye assumed
+# prior hai aur alert mein waisa hi likha jata hai, pakki probability
+# ka daava nahi.
+INTRADAY_BASE_PRIOR = {"OR-BREAKOUT": 0.45, "VWAP-RECLAIM": 0.45,
+                       "VWAP-PULLBACK": 0.48}
+
+
+def _session_elapsed_frac(now):
+    """9:15-15:30 IST session ka beeta hissa 0..1 (volume adjust)."""
+    dt = datetime.fromtimestamp(now, IST)
+    mins = dt.hour * 60 + dt.minute + dt.second / 60
+    return max(0.02, min(1.0, (mins - 555) / 375.0))
+
+
+def _ist_text(epoch):
+    return datetime.fromtimestamp(epoch, IST).strftime(
+        "%d %b %Y, %I:%M:%S %p IST")
+
+
+def _today_bar(daily, quote, now):
+    """Daily bars par aaj ki forming candle quote se overlay karo.
+    Aakhri bar aaj ka hai toh close=ltp; purana hai toh aaj ka bar
+    quote OHLC se banao. Bars na hon toh None (nakli history nahi)."""
+    if not daily:
+        return None
+    bars = [dict(b) for b in daily]
+    ltp = float(quote.get("ltp") or 0)
+    if ltp <= 0:
+        return bars
+    ohlc = quote.get("ohlc") or {}
+    today = datetime.fromtimestamp(now, IST).date()
+    last_day = datetime.fromtimestamp(bars[-1]["time"], IST).date()
+    if last_day == today:
+        b = bars[-1]
+        b["close"] = ltp
+        b["high"] = max(b["high"], ltp, float(ohlc.get("high") or 0))
+        b["low"] = min(x for x in (b["low"], ltp,
+                                   float(ohlc.get("low") or 0)) if x > 0)
+        if quote.get("volume"):
+            b["volume"] = max(b["volume"], float(quote["volume"]))
+    elif last_day < today:
+        bars.append({
+            "time": int(datetime(today.year, today.month, today.day,
+                                 9, 15, tzinfo=IST).timestamp()),
+            "open": float(ohlc.get("open") or ltp),
+            "high": float(ohlc.get("high") or ltp),
+            "low": float(ohlc.get("low") or ltp),
+            "close": ltp,
+            "volume": float(quote.get("volume") or 0)})
+    return bars
+
+
+def _alert_from_setup(symbol, price, setup, kind, horizon, now,
+                      product, score, score_basis):
+    engine = setup["engine"]
+    if engine in _analysis.BASE_RATE_PRIOR:
+        prior = _analysis.BASE_RATE_PRIOR[engine]
+        prior_src = "base-rate prior for this engine (assumed, " \
+                    "not measured on live trades)"
+    else:
+        prior = INTRADAY_BASE_PRIOR.get(engine, 0.45)
+        prior_src = "assumed prior — no measured base rate for " \
+                    "this intraday engine yet"
+    breakeven = setup.get("breakeven_win_rate")
+    return {
+        "kind": kind,  # gate_pass | trigger_near
+        "symbol": symbol, "engine": engine, "product": product,
+        "price": round(price, 2),
+        "trigger": round(setup["trigger"], 2),
+        "entry": round(setup["entry"], 2),
+        "stop_loss": round(setup["stop"], 2),
+        "target1": round(setup["target"], 2),
+        "qty": setup.get("qty"),
+        "net_rr": round(setup["net_rr"], 2),
+        "risk_amount": round(setup.get("risk_amount") or 0, 2),
+        "capital_needed": round(setup.get("capital_needed") or 0, 2),
+        "scores": {"setup": score,
+                   "intraday": (horizon or {}).get("intraday"),
+                   "swing": (horizon or {}).get("swing"),
+                   "long_term": (horizon or {}).get("long_term")},
+        "score_basis": score_basis,
+        "probability_pct": round(prior * 100),
+        "probability_basis": (
+            f"{prior_src}; after charges this plan needs a "
+            f"{round((breakeven or 0) * 100)}% win rate to break even "
+            f"at gain-vs-risk 1:{setup['net_rr']:.2f}. Probability is "
+            "a prior, not a promise."),
+        "reason": setup.get("reason", ""),
+        "failed_gates": setup.get("failed_gates", []),
+        "at": now, "at_ist": _ist_text(now),
+        "paper_only": True,
+        "note": "Alert for muse/Vansh to judge — no order placed, "
+                "no chart label drawn.",
+    }
+
+
+def scan_market(rows, now=None, capital=SCANNER_CAPITAL,
+                risk_pct=SCANNER_RISK_PCT, coverage_extra=None):
+    """Ek minute ka scan. rows: [{symbol, quote, daily, intraday15,
+    precomputed?}] — quote {ltp, ohlc{open,high,low,close=prev},
+    volume}. Daily/intraday bars na hon toh woh check skip aur
+    coverage mein ginati, nakli number nahi. precomputed sirf replay
+    ke liye hai (close-summary data): {change_pct, relvol, swing,
+    intraday, long_term, entry, sl, target, net_rr, qty}."""
+    now = time.time() if now is None else now
+    elapsed = _session_elapsed_frac(now)
+    gainers, unusual, breakouts, vwap_hold, dip_zone = [], [], [], [], []
+    candidates, setups_seen = [], 0
+    skipped = {}
+    scanned = vwap_checked = 0
+
+    def skip(reason):
+        skipped[reason] = skipped.get(reason, 0) + 1
+
+    for row in rows or []:
+        symbol = str(row.get("symbol") or "").upper()
+        quote = row.get("quote") or {}
+        price = float(quote.get("ltp") or 0)
+        pre = row.get("precomputed") or {}
+        if not symbol or price <= 0:
+            skip("no live price")
+            continue
+        scanned += 1
+        ohlc = quote.get("ohlc") or {}
+        prev_close = float(ohlc.get("close") or 0)
+        change_pct = pre.get("change_pct", pre.get("day_pct"))
+        if change_pct is None and prev_close > 0:
+            change_pct = (price / prev_close - 1) * 100
+        volume = float(quote.get("volume") or 0)
+        turnover = price * volume
+        if change_pct is not None and change_pct > 0 and (
+                turnover >= GAINER_MIN_TURNOVER or pre):
+            gainers.append({"symbol": symbol, "price": round(price, 2),
+                            "change_pct": round(change_pct, 2),
+                            "turnover_cr": round(turnover / 1e7, 2)
+                            if turnover else None})
+        daily = _today_bar(row.get("daily"), quote, now)
+        a = None
+        if daily and len(daily) >= 60:
+            prior = daily[:-1]
+            avg_vol20 = (sum(b["volume"] for b in prior[-20:])
+                         / min(20, len(prior))) if prior else 0
+            today_vol = daily[-1]["volume"] or volume
+            if avg_vol20 > 0 and today_vol > 0:
+                ratio = today_vol / (avg_vol20 * elapsed)
+                if ratio >= UNUSUAL_VOLUME_RATIO:
+                    unusual.append({
+                        "symbol": symbol, "price": round(price, 2),
+                        "change_pct": round(change_pct, 2)
+                        if change_pct is not None else None,
+                        "volume_ratio": round(ratio, 2),
+                        "basis": "today volume vs 20-day average, "
+                                 "adjusted for session time elapsed"})
+            prior_hi20 = max((b["high"] for b in prior[-20:]),
+                             default=None)
+            if prior_hi20 and price > prior_hi20:
+                breakouts.append({
+                    "symbol": symbol, "price": round(price, 2),
+                    "change_pct": round(change_pct, 2)
+                    if change_pct is not None else None,
+                    "above_level": round(prior_hi20, 2),
+                    "basis": "price above the previous 20 days' high"})
+            try:
+                a = _analysis.analyse_symbol(symbol, daily)
+            except Exception:
+                a = None
+                skip("daily analysis failed")
+            if a:
+                ema20, ema50 = a.get("ema20"), a.get("ema50")
+                trend_up = bool((ema20 and ema50 and ema20 > ema50)
+                                or a.get("above_sma200"))
+                levels = []
+                if a.get("support"):
+                    levels.append(("support", a["support"][0]["price"]))
+                if ema20:
+                    levels.append(("20-day average", ema20))
+                for name, level in levels:
+                    if trend_up and level and \
+                            level * 0.999 <= price <= level * 1.01 and \
+                            (change_pct is None or change_pct <= 1.0):
+                        dip_zone.append({
+                            "symbol": symbol, "price": round(price, 2),
+                            "level": round(level, 2), "level_name": name,
+                            "distance_pct": round(
+                                (price / level - 1) * 100, 2),
+                            "basis": "uptrend share dipped to its "
+                                     + name})
+                        break
+                for setup in _analysis.detect_setups(
+                        symbol, daily, a, capital=capital,
+                        risk_pct=risk_pct):
+                    setups_seen += 1
+                    horizon = a.get("horizon_scores")
+                    if setup["verdict"] == "SETUP" and \
+                            setup["score"] >= SCANNER_SCORE_GATE and \
+                            setup["net_rr"] >= SCANNER_RR_GATE:
+                        candidates.append(_alert_from_setup(
+                            symbol, price, setup, "gate_pass", horizon,
+                            now, "delivery", setup["score"],
+                            "daily setup score /100"))
+                    elif setup["trigger"] and abs(
+                            setup["trigger"] - price) / price * 100 \
+                            <= TRIGGER_NEAR_PCT and \
+                            setup["net_rr"] >= SCANNER_RR_GATE:
+                        candidates.append(_alert_from_setup(
+                            symbol, price, setup, "trigger_near", horizon,
+                            now, "delivery", setup["score"],
+                            "daily setup score /100"))
+        elif pre:
+            if (pre.get("relvol") or 0) >= UNUSUAL_VOLUME_RATIO:
+                unusual.append({
+                    "symbol": symbol, "price": round(price, 2),
+                    "change_pct": round(change_pct, 2)
+                    if change_pct is not None else None,
+                    "volume_ratio": round(pre["relvol"], 2),
+                    "basis": "replay close data: volume vs 20-day "
+                             "average at close"})
+            skip("no daily bars in replay data — breakout/dip not checked")
+            if (pre.get("swing") or 0) >= SCANNER_SCORE_GATE and \
+                    (pre.get("net_rr") or 0) >= SCANNER_RR_GATE and \
+                    pre.get("entry") and pre.get("sl") and \
+                    pre.get("target"):
+                setups_seen += 1
+                setup = {"engine": "SWING-PLAN", "trigger": pre["entry"],
+                         "entry": pre["entry"], "stop": pre["sl"],
+                         "target": pre["target"], "qty": pre.get("qty"),
+                         "net_rr": pre["net_rr"],
+                         "risk_amount": _analysis.true_loss(
+                             pre["entry"], pre["sl"],
+                             max(pre.get("qty") or 1, 1)),
+                         "capital_needed": (pre.get("qty") or 0)
+                         * pre["entry"],
+                         "breakeven_win_rate":
+                             _analysis.breakeven_win_rate(pre["net_rr"]),
+                         "reason": "replay close-summary plan",
+                         "failed_gates": []}
+                candidates.append(_alert_from_setup(
+                    symbol, price, setup, "gate_pass",
+                    {"intraday": pre.get("intraday"),
+                     "swing": pre.get("swing"),
+                     "long_term": pre.get("long_term")},
+                    now, "delivery", pre["swing"],
+                    "swing horizon score /100 (replay summary)"))
+        else:
+            skip("daily bars not cached yet")
+        bars15 = row.get("intraday15")
+        if bars15:
+            vwap_checked += 1
+            vw = vwap(bars15)
+            day_bars = _same_day(_clean_bars(bars15))
+            if vw and day_bars and vw <= price <= vw * 1.01 and \
+                    all(b["close"] >= vw * 0.998
+                        for b in day_bars[-3:]):
+                vwap_hold.append({
+                    "symbol": symbol, "price": round(price, 2),
+                    "vwap": round(vw, 2),
+                    "distance_pct": round((price / vw - 1) * 100, 2),
+                    "basis": "holding above session VWAP (15m bars)"})
+            horizon = a.get("horizon_scores") if a else None
+            intra_score = (horizon or {}).get("intraday")
+            res = intraday_setups(symbol, bars15, capital=capital,
+                                  risk_pct=risk_pct)
+            for setup in res["setups"] + res["watch"]:
+                setups_seen += 1
+                if setup["verdict"] == "SETUP" and \
+                        (intra_score or 0) >= SCANNER_SCORE_GATE and \
+                        setup["net_rr"] >= SCANNER_RR_GATE:
+                    candidates.append(_alert_from_setup(
+                        symbol, price, setup, "gate_pass", horizon, now,
+                        "intraday", intra_score,
+                        "intraday horizon score /100"))
+                elif setup["trigger"] and abs(
+                        setup["trigger"] - price) / price * 100 \
+                        <= TRIGGER_NEAR_PCT and \
+                        setup["net_rr"] >= SCANNER_RR_GATE:
+                    candidates.append(_alert_from_setup(
+                        symbol, price, setup, "trigger_near", horizon,
+                        now, "intraday", intra_score,
+                        "intraday horizon score /100"))
+    gainers.sort(key=lambda r: -r["change_pct"])
+    unusual.sort(key=lambda r: -r["volume_ratio"])
+    breakouts.sort(key=lambda r: -(r["change_pct"] or 0))
+    candidates.sort(key=lambda c: (c["kind"] != "gate_pass",
+                                   -(c["scores"]["setup"] or 0)))
+    coverage = {"tracked": len(rows or []), "scanned": scanned,
+                "skipped": skipped, "vwap_checked": vwap_checked,
+                "setups_seen": setups_seen,
+                "note": "Tracked universe only (core + discovery + "
+                        "wide pool + custom), not all 10,414 NSE "
+                        "shares. Skipped checks are counted, never "
+                        "filled with invented numbers."}
+    if coverage_extra:
+        coverage.update(coverage_extra)
+    return {"at": now, "at_ist": _ist_text(now),
+            "capital": capital, "risk_amount": capital * risk_pct / 100,
+            "gates": {"score_min": SCANNER_SCORE_GATE,
+                      "net_rr_min": SCANNER_RR_GATE,
+                      "trigger_near_pct": TRIGGER_NEAR_PCT},
+            "coverage": coverage,
+            "top_gainers": gainers[:10],
+            "unusual_volume": unusual[:10],
+            "breakouts": breakouts[:10],
+            "vwap_hold": vwap_hold[:10],
+            "dip_zone": dip_zone[:10],
+            "alert_candidates": candidates,
+            "orders": "off — scanner only alerts, never places orders"}
+
+
+class ScannerStore:
+    """Alerts + auto paper trades, ek JSON file mein (data dir).
+    Muse endpoint se padhti hai; file bhi wahi sach hai. Dedupe:
+    ek din, ek symbol+engine, ek alert aur ek paper trade."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self._lock = threading.Lock()
+        self.data = {"version": 1, "alerts": [], "paper_trades": [],
+                     "last_scan": None}
+        try:
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                for k in self.data:
+                    if k in loaded:
+                        self.data[k] = loaded[k]
+        except Exception:
+            pass
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, ensure_ascii=False),
+                       encoding="utf-8")
+        tmp.replace(self.path)
+
+    @staticmethod
+    def _day(epoch):
+        return datetime.fromtimestamp(epoch, IST).date().isoformat()
+
+    def add_alert(self, alert, now=None):
+        now = alert.get("at") or now or time.time()
+        key = (self._day(now), alert["symbol"], alert["engine"])
+        with self._lock:
+            for old in self.data["alerts"]:
+                if (self._day(old["at"]), old["symbol"],
+                        old["engine"]) == key:
+                    old["last_seen_at"] = now
+                    old["last_seen_ist"] = _ist_text(now)
+                    old["seen_count"] = old.get("seen_count", 1) + 1
+                    old["price"] = alert["price"]
+                    if alert["kind"] == "gate_pass":
+                        old["kind"] = "gate_pass"
+                    self.save()
+                    return old, False
+            record = dict(alert, id=f"{key[0]}:{key[1]}:{key[2]}",
+                          seen_count=1, last_seen_at=now,
+                          last_seen_ist=_ist_text(now))
+            self.data["alerts"].append(record)
+            self.data["alerts"] = self.data["alerts"][-300:]
+            self.save()
+            return record, True
+
+    def add_paper(self, alert, now=None):
+        """Gate-pass alert par paper trade auto-log, preset levels."""
+        now = alert.get("at") or now or time.time()
+        key = (self._day(now), alert["symbol"], alert["engine"])
+        with self._lock:
+            for old in self.data["paper_trades"]:
+                if (self._day(old["opened_at"]), old["symbol"],
+                        old["engine"]) == key:
+                    return old, False
+            dt = datetime.fromtimestamp(now, IST)
+            if alert["product"] == "intraday":
+                expiry = datetime(dt.year, dt.month, dt.day, 15, 15,
+                                  tzinfo=IST).timestamp()
+                expiry_note = "expires today 3:15 PM IST (square-off)"
+            else:
+                expiry = now + 14 * 86400
+                expiry_note = "expires in about 10 sessions (14 days)"
+            trade = {
+                "id": f"paper:{key[0]}:{key[1]}:{key[2]}",
+                "symbol": alert["symbol"], "engine": alert["engine"],
+                "product": alert["product"], "status": "open",
+                "opened_at": now, "opened_ist": _ist_text(now),
+                "entry": alert["entry"], "stop_loss": alert["stop_loss"],
+                "target1": alert["target1"], "qty": alert["qty"] or 1,
+                "scores": alert["scores"], "net_rr": alert["net_rr"],
+                "risk_amount": alert["risk_amount"],
+                "probability_pct": alert["probability_pct"],
+                "expires_at": expiry, "expiry_note": expiry_note,
+                "paper_only": True,
+                "note": "Auto-logged paper trade — no money, no order."}
+            self.data["paper_trades"].append(trade)
+            self.data["paper_trades"] = self.data["paper_trades"][-500:]
+            self.save()
+            return trade, True
+
+    def update_paper(self, prices, now=None):
+        """prices: {symbol: ltp | {ltp, high, low}}. Target/SL/expired
+        par band karo, P&L charges ke baad. Dono ek saath cross hon
+        toh SL pehle (conservative, note mein saaf)."""
+        now = time.time() if now is None else now
+        closed = []
+        with self._lock:
+            for trade in self.data["paper_trades"]:
+                if trade["status"] != "open":
+                    continue
+                raw = (prices or {}).get(trade["symbol"])
+                if raw is None:
+                    continue
+                if isinstance(raw, dict):
+                    ltp = float(raw.get("ltp") or 0)
+                    high = float(raw.get("high") or ltp)
+                    low = float(raw.get("low") or ltp)
+                else:
+                    ltp = high = low = float(raw)
+                if ltp <= 0:
+                    continue
+                status = exit_price = None
+                if low <= trade["stop_loss"]:
+                    status, exit_price = "hit_stop", trade["stop_loss"]
+                    if high >= trade["target1"]:
+                        trade["ambiguity_note"] = (
+                            "target and stop both crossed since last "
+                            "check — counted as stop first")
+                elif high >= trade["target1"]:
+                    status, exit_price = "hit_target", trade["target1"]
+                elif now >= trade["expires_at"]:
+                    status, exit_price = "expired", ltp
+                if not status:
+                    trade["last_price"] = round(ltp, 2)
+                    trade["last_checked_at"] = now
+                    continue
+                qty = trade["qty"]
+                charges = _analysis.equity_charges(
+                    trade["entry"], exit_price, qty,
+                    trade["product"])["total"]
+                pnl = qty * (exit_price - trade["entry"]) - charges
+                trade.update({
+                    "status": status, "exit_price": round(exit_price, 2),
+                    "closed_at": now, "closed_ist": _ist_text(now),
+                    "charges": round(charges, 2),
+                    "pnl_after_charges": round(pnl, 2),
+                    "r_multiple": round(
+                        pnl / trade["risk_amount"], 2)
+                    if trade["risk_amount"] else None})
+                closed.append(trade)
+            if closed or prices:
+                self.save()
+        return closed
+
+    def scoreboard(self):
+        trades = self.data["paper_trades"]
+        wins = [t for t in trades if t["status"] == "hit_target"]
+        losses = [t for t in trades if t["status"] == "hit_stop"]
+        expired = [t for t in trades if t["status"] == "expired"]
+        closed = wins + losses + expired
+        net = sum(t.get("pnl_after_charges") or 0 for t in closed)
+        rs = [t["r_multiple"] for t in closed
+              if t.get("r_multiple") is not None]
+        decided = len(wins) + len(losses)
+        return {"total": len(trades),
+                "open": len([t for t in trades
+                             if t["status"] == "open"]),
+                "wins": len(wins), "losses": len(losses),
+                "expired": len(expired),
+                "win_rate_pct": round(len(wins) / decided * 100)
+                if decided else None,
+                "net_pnl_after_charges": round(net, 2),
+                "avg_r": round(sum(rs) / len(rs), 2) if rs else None,
+                "note": "Paper trades only, charges included. Small "
+                        "numbers prove nothing — judge after dozens "
+                        "of closed trades."}
+
+    def set_last_scan(self, scan):
+        with self._lock:
+            self.data["last_scan"] = scan
+            self.save()

@@ -195,6 +195,14 @@ class Backend:
             self.cfg.data_dir / "imported.sqlite3")
         self.alert_inbox = intraday_engine.AlertInboxStore(
             self.cfg.data_dir / "alerts.sqlite3")
+        # Round 212: har-minute scanner ke alerts + paper trades.
+        # File data dir mein hai; muse /api/muse-alerts se padhti hai.
+        self.scanner_store = intraday_engine.ScannerStore(
+            self.cfg.data_dir / "muse-alerts.json")
+        self._scanner_lock = threading.Lock()
+        self._scanner_thread = None
+        self._scanner_cursor = 0
+        self._scanner_error = ""
         for sym in self.import_store.status()["symbols"]:
             self.register_symbol(sym)
         self.universe = self.universe_store.load()
@@ -669,7 +677,167 @@ class Backend:
                 "cadence": "poll every 1 second; prices are the last "
                            "Kite tick held in memory",
                 "prices": prices,
+                "alerts": self._alerts_summary(now),
                 "orders": "off — no order can be placed from here"}
+
+    def _alerts_summary(self, now):
+        # Round 212: muse-live ke saath scanner ka saar — poora pack
+        # /api/muse-alerts par hai.
+        store = self.scanner_store
+        today = datetime.fromtimestamp(now, IST).date().isoformat()
+        todays = [a for a in store.data["alerts"]
+                  if datetime.fromtimestamp(a["at"], IST)
+                  .date().isoformat() == today]
+        last = store.data.get("last_scan") or {}
+        return {"endpoint": "/api/muse-alerts",
+                "alerts_today": len(todays),
+                "latest": todays[-1] if todays else None,
+                "last_scan_ist": last.get("at_ist"),
+                "scoreboard": store.scoreboard()}
+
+    # -- round 212: har-minute scanner + trigger alerts ---------------
+    def tracked_symbols(self):
+        pool = universe_engine.pool_symbols(self.universe)
+        custom = list(self.universe.get("custom", {}))
+        # CUPID Vansh ki holding hai — scanner use hamesha dekhe.
+        return list(dict.fromkeys(pool + custom + ["CUPID"]))
+
+    def run_scanner(self, now=None, force=False):
+        """Ek minute ka scan: tracked universe quote (200/chunk),
+        daily bars cache se (miss par seemit fetch, cursor rotation),
+        15m bars sirf top candidates ke. Gate-pass/trigger-near par
+        alert + paper trade auto-log. Coverage sach scan mein hai."""
+        now = time.time() if now is None else now
+        if not force and not in_session(now, self.holiday_dates()):
+            return self.scanner_store.data.get("last_scan")
+        with self._scanner_lock:
+            symbols = self.tracked_symbols()
+            quotes = {}
+            try:
+                quotes = self.quote(symbols)
+            except Exception as exc:
+                self._scanner_error = f"quote failed: {exc}"
+            # daily bars: cache pehle; live mein ek scan mein 30 fetch
+            # tak (Kite historical limit), baaki agle minute cursor se.
+            fetch_budget = 10 ** 9 if self.cfg.mock else 30
+            daily, missing, stale_cached = {}, [], 0
+            for sym in symbols:
+                cached = self.cache.get(sym, "1D")
+                if cached and len(cached) >= 60:
+                    daily[sym] = cached
+                    if now - cached[-1]["time"] > 5 * 86400:
+                        stale_cached += 1
+                else:
+                    missing.append(sym)
+            fetched = 0
+            if missing:
+                start = self._scanner_cursor % len(missing)
+                order = missing[start:] + missing[:start]
+                for sym in order:
+                    if fetched >= fetch_budget:
+                        break
+                    try:
+                        daily[sym] = self._scan_bars(sym)
+                        fetched += 1
+                    except Exception:
+                        pass  # coverage mein skip gina jayega
+                self._scanner_cursor = start + fetched
+            # 15m candidates: bade gainer + volume wale, cap 25
+            def _chg(sym):
+                q = quotes.get(sym) or {}
+                prev = (q.get("ohlc") or {}).get("close") or 0
+                return (q.get("ltp") or 0) / prev - 1 if prev else 0
+            ranked = sorted(symbols, key=lambda s: -abs(_chg(s)))
+            cand15 = ranked[:25]
+            rows = []
+            for sym in symbols:
+                bars15 = None
+                if sym in cand15:
+                    try:
+                        bars15 = self.bars(sym, "15m")
+                    except Exception:
+                        bars15 = None
+                rows.append({"symbol": sym,
+                             "quote": quotes.get(sym) or {},
+                             "daily": daily.get(sym),
+                             "intraday15": bars15})
+            scan = intraday_engine.scan_market(
+                rows, now=now,
+                coverage_extra={
+                    "daily_bars_cached": len(symbols) - len(missing),
+                    "daily_bars_fetched_this_scan": fetched,
+                    "daily_bars_missing": len(missing) - fetched,
+                    "daily_bars_stale_over_5d": stale_cached,
+                    "intraday15_candidates": len(cand15),
+                    "source": "mock test prices" if self.cfg.mock
+                    else "live Kite quote + cached daily bars"})
+            scan["market_open"] = in_session(now, self.holiday_dates())
+            scan["mode"] = self.mode
+            new_alerts, new_paper = [], []
+            for cand in scan.pop("alert_candidates"):
+                record, is_new = self.scanner_store.add_alert(cand, now)
+                if is_new:
+                    new_alerts.append(record)
+                if cand["kind"] == "gate_pass":
+                    trade, made = self.scanner_store.add_paper(cand, now)
+                    if made:
+                        new_paper.append(trade)
+            prices = {s: {"ltp": q.get("ltp"),
+                          "high": (q.get("ohlc") or {}).get("high"),
+                          "low": (q.get("ohlc") or {}).get("low")}
+                      for s, q in quotes.items() if q.get("ltp")}
+            closed = self.scanner_store.update_paper(prices, now)
+            scan["new_alerts"] = new_alerts
+            scan["new_paper_trades"] = new_paper
+            scan["paper_closed_this_scan"] = closed
+            scan["scoreboard"] = self.scanner_store.scoreboard()
+            self.scanner_store.set_last_scan(scan)
+            self._scanner_error = ""
+            return scan
+
+    def muse_alerts(self, now=None):
+        """Muse ke liye poora scanner pack: aakhri scan, alerts,
+        paper trades, scoreboard. Scan purana ho aur market khula
+        ho toh pehle taaza scan chalao."""
+        now = time.time() if now is None else now
+        last = self.scanner_store.data.get("last_scan")
+        if in_session(now, self.holiday_dates()) and (
+                not last or now - last.get("at", 0) > 70):
+            try:
+                last = self.run_scanner(now=now)
+            except Exception as exc:
+                self._scanner_error = str(exc)
+        store = self.scanner_store
+        return {"mode": self.mode, "connected": self.connected,
+                "market_open": in_session(now, self.holiday_dates()),
+                "time_ist": datetime.fromtimestamp(now, IST).isoformat(),
+                "scanner": last,
+                "scanner_error": self._scanner_error,
+                "alerts": store.data["alerts"][-50:],
+                "paper_trades": store.data["paper_trades"][-50:],
+                "scoreboard": store.scoreboard(),
+                "orders": "off — alerts and paper trades only, "
+                          "no order can be placed from here"}
+
+    def start_scanner(self):
+        """Background thread: market khula ho toh har 60 second scan.
+        Ek scan fail ho toh agla minute phir — program kabhi na mare."""
+        if self._scanner_thread and self._scanner_thread.is_alive():
+            return False
+
+        def loop():
+            while not self._stop.wait(60):
+                try:
+                    if in_session(time.time(), self.holiday_dates()) \
+                            and (self.cfg.mock or self.connected):
+                        self.run_scanner()
+                except Exception as exc:
+                    self._scanner_error = str(exc)
+
+        self._scanner_thread = threading.Thread(
+            target=loop, daemon=True, name="tb-scanner")
+        self._scanner_thread.start()
+        return True
 
     def quote(self, symbols: list[str]) -> dict:
         symbols = [s for s in symbols if self.ensure_symbol(s)]
@@ -1562,6 +1730,8 @@ def make_handler(backend: Backend):
                     syms = [x for x in (qs.get("symbols") or [""])[0]
                             .upper().split(",") if x]
                     return self._json(backend.muse_live(syms or None))
+                if path == "/api/muse-alerts":
+                    return self._json(backend.muse_alerts())
                 if path == "/api/bars":
                     sym = (qs.get("symbol") or [""])[0].upper()
                     tf = (qs.get("tf") or ["1D"])[0]
@@ -2081,6 +2251,10 @@ def _serve():
     print("Open the address above in your browser. No orders can be placed from here.")
     print("Updates: TradeBrain checks for a newer version by itself "
           "when the page opens and every 5 minutes — no zip, ever.")
+    # Round 212: har-minute scanner (market khula ho tab).
+    backend.start_scanner()
+    print("Scanner: every minute while the market is open — muse "
+          "reads alerts at /api/muse-alerts. Paper trades only.")
     global _self_restart
     _self_restart = _make_self_restart(server)
     updater_engine.start_periodic(
