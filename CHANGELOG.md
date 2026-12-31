@@ -1,3 +1,14 @@
+## 2026.12.28-monday218 — update par terminal band nahi hoga (31 Dec 2026)
+Master prompt pehle (qa-round218-2026-12-31/MASTER-PROMPT-218.md).
+Vansh report: monday217 update aate hi terminal khud band ho gaya.
+Jad: supervisor naya child ek koshish mein mare (port bind/startup
+crash) toh khud bhi band ho jata tha; port bind ek hi try tha;
+start.ps1 mein loop nahi tha; page restart ke baad khud wapas nahi
+aata tha. Fix: supervisor crash par 10 koshish tak khud phir chalata
+hai (window band nahi), port bind 15s retry, ps1 loop, restart banner
+par page backend wapas aate hi khud reload. Bat files jaan-bujh kar
+nahi badli — chalti .bat badalna Windows cmd offset bigaad sakta hai.
+
 ## 2026.12.28-monday217 — watchlist bucket naam se match (31 Dec 2026)
 Master prompt pehle (qa-round217-2026-12-31/MASTER-PROMPT-217.md).
 Best risers rotation score se banta tha, girne wala bhi aa sakta

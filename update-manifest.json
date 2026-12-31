@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday217",
-  "backend_version": "2026.12.28-monday217",
+  "version": "2026.12.28-monday218",
+  "backend_version": "2026.12.28-monday218",
   "files": [
     {
       "path": "index.html",
-      "size": 1809496,
-      "sha256": "c2c995ec1ce36e822ecb38ecb84c613e4da041bf822191f35aaf70a5331cb9b9"
+      "size": 1810287,
+      "sha256": "2a118f768c7ff8428d4455894b9c682af9f152ac2fdbc049d4bf356d9b6cc6e9"
     },
     {
       "path": "app-src.html",
-      "size": 1645978,
-      "sha256": "4e4e5f1c41c4ba82ff6c7b296c52bb899364ab31da26cd27f0cb9283ac243ea8"
+      "size": 1646769,
+      "sha256": "6948dea612450ae0c5659e70c32088203c43b2f9e0d305b1ae96ff70f4ace529"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 110734,
-      "sha256": "8a576f92d8e941650324715594b80b0d6f4c5aaaa80a3e1f32e9607d737db6fa"
+      "size": 113038,
+      "sha256": "6c99e4220c0b0cf7ffd0cad21ffef242730cc40cd4418605619a19198c35c28b"
     },
     {
       "path": "backend/core.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33575,
-      "sha256": "c88bfcc8397a70b91fa0821f729cb69bca90f993df2b76093d4a812d06ea14d8"
+      "sha256": "1c13720554dcc2be57c6aceb62180c7f1ea27a9aed4d3066e8d62aa65a69494c"
     },
     {
       "path": "backend/start.bat",
@@ -80,10 +80,10 @@
     },
     {
       "path": "backend/start.ps1",
-      "size": 354,
-      "sha256": "5a2308d63dea9dba837d190d9b18a26dcd758090338f64a17a582eaed2bbc9cc"
+      "size": 798,
+      "sha256": "c97bdb6465882c523fb9589c765c27408544f1b6f3877d46b963f6cf0e4ace58"
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "496d94de569ea6d0086d89abc9b9756140e2c4caa92cf7cc7022ea6da20914811b882d3153ed5c680b839d4d7f8163065a13c8387d625008c1f8bc7861cfc40a"
+  "signature": "76a9885770cf2efad0559f65b16db708c5d0b6e1baf359f7c286997dc5414aba2a13a059e26694e9f6e4c544cf0ba4a7e9bab248ee6658bfd8f56b7c3d2df504"
 }
