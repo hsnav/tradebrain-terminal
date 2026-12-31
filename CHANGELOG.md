@@ -1,3 +1,14 @@
+## 2026.12.28-monday222 — scanner paper trades UI (31 Dec 2026)
+Master prompt pehle (qa-round222-2026-12-31/MASTER-PROMPT-222.md).
+Jad: round 212 backend scanner paper trades auto-log karta tha aur
+/api/muse-alerts paper_trades + scoreboard deta tha, par UI use
+padhti hi nahi thi — Practice book sirf browser local paper trades
+dikhata tha, isliye scanner paper trades kabhi dikhe nahi. Fix:
+Practice book ke sabse upar "Scanner paper trades — auto" section,
+scoreboard upar, khule/band alag table, har trade symbol/entry/SL/
+target/qty/price now/status/P&L charges ke baad, asal backend data,
+backend na mile toh imaandaar message nakli number nahi.
+
 ## 2026.12.28-monday221 — header profile avatar kinare se andar (31 Dec 2026)
 Master prompt pehle (qa-round221-2026-12-31/MASTER-PROMPT-221.md).
 Vansh report: upar header line mein last profile wala right side

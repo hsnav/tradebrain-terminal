@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday221";
+  var PAGE_VERSION = "2026.12.28-monday222";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday221</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday222</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -11206,6 +11206,85 @@ function musePaperHtml(){
   </div>`;
 }
 
+
+/* Round 222: scanner paper trades UI. Round 212 ka backend har
+   minute gate-pass par paper trade auto-log karta tha aur
+   /api/muse-alerts paper_trades + scoreboard deta tha, par UI
+   use kahin padhti hi nahi thi — Practice book sirf browser ke
+   local musePaper/state.paper dikhata tha. Isliye scanner ke
+   paper trades kabhi dikhe hi nahi. Ab asal backend data se
+   saaf section Practice book ke sabse upar. */
+async function loadScannerPaper(){
+  const host=$("#scannerPaperHost");if(!host)return;
+  try{
+    const d=await backendFetch("/api/muse-alerts",{timeout:12000});
+    host.innerHTML=scannerPaperHtml(d);
+  }catch(e){
+    host.innerHTML=`<div class="card" style="margin-bottom:12px">
+      <h3>Scanner paper trades — auto</h3>
+      <p class="muted" style="font-size:12px">Laptop program se
+      scanner paper trades nahi mile (${esc(e.message||"not reachable")}).
+      Bat chalu aur login ho toh yahan asal scoreboard aur har
+      auto paper trade dikhega. Nakli number nahi dikhaya jata.</p>
+      <div class="btnRow"><button class="btn" id="scannerPaperRefresh">Phir dekho</button></div></div>`;
+  }
+  const rb=$("#scannerPaperRefresh");
+  if(rb)rb.onclick=()=>{host.innerHTML=scannerPaperLoading();loadScannerPaper()};
+}
+function scannerPaperLoading(){
+  return `<div class="card" style="margin-bottom:12px">
+   <h3>Scanner paper trades — auto</h3>
+   <p class="muted" style="font-size:12px">Laptop program se asal
+   scanner paper trades la raha hoon…</p></div>`;
+}
+function scannerPaperHtml(d){
+  const trades=Array.isArray(d.paper_trades)?d.paper_trades:[];
+  const sb=d.scoreboard||{};
+  const open=trades.filter(t=>t.status==="open");
+  const closed=trades.filter(t=>t.status!=="open");
+  const statusName={open:"Open",hit_target:"Target hit",
+    hit_stop:"Stop-loss hit",expired:"Expired"};
+  const row=t=>{
+    const isOpen=t.status==="open";
+    const now=isOpen?(t.last_price??(()=>{try{return currentPrice(t.symbol)}catch(e){return t.entry}})())
+                    :(t.exit_price??t.last_price??t.entry);
+    const pnl=isOpen
+      ?(now-t.entry)*t.qty-equityCharges(t.entry,now,t.qty,
+          t.product==="intraday"?"intraday":"delivery").total
+      :(t.pnl_after_charges??0);
+    return `<tr><td><b>${esc(t.symbol)}</b><div style="font-size:10px;color:var(--faint)">${esc(t.engine||"")} · ${esc(t.product||"")} · ${esc(t.opened_ist||"")}</div></td>
+    <td>₹${fmt(t.entry)}</td><td class="down">₹${fmt(t.stop_loss)}</td>
+    <td class="up">₹${fmt(t.target1)}</td><td>${t.qty}</td>
+    <td>₹${fmt(now)}</td>
+    <td>${esc(statusName[t.status]||t.status)}${t.closed_ist?`<div style="font-size:10px;color:var(--faint)">${esc(t.closed_ist)}</div>`:""}</td>
+    <td class="${pnl>0?"up":pnl<0?"down":""}">${signedInr(pnl,2)}<div style="font-size:10px;color:var(--faint)">${isOpen?"if closed now, after charges":"after charges"}</div></td></tr>`};
+  const table=(title,rows,empty)=>`<h4 style="margin:12px 0 6px">${title} (${rows.length})</h4>`+
+    (rows.length?`<div class="tableScroll"><table><thead><tr>
+      <th>Share</th><th>Entry</th><th>Stop-loss</th><th>Target</th>
+      <th>Qty</th><th>Price now</th><th>Status</th><th>P&amp;L</th>
+      </tr></thead><tbody>${rows.map(row).join("")}</tbody></table></div>`
+      :`<p class="muted" style="font-size:12px">${empty}</p>`);
+  return `<div class="card" style="margin-bottom:12px">
+   <h3>Scanner paper trades — auto</h3>
+   <p class="muted" style="font-size:12px">Har minute scanner gate
+   pass (score 60+, gain vs risk 1.8+ charges ke baad) par paper
+   trade khud log karta hai — <b>paper only, no money, no order
+   ever</b>. Ye asal data laptop program se aaya hai.</p>
+   <div class="statGrid">
+     <div class="stat"><div class="k">Total paper trades</div><div class="v">${sb.total??trades.length}</div></div>
+     <div class="stat"><div class="k">Open</div><div class="v">${sb.open??open.length}</div></div>
+     <div class="stat"><div class="k">Wins / losses / expired</div><div class="v">${sb.wins??0} / ${sb.losses??0} / ${sb.expired??0}</div></div>
+     <div class="stat"><div class="k">Win rate</div><div class="v">${sb.win_rate_pct==null?"—":sb.win_rate_pct+"%"}</div></div>
+     <div class="stat"><div class="k">Net P&amp;L after charges</div><div class="v ${(sb.net_pnl_after_charges||0)>0?"up":(sb.net_pnl_after_charges||0)<0?"down":""}">${signedInr(sb.net_pnl_after_charges||0,2)}</div></div>
+     <div class="stat"><div class="k">Average R</div><div class="v">${sb.avg_r==null?"—":sb.avg_r}</div></div>
+   </div>
+   <p class="muted" style="font-size:11px">${esc(sb.note||"Paper trades only, charges included.")}</p>
+   ${table("Khule paper trades",open,"Abhi koi scanner paper trade khula nahi hai. Gate pass hote hi yahan apne aap aayega.")}
+   ${table("Band paper trades",closed,"Abhi koi scanner paper trade band nahi hua hai.")}
+   <div class="btnRow"><button class="btn" id="scannerPaperRefresh">Taaza data lao</button></div>
+  </div>`;
+}
+
 function renderPaper(full){
   if(!full&&activeTab!=="paper")return;
   musePaperTake(false);
@@ -11224,6 +11303,7 @@ function renderPaper(full){
      <h3 style="margin:0">Practice book</h3>
      <span class="muted" style="font-size:12px">At most 2 practice trades open · ULTRACEMCO is watch-only (too costly) · profit/loss follows the prices shown.</span>
    </div>
+   <div id="scannerPaperHost">${scannerPaperLoading()}</div>
    ${musePaperHtml()}
    <div class="panelGrid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-bottom:12px">
      <div class="card"><h3>Today’s safety limit</h3>
@@ -11305,6 +11385,7 @@ function renderPaper(full){
      const best=p.best??p.entry;
      if(dir>0?now>best:now<best){p.best=now;dirty=true}});
    if(dirty)store.set("paper",state.paper)}
+  loadScannerPaper();
   {const tb=$("#musePaperTake");if(tb)tb.onclick=()=>{const t=musePaperTake(true);
      if(!t.length)toast("No paper trade today — no share scored 55 or more with a size that fits. No pick is invented.");
      renderPaper(true)}}
@@ -13788,8 +13869,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday221";
-/* TB-BACKEND:2026.12.28-monday221 */
+const TB_VERSION="2026.12.28-monday222";
+/* TB-BACKEND:2026.12.28-monday222 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18902,7 +18983,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday221</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday222</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
