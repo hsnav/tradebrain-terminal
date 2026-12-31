@@ -1,3 +1,19 @@
+## 2026.12.28-monday228 — paper trade galti sudhaar (31 Dec 2026)
+Master prompt pehle (qa-round228-2026-12-31/MASTER-PROMPT-228.md).
+Vansh order: galti kahan hui, kya galat analysis kiya, sab dekh
+aur sudhaar. Data: 37 paper trade, 0 jeet, 7 haar, -₹655.61.
+Jad: (1) din ka low (entry se pehle ki keemat) par trade band —
+6/7 haar khulne ke usi second stoploss-hit, keemat wahan gayi hi
+nahi thi; ab sirf asal LTP cross, khulne wale scan mein band nahi.
+(2) QUADFUTURE do engine se duplicate — dedupe ab symbol par,
+khula symbol dobara nahi. (3) Ek din 37 trade, kul risk ₹3,382,
+capital chahiye tha ₹88,990 (hai ₹10,000) — roz max 3 naye, khule
+max 5. (4) Forming daily candle par signal (EMA-PB 31) — signal
+ab band candle par, fill asal keemat par, 1% se zyada bhaaga toh
+entry miss. (5) Score gate 60 dheela — ab setup >=75 + swing >=65.
+(6) Chase guard: din mein +4% (delivery) / +6% (intraday) se
+zyada bhaaga share gate-pass nahi. RR 1.8 waisa hi.
+
 ## 2026.12.28-monday226 — paper trade watchlist (31 Dec 2026)
 Master prompt pehle (qa-round226-2026-12-31/MASTER-PROMPT-226.md).
 Vansh order: paper trade wale shares roz watchlist mein, add/remove

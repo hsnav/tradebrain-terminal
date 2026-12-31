@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday226",
-  "backend_version": "2026.12.28-monday226",
+  "version": "2026.12.28-monday228",
+  "backend_version": "2026.12.28-monday228",
   "files": [
     {
       "path": "index.html",
       "size": 1832956,
-      "sha256": "1a8e1cf1e4dae7b9c86797bcaafaf6554f5bf18922c50a5bbb56af5adbe09c33"
+      "sha256": "e40012a744bd17ffdc3b2587463777a0d430b9f84e97731953c7aad75201383b"
     },
     {
       "path": "app-src.html",
       "size": 1669438,
-      "sha256": "1f423d70bade9a6d4fadf352d9ed02f53c20f13ae62d31e99782dd01b5406b56"
+      "sha256": "8005e50194a6683240096489c9894a82640dd8585c8b2006d93a9ff9b641d104"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 115674,
-      "sha256": "b5cbcd5e197c9b28e864d4332eba7d9d0e420ebac96c0c2b40a5b95fe48dbff8"
+      "size": 115733,
+      "sha256": "4c925029b9f41d6c1ea42b842367a93977be8538217e600f21a47734185c2d66"
     },
     {
       "path": "backend/core.py",
@@ -60,8 +60,8 @@
     },
     {
       "path": "backend/intraday.py",
-      "size": 78821,
-      "sha256": "3bcab441dd75c77731e0e38d5512e78bc69ec3336e7affda2cc226aa17dd190a"
+      "size": 83834,
+      "sha256": "dc22f67097ce0ebd9e8ec345eefe6db01959cd31d2bb141735499af5281ffaf4"
     },
     {
       "path": "backend/indicators.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33565,
-      "sha256": "958ebf931d8ab8abf00b9bc6968fe4fa6b3ab82c9c037e6332c61207f130a170"
+      "sha256": "5dd9fdae3b34b97bf607c9f00a446bd2d6deedb352efa0dd31d23ab5c72ca380"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "a04ff29e9a67e2187bfbac2748e485cb5ee1f05f1cced02bc950087f7600e5ef4c50c9f1255866298fdf65285bd35b7f4ea12de4a6947f00683143c5f14fd002"
+  "signature": "030f0a69355771cd5658eca68c5d27633c0c8a3d2856d58d2850e55c2def3c3c73558d3412fcaf7c7c9ac434a55e5065f404a7922dc590b9c732625fceccdf0e"
 }
