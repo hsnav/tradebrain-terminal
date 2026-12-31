@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday220";
+  var PAGE_VERSION = "2026.12.28-monday221";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday220</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday221</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -13781,8 +13781,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday220";
-/* TB-BACKEND:2026.12.28-monday220 */
+const TB_VERSION="2026.12.28-monday221";
+/* TB-BACKEND:2026.12.28-monday221 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18895,7 +18895,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday220</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday221</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24236,6 +24236,67 @@ body:has(#planner.open) #tbVersionMark{display:block!important;opacity:.95!impor
 #chartWrap{min-height:340px}
 @media(max-width:900px){#chartWrap{min-height:300px}
   .crOne{gap:10px;font-size:11.5px}}
+</style>
+<style>
+/* Round 221: header profile avatar right kinare mein ghusa/kata
+   (Vansh 31 Dec 11:09 IST). Jad: header ke lagbhag saare hisse
+   flex:none the, kul chaudaai viewport se zyada hote hi aakhri
+   cheez (avatar, usse pehle bell) kinare se bahar dhakel jati thi,
+   overflow:hidden use kaat deta tha. Probe: 1440 par avatar
+   right=1660, 390 par right=634. Ab jagah kam pade toh pehle
+   kam-zaroori hisse shed/shrink hote hain; avatar aur bell
+   hamesha poore andar, right padding ke saath. */
+header{padding-right:16px}
+#avatarBtn{flex:none!important;margin-left:2px}
+#bellBtn{flex:none!important}
+header .idxStrip{flex:0 1 auto;min-width:0;overflow:hidden}
+#kiteNav{flex:0 1 auto;min-width:0;overflow:hidden}
+header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis}
+@media(max-width:1700px){
+  .kxCentre{display:none!important}
+  header{gap:10px}
+}
+@media(max-width:1400px){
+  #tbHelpBtn{display:none!important}
+  #kiteNav button{padding:10px 7px;font-size:13px}
+}
+@media(max-width:1280px){
+  header .kxChg{display:none!important}
+  header{gap:8px;padding-left:14px}
+}
+@media(max-width:1150px){
+  #kiteNav button{padding:10px 5px;font-size:12.5px}
+  header #livePill{max-width:150px}
+}
+@media(max-width:1100px){
+  #tbMkt{display:none!important}
+}
+@media(max-width:900px){
+  header{padding:0 10px;gap:8px}
+  #tbMkt{display:none!important}
+  header .kxChg{display:none!important}
+  header #livePill{max-width:150px}
+}
+@media(max-width:560px){
+  header #livePill{max-width:92px;padding:6px 8px}
+  header .idxStrip{gap:5px;flex:none}
+  .kxIdx{font-size:11px;letter-spacing:-.02em}
+}
+@media(max-width:420px){
+  header{gap:6px;padding:0 8px}
+  header #livePill{max-width:76px;font-size:9.5px}
+  .kxIdx{font-size:10.5px}
+}
+@media(max-width:370px){
+  header #livePill{max-width:62px}
+  .kxIdx{font-size:10px}
+}
+@media(max-width:340px){
+  header{gap:5px}
+  header #livePill{max-width:48px;padding:6px 6px}
+  .kxIdx{font-size:9.5px}
+}
 </style>
 </body>
 </html>

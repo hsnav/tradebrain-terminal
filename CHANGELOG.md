@@ -1,3 +1,15 @@
+## 2026.12.28-monday221 — header profile avatar kinare se andar (31 Dec 2026)
+Master prompt pehle (qa-round221-2026-12-31/MASTER-PROMPT-221.md).
+Vansh report: upar header line mein last profile wala right side
+mein ghus gaya. Jad: header ke lagbhag saare hisse flex:none the,
+kul chaudaai viewport se zyada hote hi avatar (aur bell) kinare se
+bahar dhakel kar kat jate the — probe mein 1440 par avatar
+right=1660, 390 phone par right=634. Fix: jagah kam pade toh pehle
+kxCentre (Go to/Apps), Help, index change-text, market chip shed
+hote hain, nav/pill shrink hote hain; avatar aur bell hamesha
+poore andar right padding ke saath. BANKNIFTY nahi chhupta.
+Headless 12 widths (1920-320) 61/61 pass, overlap 0.
+
 ## 2026.12.28-monday220 — update par terminal band, asal jad (31 Dec 2026)
 Master prompt pehle (qa-round220-2026-12-31/MASTER-PROMPT-220.md).
 Vansh report: monday219 update par terminal phir band, monday218
