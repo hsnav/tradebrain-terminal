@@ -1,3 +1,13 @@
+## 2026.12.28-monday217 — watchlist bucket naam se match (31 Dec 2026)
+Master prompt pehle (qa-round217-2026-12-31/MASTER-PROMPT-217.md).
+Best risers rotation score se banta tha, girne wala bhi aa sakta
+tha. Ab Best risers = aaj upar, liquid, 12% se zyada nahi, change%
+order, taaze daam par dobara banta hai; Ready to check = sirf gate
+pass charges ke baad net RR>=1.8; Rising well = trend + 20-din
+upar; Waiting for a dip = dip level ke 1-6% upar, level row mein.
+Dead/illiquid har bucket se bahar, rule screen par. Headless
+desktop+phone 26/26 pass.
+
 ## 2026.12.28-monday216 — chart bada, analysis ek line (30 Dec 2026)
 Master prompt pehle (qa-round216-2026-12-30/MASTER-PROMPT-216.md).
 Vansh 23:16 IST: graph chhota, upar analysis panel phir aa gaya.

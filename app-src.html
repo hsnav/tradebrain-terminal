@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday216";
+  var PAGE_VERSION = "2026.12.28-monday217";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday216</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday217</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -8604,25 +8604,46 @@ function wlAllSymbols(){
   const custom=universeState().custom||[];
   return[...new Set([...core,...pool,...custom,...Object.keys(imported)])];
 }
+/* Round 217 bucket rules — naam bucket se match kare:
+   Best risers = aaj upar, liquid, chase nahi; Ready = gate pass
+   charges ke baad; Rising well = trend + 20-din upar; Waiting
+   for a dip = dip level ke upar khada, level row mein dikhta hai.
+   Dead (kam bars / illiquid / Rs20 se neeche) har bucket se bahar. */
+const WL_BUCKET_RULES={
+  wl1:"Rule: up today, easy to buy and sell, not risen over 12% — rebuilt on fresh prices, a falling share never stays here.",
+  wl2:"Rule: only shares passing every check with gain at least 1.8x risk after charges. Empty means none pass right now.",
+  wl3:"Rule: strong trend, up over 20 days, speed meter 50-70, not falling hard today.",
+  wl4:"Rule: strong trend standing 1-6% above its dip level (20-day average) — the dip price is shown on each row."};
+let wlDipLevels={};
 function wlLists(){
   const all=wlAllSymbols();
   all.forEach(s=>wlRegister(s));
-  let high=all.slice(0,30);
-  try{high=wlRotation().ranked.slice(0,36).map(r=>r.sym)
-    .sort((a,b)=>analyseSymbol(b).score-analyseSymbol(a).score).slice(0,30)}catch(e){}
-  const rows=all.map(sym=>({sym,a:analyseSymbol(sym)}));
-  const ready=rows.filter(r=>r.a.score>=55&&(r.a.setup||r.a.parts.trend>=18))
+  const rows=all.map(sym=>{
+    const bars=DataAdapter.getBars(sym,"1D")||[];
+    const a=analyseSymbol(sym);
+    const avgVal=bars.length?bars.slice(-20)
+      .reduce((x,b)=>x+(b.close||0)*(b.volume||0),0)/Math.min(20,bars.length):0;
+    const closes=bars.map(b=>b.close);
+    const e20=closes.length?emaVals(closes,20)[closes.length-1]:null;
+    const ret20=bars.length>20?(closes.at(-1)/closes.at(-21)-1)*100:null;
+    const liquid=bars.length>=30&&avgVal>=1e7&&a.last.close>=20;
+    return{sym,a,bars,avgVal,e20,ret20,liquid,
+      dist:e20?(a.last.close/e20-1)*100:99};
+  }).filter(r=>r.liquid);
+  const high=rows.filter(r=>r.a.changePct>0&&r.a.changePct<=12)
+    .sort((x,y)=>y.a.changePct-x.a.changePct).slice(0,25).map(r=>r.sym);
+  const ready=rows.filter(r=>{
+      try{const g=unifiedGate(r.sym,r.a);
+        return g.pass&&g.netRR>=1.8-1e-9}catch(e){return false}})
     .sort((x,y)=>y.a.score-x.a.score).slice(0,25).map(r=>r.sym);
-  const momentum=rows.filter(r=>r.a.parts.trend>=18&&r.a.rsi>=50&&r.a.rsi<=70)
+  const momentum=rows.filter(r=>r.a.parts.trend>=18&&r.a.rsi>=50&&r.a.rsi<=70
+      &&r.ret20!==null&&r.ret20>0&&r.a.changePct>=-1)
     .sort((x,y)=>y.a.score-x.a.score).slice(0,25).map(r=>r.sym);
-  const pullback=rows.map(r=>{
-      const bars=DataAdapter.getBars(r.sym,"1D");
-      const closes=bars.map(b=>b.close);
-      const e20=emaVals(closes,20)[closes.length-1];
-      const dist=e20?(r.a.last.close/e20-1)*100:99;
-      return{...r,dist};
-    }).filter(r=>r.a.parts.trend>=12&&r.dist>=-1&&r.dist<=3.5)
-    .sort((x,y)=>Math.abs(x.dist)-Math.abs(y.dist)).slice(0,25).map(r=>r.sym);
+  const pullRows=rows.filter(r=>r.a.parts.trend>=18&&r.a.rsi<=72
+      &&r.dist>=1&&r.dist<=6)
+    .sort((x,y)=>x.dist-y.dist).slice(0,25);
+  wlDipLevels={};pullRows.forEach(r=>{wlDipLevels[r.sym]=r.e20});
+  const pullback=pullRows.map(r=>r.sym);
   const user=wlUserLists();
   return{wl1:high,wl2:ready,wl3:momentum,wl4:pullback,
     wl5:user.wl5||[],wl6:user.wl6||[],wl7:user.wl7||[],wl8:user.wl8||[]};
@@ -13706,8 +13727,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday216";
-/* TB-BACKEND:2026.12.28-monday216 */
+const TB_VERSION="2026.12.28-monday217";
+/* TB-BACKEND:2026.12.28-monday217 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15965,7 +15986,7 @@ renderWatchlist=function(){
   if(kxFlagFilter&&!flagCounts[kxFlagFilter])kxFlagFilter="";
   const shownRows=kxFlagFilter?rows.filter(r=>flagTags[r.sym]===kxFlagFilter):rows;
   const userList=["wl5","wl6","wl7","wl8"].includes(tab);
-  box.innerHTML=`<div class="kxGroupHead"><span>Shares in this list <small>(${syms.length})</small></span>
+  box.innerHTML=(WL_BUCKET_RULES[tab]?`<div class="kxBucketRule" style="padding:6px 10px;font-size:11px;line-height:1.45;color:var(--muted,#888)">${esc(WL_BUCKET_RULES[tab])}</div>`:"")+`<div class="kxGroupHead"><span>Shares in this list <small>(${syms.length})</small></span>
     <span class="kxGhIcons"><button id="kxGhSort" title="Sort: ${{manual:"your list order",score:"score, high to low",change:"change today, high to low",price:"price, high to low",symbol:"name A–Z"}[kxSort]||kxSort}">⇅</button>
     ${userList?`<button id="kxGhRename" title="Rename ${esc(names[tab])}">✎</button>`:""}
     <button id="kxGhMenu" title="List options">⋮</button></span></div>
@@ -15977,7 +15998,7 @@ renderWatchlist=function(){
      const chg=chgOf(a),up=a.changePct>=0;
      return`<div class="wrowWrap"><button class="wrow ${sym===state.symbol?"active":""}" data-sym="${esc(sym)}"
        title="${esc(META[sym].name)} · ${esc(META[sym].sector)} · our score ${a.score} · ${modeLabel()} prices · being in a list does not mean buy it">
-       <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small><span class="kxCoName">${esc(META[sym].name)}</span>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
+       <span class="wsym ${up?"up":"down"}">${flagTags[sym]?`<span class="kxFlagDot" title="${flagTags[sym]} flag" style="background:${(TB_FLAGS.find(([k])=>k===flagTags[sym])||[])[1]||"#999"}"></span>`:""}${sym}<small>NSE</small>${tab==="wl4"&&wlDipLevels[sym]?`<span class="kxDipLvl" style="display:block;color:var(--kx-grey,#888);font-size:11px;font-weight:400;white-space:nowrap">dip near ₹${fmt(wlDipLevels[sym])}</span>`:""}<span class="kxCoName">${esc(META[sym].name)}</span>${pinned?'<span title="Pinned to top" style="color:#f6461a;font-weight:700;font-size:9px;margin-left:4px">PIN</span>':""}</span>
        <span class="kxWchg">${chg>0?"+":chg<0?"−":""}${fmt(Math.abs(chg))}</span>
        <span class="kxWpct">${chg>0?"+":chg<0?"−":""}${Math.abs(a.changePct).toFixed(2)}%</span>
        <span class="kxWarrow ${up?"up":"down"}">${up?"⌃":"⌄"}</span>
@@ -15986,13 +16007,14 @@ renderWatchlist=function(){
       </div>`}).join("")
      :rows.length?`<div class="kxWlEmpty"><b>No ${kxFlagFilter}-flagged shares here</b>
        Tap All above to see the full list.</div>`
-     :`<div class="kxWlEmpty"><b>${userList?"This list is empty":"No shares in this list"}</b>
-       Search above and tap + to add a share. Being in a list alone does not mean buy it — the checks still decide.</div>`}
+     :`<div class="kxWlEmpty"><b>${userList?"This list is empty":"No share matches this list's rule right now"}</b>
+       ${userList?"Search above and tap + to add a share.":"The rule above is the filter — an empty list is the honest answer, not a loading error."} Being in a list alone does not mean buy it — the checks still decide.</div>`}
    </div>`;
   /* Round 175: kx watchlist quote maangti hi nahi thi (purani
      renderWatchlist maangti thi, override mein gir gaya) — rates
      connect ke samay par atke rehte the. 60s se purane taaza. */
-  if(state.dataSource==="live")ensureLiveQuotes(syms);
+  if(state.dataSource==="live")ensureLiveQuotes(
+    ["wl1","wl2","wl3","wl4"].includes(tab)?wlAllSymbols():syms);
   box.querySelectorAll(".wrow").forEach(r=>r.addEventListener("click",()=>{
     loadSymbol(r.dataset.sym);if(innerWidth<=900)watch.classList.remove("sheetOpen")}));
   box.querySelectorAll("[data-flag-filter]").forEach(b=>b.addEventListener("click",()=>{
@@ -18819,7 +18841,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday216</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday217</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
