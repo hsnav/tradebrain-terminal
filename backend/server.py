@@ -2152,9 +2152,12 @@ def _supervise() -> int:
     import signal
     import subprocess
     import sys
-    child_ref = {}
+    child_ref = {"stopping": False}
 
     def _stop_child(_sig, _frame):
+        # Round 218: supervisor ko band karne ka signal aaye toh child
+        # ka marna crash nahi hai — wapas mat kholo.
+        child_ref["stopping"] = True
         child = child_ref.get("child")
         if child is not None and child.poll() is None:
             child.terminate()
@@ -2162,12 +2165,29 @@ def _supervise() -> int:
         signal.signal(signal.SIGTERM, _stop_child)
     except Exception:
         pass
+    # Round 218: update ke baad naya child ek hi koshish mein mare
+    # (port abhi chhoota nahi, startup crash) toh supervisor bhi
+    # band ho jata tha aur terminal khud band ho gaya lagta tha.
+    # Ab crash par supervisor khud phir chalata hai — window band
+    # nahi hogi. Child 60s+ chala ho toh ginati reset (asal crash
+    # baad mein aaye toh use bhi poori koshish milein).
+    crashes = 0
     while True:
         env = dict(os.environ, TB_SUPERVISED="1")
         env.pop("TB_UPDATE_RESTARTED", None)
-        child = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve())],
-            env=env, cwd=str(APP_ROOT))
+        started = time.time()
+        try:
+            child = subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve())],
+                env=env, cwd=str(APP_ROOT))
+        except Exception as exc:
+            crashes += 1
+            print(f"TradeBrain could not start ({exc}). Trying "
+                  f"again in 2 seconds ({crashes}/10)...", flush=True)
+            if crashes >= 10:
+                return 1
+            time.sleep(2)
+            continue
         child_ref["child"] = child
         try:
             code = child.wait()
@@ -2178,10 +2198,28 @@ def _supervise() -> int:
             except Exception:
                 child.kill()
             return 0
-        if code != RESTART_EXIT_CODE:
+        if child_ref.get("stopping"):
+            return 0
+        if code == RESTART_EXIT_CODE:
+            crashes = 0
+            print("TradeBrain is restarting itself with the new "
+                  "version...", flush=True)
+            continue
+        if code == 0:
+            return 0
+        if time.time() - started > 60:
+            crashes = 0
+        crashes += 1
+        if crashes >= 10:
+            print("TradeBrain stopped after 10 failed starts. "
+                  "Close this window and run the bat again — "
+                  "tell muse if it keeps happening.", flush=True)
             return code
-        print("TradeBrain is restarting itself with the new "
-              "version...", flush=True)
+        print(f"TradeBrain stopped unexpectedly (code {code}). "
+              f"Starting it again by itself in 2 seconds "
+              f"({crashes}/10) — do not close this window.",
+              flush=True)
+        time.sleep(2)
 
 
 def main():
@@ -2227,8 +2265,24 @@ def _serve():
     backend = Backend(cfg)
     if cfg.mock:
         backend.start_mock()
-    server = QuietThreadingHTTPServer(("127.0.0.1", cfg.port),
-                                      make_handler(backend))
+    # Round 218: update restart mein purana child band hote hi naya
+    # bind kare toh purana socket chhootne se pehle "address already
+    # in use" par mar sakta tha. 15 second tak koshish karo.
+    server = None
+    for _attempt in range(30):
+        try:
+            server = QuietThreadingHTTPServer(("127.0.0.1", cfg.port),
+                                              make_handler(backend))
+            break
+        except OSError:
+            if _attempt == 0:
+                print("Waiting for the old TradeBrain to release "
+                      "the port...", flush=True)
+            time.sleep(0.5)
+    if server is None:
+        raise SystemExit(
+            f"Port {cfg.port} is busy — another TradeBrain may "
+            "already be running. Close it and run the bat again.")
     prices = ("test prices (not real)" if backend.mode == "mock"
               else "live prices" if backend.connected else "waiting for login")
     print(f"TradeBrain laptop program is running at http://127.0.0.1:{cfg.port}")
