@@ -12,27 +12,52 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday222";
+  var PAGE_VERSION = "2026.12.28-monday225";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
       var d=(+x[i]||0)-(+y[i]||0); if(d) return d>0;} return false;}
+  /* Round 223: refresh par update aaya hi nahi (Vansh 31 Dec).
+     Jad: ye script sirf page-vs-backend milata tha, dono purane
+     hon toh chup; update check status poll ke peeche der se.
+     Ab /api/version khud check trigger karta hai aur page 90s
+     tak har 4s dekhta hai — backend naya hote hi (restart ke
+     baad bhi) cache-bust reload khud ho jata hai. */
   try{
     if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;
-    var tried = sessionStorage.getItem("tb167-tried")||"";
-    fetch("/api/version?tb=" + Date.now(),
-          {cache:"no-store", headers:{"Cache-Control":"no-cache"}})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        var back = d && (d.page_version || d.backend_version);
-        if(!back || !newer(back, PAGE_VERSION)) return;
-        if(tried === back) return; /* ek baar koshish ho chuki */
-        sessionStorage.setItem("tb167-tried", back);
-        var u = new URL(location.href);
-        u.searchParams.set("tbv", back);
-        u.searchParams.set("t", String(Date.now()));
-        location.replace(u.toString());
-      }).catch(function(){});
+    var started = Date.now(), timer = null;
+    function reloadNew(back){
+      var raw = sessionStorage.getItem("tb223-tried")||"";
+      var parts = raw.split("|");
+      var count = (parts[0]===back) ? (+parts[2]||0) : 0;
+      var last = (parts[0]===back) ? (+parts[1]||0) : 0;
+      if(count>=3) return;               /* loop kabhi nahi */
+      if(Date.now()-last<45000) return;  /* 45s baad phir koshish */
+      sessionStorage.setItem("tb223-tried",
+        back+"|"+Date.now()+"|"+(count+1));
+      var u = new URL(location.href);
+      u.searchParams.set("tbv", back);
+      u.searchParams.set("t", String(Date.now()));
+      location.replace(u.toString());
+    }
+    function look(){
+      fetch("/api/version?tb=" + Date.now(),
+            {cache:"no-store", headers:{"Cache-Control":"no-cache"}})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          var back = d && (d.page_version || d.backend_version);
+          var applied = d && d.update && d.update.applied_version;
+          var target = newer(applied, PAGE_VERSION) ? applied : back;
+          if(target && newer(target, PAGE_VERSION)
+             && back && newer(back, PAGE_VERSION)){
+            if(timer) clearInterval(timer);
+            reloadNew(back);
+          }
+        }).catch(function(){}); /* restart ke dauraan jawab nahi */
+      if(Date.now()-started>90000 && timer) clearInterval(timer);
+    }
+    look();
+    timer = setInterval(look, 4000);
   }catch(e){}
   /* Back/forward cache se purana page laute toh taaza load */
   window.addEventListener("pageshow", function(e){
@@ -1661,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday222</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday225</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -3241,6 +3266,18 @@ function toast(msg,kind=""){const box=$("#toasts");
 /* Round 166: naya version aaye toh saaf banner, 4-second toast nahi —
    Vansh ko fark dikha hi nahi tha. Banner tab tak rahe jab tak refresh
    ya Later na dabaye; version number banner mein saaf likha hai. */
+
+/* Round 223: Later = 10 minute snooze, hamesha ke liye band nahi. */
+function tbBannerSnoozed(key){
+  const raw=store.get("updateBannerDismissed","");
+  if(!raw||raw===key)return false; /* purana format = khatm snooze */
+  const i=raw.lastIndexOf("|");
+  if(i<0||raw.slice(0,i)!==key)return false;
+  return Date.now()-(+raw.slice(i+1)||0)<10*60*1000;
+}
+function tbBannerSnooze(key){
+  store.set("updateBannerDismissed",key+"|"+Date.now());
+}
 function showUpdateNotice(st){
   try{
     const u=st&&st.update;if(!u)return;
@@ -3249,7 +3286,7 @@ function showUpdateNotice(st){
     if(u.warning&&(u.mixed_version||u.rollback_failed)){
       let wbar=document.getElementById("tbUpdateBanner");
       const wkey="warn|"+u.warning;
-      if(store.get("updateBannerDismissed","")===wkey){if(wbar)wbar.remove();return}
+      if(tbBannerSnoozed(wkey)){if(wbar)wbar.remove();return}
       if(!wbar){wbar=document.createElement("div");wbar.id="tbUpdateBanner";
         wbar.setAttribute("role","alert");document.body.appendChild(wbar)}
       if(wbar.dataset.key!==wkey){
@@ -3258,7 +3295,7 @@ function showUpdateNotice(st){
         const wlater=document.createElement("button");
         wlater.type="button";wlater.className="tbUpdateLater";
         wlater.textContent="Later";
-        wlater.onclick=()=>{store.set("updateBannerDismissed",wkey);wbar.remove()};
+        wlater.onclick=()=>{tbBannerSnooze(wkey);wbar.remove()};
         wbar.replaceChildren(wmsg,wlater);
       }
       return;
@@ -3267,7 +3304,22 @@ function showUpdateNotice(st){
     let bar=document.getElementById("tbUpdateBanner");
     if(ready&&ready!==TB_VERSION){
       const key=ready+"|"+(u.restart_needed?"restart":"done");
-      if(store.get("updateBannerDismissed","")===key){if(bar)bar.remove();return}
+      /* Round 223: restart ke baad page khud wapas aaye — Later
+         dabaye ho tab bhi poll chale, warna murda page reh jata. */
+      if(u.restart_needed&&!window.__tb218Poll){
+        window.__tb218Poll=setInterval(()=>{
+          fetch("/api/version?tb="+Date.now(),{cache:"no-store"})
+            .then(r=>r.json()).then(d=>{
+              const back=d&&(d.page_version||d.backend_version);
+              if(back&&back===ready){clearInterval(window.__tb218Poll);
+                location.reload();}
+            }).catch(()=>{});
+        },2000);
+        setTimeout(()=>{if(window.__tb218Poll){
+          clearInterval(window.__tb218Poll);window.__tb218Poll=null;}},
+          120000);
+      }
+      if(tbBannerSnoozed(key)){if(bar)bar.remove();return}
       if(!bar){
         bar=document.createElement("div");bar.id="tbUpdateBanner";
         bar.setAttribute("role","status");
@@ -3301,8 +3353,21 @@ function showUpdateNotice(st){
         const later=document.createElement("button");
         later.type="button";later.className="tbUpdateLater";
         later.textContent="Later";
-        later.onclick=()=>{store.set("updateBannerDismissed",key);bar.remove()};
+        later.onclick=()=>{tbBannerSnooze(key);bar.remove()};
         bar.replaceChildren(msg,go,later);
+      }
+      return;
+    }
+    if(u.checking){
+      /* Round 223: refresh ke baad chuppi hi dikkat thi — check
+         chal raha hai toh screen par saaf dikhe. */
+      if(!bar){bar=document.createElement("div");bar.id="tbUpdateBanner";
+        bar.setAttribute("role","status");document.body.appendChild(bar)}
+      if(bar.dataset.key!=="checking223"){
+        bar.dataset.key="checking223";
+        const cmsg=document.createElement("span");
+        cmsg.textContent="Checking for a newer TradeBrain version…";
+        bar.replaceChildren(cmsg);
       }
       return;
     }
@@ -5249,6 +5314,25 @@ function tbDivergenceReading(r){
 }
 
 function tbTrendSlope(pts,bars){const seg=pts.filter(([i])=>i>=bars.length-160);if(seg.length<2)return null;const use=seg.slice(-4);let sx=0,sy=0,sxx=0,sxy=0;use.forEach(([i,p])=>{sx+=i;sy+=p;sxx+=i*i;sxy+=i*p});const den=use.length*sxx-sx*sx;return den?(use.length*sxy-sx*sy)/den:null}
+/* Round 224: scanner paper trade chart par. Vansh BHEL screenshot
+   31 Dec 13:31 IST — strip "Buy ₹441.25" current price tha, asal
+   paper trade entry ₹443.30 qty 6 chart par kahin nahi tha. Jad:
+   round 210 marker sirf browser local musePaper dekhta tha, backend
+   scanner paper trades chart padhta hi nahi tha. Ab /api/muse-alerts
+   se khule paper trades aakar entry line + marker + SL/target
+   bante hain, strip mein alag chip, analysis Buy ka naam Plan buy. */
+const tbScannerPaper={at:0,trades:[],fetching:false};
+function tbEnsureScannerPaper(){
+  if(tbScannerPaper.fetching||Date.now()-tbScannerPaper.at<60000)return;
+  tbScannerPaper.fetching=true;
+  backendFetch("/api/muse-alerts",{timeout:12000}).then(d=>{
+    tbScannerPaper.trades=Array.isArray(d.paper_trades)?d.paper_trades:[];
+    tbScannerPaper.at=Date.now();
+    if(tbScannerPaper.trades.some(t=>t&&t.symbol===state.symbol
+       &&t.status==="open"))renderDrawings();
+  }).catch(()=>{tbScannerPaper.at=Date.now()})
+    .finally(()=>{tbScannerPaper.fetching=false});
+}
 function renderChartAnalysis(){
   const strip=document.getElementById("chartRead");
   const bars=state.visibleBars||[];
@@ -5267,7 +5351,8 @@ function renderChartAnalysis(){
      mein merge ho jata hai. Line khud hamesha rehti hai, sirf tag
      ghata hai. Last-price tag sabse pehle jagah leta hai. */
   const _axisQ=[];
-  const _axisPrio=t=>/TARGET|Wrong|Buy near|Exit if|First target/.test(t)?5
+  const _axisPrio=t=>/Muse paper|Paper SL|Paper target/.test(t)?6
+    :/TARGET|Wrong|Buy near|Exit if|First target/.test(t)?5
     :/Flux/.test(t)?4:/Ceiling|Floor/.test(t)?3:/Signal/.test(t)?2:1;
   const axisLine=spec=>{
     if(!spec.axisLabelVisible){priceLines.push(priceSeries.createPriceLine(spec));return}
@@ -5279,13 +5364,15 @@ function renderChartAnalysis(){
     const ch0=(document.getElementById("chart")||{}).clientHeight||560;
     const ch=det?Math.min(ch0,460):ch0; /* Details panel chart chhota karega */
     const minGap=Math.max((hiB-loB)*26/Math.max(ch,240),last.close*0.004);
-    const taken=[{price:last.close,spec:null}];
+    const taken=[{price:last.close,spec:null,last:true}];
     _axisQ.sort((x,y)=>y.prio-x.prio);
     /* Pehle faisla + title merge, phir lines banti hain — warna
        jeetne wala tag merge se pehle ban jata aur naam na judta. */
     for(const q of _axisQ){
       const near=taken.find(t=>Math.abs(t.price-q.spec.price)<minGap);
-      if(!near){taken.push({price:q.spec.price,spec:q.spec});q.keep=true}
+      /* Round 224: paper entry current price ke paas ho tab bhi tag
+         dikhega — wahi toh Vansh ko dekhna hai kitne pe liya. */
+      if(!near||(near.last&&q.prio>=6)){taken.push({price:q.spec.price,spec:q.spec});q.keep=true}
       else{q.keep=false;
         if(near.spec&&q.short&&!near.spec.title.includes(q.short)
            &&near.spec.title.length+q.short.length<44)
@@ -5552,8 +5639,48 @@ function renderChartAnalysis(){
      khule share ka musePaper open trade ya APPROVED/ACTIVE plan
      ho tabhi ek marker + panel mein wajah. Record na ho toh
      koi marker nahi, automatic kuch nahi banta. */
-  let museCallBit="";
+  let museCallBit="",paperStripBit="";
   try{
+    tbEnsureScannerPaper();
+    const sps=(tbScannerPaper.trades||[]).filter(t=>t
+      &&t.symbol===state.symbol&&t.status==="open"&&t.entry>0);
+    if(sps.length){
+      sps.forEach(t=>{
+        axisLine({price:t.entry,color:"#e0b34c",lineWidth:2,
+          lineStyle:LightweightCharts.LineStyle.Solid,
+          axisLabelVisible:true,
+          title:"Muse paper · entry ₹"+fmt(t.entry)+" · qty "+t.qty});
+        if(t.stop_loss>0)axisLine({price:t.stop_loss,color:"#e0655f",
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible:true,title:"Paper SL ₹"+fmt(t.stop_loss)});
+        if(t.target1>0)axisLine({price:t.target1,color:"#3ecf8e",
+          lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible:true,title:"Paper target ₹"+fmt(t.target1)});
+        try{
+          const opened=+t.opened_at||0;
+          let mb=last;
+          if(opened>0){for(const b of bars){if(b.time<=opened)mb=b;else break}}
+          const ms=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
+            priceLineVisible:false,lastValueVisible:false,
+            crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+          ms.setData([{time:mb.time,value:t.entry}]);
+          ms.setMarkers([{time:mb.time,size:2,position:"belowBar",
+            color:"#e0b34c",shape:"arrowUp",
+            text:"Muse paper ×"+t.qty}]);
+          trendSeries.push(ms)}catch(e){}
+      });
+      const bits=sps.map(t=>{
+        const pc=(last.close/t.entry-1)*100;
+        return "bought <b>₹"+fmt(t.entry)+"</b> ×"+t.qty+
+          " · SL ₹"+fmt(t.stop_loss)+" · Target ₹"+fmt(t.target1)+
+          " · now ₹"+fmt(last.close)+" ("+(pc>=0?"+":"")+
+          pc.toFixed(1)+"%)"});
+      museCallBit="Muse paper trade: "+bits.join(" ; ")+
+        " (paper only, no order)";
+      paperStripBit="<span style=\"background:rgba(224,179,76,.22);"+
+        "padding:1px 8px;border-radius:4px\"><b>Muse paper trade</b> "+
+        bits.join(" ; ")+"</span>";
+    }else{
     const mp=(state.musePaper||[]).find(p=>p&&p.symbol===state.symbol&&p.status==="open");
     const pl=!mp&&typeof lcPlans==="function"?lcPlans().find(p=>p&&p.symbol===state.symbol&&["APPROVED","ACTIVE"].includes(p.state)):null;
     const call=mp?{entry:mp.entry,why:"Muse's paper trade, "+mp.mode+" mode · stop ₹"+fmt(mp.stop)+" · target ₹"+fmt(mp.target)+" (paper only, no order)"}
@@ -5568,6 +5695,7 @@ function renderChartAnalysis(){
           text:"Muse call · Buy near ₹"+fmt(call.entry)}]);
         trendSeries.push(ms)}catch(e){}
       museCallBit="Muse call: <b>Buy near ₹"+fmt(call.entry)+"</b> — "+esc(call.why);
+    }
     }
   }catch(e){}
   flushAxisLines(); /* round219: tags ek saath, overlap nahi */
@@ -5625,8 +5753,9 @@ function renderChartAnalysis(){
       strip.innerHTML="<div class=\"crOne\">"+
         "<span class=\"crVerdict "+verdict[1]+"\">"+verdict[0]+"</span>"+
         "<span>"+trendTxt+"</span>"+
+        paperStripBit+
         "<span>Score <b>"+(a?a.score+"/100":"—")+"</b></span>"+
-        (a&&a.setup&&showLv?"<span>Buy <b>₹"+fmt(a.entry)+"</b></span>"+
+        (a&&a.setup&&showLv?"<span>Plan buy <b>₹"+fmt(a.entry)+"</b></span>"+
           "<span class=\"crDn\">Exit ₹"+fmt(a.stop)+"</span>"+
           "<span class=\"crUp\">Target ₹"+fmt(a.target)+"</span>"+
           "<span>Gain vs risk <b>"+(net===null?"—":"1:"+net.toFixed(2))+"</b></span>":"")+
@@ -5645,7 +5774,7 @@ function renderChartAnalysis(){
       "<div class=\"crGrid\">"+
       cell("Trend",trendTxt)+
       cell("Our score",a?a.score+"/100":"—")+
-      cell("Buy near",lvl(a?a.entry:0))+
+      cell("Plan buy near",lvl(a?a.entry:0))+
       cell("Exit if wrong",lvl(a?a.stop:0),"crDn")+
       cell("First target",lvl(a?a.target:0),"crUp")+
       cell("Gain vs risk",net===null?"—":"1:"+net.toFixed(2),
@@ -13869,8 +13998,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday222";
-/* TB-BACKEND:2026.12.28-monday222 */
+const TB_VERSION="2026.12.28-monday225";
+/* TB-BACKEND:2026.12.28-monday225 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15018,7 +15147,7 @@ function loqChecklistHtml(){
    <p><b style="color:var(--text)">What's new in ${TB_VERSION}:</b>
     TradeBrain checks for a
     newer version every
-    15 minutes and brings it
+    2 minutes and brings it
     in by itself — the laptop
     program restarts itself
     too, and a banner on
@@ -15061,9 +15190,23 @@ document.addEventListener("click",e=>{
   if(b.dataset.loq==="health")probeBackendHealth(true);
   else if(b.dataset.loq==="update"){
     b.disabled=true;b.textContent="Checking…";
-    backendFetch("/api/update/check",{method:"POST",timeout:30000})
+    backendFetch("/api/update/check",{method:"POST",timeout:60000})
       .then(r=>{toast(r&&r.message?r.message:"TradeBrain is already on the newest version.");
-        if(r&&r.updated)setTimeout(()=>location.reload(),r.restart_needed?4000:1600)})
+        if(r&&r.updated){
+          /* Round 223: backend restart ke baad asal naya version
+             jawab de tabhi reload — fixed 4s par murda page aata. */
+          const want=r.version;let tries=0;
+          const iv=setInterval(()=>{
+            tries++;
+            fetch("/api/version?tb="+Date.now(),{cache:"no-store"})
+              .then(x=>x.json()).then(d=>{
+                const back=d&&(d.page_version||d.backend_version);
+                if(back===want){clearInterval(iv);location.reload();}
+              }).catch(()=>{});
+            if(tries>40){clearInterval(iv);
+              toast("New version is ready — refresh this page to use it.","warn");}
+          },3000);
+        }})
       .catch(()=>toast("Could not check just now — start the laptop program first. This version keeps working.","warn"))
       .finally(()=>{b.disabled=false;b.textContent="Check for update now"});
   }
@@ -17167,7 +17310,7 @@ function renderLegend(bar){
      <span>${label}</span>
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
      <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
-  const extraRows=[state.showGainz!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#22d3ee"></span><span>Alpha Signals (GainzAlgo-style) EMA 9/21/50</span></div>`:"",
+  const extraRows=[state.showGainz!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#22d3ee"></span><span>Alpha Signals EMA 9/21/50</span></div>`:"",
    state.showOrderBlocks!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#3ecf8e"></span><span>Flux Order Blocks</span></div>`:"",
    state.showVP?`<div class="kxLegRow"><span class="kxLegDot" style="background:#7aa7d9"></span><span>Flux Volume Profile</span></div>`:""].join("");
   legend.innerHTML=indRows+extraRows;
@@ -18983,7 +19126,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday222</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday225</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24384,6 +24527,30 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
   header{gap:5px}
   header #livePill{max-width:48px;padding:6px 6px}
   .kxIdx{font-size:9.5px}
+}
+</style>
+
+<style>
+/* Round 225: legend alignment (Vansh BHEL screenshot 31 Dec 13:33).
+   Jad: legend rows lambe naam par wrap hokar box se bahar ja rahe
+   the, eye/x random, box OHLC line se chipka tha. Ab: OHLC line
+   aur legend ek left seedh (rail ke right), box chart ke andar
+   gap ke saath, har row ek line ellipsis + aligned buttons. */
+#ohlc{padding:8px 18px 6px 56px!important;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+#kxLegend{top:10px!important;left:56px!important;width:204px;
+  max-width:calc(100% - 150px);box-sizing:border-box;overflow:hidden;
+  padding:6px 9px!important;border-radius:10px;line-height:1.45}
+.kxLegRow{display:flex;align-items:center;gap:6px;white-space:nowrap;
+  overflow:hidden;height:20px;box-sizing:border-box;padding:0!important}
+.kxLegRow>span:not(.kxLegDot):not(.kxLegVal){flex:1 1 auto;min-width:0;
+  overflow:hidden;text-overflow:ellipsis}
+.kxLegVal{flex:none;font-variant-numeric:tabular-nums;color:var(--kx-text)}
+.kxLegRow button{flex:none;width:16px;height:18px;line-height:1;font-size:10px;text-align:center;padding:0!important}
+@media(max-width:900px){
+  #ohlc{padding:6px 10px 5px 50px!important;font-size:11px!important}
+  #kxLegend{left:50px!important;top:8px!important;width:168px;
+    max-width:calc(100% - 118px);padding:5px 7px!important}
 }
 </style>
 </body>

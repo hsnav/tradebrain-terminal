@@ -1,3 +1,35 @@
+## 2026.12.28-monday225 — legend alignment (31 Dec 2026)
+Master prompt pehle (qa-round225-2026-12-31/MASTER-PROMPT-225.md).
+Vansh BHEL screenshot: legend box OHLC Open line se chipka, lambe
+naam box se bahar wrap, eye/x random. Fix: OHLC line aur legend ek
+left seedh rail ke right, box chart ke andar gap ke saath, har row
+ek line ellipsis, value aur eye/x aligned column mein, Alpha naam
+chhota. Desktop+phone headless audit.
+
+## 2026.12.28-monday224 — paper trade chart par (31 Dec 2026)
+Master prompt pehle (qa-round224-2026-12-31/MASTER-PROMPT-224.md).
+Vansh BHEL screenshot: strip Buy current price dikha raha tha,
+asal scanner paper trade (entry ₹443.30 qty 6) chart par kahin
+nahi tha. Jad: chart marker sirf browser local paper trade dekhta
+tha, backend scanner trades chart padhta hi nahi tha. Fix: khule
+symbol ke khule scanner paper trade chart par entry sunehri line +
+marker "Muse paper buy ₹X ×qty", Paper SL/target dashed lines,
+strip mein alag chip bought/SL/target/now, analysis Buy ka naam
+Plan buy. Axis tag priority sabse upar.
+
+## 2026.12.28-monday223 — update refresh par aaye (31 Dec 2026)
+Master prompt pehle (qa-round223-2026-12-31/MASTER-PROMPT-223.md).
+Vansh report: monday222 publish ke baad web refresh kiya, update
+nahi aaya. Jad: refresh sirf page-vs-backend version milata tha,
+update check status poll ke peeche 60s throttle + 30s banner der
+se aata tha; Later banner hamesha ke liye band kar deta tha aur
+restart-poll bhi nahi chalta tha; Data check fixed 4s reload.
+Fix: /api/version aur /api/status dono check trigger (throttle
+15s), periodic 2 minute, refresh ke baad page 90s har 4s version
+dekhe aur naya backend aate hi khud cache-bust reload, checking
+banner dikhe, Later sirf 10 minute snooze, Data check asal naya
+version jawab dene par hi reload kare.
+
 ## 2026.12.28-monday222 — scanner paper trades UI (31 Dec 2026)
 Master prompt pehle (qa-round222-2026-12-31/MASTER-PROMPT-222.md).
 Jad: round 212 backend scanner paper trades auto-log karta tha aur
