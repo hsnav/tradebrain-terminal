@@ -1,3 +1,13 @@
+## 2026.12.28-monday220 — update par terminal band, asal jad (31 Dec 2026)
+Master prompt pehle (qa-round220-2026-12-31/MASTER-PROMPT-220.md).
+Vansh report: monday219 update par terminal phir band, monday218
+crash-recovery kaam nahi kiya. Asal jad race thi: restart thread
+server band kare toh main thread process code 0 se band kar sakta
+tha, code 42 se pehle; supervisor code 0 par khud band, bat pause
+bhi nahi. Fix: restart flag se main thread khud code 42 deta hai,
+supervisor update par fresh supervisor chalata hai (purana code
+memory mein nahi rehta), har child exit supervisor.log mein.
+
 ## 2026.12.28-monday219 — right-side tags/bars overlap fix (31 Dec 2026)
 Master prompt pehle (qa-round219-2026-12-31/MASTER-PROMPT-219.md).
 Vansh screenshot CUPID: Flux Supply aur Ceiling tags ek dusre par,
