@@ -791,9 +791,10 @@ class Backend:
                     trade, made = self.scanner_store.add_paper(cand, now)
                     if made:
                         new_paper.append(trade)
-            prices = {s: {"ltp": q.get("ltp"),
-                          "high": (q.get("ohlc") or {}).get("high"),
-                          "low": (q.get("ohlc") or {}).get("low")}
+            # Round 228: sirf LTP — din ka high/low entry se pehle
+            # ki keemat bhi rakhta hai, us par trade band karna
+            # jhoothi haar thi (6/7 usi second band hue the).
+            prices = {s: {"ltp": q.get("ltp")}
                       for s, q in quotes.items() if q.get("ltp")}
             closed = self.scanner_store.update_paper(prices, now)
             scan["new_alerts"] = new_alerts

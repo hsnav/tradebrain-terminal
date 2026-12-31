@@ -1179,8 +1179,20 @@ def import_state(payload, alert_store=None, lifecycle_store=None,
 # nahi (round 210), order kabhi nahi.
 SCANNER_CAPITAL = 10000.0
 SCANNER_RISK_PCT = 1.0            # ₹100 risk on ₹10,000
-SCANNER_SCORE_GATE = 60
+# Round 228 (31 Dec post-mortem: 37 paper trade ek din, 0 jeet,
+# 7 haar, -₹655.61): gate 60 bahut dheela tha — score ke hisse
+# (trend + setup 19 + RR + liquidity + assumed base-rate ke ~8)
+# lagbhag har EMA-PB ko 70+ de dete the. Ab setup >=75 aur swing
+# horizon >=65 dono chahiye, roz max 3 naye paper trade, khule
+# max 5, ek symbol ek din ek hi baar (engine chahe jo ho), aur
+# din mein pehle hi tez bhaaga share chase nahi hoga.
+SCANNER_SCORE_GATE = 75
+SCANNER_SWING_GATE = 65
 SCANNER_RR_GATE = 1.8
+SCANNER_MAX_NEW_PAPER_PER_DAY = 3
+SCANNER_MAX_OPEN_PAPER = 5
+SCANNER_CHASE_DAY_PCT = 4.0       # delivery: aaj itna upar = chase
+SCANNER_CHASE_INTRADAY_PCT = 6.0  # intraday: aaj itna upar = chase
 TRIGGER_NEAR_PCT = 0.3            # trigger price se itne % ke andar
 UNUSUAL_VOLUME_RATIO = 2.0
 GAINER_MIN_TURNOVER = 2_500_000   # ₹25 lakh — illiquid spike bahar
@@ -1237,7 +1249,7 @@ def _today_bar(daily, quote, now):
 
 
 def _alert_from_setup(symbol, price, setup, kind, horizon, now,
-                      product, score, score_basis):
+                      product, score, score_basis, change_pct=None):
     engine = setup["engine"]
     if engine in _analysis.BASE_RATE_PRIOR:
         prior = _analysis.BASE_RATE_PRIOR[engine]
@@ -1252,6 +1264,8 @@ def _alert_from_setup(symbol, price, setup, kind, horizon, now,
         "kind": kind,  # gate_pass | trigger_near
         "symbol": symbol, "engine": engine, "product": product,
         "price": round(price, 2),
+        "change_pct": round(change_pct, 2)
+        if change_pct is not None else None,
         "trigger": round(setup["trigger"], 2),
         "entry": round(setup["entry"], 2),
         "stop_loss": round(setup["stop"], 2),
@@ -1372,26 +1386,80 @@ def scan_market(rows, now=None, capital=SCANNER_CAPITAL,
                             "basis": "uptrend share dipped to its "
                                      + name})
                         break
-                for setup in _analysis.detect_setups(
-                        symbol, daily, a, capital=capital,
-                        risk_pct=risk_pct):
+                # Round 228: signal band (closed) daily candle par.
+                # Pehle aaj ki banti candle 10:11 baje hi "close"
+                # maan li jati thi — EMA-PB ke 31 trade aise hi aaye,
+                # signal din band hone tak gayab ho sakta tha.
+                today = datetime.fromtimestamp(now, IST).date()
+                forming = datetime.fromtimestamp(
+                    daily[-1]["time"], IST).date() == today
+                sig_bars = daily[:-1] if forming and len(daily) > 60 \
+                    else daily
+                try:
+                    a_sig = a if sig_bars is daily else \
+                        _analysis.analyse_symbol(symbol, sig_bars)
+                except Exception:
+                    a_sig = None
+                for setup in (_analysis.detect_setups(
+                        symbol, sig_bars, a_sig, capital=capital,
+                        risk_pct=risk_pct) if a_sig else []):
                     setups_seen += 1
-                    horizon = a.get("horizon_scores")
-                    if setup["verdict"] == "SETUP" and \
-                            setup["score"] >= SCANNER_SCORE_GATE and \
-                            setup["net_rr"] >= SCANNER_RR_GATE:
+                    horizon = a_sig.get("horizon_scores")
+                    swing = (horizon or {}).get("swing") or 0
+                    block = None
+                    if setup["verdict"] != "SETUP":
+                        block = "watch_only"
+                    elif setup["score"] < SCANNER_SCORE_GATE:
+                        block = "score_below_75"
+                    elif swing < SCANNER_SWING_GATE:
+                        block = "swing_below_65"
+                    elif change_pct is not None and \
+                            change_pct > SCANNER_CHASE_DAY_PCT:
+                        block = "chase_day_move"
+                    elif price <= setup["stop"]:
+                        block = "below_stop"
+                    elif forming and price > setup["entry"] * 1.01:
+                        # Kal ka signal, aaj keemat 1% se zyada bhaag
+                        # gayi — entry miss, peeche nahi bhagna.
+                        block = "entry_missed"
+                    if block is None:
+                        # Fill asal keemat par, kal ke close par nahi;
+                        # qty/RR/risk isi keemat par dobara.
+                        setup = dict(setup, entry=price)
+                        setup["qty"] = _analysis.sized_qty(
+                            price, setup["stop"], capital, risk_pct)
+                        rr = _analysis.net_rr(
+                            price, setup["stop"], setup["target"],
+                            max(setup["qty"], 1))
+                        setup["net_rr"] = rr["net_rr"]
+                        setup["risk_amount"] = _analysis.true_loss(
+                            price, setup["stop"], setup["qty"])
+                        setup["capital_needed"] = \
+                            setup["qty"] * price + _analysis.buy_charges(
+                                price, setup["qty"])
+                        setup["breakeven_win_rate"] = \
+                            _analysis.breakeven_win_rate(rr["net_rr"])
+                        if setup["qty"] < 1 or \
+                                setup["net_rr"] < SCANNER_RR_GATE:
+                            block = "rr_after_fill"
+                    if block is None:
                         candidates.append(_alert_from_setup(
                             symbol, price, setup, "gate_pass", horizon,
                             now, "delivery", setup["score"],
-                            "daily setup score /100"))
+                            "daily setup score /100 (closed candle)",
+                            change_pct=change_pct))
                     elif setup["trigger"] and abs(
                             setup["trigger"] - price) / price * 100 \
                             <= TRIGGER_NEAR_PCT and \
                             setup["net_rr"] >= SCANNER_RR_GATE:
-                        candidates.append(_alert_from_setup(
+                        cand = _alert_from_setup(
                             symbol, price, setup, "trigger_near", horizon,
                             now, "delivery", setup["score"],
-                            "daily setup score /100"))
+                            "daily setup score /100 (closed candle)",
+                            change_pct=change_pct)
+                        cand["failed_gates"] = list(
+                            cand.get("failed_gates") or []) + [block]
+                        candidates.append(cand)
         elif pre:
             if (pre.get("relvol") or 0) >= UNUSUAL_VOLUME_RATIO:
                 unusual.append({
@@ -1450,7 +1518,9 @@ def scan_market(rows, now=None, capital=SCANNER_CAPITAL,
                 setups_seen += 1
                 if setup["verdict"] == "SETUP" and \
                         (intra_score or 0) >= SCANNER_SCORE_GATE and \
-                        setup["net_rr"] >= SCANNER_RR_GATE:
+                        setup["net_rr"] >= SCANNER_RR_GATE and \
+                        not (change_pct is not None and change_pct >
+                             SCANNER_CHASE_INTRADAY_PCT):
                     candidates.append(_alert_from_setup(
                         symbol, price, setup, "gate_pass", horizon, now,
                         "intraday", intra_score,
@@ -1462,7 +1532,8 @@ def scan_market(rows, now=None, capital=SCANNER_CAPITAL,
                     candidates.append(_alert_from_setup(
                         symbol, price, setup, "trigger_near", horizon,
                         now, "intraday", intra_score,
-                        "intraday horizon score /100"))
+                        "intraday horizon score /100",
+                        change_pct=change_pct))
     gainers.sort(key=lambda r: -r["change_pct"])
     unusual.sort(key=lambda r: -r["volume_ratio"])
     breakouts.sort(key=lambda r: -(r["change_pct"] or 0))
@@ -1480,8 +1551,13 @@ def scan_market(rows, now=None, capital=SCANNER_CAPITAL,
     return {"at": now, "at_ist": _ist_text(now),
             "capital": capital, "risk_amount": capital * risk_pct / 100,
             "gates": {"score_min": SCANNER_SCORE_GATE,
+                      "swing_min": SCANNER_SWING_GATE,
                       "net_rr_min": SCANNER_RR_GATE,
-                      "trigger_near_pct": TRIGGER_NEAR_PCT},
+                      "trigger_near_pct": TRIGGER_NEAR_PCT,
+                      "max_new_paper_per_day":
+                          SCANNER_MAX_NEW_PAPER_PER_DAY,
+                      "max_open_paper": SCANNER_MAX_OPEN_PAPER,
+                      "chase_day_pct": SCANNER_CHASE_DAY_PCT},
             "coverage": coverage,
             "top_gainers": gainers[:10],
             "unusual_volume": unusual[:10],
@@ -1550,10 +1626,25 @@ class ScannerStore:
         now = alert.get("at") or now or time.time()
         key = (self._day(now), alert["symbol"], alert["engine"])
         with self._lock:
+            # Round 228: dedupe symbol par, engine par nahi —
+            # QUADFUTURE ek hi keemat par do engine se do baar
+            # khul gaya tha. Khula symbol dobara nahi, roz max 3
+            # naye, khule max 5 (31 Dec: 37 trade, kul risk
+            # ₹3,382 aur capital chahiye tha ₹88,990, hai ₹10,000).
+            todays = 0
+            open_now = 0
             for old in self.data["paper_trades"]:
-                if (self._day(old["opened_at"]), old["symbol"],
-                        old["engine"]) == key:
+                if old["symbol"] == alert["symbol"] and (
+                        self._day(old["opened_at"]) == key[0]
+                        or old["status"] == "open"):
                     return old, False
+                if self._day(old["opened_at"]) == key[0]:
+                    todays += 1
+                if old["status"] == "open":
+                    open_now += 1
+            if todays >= SCANNER_MAX_NEW_PAPER_PER_DAY or \
+                    open_now >= SCANNER_MAX_OPEN_PAPER:
+                return None, False
             dt = datetime.fromtimestamp(now, IST)
             if alert["product"] == "intraday":
                 expiry = datetime(dt.year, dt.month, dt.day, 15, 15,
@@ -1581,9 +1672,16 @@ class ScannerStore:
             return trade, True
 
     def update_paper(self, prices, now=None):
-        """prices: {symbol: ltp | {ltp, high, low}}. Target/SL/expired
-        par band karo, P&L charges ke baad. Dono ek saath cross hon
-        toh SL pehle (conservative, note mein saaf)."""
+        """prices: {symbol: ltp | {ltp, ...}}. Target/SL/expired
+        par band karo, P&L charges ke baad.
+
+        Round 228 jad: pehle din bhar ka high/low (entry se PEHLE
+        ki keemat samet) check hota tha — 31 Dec ki 7 haar mein
+        6 trade khulne ke usi second stoploss-hit band hue, jabki
+        keemat entry ke baad wahan gayi hi nahi thi. Ab sirf asal
+        LTP cross par band hota hai, aur khulne wale scan mein
+        kabhi band nahi hota. Keemat ek minute ke beech wick karke
+        wapas aaye toh pakda nahi jayega — ye seema sach hai."""
         now = time.time() if now is None else now
         closed = []
         with self._lock:
@@ -1593,22 +1691,14 @@ class ScannerStore:
                 raw = (prices or {}).get(trade["symbol"])
                 if raw is None:
                     continue
-                if isinstance(raw, dict):
-                    ltp = float(raw.get("ltp") or 0)
-                    high = float(raw.get("high") or ltp)
-                    low = float(raw.get("low") or ltp)
-                else:
-                    ltp = high = low = float(raw)
-                if ltp <= 0:
+                ltp = float(raw.get("ltp") or 0) \
+                    if isinstance(raw, dict) else float(raw)
+                if ltp <= 0 or now <= trade["opened_at"]:
                     continue
                 status = exit_price = None
-                if low <= trade["stop_loss"]:
+                if ltp <= trade["stop_loss"]:
                     status, exit_price = "hit_stop", trade["stop_loss"]
-                    if high >= trade["target1"]:
-                        trade["ambiguity_note"] = (
-                            "target and stop both crossed since last "
-                            "check — counted as stop first")
-                elif high >= trade["target1"]:
+                elif ltp >= trade["target1"]:
                     status, exit_price = "hit_target", trade["target1"]
                 elif now >= trade["expires_at"]:
                     status, exit_price = "expired", ltp
