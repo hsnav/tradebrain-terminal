@@ -1,3 +1,16 @@
+## 2026.12.28-monday219 — right-side tags/bars overlap fix (31 Dec 2026)
+Master prompt pehle (qa-round219-2026-12-31/MASTER-PROMPT-219.md).
+Vansh screenshot CUPID: Flux Supply aur Ceiling tags ek dusre par,
+volume bars unke neeche dabey hue. Jad: har price-line ka axis tag
+bina jaanch banta tha, Ceiling title lamba tha, volume profile
+86px chauda axis se chipka tha. Fix: axis-label allocator —
+priority se jeetne wala tag rehta hai, paas wala tag band hokar
+uska chhota naam jeetne wale mein merge (line rehti hai), default
+Ceiling/Floor title chhota ("Ceiling +26%"), volume profile patla
+62px (phone 46px) axis se gap ke saath, bars halke, label chhota
+pill. Headless desktop+phone 16/16 pass, Details mein bhi overlap
+nahi.
+
 ## 2026.12.28-monday218 — update par terminal band nahi hoga (31 Dec 2026)
 Master prompt pehle (qa-round218-2026-12-31/MASTER-PROMPT-218.md).
 Vansh report: monday217 update aate hi terminal khud band ho gaya.

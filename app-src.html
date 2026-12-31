@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday218";
+  var PAGE_VERSION = "2026.12.28-monday219";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -888,18 +888,18 @@ body.splitOn #chartWrap,body.splitOn #splitWrap{min-height:0}
 }
 @media(prefers-reduced-motion:reduce){#guide,body.splitOn #splitWrap{animation:none}}
 /* ===== Aur Better 6 Pass 1: layouts, volume profile ===== */
-#volProfile{position:absolute;top:44px;right:58px;bottom:34px;width:86px;z-index:4;display:none;
+#volProfile{position:absolute;top:44px;right:66px;bottom:34px;width:62px;z-index:4;display:none;
   flex-direction:column;justify-content:space-between;pointer-events:none;padding:2px 0}
 #volProfile.open{display:flex}
 #volProfile .vpRow{display:flex;align-items:center;gap:4px;flex:1;min-height:0}
 #volProfile .vpBar{height:72%;min-height:2px;border-radius:2px 0 0 2px;margin-left:auto;
   background:rgba(122,167,217,.34);transition:width .25s var(--ease);
   display:flex;overflow:hidden}
-#volProfile .vpBuy{background:rgba(62,207,142,.75);height:100%}
-#volProfile .vpSell{background:rgba(224,101,95,.75);height:100%}
+#volProfile .vpBuy{background:rgba(62,207,142,.55);height:100%}
+#volProfile .vpSell{background:rgba(224,101,95,.55);height:100%}
 #volProfile .vpRow.va .vpBar{background:rgba(45,212,191,.5)}
 #volProfile .vpRow.poc .vpBar{background:rgba(224,179,76,.85)}
-#volProfile .vpLbl{position:absolute;top:-20px;right:0;font-size:9.5px;font-weight:800;letter-spacing:.1em;color:var(--faint);white-space:nowrap}
+#volProfile .vpLbl{position:absolute;top:-20px;right:0;font-size:9px;font-weight:800;letter-spacing:.08em;color:var(--muted);white-space:nowrap;background:rgba(18,23,21,.82);padding:1px 6px;border-radius:3px}
 .layoutRow{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);
   border-radius:10px;margin-bottom:8px;background:var(--panel)}
 .layoutRow .grow{flex:1;min-width:0}
@@ -910,7 +910,7 @@ body.splitOn #chartWrap,body.splitOn #splitWrap{min-height:0}
 /* round58: .btn flex:1 stretched row buttons and crushed the label (grow 86px) */
 .layoutRow .btn{flex:none;padding:8px 14px}
 .layoutRow .btn:disabled{opacity:.4;cursor:not-allowed}
-@media(max-width:900px){#layoutBtn{display:none}#volProfile{right:50px;width:58px;top:40px}
+@media(max-width:900px){#layoutBtn{display:none}#volProfile{right:54px;width:46px;top:40px}
 #volProfile .vpLbl{font-size:8.5px}}
 /* ===== Aur Better 6 Pass 4: bottom panel must not overlap the chart ===== */
 #workspace{overflow:hidden;grid-template-rows:minmax(0,1fr)}
@@ -1661,7 +1661,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday218</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday219</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -5253,17 +5253,54 @@ function renderChartAnalysis(){
     "<span>Chart analysis lines, Alpha Signals, Flux Order Blocks and Divergence Radar are off — turn them on in Indicators.</span>";
     return}
   const lv=swingLevels(bars);
+  /* Round 219: right-side axis tags overlap fix (Vansh screenshot
+     31 Dec: Flux Supply 298.80 aur Ceiling 295.08 ek dusre par).
+     Saare label queue hote hain; priority se jeetne wala tag rehta
+     hai, paas wala tag band hokar uska chhota naam jeetne wale
+     mein merge ho jata hai. Line khud hamesha rehti hai, sirf tag
+     ghata hai. Last-price tag sabse pehle jagah leta hai. */
+  const _axisQ=[];
+  const _axisPrio=t=>/TARGET|Wrong|Buy near|Exit if|First target/.test(t)?5
+    :/Flux/.test(t)?4:/Ceiling|Floor/.test(t)?3:/Signal/.test(t)?2:1;
+  const axisLine=spec=>{
+    if(!spec.axisLabelVisible){priceLines.push(priceSeries.createPriceLine(spec));return}
+    _axisQ.push({spec,prio:_axisPrio(spec.title||""),
+      short:String(spec.title||"").split(" · ")[0].split(" +")[0].split(" -")[0]});
+  };
+  const flushAxisLines=()=>{
+    const hiB=Math.max(...bars.map(b=>b.high)),loB=Math.min(...bars.map(b=>b.low));
+    const ch0=(document.getElementById("chart")||{}).clientHeight||560;
+    const ch=det?Math.min(ch0,460):ch0; /* Details panel chart chhota karega */
+    const minGap=Math.max((hiB-loB)*26/Math.max(ch,240),last.close*0.004);
+    const taken=[{price:last.close,spec:null}];
+    _axisQ.sort((x,y)=>y.prio-x.prio);
+    /* Pehle faisla + title merge, phir lines banti hain — warna
+       jeetne wala tag merge se pehle ban jata aur naam na judta. */
+    for(const q of _axisQ){
+      const near=taken.find(t=>Math.abs(t.price-q.spec.price)<minGap);
+      if(!near){taken.push({price:q.spec.price,spec:q.spec});q.keep=true}
+      else{q.keep=false;
+        if(near.spec&&q.short&&!near.spec.title.includes(q.short)
+           &&near.spec.title.length+q.short.length<44)
+          near.spec.title+=" · "+q.short;}
+    }
+    for(const q of _axisQ)
+      priceLines.push(priceSeries.createPriceLine(q.keep?q.spec
+        :{...q.spec,axisLabelVisible:false,title:""}));
+    _axisQ.length=0;
+  };
   const pct=p=>(p/last.close-1)*100;
-  const lvlTitle=(name,l)=>name+" "+(pct(l.price)>=0?"+":"")+
-    pct(l.price).toFixed(1)+"%"+(l.touches>1?" · "+l.touches+" touches":"");
-  if(showLv)lv.resistance.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+  const lvlTitle=(name,l)=>det?name+" "+(pct(l.price)>=0?"+":"")+
+    pct(l.price).toFixed(1)+"%"+(l.touches>1?" · "+l.touches+" touches":"")
+    :name+" "+(pct(l.price)>=0?"+":"")+Math.round(pct(l.price))+"%";
+  if(showLv)lv.resistance.forEach((l,i)=>axisLine({
     price:l.price,color:i?"rgba(224,101,95,.40)":"rgba(224,101,95,.85)",
     lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-    axisLabelVisible:det||i===0,title:lvlTitle(i?"Ceiling 2":"Ceiling",l)})));
-  if(showLv)lv.support.forEach((l,i)=>priceLines.push(priceSeries.createPriceLine({
+    axisLabelVisible:det||i===0,title:lvlTitle(i?"Ceiling 2":"Ceiling",l)}));
+  if(showLv)lv.support.forEach((l,i)=>axisLine({
     price:l.price,color:i?"rgba(62,207,142,.40)":"rgba(62,207,142,.85)",
     lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dotted,
-    axisLabelVisible:det||i===0,title:lvlTitle(i?"Floor 2":"Floor",l)})));
+    axisLabelVisible:det||i===0,title:lvlTitle(i?"Floor 2":"Floor",l)}));
   const obs=showOb?tbOrderBlocks(bars):[];
   obs.forEach(o=>{
     const col=o.dir>0?"rgba(62,207,142,":"rgba(224,101,95,";
@@ -5288,14 +5325,14 @@ function renderChartAnalysis(){
         shape:o.dir>0?"arrowUp":"arrowDown",
         text:nm+(o.buyPct===null?"":" · Buy "+o.buyPct+"%")}]);
     }catch(e){}
-    priceLines.push(priceSeries.createPriceLine({price:o.top,color:col+"0.9)",
+    axisLine({price:o.top,color:col+"0.9)",
       lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
       axisLabelVisible:true,title:det?nm+" top · "+o.status+
         (o.buyPct===null?"":" · Buy "+o.buyPct+"% / Sell "+o.sellPct+"%")
-        :"Flux "+(o.dir>0?"Demand":"Supply")}));
-    priceLines.push(priceSeries.createPriceLine({price:o.bot,color:col+"0.55)",
+        :"Flux "+(o.dir>0?"Demand":"Supply")});
+    axisLine({price:o.bot,color:col+"0.55)",
       lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,
-      axisLabelVisible:det,title:nm+" bottom"}));
+      axisLabelVisible:det,title:nm+" bottom"});
   });
   const sw=swingPts(bars);
   const hiLine=(showLv&&det)?tbAutoTrendLine(sw.highs,bars,"rgba(224,101,95,.55)"):null;
@@ -5306,10 +5343,10 @@ function renderChartAnalysis(){
   if(showLv&&state.tf!=="1D"&&state.tf!=="1W"){
     const q=(typeof liveQuotes!=="undefined")?liveQuotes[state.symbol]:null;
     const prevClose=q&&q.ohlc&&q.ohlc.close>0?q.ohlc.close:null;
-    if(prevClose)priceLines.push(priceSeries.createPriceLine({
+    if(prevClose)axisLine({
       price:prevClose,color:"rgba(157,171,162,.65)",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:det,
-      title:"Yesterday close"}));
+      title:"Yesterday close"});
     const dayBars=bars.filter(b=>
       new Date(b.time*1000).toLocaleDateString("en-CA",
         {timeZone:"Asia/Kolkata"})===
@@ -5318,14 +5355,14 @@ function renderChartAnalysis(){
     if(dayBars.length>2){
       const dh=Math.max(...dayBars.map(b=>b.high));
       const dl=Math.min(...dayBars.map(b=>b.low));
-      priceLines.push(priceSeries.createPriceLine({price:dh,
+      axisLine({price:dh,
         color:"rgba(224,179,76,.55)",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:det,
-        title:"Today high"}));
-      priceLines.push(priceSeries.createPriceLine({price:dl,
+        title:"Today high"});
+      axisLine({price:dl,
         color:"rgba(224,179,76,.55)",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dotted,axisLabelVisible:det,
-        title:"Today low"}));
+        title:"Today low"});
       dayBits.push("Today <b>₹"+fmt(dl)+"–₹"+fmt(dh)+"</b>");
     }
   }
@@ -5339,18 +5376,18 @@ function renderChartAnalysis(){
       state.capital,state.riskPct);
     const net=netRRFor(a.entry,a.stop,a.target,Math.max(m.qty,1));
     const ready=net>=1.8-1e-9;
-    priceLines.push(priceSeries.createPriceLine({price:a.entry,
+    axisLine({price:a.entry,
       color:"#e9edea",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Solid,axisLabelVisible:det,
-      title:"Buy near"}));
-    priceLines.push(priceSeries.createPriceLine({price:a.stop,
+      title:"Buy near"});
+    axisLine({price:a.stop,
       color:"#e0655f",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:det,
-      title:"Exit if wrong"}));
-    priceLines.push(priceSeries.createPriceLine({price:a.target,
+      title:"Exit if wrong"});
+    axisLine({price:a.target,
       color:"#3ecf8e",lineWidth:1,
       lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:det,
-      title:"First target"}));
+      title:"First target"});
     planBit="<span class=\""+(ready?"crUp":net>0?"crAmber":"crDn")+"\"><b>"+
       (ready?"Ready":net>0?"Almost ready":"Not ready")+"</b></span> Buy near <b>₹"+
       fmt(a.entry)+"</b> · Exit if wrong <b>₹"+fmt(a.stop)+
@@ -5392,14 +5429,14 @@ function renderChartAnalysis(){
     if(tgt>last.close)band(i0,i1,tgt,last.close,"rgba(62,207,142,","0.16","Target",true);
     if(rsk<last.close)band(i0,i1,last.close,rsk,"rgba(224,101,95,","0.13","Wrong below",false);
     if(!planPass){
-      priceLines.push(priceSeries.createPriceLine({price:tgt,color:"#3ecf8e",
+      axisLine({price:tgt,color:"#3ecf8e",
         lineWidth:2,lineStyle:LightweightCharts.LineStyle.Solid,
         axisLabelVisible:true,
         title:"TARGET mark ₹"+fmt(tgt)+" ("+((tgt/last.close-1)>=0?"+":"")+
-          ((tgt/last.close-1)*100).toFixed(1)+"%)"}));
-      priceLines.push(priceSeries.createPriceLine({price:rsk,color:"#e0655f",
+          ((tgt/last.close-1)*100).toFixed(1)+"%)"});
+      axisLine({price:rsk,color:"#e0655f",
         lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,
-        axisLabelVisible:true,title:"Wrong below ₹"+fmt(rsk)}));
+        axisLabelVisible:true,title:"Wrong below ₹"+fmt(rsk)});
     }
     const trendTxt2=loLine&&hiLine
       ?(loLine.slope>0&&hiLine.slope>0?"Trend up"
@@ -5441,14 +5478,14 @@ function renderChartAnalysis(){
       const s=gz.latest;
       const resolved=bars.slice(s.i+1).some(b=>s.dir>0?(b.high>=s.tp||b.low<=s.sl):(b.low<=s.tp||b.high>=s.sl));
       const fresh=!resolved&&(bars.length-1-s.i)<=20;
-      if(fresh&&det)priceLines.push(priceSeries.createPriceLine({price:s.tp,
+      if(fresh&&det)axisLine({price:s.tp,
         color:s.dir>0?"#3ecf8e":"#e0655f",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
-        title:"Signal TP ₹"+fmt(s.tp)}));
-      if(fresh&&det)priceLines.push(priceSeries.createPriceLine({price:s.sl,
+        title:"Signal TP ₹"+fmt(s.tp)});
+      if(fresh&&det)axisLine({price:s.sl,
         color:"#e0b34c",lineWidth:1,
         lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
-        title:"Signal SL ₹"+fmt(s.sl)}));
+        title:"Signal SL ₹"+fmt(s.sl)});
       gainzBit="<span style=\"flex-basis:100%;white-space:normal\">Alpha Signals (GainzAlgo-style, display only) — EMA 9 cyan · 21 violet · 50 orange: <b>"+
         (s.dir>0?"BUY":"SELL")+" "+s.score+"/100</b> confirmed on a closed candle · entry ₹"+
         fmt(s.entry)+" · TP ₹"+fmt(s.tp)+" · SL ₹"+fmt(s.sl)+
@@ -5526,6 +5563,7 @@ function renderChartAnalysis(){
       museCallBit="Muse call: <b>Buy near ₹"+fmt(call.entry)+"</b> — "+esc(call.why);
     }
   }catch(e){}
+  flushAxisLines(); /* round219: tags ek saath, overlap nahi */
   /* Round 209: analysis ek panel mein — trend, score, buy near,
      exit, target, gain vs risk, wajah ek jagah. Bikhre label band:
      chart par sirf latest Alpha marker, baaki Details mein. */
@@ -8322,7 +8360,7 @@ function renderVolProfile(bars){
   for(const[v,i]of order){va.add(i);acc+=v;if(acc>=total*0.7)break}
   const pocPrice=lo+(poc+0.5)/N*(hi-lo);
   el.className="open";
-  el.innerHTML=`<span class="vpLbl">FLUX VOLUME PROFILE · BUSIEST ₹${fmt(pocPrice,0)}</span>`+
+  el.innerHTML=`<span class="vpLbl">VOLUME · BUSIEST ₹${fmt(pocPrice,0)}</span>`+
     bins.map((v,i)=>{const bp=v>0?Math.round(binsBuy[i]/v*100):50;
       return `<div class="vpRow ${i===poc?"poc":va.has(i)?"va":""}"><div class="vpBar" style="width:${Math.max(2,v/max*100).toFixed(0)}%"><div class="vpBuy" style="width:${bp}%"></div><div class="vpSell" style="width:${100-bp}%"></div></div></div>`}).reverse().join("");
 }
@@ -13743,8 +13781,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday218";
-/* TB-BACKEND:2026.12.28-monday218 */
+const TB_VERSION="2026.12.28-monday219";
+/* TB-BACKEND:2026.12.28-monday219 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18857,7 +18895,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday218</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday219</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
