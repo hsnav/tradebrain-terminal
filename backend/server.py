@@ -114,6 +114,12 @@ def news_for(symbol, name="", kind="news"):
 # kaali window band karke bat phir chalana na pade. main() ise set
 # karta hai; manual "Check for update now" bhi yahi use karta hai.
 _self_restart = None
+# Round 220 asal jad: restart daemon thread server.shutdown() kare
+# toh main thread serve_forever se wapas aakar process code 0 se
+# band kar sakta tha, os._exit(42) se pehle. Supervisor code 0 par
+# khud band, bat pause bhi nahi — terminal band. Ye flag main
+# thread ko 42 dene par majboor karta hai.
+_restart_requested = threading.Event()
 
 # Round 194: child is code se band ho toh supervisor naya child
 # chalata hai (update restart). Baaki har exit asal band hai.
@@ -140,6 +146,7 @@ def _make_self_restart(server):
             # nahi hota) turant naya child chalata hai. Bat ko
             # band hona dikhega hi nahi, pause aayega hi nahi.
             import os
+            _restart_requested.set()
             time.sleep(1.0)
             try:
                 server.shutdown()
@@ -2198,12 +2205,41 @@ def _supervise() -> int:
             except Exception:
                 child.kill()
             return 0
+        # Round 220: har exit ka saboot log mein, agli baar jad
+        # andaze se nahi, record se milegi.
+        try:
+            log_path = APP_ROOT / "backend" / "data" / "supervisor.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} "
+                         f"child exit code={code} "
+                         f"ran={time.time()-started:.1f}s\n")
+        except Exception:
+            pass
         if child_ref.get("stopping"):
             return 0
         if code == RESTART_EXIT_CODE:
             crashes = 0
             print("TradeBrain is restarting itself with the new "
                   "version...", flush=True)
+            # Round 220: supervisor apna purana code memory mein
+            # rakhta tha — update ke fix supervisor tak pahunchte
+            # hi nahi the. Fresh supervisor chalao, usi ka wait
+            # karo; bat original process ka wait karta rahega.
+            chain = int(os.environ.get("TB_SUPERVISOR_CHAIN", "0"))
+            if chain < 5:
+                try:
+                    env2 = dict(os.environ,
+                                TB_SUPERVISOR_CHAIN=str(chain + 1))
+                    env2.pop("TB_SUPERVISED", None)
+                    fresh = subprocess.Popen(
+                        [sys.executable,
+                         str(Path(__file__).resolve())],
+                        env=env2, cwd=str(APP_ROOT))
+                    child_ref["child"] = fresh
+                    return fresh.wait()
+                except Exception:
+                    pass
             continue
         if code == 0:
             return 0
@@ -2321,6 +2357,10 @@ def _serve():
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    # Round 220: update restart manga gaya tha toh code 42 hi
+    # jayega, code 0 ki race kabhi nahi.
+    if _restart_requested.is_set():
+        raise SystemExit(RESTART_EXIT_CODE)
 
 
 if __name__ == "__main__":
