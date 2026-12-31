@@ -1,3 +1,12 @@
+## 2026.12.28-monday226 — paper trade watchlist (31 Dec 2026)
+Master prompt pehle (qa-round226-2026-12-31/MASTER-PROMPT-226.md).
+Vansh order: paper trade wale shares roz watchlist mein, add/remove
+sirf usi ek list mein. Fix: dedicated list 9 "Muse paper trades" —
+sirf khule scanner paper trades ke symbols, page khulte + har minute
+sync, naya khule toh add band ho toh hat jaye, aakhri sync snapshot
+backend band ho toh bhi dikhe. Lists 1-8/userWatchlists untouched.
+Row par paper entry/qty/SL/target. Desktop+phone headless audit.
+
 ## 2026.12.28-monday225 — legend alignment (31 Dec 2026)
 Master prompt pehle (qa-round225-2026-12-31/MASTER-PROMPT-225.md).
 Vansh BHEL screenshot: legend box OHLC Open line se chipka, lambe

@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday225";
+  var PAGE_VERSION = "2026.12.28-monday226";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday225</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday226</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -13991,8 +13991,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday225";
-/* TB-BACKEND:2026.12.28-monday225 */
+const TB_VERSION="2026.12.28-monday226";
+/* TB-BACKEND:2026.12.28-monday226 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -16228,7 +16228,7 @@ watch.appendChild(wlLine);watch.appendChild(groupBox);
 groupBox.appendChild(q("#watchList"));
 const wlTabs=q("#wlTabs");watch.appendChild(wlTabs);
 function currentTab(){let t=store.get("watchTab","wl1");
-  return["wl1","wl2","wl3","wl4","wl5","wl6","wl7","wl8"].includes(t)?t:"wl1"}
+  return["wl1","wl2","wl3","wl4","wl5","wl6","wl7","wl8","wl9"].includes(t)?t:"wl1"}
 function setTab(t){store.set("watchTab",t);kxSelectorOpen=false;renderWatchlist()}
 renderWatchlist=function(){
   renderIndices();
@@ -16241,7 +16241,7 @@ renderWatchlist=function(){
   nameBtn.classList.toggle("open",kxSelectorOpen);
   /* bottom numbered tabs 1-7 + layers/+ (8th via selector) */
   const show8=tab==="wl8"||(lists.wl8||[]).length>0;
-  wlTabs.innerHTML=[1,2,3,4,5,6,7,...(show8?[8]:[])].map(i=>{
+  wlTabs.innerHTML=[1,2,3,4,5,6,7,...(show8?[8]:[]),9].map(i=>{
     const k="wl"+i;return`<button class="wlTab ${k===tab?"active":""}" data-wl="${k}"
       title="List ${i} · ${esc(names[k])}" aria-selected="${k===tab}">${i}</button>`}).join("")+
     `<span class="kxWlFootIcons">
@@ -16357,10 +16357,10 @@ function newList(){
     toast("All 8 lists are in use — pick one to reuse, or clear a list first.","warn")}
 }
 function selectorHtml(tab,names,lists){
-  const rows=[1,2,3,4,5,6,7,8].map(i=>{const k="wl"+i;
+  const rows=[1,2,3,4,5,6,7,8,9].map(i=>{const k="wl"+i;
     return`<button class="kxSelRow ${k===tab?"active":""}" data-sel="${k}" title="${esc(names[k]==="My list "+i||names[k]==="Watchlist "+i||names[k]==="My List "+i?"Empty list "+i+" — your own list":names[k])}">
       <span class="kxSelNum">${i}</span><span>${names[k]==="My list "+i||names[k]==="Watchlist "+i||names[k]==="My List "+i?"Empty list — yours":esc(names[k])}</span>
-      <small>${i<=4?"Ranked list":"Your own list"}</small>
+      <small>${i<=4?"Ranked list":i===9?"Auto list":"Your own list"}</small>
       <span class="kxSelCount">${(lists[k]||[]).length} / 250</span></button>`}).join("");
   return`<div class="kxSelector">
    <div class="kxSelSearch">${ico.search}<input id="kxSelSearchInp" placeholder="Search lists" aria-label="Search lists">
@@ -19119,7 +19119,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday225</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday226</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24546,5 +24546,132 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
     max-width:calc(100% - 118px);padding:5px 7px!important}
 }
 </style>
+
+<style>#wlTabs .wlTab{min-width:34px!important;padding:0 2px!important}</style>
+<script>
+/* Round 226: paper trade shares ki dedicated watchlist (Vansh
+   order 31 Dec 15:06 IST). List 9 "Muse paper trades" — sirf
+   khule scanner paper trades ke symbols, roz sync: naya khule
+   toh add, band ho toh hat jaye. Add/remove SIRF isi list mein;
+   lists 1-8 aur userWatchlists ko sync haath nahi lagata. */
+(function(){
+  const _names=wlNames;
+  wlNames=function(){const n=_names();n.wl9="Muse paper trades";return n};
+  function openTrades(){
+    return (tbScannerPaper.trades||[])
+      .filter(t=>t&&t.status==="open"&&t.symbol)
+      .sort((a,b)=>(a.opened_at||0)-(b.opened_at||0));}
+  function openSyms(){
+    const out=[];openTrades().forEach(t=>{
+      const s=String(t.symbol).toUpperCase();
+      if(!out.includes(s))out.push(s)});return out}
+  function snap(){try{return store.get("paperTradeList",null)}catch(e){return null}}
+  function listSyms(){
+    if(tbScannerPaper.at)return openSyms();
+    const s=snap();
+    return s&&Array.isArray(s.syms)?s.syms.filter(x=>typeof x==="string"):[]}
+  const _lists=wlLists;
+  wlLists=function(){const l=_lists();l.wl9=listSyms();
+    l.wl9.forEach(s=>wlRegister(s));return l};
+  function curTab(){return store.get("watchTab","wl1")}
+  WL_BUCKET_RULES.wl9="Rule: only shares with an open Muse paper trade. "+
+    "A share joins this list the day its paper trade opens and leaves "+
+    "when the trade closes (target, stop-loss or expiry). This list "+
+    "updates itself every day — add/remove happens only here, your "+
+    "other lists are never touched.";
+  function istToday(){
+    try{return new Date().toLocaleDateString("en-CA",
+      {timeZone:"Asia/Kolkata"})}catch(e){return ""}}
+  function sync(){
+    const syms=openSyms(),prev=snap();
+    const changed=!prev||JSON.stringify(prev.syms||[])!==JSON.stringify(syms)
+      ||prev.date!==istToday();
+    store.set("paperTradeList",{date:istToday(),syms,at:Date.now()});
+    return changed}
+  tbEnsureScannerPaper=function(){
+    if(tbScannerPaper.fetching)return;
+    if(Date.now()-tbScannerPaper.at<60000){
+      /* pehla fetch wrapper se pehle ho gaya ho toh bhi sync pakka */
+      if(tbScannerPaper.at&&sync()&&curTab()==="wl9")renderWatchlist();
+      return}
+    tbScannerPaper.fetching=true;
+    backendFetch("/api/muse-alerts",{timeout:12000}).then(d=>{
+      tbScannerPaper.trades=Array.isArray(d.paper_trades)?d.paper_trades:[];
+      tbScannerPaper.at=Date.now();
+      const changed=sync();
+      if(changed||curTab()==="wl9")renderWatchlist();
+      if(tbScannerPaper.trades.some(t=>t&&t.symbol===state.symbol
+         &&t.status==="open"))renderDrawings();
+    }).catch(()=>{tbScannerPaper.at=Date.now()})
+      .finally(()=>{tbScannerPaper.fetching=false});
+  };
+  const _render=renderWatchlist;
+  renderWatchlist=function(){
+    _render();
+    const tab=curTab(),syms=listSyms();
+    /* bottom tab 9 */
+    const tabs=document.getElementById("wlTabs");
+    if(tabs&&!tabs.querySelector('[data-wl="wl9"]')){
+      const b=document.createElement("button");
+      b.className="wlTab"+(tab==="wl9"?" active":"");
+      b.dataset.wl="wl9";b.title="List 9 · Muse paper trades";
+      b.setAttribute("aria-selected",tab==="wl9"?"true":"false");
+      b.textContent="9";
+      b.addEventListener("click",()=>{
+        store.set("watchTab","wl9");renderWatchlist()});
+      const foot=tabs.querySelector(".kxWlFootIcons");
+      if(foot)tabs.insertBefore(b,foot);else tabs.appendChild(b);
+    }else if(tabs){
+      const b=tabs.querySelector('[data-wl="wl9"]');
+      b.classList.toggle("active",tab==="wl9");}
+    /* selector row 9 */
+    const rows=document.getElementById("kxSelRows");
+    if(rows&&!rows.querySelector('[data-sel="wl9"]')){
+      const b=document.createElement("button");
+      b.className="kxSelRow"+(tab==="wl9"?" active":"");
+      b.dataset.sel="wl9";b.title="Muse paper trades";
+      b.innerHTML='<span class="kxSelNum">9</span><span>Muse paper trades</span>'+
+        '<small>Auto list</small><span class="kxSelCount">'+syms.length+' / 250</span>';
+      b.addEventListener("click",()=>{
+        store.set("watchTab","wl9");
+        if(window.tbCloseSelector)window.tbCloseSelector();
+        renderWatchlist()});
+      rows.appendChild(b);
+    }
+    if(tab!=="wl9")return;
+    /* row par paper entry line */
+    const bySym={};openTrades().forEach(t=>{
+      const s=String(t.symbol).toUpperCase();
+      (bySym[s]=bySym[s]||[]).push(t)});
+    document.querySelectorAll("#watchList .wrow").forEach(r=>{
+      const ts=bySym[r.dataset.sym];if(!ts||r.querySelector(".kxPaperLvl"))return;
+      const t=ts[0],host=r.querySelector(".wsym");if(!host)return;
+      const sp=document.createElement("span");
+      sp.className="kxPaperLvl";
+      sp.style.cssText="display:block;color:#d8a13a;font-size:11px;"+
+        "font-weight:400;white-space:nowrap";
+      sp.textContent="paper entry ₹"+fmt(t.entry)+" ×"+t.qty+
+        " · SL ₹"+fmt(t.stop_loss)+" · target ₹"+fmt(t.target1)+
+        (ts.length>1?" · +"+(ts.length-1)+" more":"");
+      const co=host.querySelector(".kxCoName");
+      if(co)host.insertBefore(sp,co);else host.appendChild(sp);
+    });
+    /* khaali list imaandaar */
+    const empty=document.querySelector("#watchList .kxWlEmpty");
+    if(empty&&!syms.length)empty.innerHTML=
+      "<b>No open paper trade right now</b>"+
+      "When Muse takes a paper trade, its share appears here "+
+      "automatically; when the trade closes, it leaves this list.";
+  };
+  document.addEventListener("keydown",e=>{
+    if(e.ctrlKey&&e.shiftKey&&e.key==="9"){
+      e.preventDefault();store.set("watchTab","wl9");renderWatchlist();
+      toast("List 9 · Muse paper trades")}});
+  window.tbPaperListSyms=listSyms;
+  window.tbPaperListSync=sync;
+  setTimeout(()=>tbEnsureScannerPaper(),800);
+  setInterval(()=>tbEnsureScannerPaper(),60000);
+})();
+</script>
 </body>
 </html>
