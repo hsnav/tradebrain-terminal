@@ -283,7 +283,8 @@ class Backend:
         # ke baad bhi purani version bina banner ke chalti rehti thi.
         try:
             updater_engine.trigger_check_async(
-                APP_ROOT, log=lambda m: print(m, flush=True),
+                APP_ROOT, min_interval_seconds=15,
+                log=lambda m: print(m, flush=True),
                 on_backend_updated=_self_restart)
         except Exception:
             pass
@@ -1819,10 +1820,21 @@ def make_handler(backend: Backend):
                 if path == "/api/ipo":
                     return self._json(backend.ipo_view())
                 if path == "/api/version":
+                    # Round 223: refresh yahi bulata hai — update
+                    # check yahin se shuru ho, status poll ka
+                    # intezaar nahi (60s throttle bhi 15s hua).
+                    try:
+                        updater_engine.trigger_check_async(
+                            APP_ROOT, min_interval_seconds=15,
+                            log=lambda m: print(m, flush=True),
+                            on_backend_updated=_self_restart)
+                    except Exception:
+                        pass
                     return self._json({
                         "page_version": updater_engine.local_index_info(
                             APP_ROOT)["version"],
                         "backend_version": updater_engine.BACKEND_VERSION,
+                        "update": updater_engine.status_info(APP_ROOT),
                         "version": intraday_engine.VERSION,
                         "features": intraday_engine.FEATURES,
                         "mode": backend.mode, "paper_only_intraday": True,
@@ -2343,7 +2355,7 @@ def _serve():
     print(f"Prices: {prices}.")
     print("Open the address above in your browser. No orders can be placed from here.")
     print("Updates: TradeBrain checks for a newer version by itself "
-          "when the page opens and every 5 minutes — no zip, ever.")
+          "when the page opens and every 2 minutes — no zip, ever.")
     # Round 212: har-minute scanner (market khula ho tab).
     backend.start_scanner()
     print("Scanner: every minute while the market is open — muse "

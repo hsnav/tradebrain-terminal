@@ -50,12 +50,12 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BACKEND_VERSION = "2026.12.28-monday222"
+BACKEND_VERSION = "2026.12.28-monday225"
 DEFAULT_BASE = "https://hsnav.github.io/tradebrain-terminal/"
 MANIFEST_NAME = "update-manifest.json"
 # Round 166: 6 ghante wala check matlab naye fix laptop tak
 # der se pahunchte the aur Vansh ko fark dikhta hi nahi tha.
-UPDATE_CHECK_INTERVAL_SECONDS = 5 * 60  # round 189: 15 min matlab banner der se
+UPDATE_CHECK_INTERVAL_SECONDS = 2 * 60  # round 223: 5 min bhi der thi
 
 # The ONLY files an update may ever replace, relative to the app root.
 ALLOWED_FILES = (
@@ -740,7 +740,7 @@ def _check_running() -> bool:
     return _check_thread is not None and _check_thread.is_alive()
 
 
-def trigger_check_async(root, min_interval_seconds=60, log=None,
+def trigger_check_async(root, min_interval_seconds=15, log=None,
                         on_backend_updated=None) -> bool:
     """Round 189 jad-fix: page khulna/refresh update check trigger hi
     nahi karta tha — check sirf program start par aur har 15 minute
