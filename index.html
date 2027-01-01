@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday231";
+  var PAGE_VERSION = "2026.12.28-monday232";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday231</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday232</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -13998,8 +13998,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday231";
-/* TB-BACKEND:2026.12.28-monday231 */
+const TB_VERSION="2026.12.28-monday232";
+/* TB-BACKEND:2026.12.28-monday232 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -19208,7 +19208,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday231</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday232</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24841,7 +24841,7 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
 </script>
 
 <script>
-/* Round 231: Fincept chhota button + setup guide.
+/* Round 232: Fincept click par khule (local launcher).
    Kite key Fincept mein nahi — warning guide mein saaf. */
 (function(){
   const css=document.createElement("style");
@@ -24871,8 +24871,8 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
   document.head.appendChild(css);
   const btn=document.createElement("button");
   btn.id="finceptBtn";btn.type="button";btn.textContent="Fincept";
-  btn.title="Fincept Terminal — setup guide";
-  btn.setAttribute("aria-label","Fincept Terminal setup guide");
+  btn.title="Open Fincept Terminal";
+  btn.setAttribute("aria-label","Open Fincept Terminal");
   function place(){if(btn.isConnected)return;
     const spacer=document.querySelector("header .hspacer");
     if(spacer&&spacer.parentNode)spacer.parentNode.insertBefore(btn,spacer.nextSibling);
@@ -24882,7 +24882,7 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
   g.id="finceptGuide";g.setAttribute("role","dialog");
   g.setAttribute("aria-modal","true");g.setAttribute("aria-label","Fincept setup guide");
   g.innerHTML=`<div class="fgCard">
-    <h2>Fincept Terminal — setup</h2>
+    <h2>Fincept Terminal — one-time setup</h2>
     <p>Free open-source research terminal. It runs separately from TradeBrain;
     Indian live prices and paper trades stay here in TradeBrain.</p>
     <div class="fgWarn"><b>Never enter your Kite API key or secret in Fincept.</b>
@@ -24896,21 +24896,45 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
       <li>Skip the broker / Zerodha connect step. Use it only for research, heatmaps and global data.</li>
       <li>On first run it downloads Python and packages — this takes time, do not close it.</li>
     </ol>
-    <p>Once set up, Fincept opens from its desktop shortcut;
-    this button is the guide — the app does not open from the browser.</p>
+    <p id="finceptState">Fincept is not installed yet, so there is nothing to open.
+    Do this download once — after that, the Fincept button at the top opens
+    the app directly with one click.</p>
     <div class="fgRow">
-      <a class="fgGo" href="https://github.com/Fincept-Corporation/FinceptTerminal/releases" target="_blank" rel="noopener noreferrer">Open official download</a>
+      <a class="fgGo" href="https://github.com/Fincept-Corporation/FinceptTerminal/releases" target="_blank" rel="noopener noreferrer">1. Download Fincept (official)</a>
+      <button class="fgClose" id="finceptRetry" type="button">2. Installed — open Fincept</button>
       <button class="fgClose" type="button">Close</button>
     </div></div>`;
   document.body.appendChild(g);
   const close=()=>{g.classList.remove("open");btn.focus()};
-  btn.addEventListener("click",()=>{g.classList.add("open");
-    const c=g.querySelector(".fgClose");if(c)c.focus()});
+  const backendBase=()=>{try{const v=JSON.parse(localStorage.getItem("tb2.backendUrl")||"null");
+    if(v)return String(v).replace(/\/$/,"")}catch(e){}
+    return location.protocol.startsWith("http")?location.origin:"http://127.0.0.1:8765"};
+  async function openFincept(){
+    btn.disabled=true;const old=btn.textContent;btn.textContent="Opening…";
+    try{
+      const r=await fetch(backendBase()+"/api/fincept/open",{method:"POST",
+        headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
+        body:"{}"});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.ok){close();btn.textContent="Fincept ✓";
+        setTimeout(()=>btn.textContent=old,2500);return true}
+      const st=g.querySelector("#finceptState");
+      if(st&&d.error)st.textContent=d.error+". Do this download once — after that, the Fincept button at the top opens the app directly with one click.";
+    }catch(e){
+      const st=g.querySelector("#finceptState");
+      if(st)st.textContent="TradeBrain laptop program is not reachable, so Fincept cannot be opened from here. Start the TradeBrain bat first, then click Fincept again.";
+    }
+    btn.textContent=old;g.classList.add("open");
+    const c=g.querySelector("#finceptRetry");if(c)c.focus();return false;
+  }
+  btn.addEventListener("click",()=>{openFincept().finally(()=>btn.disabled=false)});
+  g.querySelector("#finceptRetry").addEventListener("click",()=>{
+    openFincept().finally(()=>btn.disabled=false)});
   g.querySelector(".fgClose").addEventListener("click",close);
   g.addEventListener("click",e=>{if(e.target===g)close()});
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"&&g.classList.contains("open")){e.stopPropagation();close()}},true);
-  window.tbFinceptGuide=()=>g.classList.contains("open");
+  window.tbFinceptGuide=()=>g.classList.contains("open");window.tbFinceptOpen=openFincept;
 })();
 </script>
 </body>

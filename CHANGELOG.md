@@ -1,3 +1,12 @@
+## 2026.12.28-monday232 — Fincept click par khule (1 Jan 2027)
+
+Fincept button ab guide nahi kholta — local TradeBrain backend
+installed FinceptTerminal.exe ko seedha launch karta hai (fixed
+paths, no shell, CSRF guard ke peeche). Installed na ho toh
+one-time download steps khulte hain, phir wahi button ek click
+mein app kholega. Kite API key/secret Fincept mein bilkul nahi,
+broker connect nahi.
+
 ## 2026.12.28-monday231 — Fincept button + setup guide (1 Jan 2027)
 Master prompt pehle (qa-round231-2027-01-01/MASTER-PROMPT-231.md).
 Header ke khaali spacer mein chhota sa "Fincept" button; dabane
