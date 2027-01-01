@@ -1,3 +1,16 @@
+## 2026.12.28-monday235 — Pro Desk: Fincept jaisa interface andar hi (1 Jan 2027)
+
+Asal Fincept free sirf dekhne layak nikla, kaam $10/month
+mangta hai. Ab top wala Fincept button dabate hi TradeBrain
+ke andar apna Pro Desk khulta hai — indices, market breadth,
+sector heatmap, top gainers/losers, Muse paper trades live
+price ke saath, scanner scoreboard, risk gauge aur news.
+Data asal Kite feed se laptop program ke through, koi Fincept
+account/credit nahi, Kite key TradeBrain se bahar nahi jati.
+Bahar wala Fincept app desk ke andar ke button se ab bhi
+khulta hai. Display only — Ready gate, paper rules waisi hi,
+order kahin nahi.
+
 ## 2026.12.28-monday234 — Fincept button asal fix (1 Jan 2027)
 
 Fincept guide ka Close button band hi nahi karta tha (handler
