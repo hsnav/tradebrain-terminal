@@ -1,3 +1,17 @@
+## 2026.12.28-monday229 — sector heatmap + risk gauge (1 Jan 2027)
+Master prompt pehle (qa-round229-2027-01-01/MASTER-PROMPT-229.md).
+Vansh ne Fincept reel bheja, "yeh chaiye tradebrain ke saath".
+Scope: sirf jo nahi tha — sector heatmap aur risk gauge.
+Research clean-room: Fincept AGPL hai, code copy nahi, generic
+concept apne code mein. Dashboard Market mood panel mein
+business-type rows ki jagah heatmap tiles (size = tracked shares
+ginti, rang = aaj ka average move 3% cap, click = screener
+filter waisa hi) aur risk gauge (practice + Muse paper khule
+trades ka stoploss risk din ki loss limit ke % mein, zone
+hara/peela/laal, scanner data na aaya ho toh imaandaar note).
+Display/context only — Ready gate, score, round-228 paper
+niyam bilkul nahi badle. VaR nahi hai, label saaf.
+
 ## 2026.12.28-monday228 — paper trade galti sudhaar (31 Dec 2026)
 Master prompt pehle (qa-round228-2026-12-31/MASTER-PROMPT-228.md).
 Vansh order: galti kahan hui, kya galat analysis kiya, sab dekh
