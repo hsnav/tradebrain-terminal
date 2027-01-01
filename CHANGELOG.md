@@ -1,3 +1,28 @@
+## 2026.12.28-monday237 — interface speed fix (1 Jan 2027)
+
+Vansh: "trade brain bhut slow ho rha hai". Measure karke jad
+mili: load par 164 share ke daily bars aate the aur har share
+aate hi poori analysis cache saaf + poori watchlist dobara
+banti thi (164 baar 164 share ki analysis); tick par poora
+chart tod-bana har 80ms hota tha; backend har bars request par
+Zerodha historical maangta tha (3/sec limit, ~1 minute queue).
+Fix: data aane par list 750ms mein ek baar, cache sirf usi
+share ki saaf, pool bars 4-4 karke chhote pack (300 daily)
+mein peeche, khula share/indices/main 13/apni lists pehle;
+tick sirf aakhri candle + price hilata hai, poora chart
+2 second mein ek baar ya candle band hone par; backend cache
+mein aakhri candle ho toh wahi + tick merge, historical sirf
+stale cache par. Data, analysis, gate, paper rules waisi hi.
+
+## 2026.12.28-monday236 — Fincept button + Pro Desk hata (1 Jan 2027)
+
+Vansh ne asal Fincept app delete kar diya aur TradeBrain ke
+andar banaya Fincept button/Pro Desk bhi hatane ko kaha —
+bekaar laga. Top header se button gaya, Pro Desk overlay,
+setup guide aur backend launcher (dono routes samet) sab
+hata. Header saaf, baaki sab waisa hi — dashboard, list 8,
+chart, analysis, scanner, paper rules kuch nahi badla.
+
 ## 2026.12.28-monday235 — Pro Desk: Fincept jaisa interface andar hi (1 Jan 2027)
 
 Asal Fincept free sirf dekhne layak nikla, kaam $10/month

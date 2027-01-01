@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday235";
+  var PAGE_VERSION = "2026.12.28-monday237";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday235</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday237</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -12570,23 +12570,58 @@ const TB_FRESH_MS=60000;
 function tbClearAnalysis(sym){
   Object.keys(analysisCache).forEach(k=>{
     if(k.startsWith(sym+"|"))delete analysisCache[k]})}
-async function fetchLiveBars(sym,tf){
-  const key=sym+"|"+tf;
-  if(liveBarsInFlight[key])return liveBarsInFlight[key];
-  liveBarsInFlight[key]=(async()=>{
+/* Round 237 (Vansh: interface bhut slow): jad ye thi — load par
+   164 share ke daily bars aate the aur HAR share aate hi poori
+   analysis cache saaf + poori watchlist dobara banti thi, matlab
+   164 baar 164 share ki analysis. Ab data aane par list zyada se
+   zyada 750ms mein ek baar banti hai, cache sirf usi share ki
+   saaf hoti hai jiske bars aaye, aur pool ke bars 4-4 karke
+   peeche aate hain — screen pehle, baaki bharte rahenge. */
+let tbWlRenderTimer=null,tbWlRenderAt=0,tbDashRenderTimer=null;
+function scheduleWatchlistRender(){
+  if(tbWlRenderTimer)return;
+  const wait=Math.max(0,750-(Date.now()-tbWlRenderAt));
+  tbWlRenderTimer=setTimeout(()=>{tbWlRenderTimer=null;
+    tbWlRenderAt=Date.now();renderWatchlist()},wait)}
+function scheduleDashboardRender(){
+  if(tbDashRenderTimer)return;
+  tbDashRenderTimer=setTimeout(()=>{tbDashRenderTimer=null;
+    if(document.body.classList.contains("dashOn")&&window.showPage)
+      showPage("dashboard")},1500)}
+async function tbFetchDailyBatched(syms,limit){
+  const queue=[...syms];let done=0;
+  async function worker(){
+    while(queue.length){
+      const sym=queue.shift();
+      try{await fetchLiveBars(sym,"1D",limit)}catch(e){}
+      done++;scheduleWatchlistRender();
+    }}
+  await Promise.all([0,1,2,3].map(worker));
+  renderWatchlist();
+  return done}
+async function fetchLiveBars(sym,tf,limit){
+  const key=sym+"|"+tf,flightKey=key+"|"+(limit||0);
+  if(liveBarsInFlight[flightKey])return liveBarsInFlight[flightKey];
+  liveBarsInFlight[flightKey]=(async()=>{
     try{
-      const data=await backendFetch(`/api/bars?symbol=${encodeURIComponent(sym)}&tf=${tf}`);
+      const data=await backendFetch(`/api/bars?symbol=${encodeURIComponent(sym)}&tf=${tf}`+
+        (limit?"&limit="+limit:""));
       if(Array.isArray(data.bars)&&data.bars.length){
-        liveCache[key]=data.bars.slice(-6000); /* bar cache cap: 6,000/symbol/tf */
-        liveBarsAt[key]=Date.now();delete liveBarsError[key];
-        tbClearAnalysis(sym);}
+        /* Round 237: pool ke liye chhota pack (300 daily) aata hai;
+           chart ka poora pack pehle se ho toh chhota use kabhi
+           kaat kar chhota nahi karega. */
+        if(!limit||!liveCache[key]||
+           data.bars.length>=liveCache[key].length){
+          liveCache[key]=data.bars.slice(-6000);
+          tbClearAnalysis(sym);}
+        liveBarsAt[key]=Date.now();delete liveBarsError[key];}
       else liveBarsError[key]="the laptop program sent no candles";
       return liveCache[key]||null;
     }catch(e){liveBarsError[key]=e&&e.message?e.message:String(e);
       throw e;
-    }finally{delete liveBarsInFlight[key]}
+    }finally{delete liveBarsInFlight[flightKey]}
   })();
-  return liveBarsInFlight[key];
+  return liveBarsInFlight[flightKey];
 }
 async function fetchLiveQuotes(syms){
   const list=[...new Set(syms)].filter(Boolean);
@@ -12595,8 +12630,9 @@ async function fetchLiveQuotes(syms){
     const q=await backendFetch("/api/quote?symbols="+
       list.map(encodeURIComponent).join(","),{timeout:15000});
     if(q&&q.quotes&&Object.keys(q.quotes).length){
-      Object.assign(liveQuotes,q.quotes);
-      Object.keys(q.quotes).forEach(s=>tbClearAnalysis(s));}
+      /* Round 237: quote sirf upar ki price badalta hai, analysis
+         cache saaf karne se 164 share dobara analyse hote the. */
+      Object.assign(liveQuotes,q.quotes);}
     return q;
   }finally{
     /* koshish ka samay bhi yaad — warna watchlist render har baar
@@ -12624,7 +12660,7 @@ async function refreshSymbolFresh(sym,tf){
     state.bars=DataAdapter.getBars(sym,state.tf);
     renderChart(true);renderSymPrice();renderConfluence();updateDataBadge();
   }
-  renderWatchlist();
+  scheduleWatchlistRender();
 }
 async function ensureLiveBars(sym,tf){
   if(!liveStatus||liveStatus.login_needed)return;
@@ -12635,7 +12671,7 @@ async function ensureLiveBars(sym,tf){
       state.bars=DataAdapter.getBars(sym,tf);
       renderChart(true);renderSymPrice();renderConfluence();updateDataBadge();
     }
-    renderWatchlist();
+    scheduleWatchlistRender();
   }catch(e){/* pill/badge already say backend state */}
 }
 function refreshLiveView(){
@@ -12654,8 +12690,8 @@ async function ensureLiveQuotes(syms){
   try{
     const q=await fetchLiveQuotes(missing);
     if(q&&q.quotes&&Object.keys(q.quotes).length){
-      renderWatchlist();renderSymPrice();
-      if(document.body.classList.contains("dashOn")&&window.showPage)showPage("dashboard");
+      scheduleWatchlistRender();renderSymPrice();
+      if(document.body.classList.contains("dashOn"))scheduleDashboardRender();
     }
   }catch(e){
     if(!liveQuoteErrShown){liveQuoteErrShown=true;
@@ -12689,17 +12725,21 @@ async function connectLive(announce=true){
     try{
       await fetchLiveQuotes(allSyms);
     }catch(e){ensureLiveQuotes(allSyms)}
-    Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
     renderWatchlist();renderSymPrice();
-    const coreSyms=[...new Set([state.symbol,"NIFTY","BANKNIFTY","SENSEX",
-      ...UNIVERSE.slice(0,13).map(([sym])=>sym),
-      ...(typeof wlAllSymbols==="function"?wlAllSymbols():[])])];
-    Promise.all(coreSyms.map(sym=>fetchLiveBars(sym,"1D")
-      .then(()=>{Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
-        renderWatchlist()}).catch(()=>null)));
+    /* Round 237: pehle khula share + indices + main 13 + apni
+       lists (list 8 samet) poore pack mein, baaki pool peeche
+       4-4 karke chhote pack mein. Poori cache saaf kabhi nahi. */
+    const userSyms=[];
+    try{const u=wlUserLists();
+      ["wl5","wl6","wl7","wl8"].forEach(k=>userSyms.push(...(u[k]||[])))}catch(e){}
+    const firstSyms=[...new Set([state.symbol,"NIFTY","BANKNIFTY","SENSEX",
+      ...UNIVERSE.slice(0,13).map(([sym])=>sym),...userSyms])];
+    const poolSyms=(typeof wlAllSymbols==="function"?wlAllSymbols():[])
+      .filter(sym=>!firstSyms.includes(sym));
+    tbFetchDailyBatched(firstSyms,0)
+      .then(()=>tbFetchDailyBatched(poolSyms,300));
     Promise.all(["1m","5m","15m","1h","1W"].map(tf=>fetchLiveBars(state.symbol,tf).catch(()=>null)));
   }catch(e){/* per-symbol failures leave that symbol labelled sample */}
-  Object.keys(analysisCache).forEach(k=>delete analysisCache[k]);
   startLiveStream();
   loadSymbol(state.symbol,state.tf);
   renderWatchlist();
@@ -12722,13 +12762,47 @@ async function connectLive(announce=true){
    hokar kabhi fire hi nahi hota tha — chart ki aakhri candle aur
    price line tick ke saath hilti hi nahi thi (Vansh, live din).
    Ab timer pending ho toh reset nahi, chart har ~250ms taaza. */
-let liveChartPaintAt=0;
+let liveChartPaintAt=0,liveFullPaintAt=0;
+/* Round 237: tick par poora chart tod-bana (~100ms) har 80ms
+   hota tha — interface wahi jam tha. Ab tick sirf aakhri candle
+   aur price hilata hai; poora chart (indicators/drawings) zyada
+   se zyada 2 second mein ek baar, candle band hone par turant. */
+function tbTickPaint(){
+  if(state.replay.on||!priceSeries||state.type==="heikin"){
+    refreshLiveView();liveFullPaintAt=Date.now();return}
+  const bars=DataAdapter.getBars(state.symbol,state.tf);
+  if(!bars||!bars.length)return;
+  state.bars=bars;state.visibleBars=bars;
+  const last=bars[bars.length-1];
+  try{
+    priceSeries.update(state.type==="candles"?last:
+      {time:last.time,value:last.close});
+    if(volumeSeries)volumeSeries.update({time:last.time,
+      value:last.volume||0,
+      color:last.close>=last.open?"rgba(62,207,142,.32)":
+        "rgba(224,101,95,.32)"});
+  }catch(e){refreshLiveView();liveFullPaintAt=Date.now();return}
+  updateLegend(last);
+  const sp=$("#symPrice");
+  if(sp&&sp.firstChild&&bars.length>1){
+    const chg=(last.close/bars[bars.length-2].close-1)*100;
+    sp.firstChild.textContent=fmt(last.close);
+    const c=sp.querySelector(".chg");
+    if(c){c.textContent=signedPct(chg);
+      c.className="chg "+(Number(chg.toFixed(2))>0?"up":
+        Number(chg.toFixed(2))<0?"down":"")}}
+}
 function scheduleLiveChartRefresh(){
   const now=Date.now();
-  if(now-liveChartPaintAt>=80){liveChartPaintAt=now;refreshLiveView();return}
+  const paint=()=>{
+    liveChartPaintAt=Date.now();
+    if(Date.now()-liveFullPaintAt>=2000){
+      liveFullPaintAt=Date.now();refreshLiveView()}
+    else tbTickPaint()};
+  if(now-liveChartPaintAt>=80){paint();return}
   if(liveRenderTimer)return;
-  liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;
-    liveChartPaintAt=Date.now();refreshLiveView()},80-(now-liveChartPaintAt));
+  liveRenderTimer=setTimeout(()=>{liveRenderTimer=null;paint()},
+    80-(now-liveChartPaintAt));
 }
 /* Round 163 (Vansh live din: 'saare shares left mein baari baari
    pop up se ho rhe hai'): tick/bar par poori list innerHTML se
@@ -12858,6 +12932,7 @@ function startLiveStream(){
     if(ev.closed){
       Object.keys(analysisCache).forEach(k=>{
         if(k.startsWith(ev.symbol+"|"))delete analysisCache[k]});
+      if(ev.symbol===state.symbol)liveFullPaintAt=0;
       scheduleLiveWatchRefresh(ev.symbol);
     }
     if(ev.symbol===state.symbol&&ev.tf===state.tf&&!state.replay.on){
@@ -14058,8 +14133,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday235";
-/* TB-BACKEND:2026.12.28-monday235 */
+const TB_VERSION="2026.12.28-monday237";
+/* TB-BACKEND:2026.12.28-monday237 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -18607,9 +18682,8 @@ function tbPoolMood(){
 }
 let tbMoodFetching=false;
 /* Round 229: risk gauge — khule trades ka stoploss risk din ki
-   loss limit ke saamne. Fincept reel ka generic concept, apna
-   code (AGPL source copy nahi). Display/context only: Ready
-   gate mein nahi, VaR nahi — sirf |entry-stoploss| x qty. */
+   loss limit ke saamne, apna code. Display/context only:
+   Ready gate mein nahi, VaR nahi — sirf |entry-stoploss| x qty. */
 function tbRiskGaugeHtml(){
   const cap=(typeof state!=="undefined"&&state.capital)||10000;
   const dayPct=(typeof state!=="undefined"&&state.dayRiskPct)||2;
@@ -18658,7 +18732,6 @@ function tbRiskGaugeHtml(){
     'if every exit hits — not VaR, not a promise. Display only: '+
     'not part of the Ready check.</div></div>';
 }
-window.tbDeskData=()=>({mood:tbPoolMood(),risk:tbRiskGaugeHtml(),source:tbMoodSource()});
 function fillBreadth(force){
   const el=q("#dashboard .tbBreadth");
   if(!el)return;
@@ -19269,7 +19342,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday235</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday237</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24901,430 +24974,5 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
 })();
 </script>
 
-<script>
-/* Round 232: Fincept click par khule (local launcher).
-   Kite key Fincept mein nahi — warning guide mein saaf. */
-(function(){
-  const css=document.createElement("style");
-  css.textContent=`
-  #finceptBtn{flex:none;height:28px;padding:0 10px;border-radius:999px;
-    border:1px solid var(--line2,#333);background:transparent;
-    color:var(--muted,#999);font-size:12px;font-weight:600;cursor:pointer}
-  #finceptBtn:hover{color:var(--text,#eee);border-color:#d8a13a}
-  #finceptGuide{position:fixed;inset:0;z-index:400;display:none;
-    align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
-  #finceptGuide.open{display:flex}
-  #finceptGuide .fgCard{width:min(520px,92vw);max-height:88vh;overflow:auto;
-    background:var(--panel,#171a21);color:var(--text,#eee);
-    border:1px solid var(--line2,#333);border-radius:14px;padding:20px 22px}
-  #finceptGuide h2{margin:0 0 4px;font-size:18px}
-  #finceptGuide p{color:var(--muted,#aaa);font-size:13.5px;line-height:1.55}
-  #finceptGuide ol{margin:10px 0;padding-left:20px;font-size:13.5px;line-height:1.7}
-  #finceptGuide .fgWarn{border:1px solid #d8a13a;border-radius:10px;
-    padding:10px 12px;font-size:13.5px;line-height:1.55;margin:12px 0}
-  #finceptGuide .fgRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-  #finceptGuide a.fgGo{background:#d8a13a;color:#171a21;font-weight:700;
-    padding:9px 14px;border-radius:999px;text-decoration:none;font-size:13.5px}
-  #finceptGuide button.fgClose{padding:9px 14px;border-radius:999px;
-    border:1px solid var(--line2,#333);background:transparent;
-    color:var(--text,#eee);cursor:pointer;font-size:13.5px}
-  @media(max-width:900px){#finceptBtn{padding:0 8px;font-size:11.5px}}`;
-  document.head.appendChild(css);
-  const btn=document.createElement("button");
-  btn.id="finceptBtn";btn.type="button";btn.textContent="Fincept";
-  btn.title="Open Pro Desk — Fincept-style, TradeBrain data";
-  btn.setAttribute("aria-label","Open Pro Desk");
-  function place(){if(btn.isConnected)return;
-    const spacer=document.querySelector("header .hspacer");
-    if(spacer&&spacer.parentNode)spacer.parentNode.insertBefore(btn,spacer.nextSibling);
-    else{const h=document.querySelector("header");if(h)h.appendChild(btn)}}
-  place();setInterval(place,2000);
-  const g=document.createElement("div");
-  g.id="finceptGuide";g.setAttribute("role","dialog");
-  g.setAttribute("aria-modal","true");g.setAttribute("aria-label","Fincept setup guide");
-  g.innerHTML=`<div class="fgCard">
-    <h2>Fincept Terminal — one-time setup</h2>
-    <p>Free open-source research terminal. It runs separately from TradeBrain;
-    Indian live prices and paper trades stay here in TradeBrain.</p>
-    <div class="fgWarn"><b>Never enter your Kite API key or secret in Fincept.</b>
-    Do not connect your broker — that would give the app order-placement power.
-    The key stays only in the TradeBrain backend.</div>
-    <ol>
-      <li>Use the button below to open the official GitHub release and download the Windows installer.</li>
-      <li>After downloading, match the SHA-256 digest against the release page.</li>
-      <li>The installer is currently unsigned, so a SmartScreen warning will appear; continue only if you downloaded it from the official release.</li>
-      <li>Create the free account with a separate email; keep telemetry and sync off.</li>
-      <li>Skip the broker / Zerodha connect step. Use it only for research, heatmaps and global data.</li>
-      <li>On first run it downloads Python and packages — this takes time, do not close it.</li>
-    </ol>
-    <p id="finceptState">Fincept is not installed yet, so there is nothing to open.
-    Do this download once — after that, open it from the Pro Desk — the Fincept
-    button at the top, then “Open Fincept app”.</p>
-    <div class="fgRow">
-      <a class="fgGo" href="https://github.com/Fincept-Corporation/FinceptTerminal/releases" target="_blank" rel="noopener noreferrer">1. Download Fincept (official)</a>
-      <button class="fgClose" id="finceptRetry" type="button">2. Installed — open Fincept</button>
-      <button class="fgClose" id="finceptClose" type="button">Close</button>
-    </div></div>`;
-  document.body.appendChild(g);
-  const close=()=>{g.classList.remove("open");btn.focus()};
-  const finceptBase=()=>{try{if(typeof backendBase==="function")return backendBase()}catch(e){}
-    try{const v=JSON.parse(localStorage.getItem("tb2.backendUrl")||"null");
-    if(v)return String(v).replace(/\/+$/,"")}catch(e){}
-    return "http://127.0.0.1:8765"};
-  async function openFincept(){
-    btn.disabled=true;const old=btn.textContent;btn.textContent="Opening…";
-    try{
-      const r=await fetch(finceptBase()+"/api/fincept/open",{method:"POST",
-        headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
-        body:"{}"});
-      const d=await r.json().catch(()=>({}));
-      if(r.ok&&d.ok){close();btn.textContent="Fincept ✓";
-        setTimeout(()=>btn.textContent=old,2500);return true}
-      const st=g.querySelector("#finceptState");
-      if(st&&d.error)st.textContent=d.error+". Do this download once — after that, open it from the Pro Desk with “Open Fincept app”.";
-    }catch(e){
-      const st=g.querySelector("#finceptState");
-      if(st)st.textContent="TradeBrain laptop program is not reachable, so Fincept cannot be opened from here. Start the TradeBrain bat first, then click Fincept again.";
-    }
-    btn.textContent=old;g.classList.add("open");
-    const c=g.querySelector("#finceptRetry");if(c)c.focus();return false;
-  }
-  btn.addEventListener("click",pdOpen);
-  g.querySelector("#finceptRetry").addEventListener("click",()=>{
-    openFincept().finally(()=>btn.disabled=false)});
-  g.querySelector("#finceptClose").addEventListener("click",close);
-  g.addEventListener("click",e=>{if(e.target===g)close()});
-  document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"&&g.classList.contains("open")){e.stopPropagation();close()}},true);
-  /* Round 235: Fincept-jaisa kaam-layak interface TradeBrain ke
-     andar — button dabate seedha khule. Clean-room apna code,
-     generic dense-terminal concept; Fincept code/layout copy
-     nahi, AGPL merge nahi. Data wahi jo TradeBrain ke paas hai:
-     live Kite quotes, tracked-pool breadth/sector, list-8 paper
-     trades, scanner scoreboard, risk gauge, news. Display only,
-     Ready gate/paper rules untouched, order kahin nahi. */
-  const pdCss=document.createElement("style");
-  pdCss.textContent=`
-  #proDesk{position:fixed;inset:0;z-index:390;display:none;overflow:auto;
-    background:#0b0e13;color:#e8e6df}
-  #proDesk.open{display:block}
-  #proDesk .pdHead{position:sticky;top:0;z-index:2;display:flex;gap:10px;
-    align-items:center;flex-wrap:wrap;padding:12px 16px;
-    background:#0b0e13;border-bottom:1px solid #232936}
-  #proDesk .pdTitle{font-size:17px;font-weight:800;letter-spacing:.02em}
-  #proDesk .pdTitle b{color:#d8a13a}
-  #proDesk .pdSub{font-size:12px;color:#9aa3b2;width:100%}
-  #proDesk .pdChip{font-size:11.5px;border:1px solid #2c3444;border-radius:999px;
-    padding:3px 10px;color:#c9cfda}
-  #proDesk .pdBtn{margin-left:auto;padding:7px 14px;border-radius:999px;
-    border:1px solid #2c3444;background:transparent;color:#e8e6df;
-    cursor:pointer;font-size:12.5px;font-weight:600}
-  #proDesk .pdBtn+.pdBtn{margin-left:0}
-  #proDesk .pdBtn:hover{border-color:#d8a13a;color:#d8a13a}
-  #proDesk .pdGrid{display:grid;grid-template-columns:repeat(12,1fr);
-    gap:10px;padding:12px 16px 20px;max-width:1600px;margin:0 auto}
-  #proDesk .pdPanel{border:1px solid #232936;background:#11151d;
-    border-radius:10px;padding:12px 14px;min-width:0}
-  #proDesk .pdPanel h3{margin:0 0 10px;font-size:11px;letter-spacing:.14em;
-    text-transform:uppercase;color:#d8a13a;font-weight:700}
-  #proDesk .pdIdx{grid-column:span 12;display:flex;gap:26px;flex-wrap:wrap;
-    align-items:center}
-  #proDesk .pdIdxItem b{font-size:12px;letter-spacing:.1em;color:#9aa3b2;
-    display:block}
-  #proDesk .pdIdxItem span{font-size:21px;font-weight:800;
-    font-variant-numeric:tabular-nums}
-  #proDesk .pdIdxItem i{font-style:normal;font-size:13px;font-weight:700;
-    margin-left:8px;font-variant-numeric:tabular-nums}
-  #proDesk .pdBreadth{grid-column:span 5}
-  #proDesk .pdHeat{grid-column:span 7}
-  #proDesk .pdGain,#proDesk .pdLose,#proDesk .pdNews{grid-column:span 4}
-  #proDesk .pdPaper{grid-column:span 7}
-  #proDesk .pdScan{grid-column:span 5}
-  #proDesk .up{color:#2fbf9b}#proDesk .dn{color:#e0655f}
-  #proDesk .pdBig{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
-  #proDesk .pdNote{font-size:12px;color:#9aa3b2;line-height:1.6;margin-top:8px}
-  #proDesk .pdRow{display:flex;gap:8px;align-items:baseline;width:100%;
-    text-align:left;background:none;border:0;border-bottom:1px solid #1c2230;
-    color:#e8e6df;padding:7px 2px;cursor:pointer;font-size:13px}
-  #proDesk .pdRow:hover{background:#161c28}
-  #proDesk .pdRow .sym{font-weight:700;min-width:104px}
-  #proDesk .pdRow .nm{color:#9aa3b2;flex:1;min-width:0;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-  #proDesk .pdRow .px{font-variant-numeric:tabular-nums;font-weight:600}
-  #proDesk .pdRow .pc{font-variant-numeric:tabular-nums;font-weight:700;
-    min-width:64px;text-align:right}
-  #proDesk .pdTiles{display:flex;flex-wrap:wrap;gap:6px}
-  #proDesk .pdTile{border:1px solid #2c3444;border-radius:8px;cursor:pointer;
-    text-align:left;padding:8px 10px;min-height:58px;color:#e8e6df;
-    display:flex;flex-direction:column;justify-content:center;gap:1px}
-  #proDesk .pdTile:hover{outline:2px solid #d8a13a;outline-offset:-2px}
-  #proDesk .pdTile .tn{font-size:11.5px;font-weight:700;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis}
-  #proDesk .pdTile .tv{font-size:15px;font-weight:800;
-    font-variant-numeric:tabular-nums}
-  #proDesk .pdTile .tc{font-size:11px;opacity:.75}
-  #proDesk table{width:100%;border-collapse:collapse;font-size:12.5px}
-  #proDesk th{text-align:left;color:#9aa3b2;font-size:11px;
-    letter-spacing:.08em;text-transform:uppercase;padding:4px 6px 6px 0}
-  #proDesk td{padding:6px 6px 6px 0;border-top:1px solid #1c2230;
-    font-variant-numeric:tabular-nums;white-space:nowrap}
-  #proDesk td.sym{font-weight:700;cursor:pointer;color:#e8e6df}
-  #proDesk td.sym:hover{color:#d8a13a}
-  #proDesk .pdGold{color:#d8a13a}
-  #proDesk .pdNewsItem{padding:8px 0;border-bottom:1px solid #1c2230}
-  #proDesk .pdNewsItem a{color:#e8e6df;text-decoration:none;font-weight:600;
-    font-size:13px;line-height:1.45}
-  #proDesk .pdNewsItem a:hover{color:#d8a13a}
-  #proDesk .pdNewsItem small{display:block;color:#9aa3b2;margin-top:3px}
-  #proDesk .tbRiskGauge{margin-top:12px;color:#e8e6df}
-  #proDesk .tbRiskTxt{color:#9aa3b2}
-  #proDesk .tbRiskTxt b{color:#e8e6df}
-  @media(max-width:900px){
-    #proDesk .pdBreadth,#proDesk .pdHeat,#proDesk .pdGain,#proDesk .pdLose,
-    #proDesk .pdNews,#proDesk .pdPaper,#proDesk .pdScan{grid-column:span 12}
-    #proDesk .pdGrid{padding:10px}
-    #proDesk .pdRow .sym{min-width:88px}
-    #proDesk .pdPaperWrap{overflow-x:auto}
-  }`;
-  document.head.appendChild(pdCss);
-  const desk=document.createElement("div");
-  desk.id="proDesk";desk.setAttribute("role","dialog");
-  desk.setAttribute("aria-modal","true");
-  desk.setAttribute("aria-label","TradeBrain Pro Desk");
-  desk.innerHTML=`
-    <div class="pdHead">
-      <div class="pdTitle">TradeBrain <b>Pro Desk</b></div>
-      <span class="pdChip" id="pdSource">—</span>
-      <span class="pdChip" id="pdClock">—</span>
-      <button class="pdBtn" id="pdRefresh" type="button">Refresh</button>
-      <button class="pdBtn" id="pdApp" type="button">Open Fincept app</button>
-      <button class="pdBtn" id="pdClose" type="button">Close ✕</button>
-      <div class="pdSub">Our own Fincept-style desk, inside TradeBrain.
-      Live prices come from your Zerodha feed through the laptop program —
-      no Fincept account, no credits, and the Kite key never leaves
-      TradeBrain. Display only: no order is placed from here.</div>
-    </div>
-    <div class="pdGrid" id="pdGrid"></div>`;
-  document.body.appendChild(desk);
-  const pdState={timer:null,scan:null,scanAt:0,news:null,newsAt:0,newsSym:""};
-  const pdEsc=s=>String(s??"").replace(/[&<>"]/g,
-    c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const pdNum=(n,d=2)=>(n===null||n===undefined||!isFinite(+n))?"—"
-    :(+n).toLocaleString("en-IN",{minimumFractionDigits:d,
-      maximumFractionDigits:d});
-  const pdPct=n=>(n===null||n===undefined||!isFinite(+n))?"—"
-    :((+n>=0?"+":"")+(+n).toFixed(2)+"%");
-  const pdCls=n=>(+n>0.005)?"up":(+n<-0.005)?"dn":"";
-  function pdQuote(sym){
-    try{const q=(typeof liveQuotes!=="undefined")?liveQuotes[sym]:null;
-      if(q&&q.ltp>0)return{price:q.ltp,
-        chg:(q.ohlc&&q.ohlc.close>0)?(q.ltp-q.ohlc.close)/q.ohlc.close*100:null};
-    }catch(e){}
-    return null;
-  }
-  function pdIdxHtml(){
-    const items=["NIFTY","BANKNIFTY","SENSEX"].map(sym=>{
-      const q=pdQuote(sym);
-      return `<div class="pdIdxItem"><b>${sym}</b>`+
-        (q?`<span>${pdNum(q.price)}</span>`+
-           (q.chg===null?"":`<i class="${pdCls(q.chg)}">${pdPct(q.chg)}</i>`)
-          :`<span>—</span><i>waiting for live quote</i>`)+`</div>`;
-    }).join("");
-    return `<section class="pdPanel pdIdx">${items}</section>`;
-  }
-  function pdMoodHtml(m,source){
-    if(!m||!m.counted)return `<section class="pdPanel pdBreadth">
-      <h3>Market breadth</h3><div class="pdNote">No prices counted yet —
-      start the laptop program and log in to Zerodha, then Refresh.
-      Nothing is invented here.</div></section>`;
-    const word=m.score>=40?"Most tracked shares are rising today"
-      :m.score<=-40?"Most tracked shares are falling today"
-      :m.score>10?"More tracked shares rising than falling"
-      :m.score<-10?"More tracked shares falling than rising"
-      :"Tracked shares are split today";
-    let risk="";try{risk=window.tbDeskData().risk||""}catch(e){}
-    return `<section class="pdPanel pdBreadth"><h3>Market breadth</h3>
-      <div class="pdBig ${pdCls(m.score)}">${m.score>0?"+":""}${m.score}</div>
-      <div>${pdEsc(word)}</div>
-      <div class="pdNote">Rising ${m.adv} · Falling ${m.dec} · Flat ${m.flat}
-      — counted ${m.counted} of ${m.pool} tracked shares
-      (main 13 + discovery pool, not the whole NSE market).
-      Source: ${pdEsc(source)}.</div>${risk}</section>`;
-  }
-  function pdHeatHtml(m){
-    if(!m||!m.sectors||!m.sectors.length)return `<section
-      class="pdPanel pdHeat"><h3>Sector heatmap</h3>
-      <div class="pdNote">No sector data yet — live quotes needed.</div>
-      </section>`;
-    const tiles=m.sectors.map(s=>{
-      const strength=Math.min(Math.abs(s.avg)/3,1);
-      const alpha=(0.08+0.45*strength).toFixed(3);
-      const bg=s.avg>0.005?`rgba(8,153,129,${alpha})`
-        :s.avg<-0.005?`rgba(223,81,76,${alpha})`:"rgba(140,140,140,0.10)";
-      const grow=Math.max(1,Math.round(Math.sqrt(s.n)*2));
-      return `<button class="pdTile" data-pd-sector="${pdEsc(s.name)}"
-        style="background:${bg};flex:${grow} 1 118px"
-        title="Open the strongest tracked share in ${pdEsc(s.name)}">
-        <span class="tn">${pdEsc(s.name)}</span>
-        <span class="tv ${pdCls(s.avg)}">${pdPct(s.avg)}</span>
-        <span class="tc">${s.n} shares · ${s.adv} up / ${s.dec} down</span>
-        </button>`;
-    }).join("");
-    return `<section class="pdPanel pdHeat"><h3>Sector heatmap — business
-      types today, strongest first</h3><div class="pdTiles">${tiles}</div>
-      <div class="pdNote">Tile size = tracked shares in the type, colour =
-      today's average move. Tracked pool only, not the NSE sector index.
-      Tap a tile to open its strongest tracked share.</div></section>`;
-  }
-  function pdMoversHtml(title,rows,cls){
-    const body=(rows&&rows.length)?rows.map(r=>
-      `<button class="pdRow" data-pd-sym="${pdEsc(r.sym)}">
-        <span class="sym">${pdEsc(r.sym)}</span>
-        <span class="nm">${pdEsc(r.name||"")}</span>
-        <span class="px">₹${pdNum(r.price)}</span>
-        <span class="pc ${pdCls(r.chg)}">${pdPct(r.chg)}</span></button>`
-      ).join("")
-      :`<div class="pdNote">Nothing here yet — live quotes needed.</div>`;
-    return `<section class="pdPanel ${cls}"><h3>${title}</h3>${body}
-      <div class="pdNote">Tracked pool only. Tap a share for its chart.
-      A big move alone is not a buy reason.</div></section>`;
-  }
-  function pdPaperHtml(){
-    const ledger=(typeof window.tbPaperLedger!=="undefined"
-      &&Array.isArray(window.tbPaperLedger))?window.tbPaperLedger:[];
-    if(!ledger.length)return `<section class="pdPanel pdPaper">
-      <h3>Muse paper trades</h3><div class="pdNote">No paper trades
-      on the ledger right now.</div></section>`;
-    const rows=ledger.map(p=>{
-      const q=pdQuote(p.s);
-      const dist=q?(q.price-p.entry)/p.entry*100:null;
-      return `<tr><td class="sym" data-pd-sym="${pdEsc(p.s)}">${pdEsc(p.s)}</td>
-        <td>${pdEsc(p.st)}</td>
-        <td>${q?"₹"+pdNum(q.price):"—"}</td>
-        <td class="${dist===null?"":pdCls(dist)}">${dist===null?"—":pdPct(dist)}</td>
-        <td>₹${pdNum(p.entry)} ×${p.qty}</td>
-        <td>₹${pdNum(p.sl)}</td><td>₹${pdNum(p.t)}</td></tr>`;
-    }).join("");
-    return `<section class="pdPanel pdPaper"><h3>Muse paper trades —
-      list 8, live distance from entry</h3><div class="pdPaperWrap">
-      <table><thead><tr><th>Share</th><th>Status</th><th>Price now</th>
-      <th>From entry</th><th>Entry</th><th>Stop-loss</th><th>Target</th>
-      </tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="pdNote">Paper only, no real money. Pending trigger means
-      the entry price has not been reached — no trade until it fires.
-      Tap a share for its chart.</div></section>`;
-  }
-  function pdScanHtml(){
-    const d=pdState.scan;
-    if(!d)return `<section class="pdPanel pdScan"><h3>Scanner paper
-      scoreboard</h3><div class="pdNote">Laptop program data has not
-      arrived yet — start the bat, then Refresh. Nothing invented.</div>
-      </section>`;
-    const sb=d.scoreboard||{};
-    const open=(d.paper_trades||[]).filter(t=>t&&t.status==="open");
-    const rows=open.slice(0,6).map(t=>
-      `<tr><td class="sym" data-pd-sym="${pdEsc(t.symbol)}">${pdEsc(t.symbol)}</td>
-       <td>₹${pdNum(t.entry)}</td><td>₹${pdNum(t.stop_loss)}</td>
-       <td>₹${pdNum(t.target)}</td><td>×${t.qty??"—"}</td></tr>`).join("");
-    const net=+sb.net_pnl_after_charges||0;
-    return `<section class="pdPanel pdScan"><h3>Scanner paper scoreboard</h3>
-      <div class="pdBig ${pdCls(net)}">${net<0?"−":""}₹${pdNum(Math.abs(net),0)}</div>
-      <div class="pdNote">Net after charges · ${sb.total??0} trades ·
-      ${sb.open??open.length} open · ${sb.wins??0} wins · ${sb.losses??0}
-      losses · win rate ${sb.win_rate_pct??0}%. Small numbers prove
-      nothing — the edge is unproven, real money stays out.</div>
-      ${rows?`<div class="pdPaperWrap"><table><thead><tr><th>Open</th>
-      <th>Entry</th><th>Stop-loss</th><th>Target</th><th>Qty</th></tr>
-      </thead><tbody>${rows}</tbody></table></div>`:""}</section>`;
-  }
-  function pdNewsHtml(){
-    const d=pdState.news;
-    const sym=pdState.newsSym||"NIFTY";
-    if(!d||!Array.isArray(d.items)||!d.items.length)
-      return `<section class="pdPanel pdNews"><h3>News — ${pdEsc(sym)}</h3>
-      <div class="pdNote">No headlines right now — they come from the
-      laptop program with their source. Nothing invented.</div></section>`;
-    const items=d.items.slice(0,6).map(i=>
-      `<div class="pdNewsItem"><a href="${pdEsc(i.link)}" target="_blank"
-        rel="noopener noreferrer">${pdEsc(i.title)}</a>
-        <small>${pdEsc(i.source||"")}${i.when?" · "+pdEsc(i.when):""}</small>
-        </div>`).join("");
-    return `<section class="pdPanel pdNews"><h3>News — ${pdEsc(sym)}</h3>
-      ${items}<div class="pdNote">${pdEsc(d.note||"")}</div></section>`;
-  }
-  function pdRender(){
-    const grid=desk.querySelector("#pdGrid");if(!grid)return;
-    let m=null,source="—";
-    try{const dd=window.tbDeskData();m=dd.mood;source=dd.source}catch(e){}
-    const src=desk.querySelector("#pdSource");
-    if(src)src.textContent=source;
-    const clk=desk.querySelector("#pdClock");
-    if(clk)clk.textContent=new Date().toLocaleTimeString("en-IN",
-      {timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",
-       second:"2-digit"})+" IST";
-    grid.innerHTML=pdIdxHtml()+pdMoodHtml(m,source)+pdHeatHtml(m)
-      +pdMoversHtml("Top gainers — tracked pool",
-          m?[...m.gainers].slice(0,8):[],"pdGain")
-      +pdMoversHtml("Top losers — tracked pool",
-          m?[...m.losers].slice(0,8):[],"pdLose")
-      +pdNewsHtml()+pdPaperHtml()+pdScanHtml();
-    grid.querySelectorAll("[data-pd-sym]").forEach(el=>{
-      el.addEventListener("click",()=>{
-        const sym=el.getAttribute("data-pd-sym");
-        pdClose();try{loadSymbol(sym)}catch(e){}});});
-    grid.querySelectorAll("[data-pd-sector]").forEach(el=>{
-      el.addEventListener("click",()=>{
-        const name=el.getAttribute("data-pd-sector");
-        const rows=(m&&m.rows)?m.rows.filter(r=>r.sector===name)
-          .sort((a,b)=>b.chg-a.chg):[];
-        if(rows.length){pdClose();try{loadSymbol(rows[0].sym)}catch(e){}}});});
-  }
-  async function pdFetch(){
-    try{if(typeof ensureLiveQuotes==="function")
-      await ensureLiveQuotes(["NIFTY","BANKNIFTY","SENSEX",
-        ...((window.tbPaperListSyms&&window.tbPaperListSyms())||[])]);
-    }catch(e){}
-    if(Date.now()-pdState.scanAt>60000){
-      try{const r=await fetch(finceptBase()+"/api/muse-alerts");
-        if(r.ok){pdState.scan=await r.json();pdState.scanAt=Date.now()}}
-      catch(e){pdState.scanAt=Date.now()}
-    }
-    const sym=(typeof state!=="undefined"&&state.symbol)||"NIFTY";
-    if(Date.now()-pdState.newsAt>900000||pdState.newsSym!==sym){
-      pdState.newsSym=sym;
-      try{const name=(typeof META!=="undefined"&&META[sym]
-          &&META[sym].name)||sym;
-        const r=await fetch(finceptBase()+"/api/news?symbol="
-          +encodeURIComponent(sym)+"&name="+encodeURIComponent(name));
-        if(r.ok){pdState.news=await r.json();pdState.newsAt=Date.now()}}
-      catch(e){pdState.newsAt=Date.now()}
-    }
-    if(desk.classList.contains("open"))pdRender();
-  }
-  function pdOpen(){
-    desk.classList.add("open");pdRender();pdFetch();
-    if(pdState.timer)clearInterval(pdState.timer);
-    pdState.timer=setInterval(()=>{pdFetch()},30000);
-    const c=desk.querySelector("#pdClose");if(c)c.focus();
-  }
-  function pdClose(){
-    desk.classList.remove("open");
-    if(pdState.timer){clearInterval(pdState.timer);pdState.timer=null}
-    btn.focus();
-  }
-  desk.querySelector("#pdClose").addEventListener("click",pdClose);
-  desk.querySelector("#pdRefresh").addEventListener("click",()=>{
-    pdState.scanAt=0;pdState.newsAt=0;pdFetch()});
-  desk.querySelector("#pdApp").addEventListener("click",()=>{
-    openFincept().finally(()=>btn.disabled=false)});
-  document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"&&desk.classList.contains("open")
-       &&!g.classList.contains("open")){
-      e.stopPropagation();pdClose()}},true);
-  window.tbDeskOpen=pdOpen;window.tbDeskClose=pdClose;
-  window.tbDeskIsOpen=()=>desk.classList.contains("open");
-  window.tbFinceptGuide=()=>g.classList.contains("open");window.tbFinceptOpen=openFincept;
-})();
-</script>
 </body>
 </html>
