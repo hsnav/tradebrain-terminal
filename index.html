@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday233";
+  var PAGE_VERSION = "2026.12.28-monday234";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday233</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday234</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -14065,8 +14065,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday233";
-/* TB-BACKEND:2026.12.28-monday233 */
+const TB_VERSION="2026.12.28-monday234";
+/* TB-BACKEND:2026.12.28-monday234 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -19275,7 +19275,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday233</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday234</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
@@ -24969,17 +24969,18 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
     <div class="fgRow">
       <a class="fgGo" href="https://github.com/Fincept-Corporation/FinceptTerminal/releases" target="_blank" rel="noopener noreferrer">1. Download Fincept (official)</a>
       <button class="fgClose" id="finceptRetry" type="button">2. Installed — open Fincept</button>
-      <button class="fgClose" type="button">Close</button>
+      <button class="fgClose" id="finceptClose" type="button">Close</button>
     </div></div>`;
   document.body.appendChild(g);
   const close=()=>{g.classList.remove("open");btn.focus()};
-  const backendBase=()=>{try{const v=JSON.parse(localStorage.getItem("tb2.backendUrl")||"null");
-    if(v)return String(v).replace(/\/$/,"")}catch(e){}
-    return location.protocol.startsWith("http")?location.origin:"http://127.0.0.1:8765"};
+  const finceptBase=()=>{try{if(typeof backendBase==="function")return backendBase()}catch(e){}
+    try{const v=JSON.parse(localStorage.getItem("tb2.backendUrl")||"null");
+    if(v)return String(v).replace(/\/+$/,"")}catch(e){}
+    return "http://127.0.0.1:8765"};
   async function openFincept(){
     btn.disabled=true;const old=btn.textContent;btn.textContent="Opening…";
     try{
-      const r=await fetch(backendBase()+"/api/fincept/open",{method:"POST",
+      const r=await fetch(finceptBase()+"/api/fincept/open",{method:"POST",
         headers:{"Content-Type":"application/json","X-TradeBrain-Request":"tradebrain-page"},
         body:"{}"});
       const d=await r.json().catch(()=>({}));
@@ -24997,7 +24998,7 @@ header #livePill{flex:0 1 auto;min-width:0;overflow:hidden;
   btn.addEventListener("click",()=>{openFincept().finally(()=>btn.disabled=false)});
   g.querySelector("#finceptRetry").addEventListener("click",()=>{
     openFincept().finally(()=>btn.disabled=false)});
-  g.querySelector(".fgClose").addEventListener("click",close);
+  g.querySelector("#finceptClose").addEventListener("click",close);
   g.addEventListener("click",e=>{if(e.target===g)close()});
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"&&g.classList.contains("open")){e.stopPropagation();close()}},true);

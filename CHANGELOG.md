@@ -1,3 +1,12 @@
+## 2026.12.28-monday234 — Fincept button asal fix (1 Jan 2027)
+
+Fincept guide ka Close button band hi nahi karta tha (handler
+galat button par tha) aur launch laptop tak pahunchta hi nahi
+tha (request galat address par ja rahi thi). Dono fix: Close/
+Esc/backdrop band karte hain, click seedha laptop program se
+app kholta hai, aur app ki jagah registry/shortcut/scan se bhi
+dhoondhi jati hai. Kite key Fincept mein nahi — warning waisi hi.
+
 ## 2026.12.28-monday233 — purane random share naam hate (1 Jan 2027)
 
 Na-maujood purane naam (BAJAJFINANCE type) ab saved lists,

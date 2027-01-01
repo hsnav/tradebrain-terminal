@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday233",
-  "backend_version": "2026.12.28-monday233",
+  "version": "2026.12.28-monday234",
+  "backend_version": "2026.12.28-monday234",
   "files": [
     {
       "path": "index.html",
-      "size": 1850242,
-      "sha256": "d4411ac3a4e4d38d8691d253e93f248b1a3c5aa61b845a21b6dd05324e3d1c21"
+      "size": 1850288,
+      "sha256": "69c1a71fe601b594b2dfc08a0e31f05d7d62b37ae7a1970bca968082a595bfa2"
     },
     {
       "path": "app-src.html",
-      "size": 1686724,
-      "sha256": "8e2470089f0e74990bf7646c7d6f2cb885032d9ad6f86f9913338090859c68af"
+      "size": 1686770,
+      "sha256": "b84db98ad60f87c1db820b3b160323ecbd18b7453d2b9d2cfec803852f5b2196"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 117819,
-      "sha256": "4415b2a1cff99525a337426d97b9394ecba0d8267651658fa7592d0df7e35185"
+      "size": 122126,
+      "sha256": "a2f5f6367f72d6a863be834cbece19faa2b6a4303fa07821cb44db02d0944ad1"
     },
     {
       "path": "backend/core.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33565,
-      "sha256": "bdddbdc2dc891f7482cbfea8d7f51b78e77898d07c1ab34e468554fb85a56c16"
+      "sha256": "43b6fb1d5bddb36d296d64bd58fb102643e25fb50e3ed51fab7a1edb4b5e5f41"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "c7e615d7499998bb88f0c3ed7a5cda5e1ebc2c4b961540f4e78485cf29d94a869744b83f5d23dfdbaf85123c64eb75b236e55bbebbf9167172dff204c9c18404"
+  "signature": "48d8e7c72759fa3eb770aa44e95ba41057aea641cc45c333704af372c1752c8dbfe4ab0593a97a3c996311fcc6388f0cfa53a5ef2b43a1b17217e56cfe78b20e"
 }
