@@ -122,19 +122,124 @@ def _fincept_candidates():
     c=[]
     env=os.environ.get("TB_FINCEPT_PATH","").strip()
     if env:c.append(Path(env))
-    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"):
+    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA","APPDATA"):
         base=os.environ.get(var,"").strip()
         if base:
             c += [Path(base)/"FinceptTerminal"/"FinceptTerminal.exe",
                   Path(base)/"Fincept Terminal"/"FinceptTerminal.exe",
+                  Path(base)/"Fincept"/"FinceptTerminal.exe",
                   Path(base)/"Programs"/"FinceptTerminal"/"FinceptTerminal.exe",
-                  Path(base)/"Programs"/"Fincept Terminal"/"FinceptTerminal.exe"]
+                  Path(base)/"Programs"/"Fincept Terminal"/"FinceptTerminal.exe",
+                  Path(base)/"Programs"/"Fincept"/"FinceptTerminal.exe"]
     return c
 
-def fincept_status():
-    for c in _fincept_candidates():
+def _fincept_registry():
+    """Windows uninstall registry se asal InstallLocation —
+    installer jahan bhi gaya ho, wahi se milega."""
+    out=[]
+    if os.name!="nt":return out
+    try:
+        import winreg
+    except Exception:
+        return out
+    roots=[(winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+           (winreg.HKEY_LOCAL_MACHINE,
+            r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+           (winreg.HKEY_LOCAL_MACHINE,
+            r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")]
+    for hive,sub in roots:
         try:
-            if c.is_file() and c.name.lower()=="finceptterminal.exe":
+            key=winreg.OpenKey(hive,sub)
+        except Exception:
+            continue
+        try:
+            i=0
+            while True:
+                try:name=winreg.EnumKey(key,i)
+                except OSError:break
+                i+=1
+                try:
+                    k=winreg.OpenKey(key,name)
+                    disp,_=winreg.QueryValueEx(k,"DisplayName")
+                    if "fincept" not in str(disp).lower():
+                        k.Close();continue
+                    for val in ("InstallLocation","DisplayIcon"):
+                        try:
+                            v,_=winreg.QueryValueEx(k,val)
+                        except Exception:
+                            continue
+                        v=str(v).strip().strip('"').split(",")[0].strip()
+                        if v:out.append(Path(v))
+                    k.Close()
+                except Exception:
+                    continue
+        finally:
+            key.Close()
+    return out
+
+def _fincept_scan():
+    """Common roots mein gehra scan (depth 3) fincept*.exe ke
+    liye, uninstaller chhod kar. Sirf tab chalta hai jab seedhe
+    candidates aur registry dono khaali hon."""
+    found=[]
+    roots=[]
+    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA","APPDATA"):
+        base=os.environ.get(var,"").strip()
+        if base:roots.append(Path(base))
+    for root in roots:
+        stack=[(root,0,False)]
+        while stack:
+            d,depth,inside=stack.pop()
+            try:entries=list(d.iterdir())
+            except Exception:continue
+            for e in entries:
+                try:
+                    if e.is_dir():
+                        fin="fincept" in e.name.lower()
+                        if depth<4 and (inside or fin or
+                                (depth<1 and e.name.lower()=="programs")):
+                            stack.append((e,depth+1,inside or fin))
+                    elif e.suffix.lower()==".exe" and \
+                            "fincept" in e.name.lower() and \
+                            "unins" not in e.name.lower():
+                        found.append(e)
+                except Exception:
+                    continue
+    return found
+
+def _fincept_shortcuts():
+    out=[]
+    for var in ("APPDATA","ProgramData","USERPROFILE"):
+        base=os.environ.get(var,"").strip()
+        if not base:continue
+        for sub in ("Microsoft/Windows/Start Menu/Programs",
+                    "Desktop","OneDrive/Desktop"):
+            d=Path(base)/sub
+            try:
+                for e in d.rglob("*[Ff]incept*.lnk"):
+                    out.append(e)
+            except Exception:
+                continue
+    return out
+
+def fincept_status():
+    cands=list(_fincept_candidates())
+    for c in _fincept_registry():
+        cands += [c, c/"FinceptTerminal.exe"] if c.suffix.lower()!=".exe" else [c]
+    for c in cands:
+        try:
+            if c.is_file() and c.suffix.lower()==".exe" and \
+                    "fincept" in c.name.lower() and \
+                    "unins" not in c.name.lower():
+                return {"installed":True,"path":str(c)}
+        except Exception:
+            pass
+    for c in _fincept_scan():
+        return {"installed":True,"path":str(c)}
+    for c in _fincept_shortcuts():
+        try:
+            if c.is_file():
                 return {"installed":True,"path":str(c)}
         except Exception:
             pass
@@ -146,10 +251,19 @@ def fincept_open():
         return {"ok":False,"installed":False,
                 "error":"Fincept is not installed on this laptop yet"}
     exe=Path(st["path"])
-    kwargs={"cwd":str(exe.parent),"close_fds":True}
-    if os.name=="nt":
-        kwargs["creationflags"]=getattr(subprocess,"CREATE_NEW_PROCESS_GROUP",0)
-    subprocess.Popen([str(exe)],**kwargs)
+    try:
+        if exe.suffix.lower()==".lnk" and hasattr(os,"startfile"):
+            os.startfile(str(exe))
+        else:
+            kwargs={"cwd":str(exe.parent),"close_fds":True}
+            if os.name=="nt":
+                kwargs["creationflags"]=getattr(
+                    subprocess,"CREATE_NEW_PROCESS_GROUP",0)
+            subprocess.Popen([str(exe)],**kwargs)
+    except Exception as e:
+        return {"ok":False,"installed":True,
+                "error":"Fincept mila par khul nahi paya ("+
+                        type(e).__name__+")"}
     return {"ok":True,"installed":True,"message":"Fincept is opening"}
 
 # Round 166: update ke baad laptop program khud restart ho — Vansh ko
