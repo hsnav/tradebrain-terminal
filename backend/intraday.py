@@ -1577,7 +1577,8 @@ class ScannerStore:
         self.path = Path(path)
         self._lock = threading.Lock()
         self.data = {"version": 1, "alerts": [], "paper_trades": [],
-                     "last_scan": None}
+                     "last_scan": None, "open_scan": None,
+                     "trigger_watch": []}
         try:
             loaded = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
@@ -1751,3 +1752,121 @@ class ScannerStore:
         with self._lock:
             self.data["last_scan"] = scan
             self.save()
+
+    def set_open_scan(self, record, watch_candidates):
+        """9:35 open scan ka record + trigger watch (sirf aaj ke
+        trigger-near naam; kal ke watch saaf)."""
+        with self._lock:
+            self.data["open_scan"] = record
+            day = record["day"]
+            watch = []
+            for cand in watch_candidates:
+                price, trig = cand.get("price") or 0, cand.get("trigger") or 0
+                if not price or not trig:
+                    continue
+                watch.append({
+                    "day": day, "symbol": cand["symbol"],
+                    "engine": cand["engine"],
+                    "product": cand.get("product", "delivery"),
+                    "trigger": trig, "entry": cand.get("entry"),
+                    "stop_loss": cand.get("stop_loss"),
+                    "target1": cand.get("target1"),
+                    "qty": cand.get("qty"), "net_rr": cand.get("net_rr"),
+                    "risk_amount": cand.get("risk_amount"),
+                    "capital_needed": cand.get("capital_needed"),
+                    "scores": cand.get("scores") or {},
+                    "score_basis": cand.get("score_basis", ""),
+                    "probability_pct": cand.get("probability_pct"),
+                    "probability_basis": cand.get("probability_basis", ""),
+                    "failed_gates": cand.get("failed_gates", []),
+                    "side": "below" if price < trig else "above",
+                    "set_price": price, "status": "watching",
+                    "set_at_ist": record.get("at_ist")})
+            self.data["trigger_watch"] = watch
+            self.save()
+            return watch
+
+    def check_trigger_watch(self, prices, now=None):
+        """Har minute: aaj ke watching trigger cross hue toh hit
+        alert banao, watch band karo (ek baar hi bajega)."""
+        now = time.time() if now is None else now
+        today = self._day(now)
+        hits = []
+        with self._lock:
+            changed = False
+            for w in self.data.get("trigger_watch") or []:
+                if w.get("day") != today or w.get("status") != "watching":
+                    continue
+                raw = (prices or {}).get(w["symbol"])
+                ltp = float(raw.get("ltp") or 0) \
+                    if isinstance(raw, dict) else float(raw or 0)
+                if ltp > 0:
+                    w["last_price"] = round(ltp, 2)
+                alert = trigger_hit_alert(w, ltp, now)
+                if alert:
+                    w["status"] = "hit"
+                    w["hit_at_ist"] = _ist_text(now)
+                    w["hit_price"] = round(ltp, 2)
+                    hits.append(alert)
+                    changed = True
+            if changed:
+                self.save()
+        return hits
+
+
+# ------------------------------------------------- round 238 open scan
+# 9:35 whole-market scan + trigger watch. Vansh ka order 1 Jan 2027:
+# "subah 9:35 par poora bazaar chhan ke entry/SL/target ke saath naam,
+# aur trigger par alert." Pehle scanner sirf tracked pool dekhta tha
+# aur trigger alert screen tak kabhi aata hi nahi tha.
+OPEN_SCAN_HOUR, OPEN_SCAN_MIN = 9, 35
+
+
+def open_scan_due(now, last_open_day, holidays=()):
+    """Aaj ka 9:35 open scan baki hai? Trading din, 9:35-15:30 IST,
+    aur aaj pehle na hua ho. Backend der se khule toh pehla scan hi
+    open scan hai (late likha jayega, 9:35 ka jhooth nahi)."""
+    dt = datetime.fromtimestamp(now, IST)
+    if dt.weekday() >= 5 or dt.date().isoformat() in set(holidays or ()):
+        return False
+    mins = dt.hour * 60 + dt.minute
+    if mins < OPEN_SCAN_HOUR * 60 + OPEN_SCAN_MIN or mins >= 15 * 60 + 30:
+        return False
+    return last_open_day != dt.date().isoformat()
+
+
+def trigger_hit_alert(watch, price, now):
+    """Watch wala trigger cross hua toh alert dict, warna None.
+    Side watch banate waqt tay: price trigger ke neeche tha toh
+    upar cross = hit; upar tha toh neeche aana = hit."""
+    trig = float(watch.get("trigger") or 0)
+    if trig <= 0 or price <= 0:
+        return None
+    side = watch.get("side")
+    hit = (side == "below" and price >= trig) or \
+        (side == "above" and price <= trig)
+    if not hit:
+        return None
+    return {
+        "kind": "trigger_hit", "symbol": watch["symbol"],
+        "engine": watch["engine"] + "-TRIGGER",
+        "product": watch.get("product", "delivery"),
+        "price": round(price, 2), "change_pct": None,
+        "trigger": round(trig, 2),
+        "entry": watch.get("entry"), "stop_loss": watch.get("stop_loss"),
+        "target1": watch.get("target1"), "qty": watch.get("qty"),
+        "net_rr": watch.get("net_rr"),
+        "risk_amount": watch.get("risk_amount"),
+        "capital_needed": watch.get("capital_needed"),
+        "scores": watch.get("scores") or {},
+        "score_basis": watch.get("score_basis", ""),
+        "probability_pct": watch.get("probability_pct"),
+        "probability_basis": watch.get("probability_basis", ""),
+        "reason": f"Trigger hit: price ₹{price:,.2f} crossed the "
+                  f"₹{trig:,.2f} trigger set at the open scan. "
+                  "Paper only — judge before any decision; a paper "
+                  "trade opens only if the gate passes again.",
+        "failed_gates": watch.get("failed_gates", []),
+        "at": now, "at_ist": _ist_text(now), "paper_only": True,
+        "note": "Trigger alert for muse/Vansh — no order placed, "
+                "no chart label drawn."}

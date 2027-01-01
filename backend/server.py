@@ -813,6 +813,14 @@ class Backend:
             prices = {s: {"ltp": q.get("ltp")}
                       for s, q in quotes.items() if q.get("ltp")}
             closed = self.scanner_store.update_paper(prices, now)
+            # Round 238: 9:35 trigger watch — cross hua toh alert
+            # ek baar; paper sirf gate dobara pass ho tabhi upar
+            # wale raaste se khulega.
+            for hit in self.scanner_store.check_trigger_watch(
+                    prices, now):
+                record, is_new = self.scanner_store.add_alert(hit, now)
+                if is_new:
+                    new_alerts.append(record)
             scan["new_alerts"] = new_alerts
             scan["new_paper_trades"] = new_paper
             scan["paper_closed_this_scan"] = closed
@@ -820,6 +828,121 @@ class Backend:
             self.scanner_store.set_last_scan(scan)
             self._scanner_error = ""
             return scan
+
+    def run_open_scan(self, now=None, force=False):
+        """Round 238: 9:35 whole-market open scan. Saare NSE
+        instruments ke quote -> wide_filter funnel (har reject
+        ginati) -> kept liquid + tracked pool par deep scan
+        (scan_market, gate round 228). Candidate entry/SL/target
+        ke saath alert; trigger-near naam trigger watch mein.
+        Koi candidate na mile toh NO TRADE wajah ke saath."""
+        now = time.time() if now is None else now
+        store = self.scanner_store
+        last = store.data.get("open_scan") or {}
+        if not force and not intraday_engine.open_scan_due(
+                now, last.get("day"), self.holiday_dates()):
+            return last or None
+        dt = datetime.fromtimestamp(now, IST)
+        if self.cfg.mock:
+            names = universe_engine.NAMES
+            syms = list(dict.fromkeys(
+                list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED)))
+            instruments = [{"tradingsymbol": s_, "name": names.get(s_, s_)}
+                           for s_ in syms]
+            quotes = self.quote(syms)
+            source = "mock test prices (built-in shares only)"
+        else:
+            if not self.connected:
+                raise KiteError("login needed", status=401,
+                                error_type="login_needed")
+            instruments = self._instrument_rows(wait=30)
+            if not instruments:
+                raise KiteError(
+                    self.instruments_error or
+                    "the full share list is not loaded yet", status=502)
+            syms = [r["tradingsymbol"].strip().upper()
+                    for r in instruments]
+            quotes = self.kite.quote(syms)
+            source = "live Kite quote, whole NSE list"
+        kept, funnel = universe_engine.wide_filter(
+            instruments, quotes, now=now)
+        deep = list(dict.fromkeys(
+            [e["symbol"] for e in kept] + self.tracked_symbols()))
+        fetch_budget = 10 ** 9 if self.cfg.mock else 60
+        daily, missing = {}, []
+        for sym in deep:
+            cached = self.cache.get(sym, "1D")
+            if cached and len(cached) >= 60:
+                daily[sym] = cached
+            else:
+                missing.append(sym)
+        fetched = 0
+        for sym in missing:
+            if fetched >= fetch_budget:
+                break
+            try:
+                daily[sym] = self._scan_bars(sym)
+                fetched += 1
+            except Exception:
+                pass
+        deep_quotes = {s_: quotes.get(s_) or {} for s_ in deep}
+        need = [s_ for s_ in deep if not deep_quotes[s_].get("ltp")]
+        if need:
+            try:
+                deep_quotes.update(self.quote(need))
+            except Exception:
+                pass
+        rows = [{"symbol": sym, "quote": deep_quotes.get(sym) or {},
+                 "daily": daily.get(sym), "intraday15": None}
+                for sym in deep]
+        scan = intraday_engine.scan_market(
+            rows, now=now,
+            coverage_extra={
+                "daily_bars_cached": len(deep) - len(missing),
+                "daily_bars_fetched_this_scan": fetched,
+                "daily_bars_missing": len(missing) - fetched,
+                "source": source})
+        candidates = scan.pop("alert_candidates")
+        new_alerts, new_paper = [], []
+        for cand in candidates:
+            record, is_new = store.add_alert(cand, now)
+            if is_new:
+                new_alerts.append(record)
+            if cand["kind"] == "gate_pass":
+                trade, made = store.add_paper(cand, now)
+                if made:
+                    new_paper.append(trade)
+        gate = [c for c in candidates if c["kind"] == "gate_pass"]
+        near = [c for c in candidates if c["kind"] == "trigger_near"]
+        late = (dt.hour * 60 + dt.minute) > 9 * 60 + 40
+        record = {
+            "day": dt.date().isoformat(), "at": now,
+            "at_ist": scan["at_ist"], "late": late,
+            "label": ("9:35 open scan (late start — backend opened "
+                      "after 9:35)" if late else "9:35 open scan"),
+            "source": source, "funnel": funnel,
+            "deep_scanned": scan["coverage"]["scanned"],
+            "coverage": scan["coverage"], "gates": scan["gates"],
+            "top_gainers": scan["top_gainers"],
+            "unusual_volume": scan["unusual_volume"],
+            "breakouts": scan["breakouts"],
+            "candidates": candidates,
+            "verdict": ("TRADE CANDIDATES" if gate else
+                        "NO TRADE NOW" if near else "NO TRADE"),
+            "verdict_reason": (
+                f"{len(gate)} share(s) pass every gate — paper "
+                "logged, real money only on Vansh's yes after "
+                "checking Kite." if gate else
+                f"No share passes every gate yet; {len(near)} "
+                "trigger(s) on watch — alert fires if price "
+                "crosses." if near else
+                "Whole market sifted; no share passes score, "
+                "swing, charges-after gain-vs-risk and chase "
+                "gates. Forcing a trade is how money leaks."),
+            "new_alerts": new_alerts, "new_paper_trades": new_paper,
+            "orders": "off — alerts and paper trades only"}
+        store.set_open_scan(record, near)
+        return record
 
     def muse_alerts(self, now=None):
         """Muse ke liye poora scanner pack: aakhri scan, alerts,
@@ -838,6 +961,8 @@ class Backend:
                 "market_open": in_session(now, self.holiday_dates()),
                 "time_ist": datetime.fromtimestamp(now, IST).isoformat(),
                 "scanner": last,
+                "open_scan": store.data.get("open_scan"),
+                "trigger_watch": store.data.get("trigger_watch") or [],
                 "scanner_error": self._scanner_error,
                 "alerts": store.data["alerts"][-50:],
                 "paper_trades": store.data["paper_trades"][-50:],
@@ -856,6 +981,9 @@ class Backend:
                 try:
                     if in_session(time.time(), self.holiday_dates()) \
                             and (self.cfg.mock or self.connected):
+                        # Round 238: 9:35 whole-market scan din mein
+                        # ek baar, fir har-minute scanner.
+                        self.run_open_scan()
                         self.run_scanner()
                 except Exception as exc:
                     self._scanner_error = str(exc)
