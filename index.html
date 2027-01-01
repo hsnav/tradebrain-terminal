@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday232";
+  var PAGE_VERSION = "2026.12.28-monday233";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday232</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday233</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -2052,16 +2052,7 @@ function sampleBars(symbol,tf){
 /* Imported bars (CSV) persist per symbol; adapter interface stays getBars/subscribeBars. */
 window.__tbCorrupt=[];
 const store={
-  get(k,d){try{let v=localStorage.getItem("tb2."+k);
-    /* Round 213: BAJAJFINANCE/ULTRATECH Zerodha mein the hi nahi;
-       saved list mein pade hon toh asal BAJFINANCE/ULTRACEMCO banein. */
-    if(v&&/BAJAJFINANCE|ULTRATECH|"ICICIPRULI"|"LTIM"|"BALKRISHNA"/.test(v)){
-      /* Round 214: ICICIPRULI/LTIM/BALKRISHNA bhi purane naam;
-         quoted exact badlo taaki BALKRISHNA-BE kharab na ho. */
-      v=v.split("BAJAJFINANCE").join("BAJFINANCE").split("ULTRATECH").join("ULTRACEMCO")
-         .split('"ICICIPRULI"').join('"ICICILIFE"').split('"LTIM"').join('"LTM"')
-         .split('"BALKRISHNA"').join('"BALKRISIND"');
-      try{localStorage.setItem("tb2."+k,v)}catch(e){}}
+  get(k,d){try{const v=localStorage.getItem("tb2."+k);
     return v?JSON.parse(v):d}
     catch(e){try{const raw=localStorage.getItem("tb2."+k);
       if(raw!==null){localStorage.setItem("tb2.__quarantine."+k+"."+Date.now(),raw);
@@ -2072,6 +2063,79 @@ const store={
   set(k,v){try{localStorage.setItem("tb2."+k,JSON.stringify(v))}catch(e){toast("This browser is full — the new data could not be saved. Download a backup, then remove old screenshots or imported prices.","warn")}},
   del(k){localStorage.removeItem("tb2."+k)}
 };
+/* Round 233: purane na-maujood naam HATAO, badlo mat.
+   Round 213/214 ne stale naam asal mein badal diye the, isliye
+   saved list mein woh share bana raha aur Vansh ko abhi bhi
+   dikh raha tha. Ab lists/recents/pinned/searched se stale
+   entry remove hoti hai; record (plan/paper/alert/drawing/
+   imported) mein symbol asal naam par jata hai taaki history
+   na toote, par stale naam screen par kabhi nahi. HPCL display
+   naam tha, asal Zerodha symbol HINDPETRO hai. Starter trio
+   (seed kiye random share) sirf tab hate jab list bilkul
+   seed jaisi ho — customised list ko haath nahi. */
+const TB_STALE_ALIAS={BAJAJFINANCE:"BAJFINANCE",ULTRATECH:"ULTRACEMCO",
+  ICICIPRULI:"ICICILIFE",LTIM:"LTM",BALKRISHNA:"BALKRISIND",HPCL:"HINDPETRO"};
+const TB_STALE_DROP=new Set(["BAJAJFINANCE","ULTRATECH","ICICIPRULI",
+  "LTIM","BALKRISHNA","M"]);
+const TB_STARTER_TRIO=["CUPID","TRENT","BHARTIARTL"];
+function tbPurgeStale(){
+  const DROP_KEYS=new Set(["userWatchlists","myList","recents",
+    "pinnedSymbols","searchedShares","universe","compare","screens"]);
+  const isStarter=a=>Array.isArray(a)&&a.length===3&&
+    TB_STARTER_TRIO.every(s=>a.includes(s));
+  function clean(v,dropMode){
+    if(Array.isArray(v)){
+      const out=[];
+      for(const e of v){
+        if(typeof e==="string"){
+          const u=e.trim().toUpperCase();
+          if(TB_STALE_DROP.has(u))continue;
+          if(u==="HPCL"&&dropMode){if(!out.includes("HINDPETRO"))out.push("HINDPETRO");continue}
+          if(!out.includes(e))out.push(e);
+          continue}
+        if(e&&typeof e==="object"){
+          const sym=typeof e.symbol==="string"?e.symbol.trim().toUpperCase():"";
+          if(sym==="M")continue;
+          const c=clean(e,dropMode);
+          if(sym&&TB_STALE_ALIAS[sym])c.symbol=TB_STALE_ALIAS[sym];
+          out.push(c);continue}
+        out.push(e)}
+      return out}
+    if(v&&typeof v==="object"){
+      const out={};
+      for(const[k,val]of Object.entries(v)){
+        const u=k.trim().toUpperCase();
+        if(TB_STALE_DROP.has(u)||u==="HPCL"){
+          if(dropMode)continue;
+          const real=TB_STALE_ALIAS[u];
+          if(real&&!(real in v)&&!(real in out))out[real]=clean(val,dropMode);
+          continue}
+        if((k==="symbol"||k==="sym")&&typeof val==="string"&&
+           TB_STALE_ALIAS[val.trim().toUpperCase()]){
+          out[k]=TB_STALE_ALIAS[val.trim().toUpperCase()];continue}
+        out[k]=clean(val,dropMode)}
+      return out}
+    if(typeof v==="string"&&TB_STALE_ALIAS[v.trim().toUpperCase()]&&
+       v.trim()===v.trim().toUpperCase())
+      return TB_STALE_ALIAS[v.trim().toUpperCase()];
+    return v}
+  try{
+    for(const full of Object.keys(localStorage)){
+      if(!full.startsWith("tb2.")||full.startsWith("tb2.__quarantine."))continue;
+      const key=full.slice(4);
+      let raw;try{raw=localStorage.getItem(full)}catch(e){continue}
+      if(raw===null)continue;
+      let val;try{val=JSON.parse(raw)}catch(e){continue}
+      let out=clean(val,DROP_KEYS.has(key));
+      if(key==="myList"&&isStarter(out))out=[];
+      if(key==="userWatchlists"&&out&&isStarter(out.wl5))out={...out,wl5:[]};
+      if(key==="symbol"&&(out==="M"||TB_STALE_DROP.has(out)))out="RELIANCE";
+      const next=JSON.stringify(out);
+      if(next!==raw){try{localStorage.setItem(full,next)}catch(e){}}
+    }
+  }catch(e){}
+}
+tbPurgeStale();
 /* Round 76: imported bars are untrusted saved input too. A restored or
    corrupt "imported" section (junk symbol, bars:"x", invalid OHLC)
    must never crash Data/DataAdapter or inject a symbol into the page.
@@ -3008,6 +3072,7 @@ function gateSetups(rows){
   return rows.map(r=>({...r,gate:unifiedGate(r.sym,r.a)})).filter(r=>r.gate.pass);
 }
 function knownSymbol(sym){
+  if(TB_STALE_DROP.has(sym)||sym==="HPCL")return false;
   if(sym==="NIFTY"||sym==="BANKNIFTY"||sym==="SENSEX")return true;
   if(META[sym])return true;
   try{return wlAllSymbols().includes(sym)}catch(e){return false}
@@ -3059,6 +3124,7 @@ function registerSearched(sym,name){
   known[sym]=META[sym].name;store.set("searchedShares",known);
 }
 Object.entries(store.get("searchedShares",{})||{}).forEach(([sym,name])=>{
+  if(TB_STALE_DROP.has(sym)||sym==="HPCL")return;
   if(/^[A-Z0-9&.\-]{1,20}$/.test(sym)&&!META[sym])
     META[sym]={name:String(name||sym).slice(0,80),base:1000,flag:"",sector:"Other"}});
 
@@ -8736,7 +8802,7 @@ function wlRegister(sym,sector,base){
   if(!META[sym])META[sym]={name:sym,base:base||1000,flag:"",sector:sector||"Other"};
   if(imported[sym]?.bars?.length)META[sym].base=imported[sym].bars.at(-1).close;
 }
-function wlMyList(){return store.get("myList",["CUPID","TRENT","BHARTIARTL"])}
+function wlMyList(){return store.get("myList",[])}
 function wlRotation(){
   if(!wlRotationCache||Date.now()-wlRotationAt>60000){
     wlRotationCache=localRotation();wlRotationAt=Date.now();}
@@ -8760,6 +8826,7 @@ function wlCleanList(raw,known){
     if(typeof e!=="string")continue;
     const sym=e.trim().toUpperCase();
     if(!/^[A-Z0-9&.\-]{1,20}$/.test(sym)||out.includes(sym))continue;
+    if(TB_STALE_DROP.has(sym)||sym==="HPCL")continue;
     if(known&&!known.has(sym))continue;
     out.push(sym);
     if(out.length>=250)break;
@@ -8767,7 +8834,7 @@ function wlCleanList(raw,known){
   return out;
 }
 function wlUserLists(){
-  const dflt={wl5:store.get("myList",["CUPID","TRENT","BHARTIARTL"]),
+  const dflt={wl5:store.get("myList",[]),
     wl6:[],wl7:[],wl8:[]};
   const raw=store.get("userWatchlists",dflt);
   const src=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:dflt;
@@ -10424,7 +10491,7 @@ const POOL_SEED=[["CUPID","Consumer",410],["BHARTIARTL","Telecom",1650],["ASIANP
 ["APOLLOHOSP","Healthcare",7100],["EICHERMOT","Auto",5650],["HEROMOTOCO","Auto",5450],["TRENT","Consumer",5200],
 ["INDIGO","Aviation",4850],["DLF","Realty",760],["PIDILITIND","Chemicals",2980],["HAVELLS","Consumer",1480],
 ["DIXON","Consumer",14200],["POLYCAB","Consumer",6850],["HINDALCO","Metal",720],["GRASIM","Cement",2750],
-["SHRIRAMFIN","Finance",680],["CHOLAFIN","Finance",1520],["INDUSINDBK","Banking",850],["FEDERALBNK","Banking",210],["IDFCFIRSTB","Banking",70],["BANDHANBNK","Banking",180],["PNB","Banking",110],["BANKBARODA","Banking",260],["CANBK","Banking",110],["UNIONBANK","Banking",140],["AUBANK","Banking",750],["RBLBANK","Banking",230],["YESBANK","Banking",22],["JIOFIN","Finance",320],["LICHSGFIN","Finance",600],["PFC","Finance",420],["RECLTD","Finance",380],["IRFC","Finance",130],["MUTHOOTFIN","Finance",2400],["MANAPPURAM","Finance",260],["SBICARD","Finance",900],["HDFCLIFE","Insurance",760],["SBILIFE","Insurance",1800],["ICICILIFE","Insurance",650],["ICICIGI","Insurance",1900],["LICI","Insurance",900],["LTM","IT",5600],["MPHASIS","IT",2900],["LTTS","IT",4600],["OFSS","IT",8800],["TATATECH","IT",720],["KPITTECH","IT",1400],["TORNTPHARM","Pharma",3400],["LUPIN","Pharma",2100],["AUROPHARMA","Pharma",1150],["ZYDUSLIFE","Pharma",1000],["MANKIND","Pharma",2400],["MAXHEALTH","Healthcare",1100],["FORTIS","Healthcare",850],["SYNGENE","Pharma",650],["BAJAJ-AUTO","Auto",9200],["M&M","Auto",3400],["TVSMOTOR","Auto",3400],["ASHOKLEY","Auto",160],["BHARATFORG","Auto",1300],["MOTHERSON","Auto",110],["BALKRISIND","Auto",2400],["APOLLOTYRE","Auto",480],["NESTLEIND","FMCG",2400],["BRITANNIA","FMCG",5800],["TATACONSUM","FMCG",1150],["DABUR","FMCG",520],["MARICO","FMCG",700],["GODREJCP","FMCG",1150],["COLPAL","FMCG",2700],["VBL","FMCG",480],["DMART","Consumer",3900],["ETERNAL","Consumer",320],["NYKAA","Consumer",240],["KALYANKJIL","Consumer",520],["VEDL","Metal",460],["NMDC","Metal",75],["SAIL","Metal",140],["JINDALSTEL","Metal",950],["NATIONALUM","Metal",240],["HINDCOPPER","Metal",320],["BPCL","Energy",340],["IOC","Energy",160],["HPCL","Energy",420],["GAIL","Energy",180],["TATAPOWER","Power",400],["ADANIGREEN","Power",1050],["ADANIPOWER","Power",150],["JSWENERGY","Power",520],["NHPC","Power",85],["SJVN","Power",95],["IREDA","Finance",160],["SUZLON","Power",55],["AMBUJACEM","Cement",560],["ACC","Cement",1900],["DALBHARAT","Cement",1900],["IRCON","Infrastructure",170],["RVNL","Infrastructure",340],["IRCTC","Infrastructure",720],["CONCOR","Infrastructure",560],["GMRAIRPORT","Infrastructure",95],["ADANIENT","Infrastructure",2400],["SRF","Chemicals",2900],["DEEPAKNTR","Chemicals",2100],["TATACHEM","Chemicals",950],["UPL","Chemicals",680],["PIIND","Chemicals",3400],["AARTIIND","Chemicals",430],["IDEA","Telecom",11],["INDUSTOWER","Telecom",360],["ZEEL","Media",110],["GODREJPROP","Realty",2100],["OBEROIRLTY","Realty",1700],["PRESTIGE","Realty",1600],["LODHA","Realty",1350],["HAL","Defence",4600],["BEL","Defence",400],["MAZDOCK","Defence",2600],["COCHINSHIP","Defence",1700],["BDL","Defence",1600],["SIEMENS","Capital Goods",3200],["ABB","Capital Goods",5800],["CUMMINSIND","Capital Goods",3400],["KEI","Consumer",3400],["AMBER","Consumer",7200],["VOLTAS","Consumer",1400],["BLUESTARCO","Consumer",1900],["CROMPTON","Consumer",320],["PAGEIND","Consumer",43000],["MRF","Auto",125000],["SHREECEM","Cement",27000]];
+["SHRIRAMFIN","Finance",680],["CHOLAFIN","Finance",1520],["INDUSINDBK","Banking",850],["FEDERALBNK","Banking",210],["IDFCFIRSTB","Banking",70],["BANDHANBNK","Banking",180],["PNB","Banking",110],["BANKBARODA","Banking",260],["CANBK","Banking",110],["UNIONBANK","Banking",140],["AUBANK","Banking",750],["RBLBANK","Banking",230],["YESBANK","Banking",22],["JIOFIN","Finance",320],["LICHSGFIN","Finance",600],["PFC","Finance",420],["RECLTD","Finance",380],["IRFC","Finance",130],["MUTHOOTFIN","Finance",2400],["MANAPPURAM","Finance",260],["SBICARD","Finance",900],["HDFCLIFE","Insurance",760],["SBILIFE","Insurance",1800],["ICICILIFE","Insurance",650],["ICICIGI","Insurance",1900],["LICI","Insurance",900],["LTM","IT",5600],["MPHASIS","IT",2900],["LTTS","IT",4600],["OFSS","IT",8800],["TATATECH","IT",720],["KPITTECH","IT",1400],["TORNTPHARM","Pharma",3400],["LUPIN","Pharma",2100],["AUROPHARMA","Pharma",1150],["ZYDUSLIFE","Pharma",1000],["MANKIND","Pharma",2400],["MAXHEALTH","Healthcare",1100],["FORTIS","Healthcare",850],["SYNGENE","Pharma",650],["BAJAJ-AUTO","Auto",9200],["M&M","Auto",3400],["TVSMOTOR","Auto",3400],["ASHOKLEY","Auto",160],["BHARATFORG","Auto",1300],["MOTHERSON","Auto",110],["BALKRISIND","Auto",2400],["APOLLOTYRE","Auto",480],["NESTLEIND","FMCG",2400],["BRITANNIA","FMCG",5800],["TATACONSUM","FMCG",1150],["DABUR","FMCG",520],["MARICO","FMCG",700],["GODREJCP","FMCG",1150],["COLPAL","FMCG",2700],["VBL","FMCG",480],["DMART","Consumer",3900],["ETERNAL","Consumer",320],["NYKAA","Consumer",240],["KALYANKJIL","Consumer",520],["VEDL","Metal",460],["NMDC","Metal",75],["SAIL","Metal",140],["JINDALSTEL","Metal",950],["NATIONALUM","Metal",240],["HINDCOPPER","Metal",320],["BPCL","Energy",340],["IOC","Energy",160],["HINDPETRO","Energy",420],["GAIL","Energy",180],["TATAPOWER","Power",400],["ADANIGREEN","Power",1050],["ADANIPOWER","Power",150],["JSWENERGY","Power",520],["NHPC","Power",85],["SJVN","Power",95],["IREDA","Finance",160],["SUZLON","Power",55],["AMBUJACEM","Cement",560],["ACC","Cement",1900],["DALBHARAT","Cement",1900],["IRCON","Infrastructure",170],["RVNL","Infrastructure",340],["IRCTC","Infrastructure",720],["CONCOR","Infrastructure",560],["GMRAIRPORT","Infrastructure",95],["ADANIENT","Infrastructure",2400],["SRF","Chemicals",2900],["DEEPAKNTR","Chemicals",2100],["TATACHEM","Chemicals",950],["UPL","Chemicals",680],["PIIND","Chemicals",3400],["AARTIIND","Chemicals",430],["IDEA","Telecom",11],["INDUSTOWER","Telecom",360],["ZEEL","Media",110],["GODREJPROP","Realty",2100],["OBEROIRLTY","Realty",1700],["PRESTIGE","Realty",1600],["LODHA","Realty",1350],["HAL","Defence",4600],["BEL","Defence",400],["MAZDOCK","Defence",2600],["COCHINSHIP","Defence",1700],["BDL","Defence",1600],["SIEMENS","Capital Goods",3200],["ABB","Capital Goods",5800],["CUMMINSIND","Capital Goods",3400],["KEI","Consumer",3400],["AMBER","Consumer",7200],["VOLTAS","Consumer",1400],["BLUESTARCO","Consumer",1900],["CROMPTON","Consumer",320],["PAGEIND","Consumer",43000],["MRF","Auto",125000],["SHREECEM","Cement",27000]];
 const POOL_NAMES={CUPID:"Cupid Ltd",BHARTIARTL:"Bharti Airtel",ASIANPAINT:"Asian Paints",
 MARUTI:"Maruti Suzuki",SUNPHARMA:"Sun Pharma",TATASTEEL:"Tata Steel",JSWSTEEL:"JSW Steel",
 HINDUNILVR:"Hindustan Unilever",KOTAKBANK:"Kotak Mahindra Bank",AXISBANK:"Axis Bank",
@@ -10434,7 +10501,7 @@ PERSISTENT:"Persistent Systems",COFORGE:"Coforge",DIVISLAB:"Divi's Laboratories"
 DRREDDY:"Dr Reddy's",CIPLA:"Cipla",APOLLOHOSP:"Apollo Hospitals",EICHERMOT:"Eicher Motors",
 HEROMOTOCO:"Hero MotoCorp",TRENT:"Trent Ltd",INDIGO:"IndiGo",DLF:"DLF",
 PIDILITIND:"Pidilite",HAVELLS:"Havells",DIXON:"Dixon Technologies",POLYCAB:"Polycab",
-HINDALCO:"Hindalco",GRASIM:"Grasim",SHRIRAMFIN:"Shriram Finance",CHOLAFIN:"Cholamandalam",INDUSINDBK:"IndusInd Bank",FEDERALBNK:"Federal Bank",IDFCFIRSTB:"IDFC First Bank",BANDHANBNK:"Bandhan Bank",PNB:"Punjab National Bank",BANKBARODA:"Bank of Baroda",CANBK:"Canara Bank",UNIONBANK:"Union Bank of India",AUBANK:"AU Small Finance Bank",RBLBANK:"RBL Bank",YESBANK:"Yes Bank",JIOFIN:"Jio Financial Services",LICHSGFIN:"LIC Housing Finance",PFC:"Power Finance Corporation",RECLTD:"REC Ltd",IRFC:"Indian Railway Finance Corporation",MUTHOOTFIN:"Muthoot Finance",MANAPPURAM:"Manappuram Finance",SBICARD:"SBI Cards",HDFCLIFE:"HDFC Life Insurance",SBILIFE:"SBI Life Insurance",ICICILIFE:"ICICI Prudential Life",ICICIGI:"ICICI Lombard",LICI:"Life Insurance Corporation",LTM:"LTM (LTIMindtree)",MPHASIS:"Mphasis",LTTS:"L&T Technology Services",OFSS:"Oracle Financial Services",TATATECH:"Tata Technologies",KPITTECH:"KPIT Technologies",TORNTPHARM:"Torrent Pharmaceuticals",LUPIN:"Lupin",AUROPHARMA:"Aurobindo Pharma",ZYDUSLIFE:"Zydus Lifesciences",MANKIND:"Mankind Pharma",MAXHEALTH:"Max Healthcare",FORTIS:"Fortis Healthcare",SYNGENE:"Syngene International","BAJAJ-AUTO":"Bajaj Auto","M&M":"Mahindra & Mahindra",TVSMOTOR:"TVS Motor Company",ASHOKLEY:"Ashok Leyland",BHARATFORG:"Bharat Forge",MOTHERSON:"Samvardhana Motherson",BALKRISIND:"Balkrishna Industries",APOLLOTYRE:"Apollo Tyres",NESTLEIND:"Nestle India",BRITANNIA:"Britannia Industries",TATACONSUM:"Tata Consumer Products",DABUR:"Dabur India",MARICO:"Marico",GODREJCP:"Godrej Consumer Products",COLPAL:"Colgate-Palmolive India",VBL:"Varun Beverages",DMART:"Avenue Supermarts (DMart)",ETERNAL:"Eternal (Zomato)",NYKAA:"FSN E-Commerce (Nykaa)",KALYANKJIL:"Kalyan Jewellers",VEDL:"Vedanta",NMDC:"NMDC",SAIL:"Steel Authority of India",JINDALSTEL:"Jindal Steel",NATIONALUM:"National Aluminium",HINDCOPPER:"Hindustan Copper",BPCL:"Bharat Petroleum",IOC:"Indian Oil Corporation",HPCL:"Hindustan Petroleum",GAIL:"GAIL India",TATAPOWER:"Tata Power",ADANIGREEN:"Adani Green Energy",ADANIPOWER:"Adani Power",JSWENERGY:"JSW Energy",NHPC:"NHPC",SJVN:"SJVN",IREDA:"Indian Renewable Energy Development Agency",SUZLON:"Suzlon Energy",AMBUJACEM:"Ambuja Cements",ACC:"ACC Ltd",DALBHARAT:"Dalmia Bharat",IRCON:"IRCON International",RVNL:"Rail Vikas Nigam",IRCTC:"Indian Railway Catering and Tourism",CONCOR:"Container Corporation",GMRAIRPORT:"GMR Airports",ADANIENT:"Adani Enterprises",SRF:"SRF Ltd",DEEPAKNTR:"Deepak Nitrite",TATACHEM:"Tata Chemicals",UPL:"UPL Ltd",PIIND:"PI Industries",AARTIIND:"Aarti Industries",IDEA:"Vodafone Idea",INDUSTOWER:"Indus Towers",ZEEL:"Zee Entertainment",GODREJPROP:"Godrej Properties",OBEROIRLTY:"Oberoi Realty",PRESTIGE:"Prestige Estates",LODHA:"Macrotech Developers (Lodha)",HAL:"Hindustan Aeronautics",BEL:"Bharat Electronics",MAZDOCK:"Mazagon Dock Shipbuilders",COCHINSHIP:"Cochin Shipyard",BDL:"Bharat Dynamics",SIEMENS:"Siemens India",ABB:"ABB India",CUMMINSIND:"Cummins India",KEI:"KEI Industries",AMBER:"Amber Enterprises",VOLTAS:"Voltas",BLUESTARCO:"Blue Star",CROMPTON:"Crompton Greaves Consumer",PAGEIND:"Page Industries",MRF:"MRF Ltd",SHREECEM:"Shree Cement"};
+HINDALCO:"Hindalco",GRASIM:"Grasim",SHRIRAMFIN:"Shriram Finance",CHOLAFIN:"Cholamandalam",INDUSINDBK:"IndusInd Bank",FEDERALBNK:"Federal Bank",IDFCFIRSTB:"IDFC First Bank",BANDHANBNK:"Bandhan Bank",PNB:"Punjab National Bank",BANKBARODA:"Bank of Baroda",CANBK:"Canara Bank",UNIONBANK:"Union Bank of India",AUBANK:"AU Small Finance Bank",RBLBANK:"RBL Bank",YESBANK:"Yes Bank",JIOFIN:"Jio Financial Services",LICHSGFIN:"LIC Housing Finance",PFC:"Power Finance Corporation",RECLTD:"REC Ltd",IRFC:"Indian Railway Finance Corporation",MUTHOOTFIN:"Muthoot Finance",MANAPPURAM:"Manappuram Finance",SBICARD:"SBI Cards",HDFCLIFE:"HDFC Life Insurance",SBILIFE:"SBI Life Insurance",ICICILIFE:"ICICI Prudential Life",ICICIGI:"ICICI Lombard",LICI:"Life Insurance Corporation",LTM:"LTM",MPHASIS:"Mphasis",LTTS:"L&T Technology Services",OFSS:"Oracle Financial Services",TATATECH:"Tata Technologies",KPITTECH:"KPIT Technologies",TORNTPHARM:"Torrent Pharmaceuticals",LUPIN:"Lupin",AUROPHARMA:"Aurobindo Pharma",ZYDUSLIFE:"Zydus Lifesciences",MANKIND:"Mankind Pharma",MAXHEALTH:"Max Healthcare",FORTIS:"Fortis Healthcare",SYNGENE:"Syngene International","BAJAJ-AUTO":"Bajaj Auto","M&M":"Mahindra & Mahindra",TVSMOTOR:"TVS Motor Company",ASHOKLEY:"Ashok Leyland",BHARATFORG:"Bharat Forge",MOTHERSON:"Samvardhana Motherson",BALKRISIND:"Balkrishna Industries",APOLLOTYRE:"Apollo Tyres",NESTLEIND:"Nestle India",BRITANNIA:"Britannia Industries",TATACONSUM:"Tata Consumer Products",DABUR:"Dabur India",MARICO:"Marico",GODREJCP:"Godrej Consumer Products",COLPAL:"Colgate-Palmolive India",VBL:"Varun Beverages",DMART:"Avenue Supermarts (DMart)",ETERNAL:"Eternal (Zomato)",NYKAA:"FSN E-Commerce (Nykaa)",KALYANKJIL:"Kalyan Jewellers",VEDL:"Vedanta",NMDC:"NMDC",SAIL:"Steel Authority of India",JINDALSTEL:"Jindal Steel",NATIONALUM:"National Aluminium",HINDCOPPER:"Hindustan Copper",BPCL:"Bharat Petroleum",IOC:"Indian Oil Corporation",HINDPETRO:"Hindustan Petroleum",GAIL:"GAIL India",TATAPOWER:"Tata Power",ADANIGREEN:"Adani Green Energy",ADANIPOWER:"Adani Power",JSWENERGY:"JSW Energy",NHPC:"NHPC",SJVN:"SJVN",IREDA:"Indian Renewable Energy Development Agency",SUZLON:"Suzlon Energy",AMBUJACEM:"Ambuja Cements",ACC:"ACC Ltd",DALBHARAT:"Dalmia Bharat",IRCON:"IRCON International",RVNL:"Rail Vikas Nigam",IRCTC:"Indian Railway Catering and Tourism",CONCOR:"Container Corporation",GMRAIRPORT:"GMR Airports",ADANIENT:"Adani Enterprises",SRF:"SRF Ltd",DEEPAKNTR:"Deepak Nitrite",TATACHEM:"Tata Chemicals",UPL:"UPL Ltd",PIIND:"PI Industries",AARTIIND:"Aarti Industries",IDEA:"Vodafone Idea",INDUSTOWER:"Indus Towers",ZEEL:"Zee Entertainment",GODREJPROP:"Godrej Properties",OBEROIRLTY:"Oberoi Realty",PRESTIGE:"Prestige Estates",LODHA:"Macrotech Developers (Lodha)",HAL:"Hindustan Aeronautics",BEL:"Bharat Electronics",MAZDOCK:"Mazagon Dock Shipbuilders",COCHINSHIP:"Cochin Shipyard",BDL:"Bharat Dynamics",SIEMENS:"Siemens India",ABB:"ABB India",CUMMINSIND:"Cummins India",KEI:"KEI Industries",AMBER:"Amber Enterprises",VOLTAS:"Voltas",BLUESTARCO:"Blue Star",CROMPTON:"Crompton Greaves Consumer",PAGEIND:"Page Industries",MRF:"MRF Ltd",SHREECEM:"Shree Cement"};
 POOL_SEED.forEach(([sym,sec,base])=>{wlRegister(sym,sec,base);META[sym].name=POOL_NAMES[sym]||sym});
 store.get("myList",[]).forEach(sym=>wlRegister(sym));
 universeState().custom.forEach(sym=>wlRegister(sym));
@@ -13998,8 +14065,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday232";
-/* TB-BACKEND:2026.12.28-monday232 */
+const TB_VERSION="2026.12.28-monday233";
+/* TB-BACKEND:2026.12.28-monday233 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15079,7 +15146,7 @@ async function probeBackendHealth(manual=false){
 }
 function watchlistsCustomised(){
   const user=wlUserLists(),names=wlNames();
-  const dflt5=["CUPID","TRENT","BHARTIARTL"];
+  const dflt5=[];
   if(JSON.stringify(user.wl5||[])!==JSON.stringify(dflt5))return true;
   if(["wl6","wl7","wl8"].some(k=>(user[k]||[]).length))return true;
   return names.wl5!=="My list 5"&&names.wl5!=="My List 5"||
@@ -15126,7 +15193,7 @@ function loqChecklistHtml(){
       watchlistsCustomised()?"Done":"To do",watchlistsCustomised()?"done":"todo",
       watchlistsCustomised()
         ?"Lists 5–8 are yours now — saved in this browser and in your backup file."
-        :"Lists 5–8 still have the starter shares. Add your own shares so TradeBrain watches what you actually trade.")}
+        :"Lists 5–8 are empty. Add your own shares so TradeBrain watches what you actually trade.")}
     ${item("5 · Backup file taken",
       lastBackup?"Done":"To do",lastBackup?"done":"todo",
       lastBackup?"Last backup "+esc(plainDateTimeIST(lastBackup))+
@@ -19208,7 +19275,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday232</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday233</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

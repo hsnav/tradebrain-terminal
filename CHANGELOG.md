@@ -1,3 +1,13 @@
+## 2026.12.28-monday233 — purane random share naam hate (1 Jan 2027)
+
+Na-maujood purane naam (BAJAJFINANCE type) ab saved lists,
+recents, pinned aur searched se remove hote hain — pehle woh
+asal naam mein badal kar list mein bane rehte the. Starter
+random trio default list se hata, list khaali shuru hoti hai.
+HPCL ki jagah asal Zerodha symbol HINDPETRO dikhta hai.
+Plan/paper/alert record ka symbol asal naam par jata hai taaki
+history na toote. Sirf asal Zerodha symbols bache.
+
 ## 2026.12.28-monday232 — Fincept click par khule (1 Jan 2027)
 
 Fincept button ab guide nahi kholta — local TradeBrain backend

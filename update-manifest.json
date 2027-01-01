@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday232",
-  "backend_version": "2026.12.28-monday232",
+  "version": "2026.12.28-monday233",
+  "backend_version": "2026.12.28-monday233",
   "files": [
     {
       "path": "index.html",
-      "size": 1847459,
-      "sha256": "191ee782db2dda31c8c0302638b1f510c7b84c0028f57d78da74530a51b065ff"
+      "size": 1850242,
+      "sha256": "d4411ac3a4e4d38d8691d253e93f248b1a3c5aa61b845a21b6dd05324e3d1c21"
     },
     {
       "path": "app-src.html",
-      "size": 1683941,
-      "sha256": "6ab9b58790bcfa18eed23dad160bcb5080aca5359dac9551ddb5a1ed5653b0e2"
+      "size": 1686724,
+      "sha256": "8e2470089f0e74990bf7646c7d6f2cb885032d9ad6f86f9913338090859c68af"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,13 +25,13 @@
     },
     {
       "path": "backend/server.py",
-      "size": 117652,
-      "sha256": "9789a472f7c917ea05c859ae35420b6de23521802eaf662838f6730bfdab7b52"
+      "size": 117819,
+      "sha256": "4415b2a1cff99525a337426d97b9394ecba0d8267651658fa7592d0df7e35185"
     },
     {
       "path": "backend/core.py",
-      "size": 21399,
-      "sha256": "cc586f0f7a1a63ff9774c80d2a206941733acf22df966d9bf7d5b48f670368a3"
+      "size": 21798,
+      "sha256": "63a6a2bf0cea983a017aa8ade2e1770e9c1149892185cc25e5080fe272a1a7b2"
     },
     {
       "path": "backend/kite.py",
@@ -45,8 +45,8 @@
     },
     {
       "path": "backend/universe.py",
-      "size": 36931,
-      "sha256": "6b61b231e9de71e682eddd34e1dc2a1b3b05abbfc0c2f7628d7c248274a4f812"
+      "size": 37627,
+      "sha256": "ca594bc9dfb565ee8cfdb09b8a1bd364f2e66ae976091d6a745ff99cc266360c"
     },
     {
       "path": "backend/lifecycle.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33565,
-      "sha256": "5de46160bf4f73868c3824161c274f18790795e8ab0548ffcc4d04ccbe5ff219"
+      "sha256": "bdddbdc2dc891f7482cbfea8d7f51b78e77898d07c1ab34e468554fb85a56c16"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "cebf0ddcea6863f7aa532099bc75a62e203b95b7fcd638b447940fe3a6ecd29545c2f727aa9b318f70a5040aebdf6196a58d637f6ade37bfb5d253bd0fb00b03"
+  "signature": "c7e615d7499998bb88f0c3ed7a5cda5e1ebc2c4b961540f4e78485cf29d94a869744b83f5d23dfdbaf85123c64eb75b236e55bbebbf9167172dff204c9c18404"
 }
