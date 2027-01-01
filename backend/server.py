@@ -8,6 +8,8 @@ No order endpoints exist. Secrets never leave this process.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import queue
 import threading
 import time
@@ -109,6 +111,46 @@ def news_for(symbol, name="", kind="news"):
                        "again in a few minutes."}
     _NEWS_CACHE[key] = (time.time(), out)
     return out
+
+# Round 232: Fincept click par khule — local launcher.
+# Browser desktop app nahi khol sakta; backend fixed
+# FinceptTerminal.exe candidates dhoondh kar bina shell launch
+# karta hai. User-supplied path/command kabhi nahi; TB_FINCEPT_PATH
+# sirf .env se (Vansh khud set kare toh). Kite key isse bilkul
+# alag hai — Fincept ko kuch nahi diya jata.
+def _fincept_candidates():
+    c=[]
+    env=os.environ.get("TB_FINCEPT_PATH","").strip()
+    if env:c.append(Path(env))
+    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"):
+        base=os.environ.get(var,"").strip()
+        if base:
+            c += [Path(base)/"FinceptTerminal"/"FinceptTerminal.exe",
+                  Path(base)/"Fincept Terminal"/"FinceptTerminal.exe",
+                  Path(base)/"Programs"/"FinceptTerminal"/"FinceptTerminal.exe",
+                  Path(base)/"Programs"/"Fincept Terminal"/"FinceptTerminal.exe"]
+    return c
+
+def fincept_status():
+    for c in _fincept_candidates():
+        try:
+            if c.is_file() and c.name.lower()=="finceptterminal.exe":
+                return {"installed":True,"path":str(c)}
+        except Exception:
+            pass
+    return {"installed":False,"path":""}
+
+def fincept_open():
+    st=fincept_status()
+    if not st["installed"]:
+        return {"ok":False,"installed":False,
+                "error":"Fincept is not installed on this laptop yet"}
+    exe=Path(st["path"])
+    kwargs={"cwd":str(exe.parent),"close_fds":True}
+    if os.name=="nt":
+        kwargs["creationflags"]=getattr(subprocess,"CREATE_NEW_PROCESS_GROUP",0)
+    subprocess.Popen([str(exe)],**kwargs)
+    return {"ok":True,"installed":True,"message":"Fincept is opening"}
 
 # Round 166: update ke baad laptop program khud restart ho — Vansh ko
 # kaali window band karke bat phir chalana na pade. main() ise set
@@ -1738,6 +1780,8 @@ def make_handler(backend: Backend):
                                        "time_ist": datetime.now(IST).isoformat()})
                 if path == "/api/status":
                     return self._json(backend.status())
+                if path == "/api/fincept/status":
+                    return self._json(fincept_status())
                 if path == "/api/muse-live":
                     syms = [x for x in (qs.get("symbols") or [""])[0]
                             .upper().split(",") if x]
@@ -1936,6 +1980,8 @@ def make_handler(backend: Backend):
             if not isinstance(body, dict):
                 return self._json({"error": "that request could not be read"}, 400)
             try:
+                if path == "/api/fincept/open":
+                    return self._json(fincept_open())
                 if path == "/auth/kite/logout":
                     backend.disconnect()
                     return self._json({"connected": False})
