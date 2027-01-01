@@ -112,160 +112,6 @@ def news_for(symbol, name="", kind="news"):
     _NEWS_CACHE[key] = (time.time(), out)
     return out
 
-# Round 232: Fincept click par khule — local launcher.
-# Browser desktop app nahi khol sakta; backend fixed
-# FinceptTerminal.exe candidates dhoondh kar bina shell launch
-# karta hai. User-supplied path/command kabhi nahi; TB_FINCEPT_PATH
-# sirf .env se (Vansh khud set kare toh). Kite key isse bilkul
-# alag hai — Fincept ko kuch nahi diya jata.
-def _fincept_candidates():
-    c=[]
-    env=os.environ.get("TB_FINCEPT_PATH","").strip()
-    if env:c.append(Path(env))
-    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA","APPDATA"):
-        base=os.environ.get(var,"").strip()
-        if base:
-            c += [Path(base)/"FinceptTerminal"/"FinceptTerminal.exe",
-                  Path(base)/"Fincept Terminal"/"FinceptTerminal.exe",
-                  Path(base)/"Fincept"/"FinceptTerminal.exe",
-                  Path(base)/"Programs"/"FinceptTerminal"/"FinceptTerminal.exe",
-                  Path(base)/"Programs"/"Fincept Terminal"/"FinceptTerminal.exe",
-                  Path(base)/"Programs"/"Fincept"/"FinceptTerminal.exe"]
-    return c
-
-def _fincept_registry():
-    """Windows uninstall registry se asal InstallLocation —
-    installer jahan bhi gaya ho, wahi se milega."""
-    out=[]
-    if os.name!="nt":return out
-    try:
-        import winreg
-    except Exception:
-        return out
-    roots=[(winreg.HKEY_CURRENT_USER,
-            r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
-           (winreg.HKEY_LOCAL_MACHINE,
-            r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
-           (winreg.HKEY_LOCAL_MACHINE,
-            r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")]
-    for hive,sub in roots:
-        try:
-            key=winreg.OpenKey(hive,sub)
-        except Exception:
-            continue
-        try:
-            i=0
-            while True:
-                try:name=winreg.EnumKey(key,i)
-                except OSError:break
-                i+=1
-                try:
-                    k=winreg.OpenKey(key,name)
-                    disp,_=winreg.QueryValueEx(k,"DisplayName")
-                    if "fincept" not in str(disp).lower():
-                        k.Close();continue
-                    for val in ("InstallLocation","DisplayIcon"):
-                        try:
-                            v,_=winreg.QueryValueEx(k,val)
-                        except Exception:
-                            continue
-                        v=str(v).strip().strip('"').split(",")[0].strip()
-                        if v:out.append(Path(v))
-                    k.Close()
-                except Exception:
-                    continue
-        finally:
-            key.Close()
-    return out
-
-def _fincept_scan():
-    """Common roots mein gehra scan (depth 3) fincept*.exe ke
-    liye, uninstaller chhod kar. Sirf tab chalta hai jab seedhe
-    candidates aur registry dono khaali hon."""
-    found=[]
-    roots=[]
-    for var in ("ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA","APPDATA"):
-        base=os.environ.get(var,"").strip()
-        if base:roots.append(Path(base))
-    for root in roots:
-        stack=[(root,0,False)]
-        while stack:
-            d,depth,inside=stack.pop()
-            try:entries=list(d.iterdir())
-            except Exception:continue
-            for e in entries:
-                try:
-                    if e.is_dir():
-                        fin="fincept" in e.name.lower()
-                        if depth<4 and (inside or fin or
-                                (depth<1 and e.name.lower()=="programs")):
-                            stack.append((e,depth+1,inside or fin))
-                    elif e.suffix.lower()==".exe" and \
-                            "fincept" in e.name.lower() and \
-                            "unins" not in e.name.lower():
-                        found.append(e)
-                except Exception:
-                    continue
-    return found
-
-def _fincept_shortcuts():
-    out=[]
-    for var in ("APPDATA","ProgramData","USERPROFILE"):
-        base=os.environ.get(var,"").strip()
-        if not base:continue
-        for sub in ("Microsoft/Windows/Start Menu/Programs",
-                    "Desktop","OneDrive/Desktop"):
-            d=Path(base)/sub
-            try:
-                for e in d.rglob("*[Ff]incept*.lnk"):
-                    out.append(e)
-            except Exception:
-                continue
-    return out
-
-def fincept_status():
-    cands=list(_fincept_candidates())
-    for c in _fincept_registry():
-        cands += [c, c/"FinceptTerminal.exe"] if c.suffix.lower()!=".exe" else [c]
-    for c in cands:
-        try:
-            if c.is_file() and c.suffix.lower()==".exe" and \
-                    "fincept" in c.name.lower() and \
-                    "unins" not in c.name.lower():
-                return {"installed":True,"path":str(c)}
-        except Exception:
-            pass
-    for c in _fincept_scan():
-        return {"installed":True,"path":str(c)}
-    for c in _fincept_shortcuts():
-        try:
-            if c.is_file():
-                return {"installed":True,"path":str(c)}
-        except Exception:
-            pass
-    return {"installed":False,"path":""}
-
-def fincept_open():
-    st=fincept_status()
-    if not st["installed"]:
-        return {"ok":False,"installed":False,
-                "error":"Fincept is not installed on this laptop yet"}
-    exe=Path(st["path"])
-    try:
-        if exe.suffix.lower()==".lnk" and hasattr(os,"startfile"):
-            os.startfile(str(exe))
-        else:
-            kwargs={"cwd":str(exe.parent),"close_fds":True}
-            if os.name=="nt":
-                kwargs["creationflags"]=getattr(
-                    subprocess,"CREATE_NEW_PROCESS_GROUP",0)
-            subprocess.Popen([str(exe)],**kwargs)
-    except Exception as e:
-        return {"ok":False,"installed":True,
-                "error":"Fincept mila par khul nahi paya ("+
-                        type(e).__name__+")"}
-    return {"ok":True,"installed":True,"message":"Fincept is opening"}
-
 # Round 166: update ke baad laptop program khud restart ho — Vansh ko
 # kaali window band karke bat phir chalana na pade. main() ise set
 # karta hai; manual "Check for update now" bhi yahi use karta hai.
@@ -759,7 +605,7 @@ class Backend:
             return symbol
         return None
 
-    def bars(self, symbol: str, tf: str) -> list[dict]:
+    def bars(self, symbol: str, tf: str, limit=None) -> list[dict]:
         symbol = canonical_symbol(symbol)
         if tf not in TF_SECONDS:
             raise KiteError("that candle size is not known here", status=400)
@@ -776,7 +622,8 @@ class Backend:
             imported = self.import_store.bars(symbol)
             if imported:
                 from core import aggregate_weekly
-                return imported if tf == "1D" else aggregate_weekly(imported)
+                out = imported if tf == "1D" else aggregate_weekly(imported)
+                return out[-limit:] if limit else out
         if self.cfg.mock:
             cache_key = (symbol, tf, int(time.time() // 60))
             if cache_key not in self._mock_cache:
@@ -787,7 +634,7 @@ class Backend:
                 bars[-1] = dict(forming)
             elif forming and bars and forming["time"] > bars[-1]["time"]:
                 bars.append(dict(forming))
-            return bars
+            return bars[-limit:] if limit else bars
         if not self.connected:
             raise KiteError("login needed", status=401, error_type="login_needed")
         token = self.instrument_tokens.get(symbol)
@@ -805,20 +652,31 @@ class Backend:
         # (ya aakhri trading din ki) band candle ho. Pehle umar
         # naapi jati thi — kal ki daily candle shaam ko bhi "fresh"
         # lagti thi aur analysis kal ke close par hota tha.
+        # Round 237 (interface slow): market khule mein bhi har
+        # /api/bars Zerodha historical maangta tha (3/sec limit) —
+        # 164 share matlab ~1 minute ki queue har refresh par.
+        # Cache mein aakhri candle maujood ho toh band candles
+        # badalti nahi; chalti candle tick se merge ho jati hai.
         fresh_enough = cached and cached[-1]["time"] >= expected_last_bucket(
             tf, time.time(), self.holiday_dates())
-        if fresh_enough and not in_session(time.time(), self.holiday_dates()):
-            bars = cached
+        if fresh_enough:
+            bars = [dict(b) for b in cached]
         else:
             bars = self.kite.historical(token, tf)
             self.cache.put(symbol, tf, bars, "kite")
         forming = self.builder.bars.get((symbol, tf))
         if forming and bars:
             if forming["time"] == bars[-1]["time"]:
-                bars[-1] = dict(forming)
+                old = bars[-1]
+                bars[-1] = {"time": old["time"], "open": old["open"],
+                            "high": max(old["high"], forming["high"]),
+                            "low": min(old["low"], forming["low"]),
+                            "close": forming["close"],
+                            "volume": max(old.get("volume") or 0,
+                                          forming.get("volume") or 0)}
             elif forming["time"] > bars[-1]["time"]:
                 bars.append(dict(forming))
-        return bars
+        return bars[-limit:] if limit else bars
 
     def muse_live(self, symbols=None, now=None) -> dict:
         """Round 211: muse ke liye halka live snapshot — memory ke
@@ -1896,8 +1754,6 @@ def make_handler(backend: Backend):
                                        "time_ist": datetime.now(IST).isoformat()})
                 if path == "/api/status":
                     return self._json(backend.status())
-                if path == "/api/fincept/status":
-                    return self._json(fincept_status())
                 if path == "/api/muse-live":
                     syms = [x for x in (qs.get("symbols") or [""])[0]
                             .upper().split(",") if x]
@@ -1907,7 +1763,13 @@ def make_handler(backend: Backend):
                 if path == "/api/bars":
                     sym = (qs.get("symbol") or [""])[0].upper()
                     tf = (qs.get("tf") or ["1D"])[0]
-                    bars = backend.bars(sym, tf)
+                    try:
+                        limit = int((qs.get("limit") or [0])[0]) or None
+                    except ValueError:
+                        limit = None
+                    if limit:
+                        limit = max(50, min(limit, 2000))
+                    bars = backend.bars(sym, tf, limit=limit)
                     return self._json({"symbol": sym, "tf": tf,
                                        "mode": backend.mode, "bars": bars,
                                        "as_of": time.time()})
@@ -2096,8 +1958,6 @@ def make_handler(backend: Backend):
             if not isinstance(body, dict):
                 return self._json({"error": "that request could not be read"}, 400)
             try:
-                if path == "/api/fincept/open":
-                    return self._json(fincept_open())
                 if path == "/auth/kite/logout":
                     backend.disconnect()
                     return self._json({"connected": False})
