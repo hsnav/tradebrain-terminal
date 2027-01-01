@@ -1,17 +1,17 @@
 {
   "app": "TradeBrain Terminal",
-  "version": "2026.12.28-monday237",
-  "backend_version": "2026.12.28-monday237",
+  "version": "2026.12.28-monday238",
+  "backend_version": "2026.12.28-monday238",
   "files": [
     {
       "path": "index.html",
-      "size": 1847472,
-      "sha256": "03961e09cb8077e2da803545b3f8a42b0da85d84c6bb072f422ca9ab30413a28"
+      "size": 1852218,
+      "sha256": "33b49727e5caf3756861d58d0f430f8594f4a38ab54dadff82a10cc5c3c909cf"
     },
     {
       "path": "app-src.html",
-      "size": 1683954,
-      "sha256": "0015cf64fc1f50d67660ac0b234358fc1bd20059416e36408317c18f384a19d6"
+      "size": 1688700,
+      "sha256": "777ae280b94771f4e8342a5b43f5c74de037bbb84936c93d115b5b4a64c5c524"
     },
     {
       "path": "start-tradebrain.bat",
@@ -25,8 +25,8 @@
     },
     {
       "path": "backend/server.py",
-      "size": 117004,
-      "sha256": "64e4188608d4c7cc1be1602ac9c145c3857df7818ba410552def21d12f78a24a"
+      "size": 123088,
+      "sha256": "4343050330f0757054aae249dc5ed132da6af2e80ab2d99d812a862aa5b6115a"
     },
     {
       "path": "backend/core.py",
@@ -60,8 +60,8 @@
     },
     {
       "path": "backend/intraday.py",
-      "size": 83834,
-      "sha256": "dc22f67097ce0ebd9e8ec345eefe6db01959cd31d2bb141735499af5281ffaf4"
+      "size": 89380,
+      "sha256": "2391be0bbd1da70710c26b233579ba0d79ae3ff15b06ff542e1664d2d644c373"
     },
     {
       "path": "backend/indicators.py",
@@ -71,7 +71,7 @@
     {
       "path": "backend/updater.py",
       "size": 33565,
-      "sha256": "4c25822d71bf0ad4c461cfe574780e2ebf2af09731de1d6c500f571010268641"
+      "sha256": "a0b60045c98eebc1a831731036c6fa8a07a7956d976c5f06726e2cdaf514fcca"
     },
     {
       "path": "backend/start.bat",
@@ -85,5 +85,5 @@
     }
   ],
   "signature_alg": "ed25519",
-  "signature": "473306dc1ba94136af41eea62ca26fb5bcd49916f865052774945c5feac854ee55488209b0d7f22e206586fc0c0a08b15a49f07f82f4f0575d7d165354976405"
+  "signature": "a888ac11276685eeb882fb8d9c7ed2fe260fef2a528b00b3aa3622acea54e8528dad749bb465021c6efab2e496948de100260fd117209f6ec1e82c611085da0c"
 }

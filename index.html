@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday237";
+  var PAGE_VERSION = "2026.12.28-monday238";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday237</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday238</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -11410,6 +11410,70 @@ function musePaperHtml(){
    local musePaper/state.paper dikhata tha. Isliye scanner ke
    paper trades kabhi dikhe hi nahi. Ab asal backend data se
    saaf section Practice book ke sabse upar. */
+
+/* Round 238: 9:35 open scan card + trigger alert. Backend roz
+   9:35 whole-market chhantni karke /api/muse-alerts mein
+   open_scan + trigger_watch deta hai; pehle ye screen par
+   kahin nahi aata tha. Naya alert (gate pass / trigger hit)
+   toast + browser notification — khula tab hi, phone push
+   ka daava nahi. Purane alert dobara nahi bajte. */
+function openScanHtml(d){
+  const os=d&&d.open_scan, watch=(d&&d.trigger_watch)||[];
+  if(!os)return `<p class="dashNote" style="margin:0">Aaj ka 9:35 open scan abhi nahi hua. Trading din 9:35 IST ke baad laptop program poora bazaar chhan kar yahan funnel aur naam dega — koi naam gate pass na kare toh NO TRADE saaf likha aayega.</p>`;
+  const f=os.funnel||{}, rej=f.rejected||{};
+  const cand=(os.candidates||[]).slice(0,6);
+  const row=c=>`<button class="dashRow" data-dash-sym="${esc(c.symbol)}"><span><b>${esc(c.symbol)}</b> · ${c.kind==="gate_pass"?"gate pass":"trigger near"} · score ${(c.scores||{}).setup??"—"}/100 · entry ₹${fmt(c.entry)} · SL ₹${fmt(c.stop_loss)} · target ₹${fmt(c.target1)} · qty ${c.qty??"—"}</span><b>1:${fmt(c.net_rr)}</b></button>`;
+  const wrow=w=>`<div class="dashRow"><span>${esc(w.symbol)} trigger ₹${fmt(w.trigger)} · ${w.status==="hit"?("hit "+esc(w.hit_at_ist||"")):"watching"}${w.last_price?(" · now ₹"+fmt(w.last_price)):""}</span><b>${w.status==="hit"?"HIT":"watch"}</b></div>`;
+  return `<div class="dashVerdict">${esc(os.verdict||"")} — ${esc(os.label||"9:35 open scan")} · ${esc(os.at_ist||"")}</div>
+   <p class="dashNote">${esc(os.verdict_reason||"")}</p>
+   <div class="dashRows" style="border-top:0;margin-top:0">
+    <div class="dashRow"><span>Whole market sifted</span><b>${f.total??"—"} shares · ${f.passed??"—"} liquid pass · ${f.kept??"—"} kept · ${os.deep_scanned??"—"} deep scanned</b></div>
+    <div class="dashRow"><span>Rejected</span><b>no price ${rej.no_price??0} · penny ${rej.penny??0} · illiquid ${rej.illiquid??0} · wide spread ${rej.wide_spread??0} · risen too fast ${rej.risen_too_fast??0}</b></div>
+    ${cand.map(row).join("")}
+    ${watch.slice(0,6).map(wrow).join("")}
+   </div>
+   <p class="dashNote">Source: ${esc(os.source||"")}. Paper only — no order is placed from here. Trigger alert is tab mein toast/notification se aayega; tab band ho toh alert Practice book aur yahan milega, phone push nahi hai.</p>`;
+}
+async function tbOpenScanCard(){
+  const host=document.querySelector("#openScanHost");if(!host)return;
+  try{
+    const d=await backendFetch("/api/muse-alerts",{timeout:12000});
+    host.innerHTML=openScanHtml(d);
+    host.querySelectorAll("[data-dash-sym]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.dashSym)));
+    tbAlertWatch(d);
+  }catch(e){
+    host.innerHTML=`<p class="dashNote" style="margin:0">Laptop program se 9:35 open scan nahi mila (${esc(e.message||"not reachable")}). Bat chalu aur login ho toh asal funnel yahan aayega — nakli number nahi.</p>`;
+  }
+}
+function tbAlertWatch(d){
+  try{
+    const alerts=(d&&d.alerts)||[];
+    const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+    const key="tb238seen|"+today;
+    let seen=null;try{seen=JSON.parse(localStorage.getItem(key)||"null")}catch(e){}
+    const ids=alerts.map(a=>a.id).filter(Boolean);
+    if(!Array.isArray(seen)){localStorage.setItem(key,JSON.stringify(ids));return}
+    const fresh=alerts.filter(a=>a.id&&!seen.includes(a.id)&&
+      (a.kind==="gate_pass"||a.kind==="trigger_hit"));
+    localStorage.setItem(key,JSON.stringify(ids));
+    fresh.forEach(a=>{
+      const msg=(a.kind==="trigger_hit"?"Trigger hit: ":"Gate pass: ")+
+        a.symbol+" entry ₹"+fmt(a.entry)+" · SL ₹"+fmt(a.stop_loss)+
+        " · target ₹"+fmt(a.target1)+" (paper only)";
+      toast(msg);
+      try{if("Notification"in window&&Notification.permission==="granted")
+        new Notification("TradeBrain alert",{body:msg})}catch(e){}
+    });
+    if(fresh.length&&document.querySelector("#openScanHost"))tbOpenScanCard();
+  }catch(e){}
+}
+window.tbOpenScanCard=tbOpenScanCard;
+setInterval(()=>{backendFetch("/api/muse-alerts",{timeout:12000})
+  .then(d=>{tbAlertWatch(d);
+    const host=document.querySelector("#openScanHost");
+    if(host)host.innerHTML=openScanHtml(d)})
+  .catch(()=>{})},60000);
+
 async function loadScannerPaper(){
   const host=$("#scannerPaperHost");if(!host)return;
   try{
@@ -14140,8 +14204,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday237";
-/* TB-BACKEND:2026.12.28-monday237 */
+const TB_VERSION="2026.12.28-monday238";
+/* TB-BACKEND:2026.12.28-monday238 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -15812,6 +15876,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
           :`<div class="dashVerdict">NO TRADE — no share passes the checks right now.</div>
             <p class="dashNote">That is a valid answer. Forcing a trade through a failed check is how money leaks. Watchlist stays on the left; click a share to study its chart.</p>`}
         </div>
+        <div class="dashCard wide"><h3>9:35 open scan — whole market</h3><div id="openScanHost"><p class="dashNote" style="margin:0">Laptop program se aaj ka open scan la raha hoon…</p></div></div>
         <div class="dashCard wide"><h3>IPO — big companies only <button data-dash="ipo">Bids</button></h3>
           ${ipos.length?`<div class="dashRows" style="border-top:0;margin-top:0">${ipos.map(i=>`
             <div class="dashRow"><span><b>${esc(i.name)}</b>${i.sample?" (example — not a real IPO)":(" · closes "+plainDay(i.close)+(i.close===today?" · <b>closing today, approve UPI by 5:00 PM IST</b>":""))}</span>
@@ -15825,6 +15890,7 @@ const GATE_HASH="bb0002e8fd15cfab4848f6fb7198e5569a766dc0635d0922293b01bc27a4404
       if(window.innerWidth<=900)$("#sheetBack").classList.add("open");
     }));
     document.querySelectorAll("[data-dash-sym]").forEach(b=>b.addEventListener("click",()=>loadSymbol(b.dataset.dashSym)));
+    if(window.tbOpenScanCard)tbOpenScanCard();
   }
   function setNavActive(label){
     document.querySelectorAll("#kiteNav button").forEach(b=>
@@ -16701,6 +16767,8 @@ function renderDashboardKx(){
       <b>${fmt(nifty.last.close,0)} <span class="${cls(nifty.changePct)}">${pctSigned(nifty.changePct)}</span></b></button><button class="kxDots" data-row-menu="NIFTY" aria-label="NIFTY actions" aria-haspopup="menu">⋮</button></div>
     <div class="kxQWrap"><button class="kxQRow" data-sym-go="BANKNIFTY"><span>NIFTY BANK <small>${modeLabel()}</small></span>
       <b>${fmt(bank.last.close,0)} <span class="${cls(bank.changePct)}">${pctSigned(bank.changePct)}</span></b></button><button class="kxDots" data-row-menu="BANKNIFTY" aria-label="BANKNIFTY actions" aria-haspopup="menu">⋮</button></div>
+    <h3>9:35 open scan — whole market</h3>
+    <div id="openScanHost"><p class="kxNote">Laptop program se aaj ka open scan la raha hoon…</p></div>
     <h3>IPO — big companies only <button data-go-page="ipo">IPO &amp; Bids</button></h3>
     ${ipos.length?ipos.map(i=>`<div class="kxQRow"><span><b>${esc(i.name)}</b>
       <small>${i.sample?"example — not a real IPO":("last day to apply "+esc(plainDay(i.close))+(i.close===today?" · closing today, apply before 5:00 PM IST":""))}</small></span>
@@ -16708,6 +16776,7 @@ function renderDashboardKx(){
      :`<p class="kxNote">No big-company IPO saved yet. Add one in IPO &amp; Bids — small-company IPOs are never taken.</p>`}
    </div>`);
   bindDashCommon();
+  if(window.tbOpenScanCard)tbOpenScanCard();
   bindBar("#kxDashBar",v=>{kxBarMetric=v;renderDashboardKx()});
 }
 function openStatement(kind){
@@ -19349,7 +19418,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday237</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday238</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */

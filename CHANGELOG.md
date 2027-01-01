@@ -1,3 +1,19 @@
+## 2026.12.28-monday238 — 9:35 open scan + trigger alert (1 Jan 2027)
+
+Vansh: sabse best cheez daalo — subah 9:35 poora bazaar chhan
+ke entry/SL/target, trigger par alert. Jad: scanner sirf
+tracked pool dekhta tha, wide chhantni hafte mein ek baar,
+trigger alert screen tak aata hi nahi tha. Ab har trading din
+9:35 IST ke baad ek baar whole-market open scan: saare NSE
+quote, funnel ginati (total/passed/kept + har reject wajah),
+kept liquid + tracked pool deep scan, gate waisa hi (score
+75+, swing 65+, net RR 1.8+ charges ke baad, chase guard,
+paper cap). Candidate entry/SL/target/qty ke saath, na mile
+toh NO TRADE wajah ke saath; backend der se khule toh "late"
+likha aayega. Trigger-near naam watch mein — price cross par
+alert ek baar, Dashboard card + toast/browser notification
+(khula tab hi, phone push nahi). Paper only, order kabhi nahi.
+
 ## 2026.12.28-monday237 — interface speed fix (1 Jan 2027)
 
 Vansh: "trade brain bhut slow ho rha hai". Measure karke jad
