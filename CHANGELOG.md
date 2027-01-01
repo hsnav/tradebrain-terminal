@@ -1,3 +1,22 @@
+## 2026.12.28-monday231 — Fincept button + setup guide (1 Jan 2027)
+Master prompt pehle (qa-round231-2027-01-01/MASTER-PROMPT-231.md).
+Header ke khaali spacer mein chhota sa "Fincept" button; dabane
+par setup guide: official GitHub release download, SHA-256
+milana, unsigned installer SmartScreen sach, alag email,
+telemetry/sync band, broker connect skip. Warning saaf: Kite
+API key/secret Fincept mein bilkul nahi. Fincept code copy nahi,
+heatmap round229 wapas nahi aaya.
+
+## 2026.12.28-monday230 — list 8 paper trades update (1 Jan 2027)
+Master prompt pehle (qa-round230-2027-01-01/MASTER-PROMPT-230.md).
+List 8 "Muse paper trades" ab manual ledger ke current symbols:
+MOTILALOFS (active), IDFCFIRSTB, GAIL, CHALET, BANDHANBNK,
+HINDALCO, NATIONALUM, SONACOMS, INDHOTEL (pending trigger).
+Purane scanner symbols hate, list 9 tab/selector band, wl9 par
+khula page list 8 par aata hai. Baaki lists aur userWatchlists
+untouched; add/remove sirf list 8. Paper symbols live quote
+feed mein pakke (ensureLiveQuotes, har minute taaza).
+
 ## 2026.12.28-monday229 — sector heatmap + risk gauge (1 Jan 2027)
 Master prompt pehle (qa-round229-2027-01-01/MASTER-PROMPT-229.md).
 Vansh ne Fincept reel bheja, "yeh chaiye tradebrain ke saath".
