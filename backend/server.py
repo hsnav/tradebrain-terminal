@@ -21,7 +21,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from core import (valid_tailnet_bind, IST, KITE_SYMBOL, canonical_symbol, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
+from core import (valid_tailnet_bind, IST, KITE_SYMBOL, SYMBOL_ALIASES, canonical_symbol, KNOWN_HOLIDAYS, SYMBOLS, TF_SECONDS,
                   BarBuilder,
                   BarCache, Config, MockFeed, TokenStore,
                   expected_last_bucket, holiday_calendar_coverage,
@@ -575,11 +575,10 @@ class Backend:
                         list(SYMBOLS) + sorted(universe_engine.DISCOVERY_SEED))]
             else:
                 seen = set()
-                alias_of = {v: k for k, v in KITE_SYMBOL.items()}
+                # Round 233: asal Zerodha tradingsymbol hi dikhe,
+                # display alias (HPCL) search mein wapas na aaye.
                 for r in master:
-                    sym = alias_of.get(
-                        r["tradingsymbol"].strip().upper(),
-                        r["tradingsymbol"].strip().upper())
+                    sym = r["tradingsymbol"].strip().upper()
                     if sym in seen:
                         continue
                     seen.add(sym)
@@ -600,6 +599,9 @@ class Backend:
             sym, name = item[0], item[1]
             n = name.upper()
             if sym == q: return 0
+            # Round 233: purana naam (HPCL/BAJAJFINANCE) type karo
+            # toh asal share mile, result mein asal symbol hi.
+            if SYMBOL_ALIASES.get(q) == sym: return 0
             if sym.startswith(q): return 1
             if n.startswith(q): return 2
             if q in sym: return 3

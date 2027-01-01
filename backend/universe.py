@@ -15,7 +15,8 @@ import time
 from pathlib import Path
 
 import analysis as A
-from core import SYMBOL_ALIASES, JUNK_SYMBOLS, canonical_symbol
+from core import (SYMBOL_ALIASES, JUNK_SYMBOLS, STALE_SYMBOLS,
+                  canonical_symbol)
 
 CORE = list(A.UNIVERSE13)
 # Round 215 audit (30 Dec 2026, Vansh: sirf wohi share jo market
@@ -112,7 +113,7 @@ DISCOVERY_SEED = {
     "HINDCOPPER": ("Metal", 320),
     "BPCL": ("Energy", 340),
     "IOC": ("Energy", 160),
-    "HPCL": ("Energy", 420),
+    "HINDPETRO": ("Energy", 420),
     "GAIL": ("Energy", 180),
     "TATAPOWER": ("Power", 400),
     "ADANIGREEN": ("Power", 1050),
@@ -244,7 +245,7 @@ NAMES = {
     "ICICILIFE": "ICICI Prudential Life",
     "ICICIGI": "ICICI Lombard",
     "LICI": "Life Insurance Corporation",
-    "LTM": "LTM (LTIMindtree)",
+    "LTM": "LTM",
     "MPHASIS": "Mphasis",
     "LTTS": "L&T Technology Services",
     "OFSS": "Oracle Financial Services",
@@ -286,7 +287,7 @@ NAMES = {
     "HINDCOPPER": "Hindustan Copper",
     "BPCL": "Bharat Petroleum",
     "IOC": "Indian Oil Corporation",
-    "HPCL": "Hindustan Petroleum",
+    "HINDPETRO": "Hindustan Petroleum",
     "GAIL": "GAIL India",
     "TATAPOWER": "Tata Power",
     "ADANIGREEN": "Adani Green Energy",
@@ -537,9 +538,14 @@ class UniverseStore:
                     # Round 213: saved state mein pada purana junk
                     # naam khud asal symbol ban jaye, "M" jaisa junk
                     # hat jaye — Vansh ko haath se saaf na karna pade.
+                    # Round 233: stale naam list se REMOVE, badlo mat;
+                    # HPCL jaisa display naam asal HINDPETRO bane.
                     def _fix_list(rows):
                         out = []
                         for x in rows or []:
+                            raw = str(x or "").strip().upper()
+                            if raw in STALE_SYMBOLS or raw in JUNK_SYMBOLS:
+                                continue
                             sym = canonical_symbol(x)
                             if sym and sym not in JUNK_SYMBOLS \
                                     and sym not in out:
@@ -549,7 +555,9 @@ class UniverseStore:
                     for key in ("custom", "bench", "caution"):
                         state[key] = {canonical_symbol(k): v
                                       for k, v in (state.get(key) or {}).items()
-                                      if canonical_symbol(k) not in JUNK_SYMBOLS}
+                                      if str(k or "").strip().upper()
+                                      not in STALE_SYMBOLS
+                                      and canonical_symbol(k) not in JUNK_SYMBOLS}
                     for key in ("active_best", "wide_pool", "last_ranked"):
                         rows, seen = [], set()
                         for e in state.get(key) or []:
@@ -585,6 +593,11 @@ class UniverseStore:
 
 
 def validate_symbol(symbol):
+    raw = str(symbol or "").strip().upper()
+    if raw in STALE_SYMBOLS:
+        raise ValueError(
+            f"{raw} is not a share in the Zerodha list — "
+            f"the real symbol is {SYMBOL_ALIASES[raw]}")
     symbol = canonical_symbol(symbol)
     if symbol in JUNK_SYMBOLS:
         raise ValueError(f"{symbol} is not a share in the Zerodha list")

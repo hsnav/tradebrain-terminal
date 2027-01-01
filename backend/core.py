@@ -120,7 +120,14 @@ SYMBOL_ALIASES = {"BAJAJFINANCE": "BAJFINANCE",
                   "ULTRATECH": "ULTRACEMCO",
                   "ICICIPRULI": "ICICILIFE",
                   "LTIM": "LTM",
-                  "BALKRISHNA": "BALKRISIND"}
+                  "BALKRISHNA": "BALKRISIND",
+                  # Round 233: HPCL display naam tha, asal Zerodha
+                  # tradingsymbol HINDPETRO — screen par asal hi.
+                  "HPCL": "HINDPETRO"}
+# Round 233: ye naam Zerodha mein hain hi nahi — saved lists se
+# REMOVE honge, asal naam mein badal kar bane nahi rahenge.
+STALE_SYMBOLS = {"BAJAJFINANCE", "ULTRATECH", "ICICIPRULI",
+                 "LTIM", "BALKRISHNA"}
 JUNK_SYMBOLS = {"M"}  # M&M bina encode hue "M" ban gaya tha
 
 
