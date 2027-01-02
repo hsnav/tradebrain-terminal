@@ -12,7 +12,7 @@
    loop kabhi nahi. GitHub Pages par backend nahi hota, wahan
    ye chup rehta hai. */
 (function(){
-  var PAGE_VERSION = "2026.12.28-monday238";
+  var PAGE_VERSION = "2026.12.28-monday239";
   function key(v){return String(v||"").match(/\d+/g)||[];}
   function newer(a,b){var x=key(a),y=key(b);
     for(var i=0;i<Math.max(x.length,y.length);i++){
@@ -1686,7 +1686,7 @@ body.dark .dashVerdict{color:var(--text)}
   <div id="gate">
     <h1>Trade<span>Brain</span></h1>
     <p>TradeBrain is private. Enter the password to continue. Unlock lasts for this tab only — a new tab asks again.</p>
-    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday238</p>
+    <p id="gateVersion" style="font-size:10px;color:var(--faint);margin:0">v2026.12.28-monday239</p>
     <input id="gatePass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
     <button id="gateBtn">Unlock</button>
     <div id="gateErr" role="alert"></div>
@@ -1784,7 +1784,7 @@ body.dark .dashVerdict{color:var(--text)}
         </div>
         <div class="menuWrap">
           <button class="tbtn" id="indBtn">Indicators ▾</button>
-          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="detailsToggle"> Chart details (all reading lines + axis labels)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan, trader boxes + target mark)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="obToggle"> Flux Order Blocks — demand/supply zones + Buy/Sell % (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="gainzToggle"> Alpha Signals (GainzAlgo-style) — EMA 9/21/50 lines + bias (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="alphaLabelsToggle"> Automatic BUY/SELL labels on chart (off by default)<span class="sw" style="background:#e0655f"></span></label><label><input type="checkbox" id="divToggle"> Divergence Radar (RSI + MACD + Stochastic + CCI, display only)<span class="sw" style="background:#b48ce0"></span></label><label><input type="checkbox" id="vpToggle"> Flux Volume Profile — right-side buy/sell bars (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
+          <div class="menu" id="indMenu"><h4>Ready-made sets</h4><div class="presetRow" id="presetRow"><button data-preset="clean">Clean</button><button data-preset="trend">Trend</button><button data-preset="momentum">Speed</button><button data-preset="full">Full</button></div><h4>Lines on the chart</h4><div id="indList"></div><h4>What the chart is saying</h4><div id="indRead" style="padding:2px 6px 8px;font-size:12.5px;line-height:1.65;color:var(--muted)">—</div><h4>Compare (same starting point)</h4><label style="display:block;padding:2px 6px 6px"><select id="compareSel" aria-label="Compare share" style="width:100%"></select></label><h4>Extra chart marks</h4><label><input type="checkbox" id="detailsToggle"> Chart details (all reading lines + axis labels)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="levelToggle"> Chart analysis lines (ceiling/floor, trend, plan, trader boxes + target mark)<span class="sw" style="background:#e0b34c"></span></label><label><input type="checkbox" id="obToggle"> Flux Order Blocks — demand/supply zones + Buy/Sell % (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="gainzToggle"> Alpha Signals (GainzAlgo-style) — EMA 9/21/50 lines + bias (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="signalToggle"> TradeBrain Signal — Buy/Sell labels, confirmed candle only, never repaints (display only)<span class="sw" style="background:#3ecf8e"></span></label><label><input type="checkbox" id="alphaLabelsToggle"> Automatic BUY/SELL labels on chart (off by default)<span class="sw" style="background:#e0655f"></span></label><label><input type="checkbox" id="divToggle"> Divergence Radar (RSI + MACD + Stochastic + CCI, display only)<span class="sw" style="background:#b48ce0"></span></label><label><input type="checkbox" id="vpToggle"> Flux Volume Profile — right-side buy/sell bars (visible candles)<span class="sw" style="background:#7aa7d9"></span></label><h4>Settings</h4><div class="indSettings"><label>Short average days<input id="setEmaFast" type="number" min="2" max="100"></label><label>Long average days<input id="setEmaSlow" type="number" min="3" max="200"></label><label>Speed meter days<input id="setRsi" type="number" min="2" max="50"></label><label>Trend line days<input id="setStPeriod" type="number" min="2" max="50"></label><label>Trend line width<input id="setStMult" type="number" min="1" max="8" step="0.5"></label><label>CCI days<input id="setCci" type="number" min="2" max="60"></label></div><div style="padding:0 6px 6px;font-size:10.5px;color:var(--faint);line-height:1.5">Settings are remembered. Our score always uses the 20/50-day averages + speed meter 14, so scores stay comparable.</div><div style="padding:0 6px 8px"><button id="resetIndSettings" class="btn" style="min-height:38px">Reset settings</button></div></div>
         </div>
         <button class="tbtn" id="layoutBtn" title="Saved chart setups — share, candle size, indicators, two charts">▦ Setups</button>
         <button class="tbtn" id="noteBtn" title="Note and tag for this share">✎ Note</button>
@@ -3187,7 +3187,7 @@ const state={
   paper:store.get("paper",[]), musePaper:store.get("musePaper",[]), alerts:store.get("alerts",[]), alertLog:store.get("alertLog",[]), alertOutcomes:store.get("alertOutcomes",[]),
   capital:store.get("capital",10000), riskPct:store.get("riskPct",1),
   dayRiskPct:store.get("dayRiskPct",2), density:store.get("density","compact"),
-  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), showOrderBlocks:store.get("showOrderBlocks",true), showGainz:store.get("showGainz",true), showAlphaLabels:store.get("showAlphaLabels",false), showDivRadar:store.get("showDivRadar",true), chartDetails:store.get("chartDetails",false), compare:store.get("compare",""),
+  indSettings:store.get("indSettings",{emaFast:20,emaSlow:50,rsi:14,stPeriod:10,stMult:3,cciPeriod:20}), oscCollapsed:store.get("oscCollapsed",false), showLevels:store.get("showLevels",true), showOrderBlocks:store.get("showOrderBlocks",true), showGainz:store.get("showGainz",true), showAlphaLabels:store.get("showAlphaLabels",false), showTbSignal:store.get("showTbSignal",true), showDivRadar:store.get("showDivRadar",true), chartDetails:store.get("chartDetails",false), compare:store.get("compare",""),
   replay:{on:false,idx:0,playing:false,timer:null}, trainLog:store.get("trainLog",[]),
   split:store.get("split",{on:false,sym:"SAME",tf:"15m"}), notes:store.get("notes",{}),
   layouts:store.get("layouts",[]), showVP:store.get("showVP",true), magnet:store.get("magnet",false), alertPrefs:store.get("alertPrefs",{sound:false,notify:false}),
@@ -3233,6 +3233,11 @@ if(!store.get("indicators210",false)){
   state.showVP=true;store.set("showVP",true);
   state.showAlphaLabels=false;store.set("showAlphaLabels",false);
   store.set("indicators210",true)}
+/* Round 239: TradeBrain Signal default ON — Vansh 2 Jan order.
+   Ek baari purana saved state on, uske baad toggle ki marzi. */
+if(!store.get("signalDefault239",false)){
+  state.showTbSignal=true;store.set("showTbSignal",true);
+  store.set("signalDefault239",true)}
 /* Round 71: sanitize indicator settings — a corrupt/partial saved
    object (string, missing key, out of range) must never NaN a line. */
 (function(){
@@ -5312,6 +5317,55 @@ function tbGainzSignals(bars){
     bias,bars:n,e9,e21,e50};
 }
 
+
+/* Round 239: TradeBrain Signal — Vansh order 2 Jan 2027, reel wale
+   Buy/Sell label jaisa dikhe par honest: label sirf band (closed)
+   candle par confirm, kabhi repaint/move/delete nahi, future candle
+   calculation mein kabhi nahi. Logic backtest se chuna gaya
+   (qa-round239-2027-01-02/ANALYSIS.md): trend EMA9>21>50, pullback
+   EMA9 tak aakar wapas upar close, RSI rising 50-68, volume >=1.2x,
+   ADX>=18, ATR guard. Breakout trigger backtest mein haara (-0.19R)
+   isliye bahar. Daily backtest: 143 signal, 43% win, +0.13R avg
+   gross — unproven, guarantee nahi. Display only: Ready gate mein
+   NAHI, order nahi. */
+function tbSignalVals(bars){
+  const n=bars.length,closes=bars.map(b=>b.close),vols=bars.map(b=>b.volume||0);
+  const e9=emaVals(closes,9),e21=emaVals(closes,21),e50=emaVals(closes,50);
+  const rsi=rsiVals(closes,14),atr=atrVals(bars,14),adx=adxVals(bars,14);
+  const sigs=[];let lastIdx=-99;
+  for(let i=60;i<n-1;i++){
+    if(e9[i]===null||e21[i]===null||e50[i]===null||rsi[i]===null||!atr[i])continue;
+    if(i-lastIdx<8)continue;
+    const c=closes[i],atrPct=atr[i]/c*100;
+    if(atrPct<0.6||atrPct>4.5)continue;
+    if(adx[i]===null||adx[i]<18)continue;
+    let vavg=0;for(let j=i-20;j<i;j++)vavg+=vols[j];vavg/=20;
+    const rvol=vavg>0?vols[i]/vavg:1;
+    if(rvol<1.2)continue;
+    const up=e9[i]>e21[i]&&e21[i]>e50[i]&&c>e50[i];
+    const dn=e9[i]<e21[i]&&e21[i]<e50[i]&&c<e50[i];
+    const pbUp=closes[i-1]<=e9[i-1]||closes[i-2]<=e9[i-2];
+    const pbDn=closes[i-1]>=e9[i-1]||closes[i-2]>=e9[i-2];
+    let dir=0;
+    if(up&&pbUp&&c>e9[i]&&rsi[i]>rsi[i-1]&&rsi[i]>50&&rsi[i]<=68)dir=1;
+    else if(dn&&pbDn&&c<e9[i]&&rsi[i]<rsi[i-1]&&rsi[i]>=32&&rsi[i]<50)dir=-1;
+    if(!dir)continue;
+    let strength=48+Math.min(15,Math.max(0,(rvol-1)*20));
+    strength+=(dir>0?(rsi[i]>=55&&rsi[i]<=65):(rsi[i]>=35&&rsi[i]<=45))?15:7;
+    strength+=adx[i]>=25?15:7;
+    const a=atr[i];
+    sigs.push({i,time:bars[i].time,dir,entry:c,atr:a,
+      sl:c-dir*1.2*a,tp:c+dir*2.0*a,rsi:Math.round(rsi[i]),
+      rvol:Math.round(rvol*10)/10,adx:Math.round(adx[i]),
+      strength:Math.round(Math.min(100,strength)),
+      reason:(dir>0?"trend up, pullback held at the 9-day average, volume "
+        :"trend down, bounce failed at the 9-day average, volume ")+
+        (Math.round(rvol*10)/10)+"x"});
+    lastIdx=i;
+  }
+  return{signals:sigs.slice(-8),latest:sigs[sigs.length-1]||null,total:sigs.length};
+}
+
 /* Round 192: Divergence Radar, clean-room apna code (copy nahi).
    Chaar oscillator — RSI(14), MACD histogram, Stochastic %K(14,3),
    CCI(20) — price ke swing high/low ke saath compare hote hain:
@@ -5404,10 +5458,10 @@ function renderChartAnalysis(){
   const bars=state.visibleBars||[];
   if(!priceSeries||bars.length<=20){if(strip)strip.innerHTML="";return}
   const last=bars[bars.length-1];
-  const showLv=state.showLevels,showOb=state.showOrderBlocks!==false,showGz=state.showGainz!==false,showDiv=state.showDivRadar!==false,showLbl=state.showAlphaLabels===true;
+  const showLv=state.showLevels,showOb=state.showOrderBlocks!==false,showGz=state.showGainz!==false,showDiv=state.showDivRadar!==false,showLbl=state.showAlphaLabels===true,showSig=state.showTbSignal!==false;
   const det=state.chartDetails===true; /* round193: default saaf */
-  if(!showLv&&!showOb&&!showGz&&!showDiv){if(strip)strip.innerHTML=
-    "<span>Chart analysis lines, Alpha Signals, Flux Order Blocks and Divergence Radar are off — turn them on in Indicators.</span>";
+  if(!showLv&&!showOb&&!showGz&&!showDiv&&!showSig){if(strip)strip.innerHTML=
+    "<span>Chart analysis lines, TradeBrain Signal, Alpha Signals, Flux Order Blocks and Divergence Radar are off — turn them on in Indicators.</span>";
     return}
   const lv=swingLevels(bars);
   /* Round 219: right-side axis tags overlap fix (Vansh screenshot
@@ -5679,6 +5733,67 @@ function renderChartAnalysis(){
           :(showLbl?"no confirmed BUY/SELL label yet":"automatic BUY/SELL labels off — bias only, no trade call"))+"</span>";
     }
   }
+
+  /* Round 239: TradeBrain Signal labels + latest SL/target lines.
+     Default ON (Vansh 2 Jan order), apna toggle. Label band candle
+     par, repaint kabhi nahi. Backtest sach Details mein. */
+  let signalBit="",signalTxt="",signalChip="";
+  if(showSig){
+    const sg=tbSignalVals(bars),s=sg.latest;
+    if(sg.signals.length){
+      try{
+        const ss=chart.addLineSeries({color:"rgba(0,0,0,0)",lineWidth:1,
+          priceLineVisible:false,lastValueVisible:false,
+          crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+        const show=sg.signals.slice(-8);
+        ss.setData(show.map(x=>({time:x.time,value:x.entry})));
+        ss.setMarkers(show.map(x=>({time:x.time,size:2,
+          position:x.dir>0?"belowBar":"aboveBar",
+          color:x.dir>0?"#3ecf8e":"#e0655f",
+          shape:x.dir>0?"arrowUp":"arrowDown",
+          text:(x.dir>0?"Buy":"Sell")+(det?" "+x.strength:"")})));
+        trendSeries.push(ss);
+      }catch(e){}
+    }
+    if(s){
+      const resolved=bars.slice(s.i+1).some(b=>s.dir>0?(b.high>=s.tp||b.low<=s.sl):(b.low<=s.tp||b.high>=s.sl));
+      const fresh=!resolved&&(bars.length-1-s.i)<=20;
+      if(fresh){
+        axisLine({price:s.tp,color:s.dir>0?"#3ecf8e":"#e0655f",lineWidth:1,
+          lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+          title:"TB Signal target ₹"+fmt(s.tp)});
+        axisLine({price:s.sl,color:"#e0b34c",lineWidth:1,
+          lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,
+          title:"TB Signal SL ₹"+fmt(s.sl)});
+      }
+      const ago=bars.length-1-s.i;
+      signalChip="<span style=\"background:"+(s.dir>0?"rgba(62,207,142,.20)":"rgba(224,101,95,.20)")+
+        ";padding:1px 7px;border-radius:4px\"><b>TradeBrain Signal "+(s.dir>0?"Buy":"Sell")+
+        " "+s.strength+"</b> · SL ₹"+fmt(s.sl)+" · target ₹"+fmt(s.tp)+"</span>";
+      signalTxt="TradeBrain Signal: <b>"+(s.dir>0?"Buy":"Sell")+" · strength "+
+        s.strength+"/100</b> · "+(ago<=1?"latest closed candle":ago+" candles ago")+
+        " · entry ₹"+fmt(s.entry)+" · SL ₹"+fmt(s.sl)+" · target ₹"+fmt(s.tp)+
+        (fresh?"":" (old — SL/target behind price)");
+      signalBit="<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
+        "TradeBrain Signal (display only) — <b>"+(s.dir>0?"Buy":"Sell")+" "+
+        s.strength+"/100</b>: "+esc(s.reason)+", RSI "+s.rsi+", trend strength "+
+        s.adx+". Confirmed on a closed candle, never repaints. Entry reference ₹"+
+        fmt(s.entry)+" · SL ₹"+fmt(s.sl)+" · target ₹"+fmt(s.tp)+
+        " (ATR-based). Backtest on daily candles, 18 shares, ~3 years: "+
+        "143 signals, 43% won, target hit 41% — better than plain pivot "+
+        "labels in that test, still not proven, intraday untested. "+
+        "Not part of the Ready check, not a guarantee.</span>";
+    }else{
+      signalChip="<span>TradeBrain Signal <b>none yet</b></span>";
+      signalTxt="TradeBrain Signal: <b>no signal yet</b> — waits for a trend pullback with strong volume";
+      signalBit="<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
+        "TradeBrain Signal (display only): <b>no confirmed signal on this chart yet</b> — "+
+        "it waits for trend + pullback held + volume 1.2x on a closed candle, "+
+        "so it prints rarely and never repaints. Backtest on daily candles, "+
+        "18 shares, ~3 years: 143 signals, 43% won — not proven, intraday "+
+        "untested. Not part of the Ready check.</span>";
+    }
+  }
   /* Round 192: Divergence Radar label (confluence >=2 par chart
      par, 1/4 sirf strip mein) + plain reading. */
   let divBit="";
@@ -5797,6 +5912,7 @@ function renderChartAnalysis(){
         :"Floor <b>none below</b> (price at its lows)");
     }
     if(museCallBit)meta.push(museCallBit);
+    if(signalTxt)meta.push(signalTxt);
     if(alphaTxt)meta.push(alphaTxt);
     if(showOb){
       if(obs.length)obs.forEach(o=>meta.push("Flux Order Block · "+
@@ -5819,7 +5935,7 @@ function renderChartAnalysis(){
       strip.innerHTML="<div class=\"crOne\">"+
         "<span class=\"crVerdict "+verdict[1]+"\">"+verdict[0]+"</span>"+
         "<span>"+trendTxt+"</span>"+
-        paperStripBit+
+        paperStripBit+signalChip+
         "<span>Score <b>"+(a?a.score+"/100":"—")+"</b></span>"+
         (a&&a.setup&&showLv?"<span>Plan buy <b>₹"+fmt(a.entry)+"</b></span>"+
           "<span class=\"crDn\">Exit ₹"+fmt(a.stop)+"</span>"+
@@ -5850,7 +5966,7 @@ function renderChartAnalysis(){
       (meta.length?"<div class=\"crMeta\">"+
         meta.join("<span class=\"crDot\"> · </span>")+"</div>":"")+
       "</div>"+
-      (det?"<div class=\"crExtra\">"+traderBit+gainzBit+divBit+
+      (det?"<div class=\"crExtra\">"+traderBit+signalBit+gainzBit+divBit+
         (showOb&&obs.length?"<span style=\"flex-basis:100%;white-space:normal;line-height:1.5\">"+
           esc(tbObReading(bars))+"</span>":"")+"</div>":"");
     const mb=document.getElementById("crMoreBtn");
@@ -9109,6 +9225,10 @@ $("#gainzToggle").checked=state.showGainz!==false;
 $("#gainzToggle").addEventListener("change",e=>{state.showGainz=e.target.checked;
   store.set("showGainz",state.showGainz);renderDrawings();
   toast(state.showGainz?"Alpha Signals (GainzAlgo-style) EMA lines shown on chart.":"Alpha Signals hidden.")});
+$("#signalToggle").checked=state.showTbSignal!==false;
+$("#signalToggle").addEventListener("change",e=>{state.showTbSignal=e.target.checked;
+  store.set("showTbSignal",state.showTbSignal);renderDrawings();
+  toast(state.showTbSignal?"TradeBrain Signal labels shown — confirmed candle only, never repaints.":"TradeBrain Signal hidden.")});
 $("#alphaLabelsToggle").checked=state.showAlphaLabels===true;
 $("#alphaLabelsToggle").addEventListener("change",e=>{state.showAlphaLabels=e.target.checked;
   store.set("showAlphaLabels",state.showAlphaLabels);renderDrawings();
@@ -13458,7 +13578,7 @@ function wireHolidays(){
    allowlisted, previewed, size/version checked, readback-verified,
    and rolled back to the exact prior saved data on any write fail.
    No Buy/Sell/order item added; SAMPLE labels stay honest. */
-const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","chartDetails","showLevels","showOrderBlocks","showVP","showGainz","showAlphaLabels","showDivRadar","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
+const TB_WORKSPACE_KEYS=new Set(["alertInbox","alertLog","alertOutcomes","alertPrefs","alerts","backendUrl","bottomH","btSettings","capital","chartShots","compare","dataSource","dataWin","dayRiskPct","density","drawings","events","flagLastColor","flagTags","goal","holidays","imported","indSettings","indicators","intradayPaper","ipoSeeded","ipos","kxDetails","kxHiddenInd","kxIndFav","kxLayout","kxOsc","kxRailLast","kxRange","kxSync","kxTfFav","lastBackupAt","lastRegime","layouts","magnet","morningChecklist","morningSnapshot","myList","notes","osc","oscCollapsed","paper","pinnedSymbols","plans","realJournal","recents","riskDesk","riskPct","rpPauseSetup","scaleInvert","scaleMode","screens","seenGuide","chartDetails","showLevels","showOrderBlocks","showVP","showGainz","showAlphaLabels","showDivRadar","showTbSignal","split","stayDraw","symbol","tbIndTemplates","tbPulseSeen","tf","theme","trainLog","type","universe","userWatchlists","watchTab","watchView","watchlistNames"]);
 const TB_WORKSPACE_MAX_BYTES=25*1024*1024;
 window.tbRound76Stats={exports:0,restores:0,refused:0,cancelled:0,rolledBack:0,
   ignoredSections:0,skippedExportSections:0};
@@ -14204,8 +14324,8 @@ applyWatchView();
    Backend endpoints (/api/intraday, /api/alerts/inbox, /health) are used only in
    Live mode or on an explicit check, so offline sample mode stays console-clean;
    every backend failure falls back to labelled local bars/state. */
-const TB_VERSION="2026.12.28-monday238";
-/* TB-BACKEND:2026.12.28-monday238 */
+const TB_VERSION="2026.12.28-monday239";
+/* TB-BACKEND:2026.12.28-monday239 */
 const INTRADAY_MAX_PAPER=2, INTRADAY_SQUARE_OFF="15:15", INTRADAY_CLOSE_LABEL="3:15 PM IST";
 function setHtmlFragment(el,html){
   const tpl=document.createElement("template");tpl.innerHTML=html;
@@ -17522,6 +17642,7 @@ function renderLegend(bar){
      <button data-leg-eye="${k}" title="${hidden?"Show":"Hide"} ${label}" aria-label="${hidden?"Show":"Hide"} ${label}">${hidden?"◌":"◉"}</button>
      <button data-leg-x="${k}" title="Remove ${label}" aria-label="Remove ${label}">✕</button></div>`}).join("");
   const extraRows=[state.showGainz!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#22d3ee"></span><span>Alpha Signals EMA 9/21/50</span></div>`:"",
+   state.showTbSignal!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#3ecf8e"></span><span>TradeBrain Signal Buy/Sell</span></div>`:"",
    state.showOrderBlocks!==false?`<div class="kxLegRow"><span class="kxLegDot" style="background:#3ecf8e"></span><span>Flux Order Blocks</span></div>`:"",
    state.showVP?`<div class="kxLegRow"><span class="kxLegDot" style="background:#7aa7d9"></span><span>Flux Volume Profile</span></div>`:""].join("");
   legend.innerHTML=indRows+extraRows;
@@ -19418,7 +19539,7 @@ body.kxOsc #oscWrap{flex:none}
 body.kxOsc #chartWrap{flex:1 1 auto;min-height:0}
 body.kxOsc #osc{inset:28px 0 0 0}
 </style>
-<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday238</div>
+<div id="tbVersionMark" style="position:fixed;right:8px;bottom:26px;z-index:60;font-size:10px;letter-spacing:.04em;color:#8a8a8a;background:rgba(127,127,127,.14);padding:1px 6px;border-radius:3px;pointer-events:none;font-family:inherit">TradeBrain · v2026.12.28-monday239</div>
 
 <style>
 /* Round-2 keyboard selection in watchlist (Kite arrows / Kite-CLI j-k) */
